@@ -3,7 +3,9 @@ import { A, $, esc, canAdminWrite } from './config.js';
 import {
   LEVELS, boxesOn, crumbLabel, crumbs, descend, hashWithPremise, hiddenAt, leaveTo, lineage, ownHolders,
   planSpots, premiseFromHash, premiseIndex, premiseOf, premiseOfPlan, schematic, under,
+  floorStack, floorStep, boxFor, boxStop, castAt, manySites, showsByCollection, levelOf, drawnPlans, DRAWN,
 } from './premises-model.js';
+import { floorKey, describe } from './keys-model.js';
 
 const SCOPE_KEY = 'atlas.premise';
 const bar = $('premise-bar');
@@ -15,12 +17,13 @@ try { scope = localStorage.getItem(SCOPE_KEY) || ''; } catch {   }
 let menuOpen = false;
 
 
-let read = { data: null, ix: null, where: null, own: null };
+let read = { data: null, ix: null, where: null, own: null, via: null, drawn: [] };
 function tree() {
   if (read.data !== A.DATA) {
     const ix = premiseIndex(A.DATA);
     const where = premiseOf(A.DATA, ix);
-    read = { data: A.DATA, ix, where, own: ownHolders(where) };
+    read = { data: A.DATA, ix, where, own: ownHolders(where), via: showsByCollection(A.DATA),
+      drawn: ix.size ? drawnPlans(A.DATA, ix) : [] };
   }
   return read;
 }
@@ -30,9 +33,55 @@ export function premiseScope() {
   return scope && ix?.byId.has(scope) ? scope : '';
 }
 
-export function hiddenByPremise(n) {
+let stoodAt = '';
+export function standAt(siteId) {
+  const next = siteId && tree().ix?.byId.has(siteId) ? siteId : '';
+  if (next === stoodAt) return;
+  stoodAt = next;
+  if (!premiseScope()) dispatchEvent(new CustomEvent('atlas:premise', { detail: { id: '', stood: next } }));
+}
+const listScope = () => premiseScope() || (stoodAt && tree().ix?.byId.has(stoodAt) ? stoodAt : '');
+
+export function scopeHolds(id) {
+  const at = listScope();
+  if (!at) return true;
   const { ix, where } = tree();
-  return ix.size ? hiddenAt(ix, where, n, premiseScope()) : false;
+  return under(ix, where.get(id), at);
+}
+export function scopeHoldsPremise(pid) {
+  const at = listScope();
+  return !at || under(tree().ix, pid, at);
+}
+export function sitesAtTop() {
+  const { ix, where } = tree();
+  if (listScope() || !ix.size || !manySites(ix)) return [];
+  return ix.tops.filter((p) => p.level === 'site').map((p) => ({
+    id: p.id, name: p.name || p.id, holds: (id) => under(ix, where.get(id), p.id) }));
+}
+export function siteOf(id) {
+  const { ix, where } = tree();
+  const top = ix.byId.get(lineage(ix, where.get(id))[0]);
+  return top ? { id: top.id, name: top.name || top.id } : null;
+}
+export function revealPlace(id) {
+  const { ix, where, via } = tree();
+  const n = (A.DATA?.nodes || []).find((x) => x && x.id === id);
+  if (!n || !ix.size || !hiddenAt(ix, where, n, premiseScope(), via)) return false;
+  const at = where.get(id);
+  const to = levelOf(n, via) === 'floor' ? at : lineage(ix, at)[0];
+  if (!to) return false;
+  openPremise(to, { exact: true });
+  return true;
+}
+export function scopeName() {
+  const at = listScope();
+  const p = at ? tree().ix.byId.get(at) : null;
+  return p ? p.name || p.id : '';
+}
+
+export function hiddenByPremise(n) {
+  const { ix, where, via } = tree();
+  return ix.size ? hiddenAt(ix, where, n, premiseScope(), via) : false;
 }
 
 const stateOf = (id) => A.signalsFeed?.nodes?.[id]?.state || null;
@@ -50,7 +99,7 @@ export function openPremise(id, { exact = false, quiet = false } = {}) {
   menuOpen = false;
   paint();
   if (changed) {
-    followPlan(to);
+    followPlan(to, true);
     A.buildWorld?.();
     A.repaintSignals?.();
     dispatchEvent(new CustomEvent('atlas:premise', { detail: { id: to } }));
@@ -60,6 +109,14 @@ export function openPremise(id, { exact = false, quiet = false } = {}) {
     }
   }
 }
+
+let goingTop = 0;
+addEventListener('atlas:top', (e) => {
+  if (!premiseScope()) return;
+  e.preventDefault();
+  goingTop = Date.now();
+  openPremise('', { exact: true });
+});
 
 export function leavePremise() {
   const { ix, own } = tree();
@@ -93,22 +150,33 @@ function planAbove(id) {
 }
 
 let following = false;
-function followPlan(id) {
+function followPlan(id, stop = false) {
   const want = planAbove(id);
   const open = regionOpen();
   const go = (region) => {
     following = true;
-    Promise.resolve(openRegion(region)).finally(() => { following = false; paint(); });
+    Promise.resolve(openRegion(region)).finally(() => { following = false; paint(); if (region && stop) settle(); });
   };
-  if (want) { if (open !== want.region) go(want.region); return; }
+  if (want) { if (open !== want.region) go(want.region); else if (stop) settle(); return; }
   if (open && premiseOfPlan(tree().ix, open)) go(null);
+}
+
+function settle() {
+  const at = premiseScope();
+  const plan = at ? planAbove(at) : null;
+  if (!plan || regionOpen() !== plan.region || !A.MAPW || !A.glideTo) return;
+  const box = boxFor(tree().ix, plan.owner, at);
+  const stop = box && boxStop(box, A.MAPW, A.MAPH, innerWidth, innerHeight, A.fitScale());
+  if (stop) A.glideTo(stop.nx, stop.ny, stop.k);
+  else A.home?.(true);
 }
 
 export function planFor(regionId, pins) {
   const { ix, where } = tree();
   const owner = ix.size ? premiseOfPlan(ix, regionId) : '';
   if (!owner) return null;
-  return planSpots(ix, where, A.DATA?.nodes, owner, pins, (n) => Boolean(n._realOff ?? n.off_map));
+  return planSpots(ix, where, A.DATA?.nodes, owner, pins, (n) => Boolean(n._realOff ?? n.off_map),
+    String(regionId).startsWith(DRAWN));
 }
 
 export function regionChanged(entered, left) {
@@ -121,7 +189,7 @@ export function regionChanged(entered, left) {
     else paint();
     return;
   }
-  if (following) { paint(); return; }
+  if (following || Date.now() - goingTop < 4000) { paint(); return; }
   const owner = premiseOfPlan(ix, left);
   if (owner && at && under(ix, at, owner)) {
     const to = leaveTo(ix, own, owner) || '';
@@ -189,8 +257,9 @@ function treeRows(ix) {
 function paintBar() {
   if (!bar) return;
   const { ix, own } = tree();
-  const on = Boolean(ix.size) && A.VIEW === 'map' && !A.PHONE;
+  const on = Boolean(ix.size) && (A.PHONE || A.VIEW === 'map');
   bar.hidden = !on;
+  document.body.classList.toggle('phone-premises', on && Boolean(A.PHONE));
   if (!on) return;
   const at = premiseScope();
   const trail = at ? crumbs(ix, own, at) : [];
@@ -210,6 +279,8 @@ function paintBar() {
     `<button type="button" class="rl-crumb pm-open" aria-haspopup="menu" aria-expanded="${menuOpen}" ` +
     `aria-controls="premise-menu">Premises ▾</button>${crumbHtml}` +
     (at ? '<button type="button" class="rl-crumb pm-out" data-out title="Back out (Esc)" aria-label="Back out">✕</button>' : '') +
+    (!at && document.body.classList.contains('world-can') && !document.body.classList.contains('world-open')
+      ? '<span class="rl-sep" aria-hidden="true">›</span><button type="button" class="rl-crumb" data-world>Every site on the world</button>' : '') +
     `<div class="pm-menu" id="premise-menu" role="menu"${menuOpen ? '' : ' hidden'}>` +
     `<button type="button" role="menuitem" class="pm-row" data-premise=""${at ? '' : ' aria-current="true"'}>` +
     '<span class="pm-name">Every premise</span></button>' + rows + '</div>';
@@ -223,6 +294,7 @@ bar?.addEventListener('click', (e) => {
     return;
   }
   if (e.target.closest('[data-out]')) { leavePremise(); return; }
+  if (e.target.closest('[data-world]')) { dispatchEvent(new CustomEvent('atlas:world-choice', { detail: { choice: 'world' } })); return; }
   const row = e.target.closest('[data-premise]');
   if (!row) return;
   openPremise(row.dataset.premise, { exact: row.classList.contains('rl-crumb') });
@@ -245,20 +317,27 @@ const DOT = { down: 'h-down', degraded: 'h-degraded', healthy: 'h-up', maintenan
 export function premisePlan(id) {
   const p = tree().ix.byId.get(id);
   const region = p && typeof p.region === 'string' ? p.region : '';
-  return region && (A.DATA?.regions || []).some((r) => r && r.id === region) ? region : '';
+  if (region && (A.DATA?.regions || []).some((r) => r && r.id === region)) return region;
+  return tree().drawn.some((r) => r.premise === id) ? DRAWN + id : '';
 }
+
+export function drawnPlansNow() { return tree().drawn; }
 
 function paintSheet() {
   if (!sheet) return;
   const at = premiseScope();
   const plan = at ? planAbove(at) : null;
-  const on = Boolean(at) && A.VIEW === 'map' && !(plan && regionOpen() === plan.region);
+  const { ix, where, via } = tree();
+  const cl = document.body.classList;
+  const everySite = !at && ix.size > 0 && manySites(ix) && !cl.contains('world-open') && !regionOpen() &&
+    !cl.contains('in-sky') && !cl.contains('depths') && !A.cardOpen?.() && !A.PHONE;
+  const on = A.VIEW === 'map' && (everySite || (Boolean(at) && !(plan && regionOpen() === plan.region)));
   sheet.hidden = !on;
   document.body.classList.toggle('premise-sheet-open', on);
   if (!on) return;
-  const { ix, where } = tree();
-  const p = ix.byId.get(at);
-  const { kids, here } = schematic(ix, where, A.DATA?.nodes, at, stateOf);
+  const p = at ? ix.byId.get(at) : { level: '', name: 'Every site', id: '' };
+  const { kids } = schematic(ix, where, A.DATA?.nodes, at, stateOf);
+  const cast = at ? castAt(ix, where, A.DATA?.nodes, at, via, stateOf) : [];
   const tiles = kids.map((k) => {
     const dot = k.worst ? `<span class="svc-health ${DOT[k.worst]}" aria-hidden="true"></span>` : '';
     const trouble = k.trouble ? ` · ${k.trouble} in trouble` : '';
@@ -267,22 +346,21 @@ function paintSheet() {
       `<span class="pm-tile-name">${dot}${esc(k.name)}</span>` +
       `<span class="pm-tile-n">${k.count} ${k.count === 1 ? 'place' : 'places'}${esc(trouble)}</span></button>`;
   }).join('');
-  const places = here.map((n) => {
-    const st = stateOf(n.id);
-    const dot = st && DOT[st] ? `<span class="svc-health ${DOT[st]}" aria-hidden="true"></span>` : '<span class="pm-dot-none" aria-hidden="true"></span>';
+  const places = cast.map((g) => `<h3 class="pm-sub">${esc(g.title)}</h3><ul class="pm-places">${g.items.map((n) => {
+    const dot = n.state && DOT[n.state] ? `<span class="svc-health ${DOT[n.state]}" aria-hidden="true"></span>` : '<span class="pm-dot-none" aria-hidden="true"></span>';
+    const services = n.services.length ? `<span class="pm-place-svc">${esc(n.services.slice(0, 4).join(' · '))}${n.services.length > 4 ? ` +${n.services.length - 4}` : ''}</span>` : '';
     return `<li><button type="button" class="pm-place" data-node="${esc(n.id)}">${dot}` +
-      `<span class="pm-place-name">${esc(n.name || n.id)}</span>` +
-      `<span class="pm-place-what">${esc(n.device || n.role || '')}</span></button></li>`;
-  }).join('');
-  const levelAt = LEVELS.indexOf(p.level);
+      `<span class="pm-place-name">${esc(n.name)}</span>` +
+      `<span class="pm-place-what">${esc(String(n.what).replace(/-/g, ' '))}</span>${services}</button></li>`;
+  }).join('')}</ul>`).join('');
   sheet.innerHTML =
     `<header class="pm-head"><span class="pm-head-level">${esc(LEVEL_WORD[p.level] || p.level)}${p.kind ? ` · ${esc(p.kind)}` : ''}</span>` +
     `<h2 class="pm-head-name">${esc(p.name || p.id)}</h2>` +
     (p.address ? `<p class="pm-head-note">${esc(p.address)}</p>` : '') +
-    (canAdminWrite() && A.editorReady?.() ? planDoor() : '') + '</header>' +
+    (at && canAdminWrite() && A.editorReady?.() ? planDoor() : '') + '</header>' +
     (kids.length ? `<div class="pm-tiles">${tiles}</div>` : '') +
-    (here.length ? `<h3 class="pm-sub">${levelAt >= 2 ? 'Standing here' : 'Standing here, in no room'}</h3><ul class="pm-places">${places}</ul>` : '') +
-    (!kids.length && !here.length ? '<p class="pm-empty">Nothing stands here yet.</p>' : '');
+    places +
+    (!kids.length && !cast.length ? '<p class="pm-empty">Nothing stands here yet.</p>' : '');
 }
 
 let planImages = null;
@@ -337,11 +415,57 @@ sheet?.addEventListener('click', (e) => {
   if (n) A.openCard?.(n);
 });
 
+
+const floorsEl = $('floor-stack');
+let floors = null;
+
+function paintFloors() {
+  if (!floorsEl) return;
+  const { ix, where } = tree();
+  const shown = Boolean(ix.size) && (A.PHONE || A.VIEW === 'map');
+  floors = shown ? floorStack(ix, where, A.DATA?.nodes, premiseScope(), stateOf) : null;
+  floorsEl.hidden = !floors;
+  document.body.classList.toggle('has-floors', Boolean(floors));
+  if (!floors) { floorsEl.replaceChildren(); document.body.style.removeProperty('--floors-h'); return; }
+  const holder = ix.byId.get(floors.holder);
+  floorsEl.setAttribute('aria-label', holder ? `Floors of ${holder.name || holder.id}` : 'Floors');
+  floorsEl.innerHTML = floors.floors.map((f) => {
+    const trouble = f.worst ? `, ${f.worst === 'down' ? 'something down' : 'something degraded'}` : '';
+    return `<button type="button" class="chrome fs-floor${f.here ? ' fs-here' : ''}" data-floor="${esc(f.id)}"` +
+      `${f.here ? ' aria-current="true"' : ''} title="${esc(f.name)}" aria-label="${esc(f.name + trouble)}">` +
+      `<span class="fs-label">${esc(f.label)}</span>` +
+      (f.worst ? `<span class="svc-health ${DOT[f.worst]} fs-dot" aria-hidden="true"></span>` : '') + '</button>';
+  }).join('');
+  document.body.style.setProperty('--floors-h', `${floorsEl.offsetHeight}px`);
+}
+
+function stepFloor(dir) {
+  const to = floorStep(floors, dir);
+  if (!to) return false;
+  openPremise(to);
+  floorsEl?.querySelector('[aria-current="true"]')?.focus({ preventScroll: true });
+  return true;
+}
+
+floorsEl?.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-floor]');
+  if (b && b.dataset.floor !== floors?.at) openPremise(b.dataset.floor);
+});
+addEventListener('keydown', (e) => {
+  const action = floorKey(describe(e), {
+    floors: Boolean(floors), scene: !!A.sceneOpen, away: !A.PHONE && document.body.classList.contains('deck'),
+  });
+  if (!action) return;
+  e.preventDefault();
+  stepFloor(action === 'floor-up' ? 1 : -1);
+});
+
 function paint() {
   const open = regionOpen();
   document.body.classList.toggle('premise-plan-open', Boolean(open && tree().ix.size && premiseOfPlan(tree().ix, open)));
   paintBar();
   paintSheet();
+  paintFloors();
 }
 
 
@@ -351,7 +475,12 @@ addEventListener('atlas:data', () => {
   if (at && !document.body.classList.contains('pre')) followPlan(at);
 });
 addEventListener('atlas:view', () => { menuOpen = false; paint(); });
-setInterval(() => { if (sheet && !sheet.hidden && !document.hidden) paintSheet(); }, 15000);
+addEventListener('atlas:world', () => { paintBar(); paintSheet(); });
+setInterval(() => {
+  if (document.hidden) return;
+  if (sheet && !sheet.hidden) paintSheet();
+  if (floors) paintFloors();
+}, 15000);
 addEventListener('hashchange', () => {
   const asked = premiseFromHash(location.hash);
   if (asked !== null && asked !== premiseScope()) openPremise(asked);
@@ -382,7 +511,7 @@ function first() {
   }
   const lifted = () => {
     if (document.body.classList.contains('pre')) { setTimeout(lifted, 250); return; }
-    if (premiseScope()) followPlan(premiseScope());
+    if (premiseScope()) followPlan(premiseScope(), true);
   };
   lifted();
 }

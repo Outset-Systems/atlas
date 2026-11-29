@@ -77,6 +77,14 @@ export const Editor = {
 
   async apply(ops, note = '', origin = '', { refresh = true } = {}) {
     const result = await post('ops', { ops, expect: this.stamp, note, origin });
+    if (Array.isArray(result.looked_up) && result.looked_up.length) {
+      const hit = result.looked_up.filter((x) => x.found).map((x) => x.name);
+      const miss = result.looked_up.filter((x) => !x.found).map((x) => x.name);
+      const say = [hit.length ? `Found on the map: ${hit.join(', ')}.` : '',
+        miss.length ? `No coordinates found for ${miss.join(', ')}: type them in, or check the address.` : '']
+        .filter(Boolean).join(' ');
+      setTimeout(() => A.showToast?.(say), 900);
+    }
     if (!refresh) { this.stamp = result.stamp; return result; }
     return this.settle(result);
   },

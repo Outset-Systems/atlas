@@ -9,7 +9,7 @@ DAY_MS = 86_400_000
 OLD_KEYS = {"sets": "collections", "set": "collection"}
 MAX_LIMIT = 2000
 PARAMS = ("text", "state", "zone", "kind", "collection", "set", "unchecked", "stale_days",
-          "premise", "device", "sort", "dir", "limit", "offset")
+          "premise", "device", "shows", "sort", "dir", "limit", "offset")
 
 
 class QueryError(ValueError):
@@ -132,6 +132,8 @@ def filter_rows(rows, f, now_ms):
         if f.get("premise") and f["premise"] not in (row.get("premise_path") or []):
             continue
         if f.get("device") and row.get("device") != f["device"]:
+            continue
+        if f.get("shows") and row.get("shows") != f["shows"]:
             continue
         if f.get("unchecked") and not row_waiting(row):
             continue
@@ -297,6 +299,7 @@ def parse(args):
             "collection": args.get("collection") or args.get("set") or "",
             "premise": args.get("premise") or "",
             "device": args.get("device") or "",
+            "shows": args.get("shows") or "",
             "unchecked": unchecked in ("1", "true"),
             "stale_days": _int(args, "stale_days", 0, 0),
         },

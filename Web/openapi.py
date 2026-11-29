@@ -182,6 +182,11 @@ def _roster_schema():
             "location text names. Null when it stands in none.")},
         "premise_path": {**ids, "description": "That premise's ids from the site down, itself last."},
         "device": {**text, "examples": [d for d in schema.DEVICE_KINDS if d]},
+        "shows": {"type": "string", "enum": ["site", "floor"], "description": (
+            "The zoom level the map draws it at: its own setting, else a collection's, "
+            "else by its device type.")},
+        "headline": {"type": "boolean", "description": (
+            "One of the few things its site shows first on the map of every site.")},
     }
     return {"type": "object", "properties": {
         "stamp": {**text, "description": "The dataset's version, as an editor sends it back."},
@@ -197,6 +202,8 @@ def _roster_schema():
                             "id": {"type": "string"}, "name": text, "note": text,
                             "unmanaged": {"type": "boolean",
                                           "description": "Every place and service in it is unmanaged."},
+                            "shows": {**text, "description": (
+                                "The zoom level its places are drawn at, `site` or `floor`; null when it sets none.")},
                             "services": {"type": "array", "items": {"type": "string"}, "description": (
                                 "Its services by key: a monitor's name, or <place id>/<label>.")},
                             "places": ids}}},
@@ -489,6 +496,8 @@ def _paths():
                  "description": "A premise's id: the places standing in it or anywhere under it."},
                 {"name": "device", "in": "query", "schema": {"type": "string"},
                  "description": "A device word, e.g. `laptop`."},
+                {"name": "shows", "in": "query", "schema": {"type": "string", "enum": ["site", "floor"]},
+                 "description": "The zoom level the map draws a place at."},
                 {"name": "kind", "in": "query", "schema": {"type": "string"}},
                 {"name": "collection", "in": "query", "schema": {"type": "string"},
                  "description": "A collection's id."},

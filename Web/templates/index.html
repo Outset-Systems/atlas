@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="static/topology-canvas.css?v={{ v }}">
 <link rel="preload" as="image" href="{{ map_image }}" fetchpriority="high">
 </head>
-<body class="pre" data-editable="{{ '1' if editable else '0' }}" data-seeded="{{ '1' if seeded else '0' }}" data-demo="{{ '1' if demo else '0' }}">
+<body class="pre" data-editable="{{ '1' if editable else '0' }}" data-seeded="{{ '1' if seeded else '0' }}" data-demo="{{ '1' if demo else '0' }}" data-world-tiles="{{ '1' if world_tiles else '0' }}">
 
 <div id="veil">
   <div class="veil-inner">
@@ -134,8 +134,6 @@
 </nav>
 
 <div class="zoom-stack">
-  <button class="chrome" id="btn-zoom-in" title="Closer (+)" aria-label="Closer"><svg class="ci-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5.5v13M5.5 12h13"/></svg></button>
-  <button class="chrome" id="btn-zoom-out" title="Further (−)" aria-label="Further"><svg class="ci-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 12h13"/></svg></button>
   <button class="chrome ci-net" id="btn-net" title="Show the network layer (N)" aria-label="Network layer">
     <svg class="ci-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
       <circle cx="12" cy="5" r="2.3" fill="currentColor" stroke="none"/>
@@ -353,7 +351,6 @@
   <div class="card-medallion" id="card-portrait" aria-hidden="true"></div>
   <div class="card-sheet">
     <div class="card-top">
-      <button class="card-out" id="btn-card-out" title="Pull back — stay centred on this place" aria-label="Pull back around this place"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M5 7h4M10.5 10.5L14 14"/></svg></button>
       <button class="card-close" id="btn-card-close" title="Close (Esc)" aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
     </div>
     <div class="card-inner">
@@ -386,6 +383,7 @@
   <div class="rel-panel" role="dialog" aria-label="Hardware — the racks and what stands outside them">
     <div class="rel-head">
       <span class="rel-title" id="rel-title">HARDWARE</span>
+      <span class="trb-where" id="rel-where"></span>
       <span class="rel-sub">every machine, where it stands</span>
       <span class="rel-tools">
         <span class="rel-viewtoggle" id="rel-view" role="group" aria-label="View the rack in 2D or 3D">
@@ -442,6 +440,7 @@
   <div class="ldg-panel" role="dialog" aria-label="Addresses — IP address map">
     <div class="ldg-head">
       <span class="ldg-title">ADDRESSES</span>
+      <span class="trb-where" id="ldg-where"></span>
       <span class="ldg-sub">every prefix on the map — charted, reserved, or free ground</span>
       <button class="ldg-close" id="ldg-close" title="Close (Esc)">×</button>
     </div>
@@ -500,6 +499,7 @@
   <div class="ldg-panel" role="dialog" aria-label="The Calendar — the lab's day">
     <div class="ldg-head">
       <span class="ldg-title">CALENDAR</span>
+      <span class="trb-where" id="cal-where"></span>
       <span class="ldg-sub">what the lab does for itself, on one day and one clock</span>
       <button class="ldg-close" id="cal-close" title="Close (Esc)">×</button>
     </div>
@@ -746,6 +746,8 @@
   <div class="rl-hint" aria-hidden="true"></div>
 </section>
 <div id="region-announce" class="sr-only" aria-live="polite"></div>
+<nav id="floor-stack" class="floor-stack" aria-label="Floors" hidden></nav>
+<section id="world-map" class="world-map" aria-label="Every site" hidden></section>
 <nav id="premise-bar" class="premise-bar rl-crumbs" aria-label="Premises" hidden></nav>
 <section id="premise-sheet" class="premise-sheet" aria-label="Premise" hidden></section>
 <div id="premise-announce" class="sr-only" aria-live="polite"></div>

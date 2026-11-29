@@ -5,10 +5,9 @@ export const canAdminWrite = () =>
 export const CFG = {
   ZOOM_MAX: 4,
   ZOOM_WHEEL: 1.18,
-  ZOOM_BTN: 1.35,
-  ZOOM_KEY: 1.25,
-  ZOOM_DBLCLICK: 1.7,
-  ZOOM_PULLBACK: 1.45,
+  ZOOM_HEADROOM: 1.35,
+  GLIDE_MS: 1100,
+  WHEEL_QUIET_MS: 220,
   PAN_KEY_PX: 90,
   WHEEL_PAN: 1.0,
   INERTIA_DECAY: 0.92,

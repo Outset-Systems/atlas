@@ -76,6 +76,7 @@ def _collections(data):
             continue
         out.append({"id": entry["id"], "name": entry.get("name"), "note": entry.get("note"),
                     "unmanaged": entry.get("unmanaged") is True,
+                    "shows": entry.get("shows") if entry.get("shows") in ("site", "floor") else None,
                     "places": list(dict.fromkeys(_ids(entry.get("places")))),
                     "services": list(dict.fromkeys(_ids(entry.get("services"))))})
     return out
@@ -99,6 +100,7 @@ def build(data, feed, admin, stamp, now=None):
     mode_since = _mode_since(windows, data)
     import premises as premises_mod
     stands = premises_mod.where_each(data)
+    shows_via = premises_mod.shows_by_collection(data)
     paths = {}
     premise_rows = [{"id": p.get("id"), "name": p.get("name"), "level": p.get("level"),
                      "parent": p.get("parent") if isinstance(p.get("parent"), str) else None}
@@ -144,6 +146,8 @@ def build(data, feed, admin, stamp, now=None):
             "premise_path": (paths.setdefault(stands[nid], premises_mod.lineage(data, stands[nid]))
                              if nid in stands else []),
             "device": node.get("device") if isinstance(node.get("device"), str) else None,
+            "shows": premises_mod.level_of(node, shows_via),
+            "headline": node.get("headline") is True,
         }
         if admin:
             by = mark.get("reviewed_by")

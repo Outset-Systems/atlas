@@ -114,7 +114,6 @@ SSO_REAUTH_S = 5 * 60
 
 
 def _fresh_sso_refusal():
-    """Single sign-on accounts have no password here: a recent sign-in stands in."""
     if time.time() - session.get("_start", 0) <= SSO_REAUTH_S:
         return None
     return jsonify({"ok": False, "reauth": True,

@@ -610,9 +610,3 @@ A.cardPlace = () => (A.cardOpen() ? card.dataset.place || null : null);
 
 $('btn-card-close').addEventListener('click', (e) => { e.stopPropagation(); A.closeCard(); A.recenter?.(true); });
 
-
-$('btn-card-out')?.addEventListener('click', (e) => {
-  e.stopPropagation();
-  const at = A.pullBack?.();
-  if (at === 'floor') A.showToast('The whole table is already in view.');
-});

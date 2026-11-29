@@ -309,6 +309,7 @@ document.querySelectorAll('[data-scene]').forEach(btn => {
       mapEditor(false);
       if (A.PHONE) { A.deckTop?.(); return; }
       if (A.VIEW !== 'map') A.setView('map', { remember: true });
+      if (!dispatchEvent(new CustomEvent('atlas:top', { cancelable: true }))) return;
       if (A.inRegion?.()) { A.leaveToMap(); return; }
       A.home(true);
       return;
@@ -325,8 +326,6 @@ document.querySelectorAll('[data-scene]').forEach(btn => {
   });
 });
 
-$('btn-zoom-in').addEventListener('click', () => A.zoomAt(innerWidth / 2, innerHeight / 2, CFG.ZOOM_BTN));
-$('btn-zoom-out').addEventListener('click', () => A.zoomAt(innerWidth / 2, innerHeight / 2, 1 / CFG.ZOOM_BTN));
 $('btn-net').addEventListener('click', () => A.toggleNet());
 
 const reveals = new Set();

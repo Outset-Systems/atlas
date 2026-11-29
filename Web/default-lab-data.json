@@ -69,14 +69,41 @@
       "label_y": 92.0,
       "hide_label": true,
       "lore": "A rented server elsewhere. The only thing the public can reach."
+    },
+    {
+      "id": "yard",
+      "name": "Timber yard",
+      "vlan": 150,
+      "subnet": "172.28.150.0/24",
+      "hue": "#A88F6A",
+      "net_hue": "#A88F6A",
+      "label_x": 10.0,
+      "label_y": 50.0,
+      "hide_label": true,
+      "lore": "One shed by the water. A camera, a gate and a laptop that smells of cedar."
+    },
+    {
+      "id": "showroom",
+      "name": "Showroom",
+      "vlan": 160,
+      "subnet": "172.28.160.0/24",
+      "hue": "#9A8FC0",
+      "net_hue": "#9A8FC0",
+      "label_x": 90.0,
+      "label_y": 50.0,
+      "hide_label": true,
+      "lore": "The shopfront in town. A till, a screen in the window and a printer for receipts."
     }
   ],
   "premises": [
     {
       "id": "fernhill",
-      "name": "Fernhill Workshop",
+      "name": "Fernhill HQ",
       "level": "site",
-      "address": "12 Example Lane"
+      "address": "12 Example Lane",
+      "lat": 64.1466,
+      "lon": -21.9426,
+      "note": "Headquarters: the workshop itself, and where the other two sites call home."
     },
     {
       "id": "fh-main",
@@ -151,6 +178,56 @@
       "level": "room",
       "kind": "storage",
       "parent": "fh-annex-floor"
+    },
+    {
+      "id": "fh-yard",
+      "name": "Fernhill Timber Yard",
+      "level": "site",
+      "address": "3 Sample Quay",
+      "lat": 64.1502,
+      "lon": -21.944,
+      "note": "Where the timber seasons. One shed and a gate camera."
+    },
+    {
+      "id": "fh-yard-shed",
+      "name": "Drying shed",
+      "level": "building",
+      "parent": "fh-yard"
+    },
+    {
+      "id": "fh-yard-floor",
+      "name": "Shed floor",
+      "level": "floor",
+      "parent": "fh-yard-shed"
+    },
+    {
+      "id": "fh-showroom",
+      "name": "Fernhill Showroom",
+      "level": "site",
+      "address": "40 Placeholder Street",
+      "lat": 64.144,
+      "lon": -21.9335,
+      "note": "A shopfront in town: two floors, mostly chairs."
+    },
+    {
+      "id": "fh-show-shop",
+      "name": "Shopfront",
+      "level": "building",
+      "parent": "fh-showroom"
+    },
+    {
+      "id": "fh-show-ground",
+      "name": "Shop floor",
+      "level": "floor",
+      "parent": "fh-show-shop",
+      "order": 0
+    },
+    {
+      "id": "fh-show-upper",
+      "name": "Upper gallery",
+      "level": "floor",
+      "parent": "fh-show-shop",
+      "order": 1
     }
   ],
   "nodes": [
@@ -273,7 +350,8 @@
           "groups": [],
           "note": "Sends snapshots to the backup box."
         }
-      ]
+      ],
+      "device": "server"
     },
     {
       "id": "files",
@@ -392,7 +470,8 @@
       ],
       "reaches": [
         "router"
-      ]
+      ],
+      "device": "switch"
     },
     {
       "id": "mini-b",
@@ -426,7 +505,8 @@
       "reaches": [
         "router",
         "backup-box"
-      ]
+      ],
+      "device": "server"
     },
     {
       "id": "status",
@@ -523,7 +603,8 @@
       "reaches": [
         "router",
         "cold-copy"
-      ]
+      ],
+      "device": "storage"
     },
     {
       "id": "laser-pc",
@@ -544,7 +625,8 @@
       "links": [],
       "reaches": [
         "router"
-      ]
+      ],
+      "device": "desktop"
     },
     {
       "id": "printers",
@@ -574,7 +656,8 @@
       ],
       "reaches": [
         "router"
-      ]
+      ],
+      "device": "printer"
     },
     {
       "id": "door",
@@ -591,7 +674,8 @@
       "links": [],
       "reaches": [
         "router"
-      ]
+      ],
+      "device": "iot"
     },
     {
       "id": "members-ap",
@@ -626,7 +710,8 @@
       "links": [],
       "reaches": [
         "router"
-      ]
+      ],
+      "device": "kiosk"
     },
     {
       "id": "web-box",
@@ -831,6 +916,260 @@
       "reaches": [
         "router"
       ]
+    },
+    {
+      "id": "yard-gateway",
+      "name": "YARD GATEWAY",
+      "kind": "network",
+      "zone": "yard",
+      "shape": "diamond",
+      "x": 8.0,
+      "y": 54.0,
+      "ip": "172.28.150.1",
+      "device": "router",
+      "premise": "fh-yard-shed",
+      "role": "Router · tunnel to headquarters",
+      "lore": "The yard's only way home. When it drops, the gate log waits and catches up.",
+      "hw": "MikroTik hEX S · 256 MB",
+      "links": [
+        {
+          "label": "Router",
+          "url": "https://172.28.150.1",
+          "desc": "Its one tunnel and its leases.",
+          "hue": "#8ec07c",
+          "kuma": "Yard gateway",
+          "require_group": "atlas-admins"
+        }
+      ],
+      "reaches": [
+        "yard-switch",
+        "router"
+      ]
+    },
+    {
+      "id": "yard-switch",
+      "name": "YARD SWITCH",
+      "kind": "network",
+      "zone": "yard",
+      "shape": "triangle",
+      "x": 8.0,
+      "y": 63.0,
+      "ip": "172.28.150.2",
+      "device": "switch",
+      "premise": "fh-yard-shed",
+      "role": "Switch · 8 ports",
+      "lore": "Eight ports, five in use.",
+      "hw": "8× 1GbE · PoE",
+      "links": [],
+      "reaches": [
+        "yard-gateway"
+      ]
+    },
+    {
+      "id": "yard-box",
+      "name": "YARD BOX",
+      "kind": "physical",
+      "zone": "yard",
+      "x": 15.0,
+      "y": 58.0,
+      "ip": "172.28.150.10",
+      "device": "server",
+      "premise": "fh-yard-shed",
+      "role": "Small server · the gate log",
+      "lore": "Keeps the gate log and a copy of the camera's last week.",
+      "hw": "Mini PC · 4 cores · 8 GB",
+      "ram_gb": 8,
+      "cpu_cores": 4,
+      "cpu_threads": 4,
+      "links": [
+        {
+          "label": "Gate log",
+          "url": "https://172.28.150.10",
+          "desc": "What came in, what went out, and how dry it was.",
+          "hue": "#83a598",
+          "kuma": "Gate log"
+        }
+      ],
+      "reaches": [
+        "yard-switch"
+      ]
+    },
+    {
+      "id": "yard-camera",
+      "name": "GATE CAMERA",
+      "kind": "physical",
+      "zone": "yard",
+      "x": 10.0,
+      "y": 68.0,
+      "ip": "172.28.150.50",
+      "role": "Camera",
+      "device": "camera",
+      "premise": "fh-yard-floor",
+      "lore": "Counts the lorries in and out.",
+      "links": []
+    },
+    {
+      "id": "yard-laptop",
+      "name": "YARD LAPTOP",
+      "kind": "physical",
+      "zone": "yard",
+      "x": 11.0,
+      "y": 69.0,
+      "ip": "172.28.150.51",
+      "role": "Laptop",
+      "device": "laptop",
+      "premise": "fh-yard-floor",
+      "lore": "Lives in a drawer with the moisture meter.",
+      "links": [],
+      "unmanaged": true
+    },
+    {
+      "id": "yard-printer",
+      "name": "LABEL PRINTER",
+      "kind": "physical",
+      "zone": "yard",
+      "x": 12.0,
+      "y": 70.0,
+      "ip": "172.28.150.52",
+      "role": "Printer · stack labels",
+      "device": "printer",
+      "premise": "fh-yard-floor",
+      "lore": "Prints a label for every stack.",
+      "links": []
+    },
+    {
+      "id": "showroom-gateway",
+      "name": "SHOWROOM GATEWAY",
+      "kind": "network",
+      "zone": "showroom",
+      "shape": "diamond",
+      "x": 84.0,
+      "y": 54.0,
+      "ip": "172.28.160.1",
+      "device": "router",
+      "premise": "fh-show-shop",
+      "role": "Router · tunnel to headquarters",
+      "lore": "The showroom's tunnel to headquarters. The till needs it for stock, not for sales.",
+      "hw": "MikroTik hEX S · 256 MB",
+      "links": [
+        {
+          "label": "Router",
+          "url": "https://172.28.160.1",
+          "desc": "Its one tunnel and its leases.",
+          "hue": "#8ec07c",
+          "kuma": "Showroom gateway",
+          "require_group": "atlas-admins"
+        }
+      ],
+      "reaches": [
+        "showroom-switch",
+        "router"
+      ]
+    },
+    {
+      "id": "showroom-switch",
+      "name": "SHOWROOM SWITCH",
+      "kind": "network",
+      "zone": "showroom",
+      "shape": "triangle",
+      "x": 84.0,
+      "y": 63.0,
+      "ip": "172.28.160.2",
+      "device": "switch",
+      "premise": "fh-show-shop",
+      "role": "Switch · 8 ports",
+      "lore": "Eight ports, five in use.",
+      "hw": "8× 1GbE · PoE",
+      "links": [],
+      "reaches": [
+        "showroom-gateway"
+      ]
+    },
+    {
+      "id": "showroom-box",
+      "name": "SHOP BOX",
+      "kind": "physical",
+      "zone": "showroom",
+      "x": 91.0,
+      "y": 58.0,
+      "ip": "172.28.160.10",
+      "device": "server",
+      "premise": "fh-show-shop",
+      "role": "Small server · stock and orders",
+      "lore": "Holds the stock list so the till still works when the tunnel is down.",
+      "hw": "Mini PC · 4 cores · 8 GB",
+      "ram_gb": 8,
+      "cpu_cores": 4,
+      "cpu_threads": 4,
+      "links": [
+        {
+          "label": "Stock",
+          "url": "https://172.28.160.10",
+          "desc": "What is on the floor, what is on order, and who it is for.",
+          "hue": "#83a598",
+          "kuma": "Stock"
+        }
+      ],
+      "reaches": [
+        "showroom-switch"
+      ]
+    },
+    {
+      "id": "showroom-till",
+      "name": "TILL",
+      "kind": "physical",
+      "zone": "showroom",
+      "x": 86.0,
+      "y": 68.0,
+      "ip": "172.28.160.50",
+      "role": "Kiosk · point of sale",
+      "device": "kiosk",
+      "premise": "fh-show-ground",
+      "lore": "Rings up chairs.",
+      "links": []
+    },
+    {
+      "id": "showroom-receipts",
+      "name": "RECEIPT PRINTER",
+      "kind": "physical",
+      "zone": "showroom",
+      "x": 87.0,
+      "y": 69.0,
+      "ip": "172.28.160.51",
+      "role": "Printer",
+      "device": "printer",
+      "premise": "fh-show-ground",
+      "lore": "Jams on Saturdays.",
+      "links": []
+    },
+    {
+      "id": "showroom-window",
+      "name": "WINDOW SCREEN",
+      "kind": "physical",
+      "zone": "showroom",
+      "x": 88.0,
+      "y": 70.0,
+      "ip": "172.28.160.52",
+      "role": "Display",
+      "device": "display",
+      "premise": "fh-show-ground",
+      "lore": "Loops the workshop's film to the street.",
+      "links": []
+    },
+    {
+      "id": "showroom-laptop",
+      "name": "SHOWROOM LAPTOP",
+      "kind": "physical",
+      "zone": "showroom",
+      "x": 89.0,
+      "y": 71.0,
+      "ip": "172.28.160.53",
+      "role": "Laptop",
+      "device": "laptop",
+      "premise": "fh-show-upper",
+      "lore": "Upstairs, for orders and tea.",
+      "links": [],
+      "unmanaged": true
     }
   ],
   "routes": [
@@ -938,6 +1277,36 @@
       "from": "status",
       "to": "router",
       "kind": "telemetry"
+    },
+    {
+      "from": "router",
+      "to": "yard-gateway",
+      "kind": "edge"
+    },
+    {
+      "from": "yard-gateway",
+      "to": "yard-switch",
+      "kind": "vlan"
+    },
+    {
+      "from": "yard-switch",
+      "to": "yard-box",
+      "kind": "vlan"
+    },
+    {
+      "from": "router",
+      "to": "showroom-gateway",
+      "kind": "edge"
+    },
+    {
+      "from": "showroom-gateway",
+      "to": "showroom-switch",
+      "kind": "vlan"
+    },
+    {
+      "from": "showroom-switch",
+      "to": "showroom-box",
+      "kind": "vlan"
     }
   ],
   "cables": [
@@ -1238,7 +1607,11 @@
       "Automations": "automation",
       "Backup box": "backup-box",
       "Print farm": "printers",
-      "Website": "web-box"
+      "Website": "web-box",
+      "Yard gateway": "yard-gateway",
+      "Gate log": "yard-box",
+      "Showroom gateway": "showroom-gateway",
+      "Stock": "showroom-box"
     },
     "drift_ignore": [
       "cold-copy",

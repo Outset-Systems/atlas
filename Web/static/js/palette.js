@@ -1,6 +1,8 @@
 
 import { A, CFG, $, esc, host, zoneById, FALLBACK_HUE } from './config.js';
-import { rank } from './palette-model.js';
+import { rankWithin } from './palette-model.js';
+import { openPremise, siteOf, sitesAtTop } from './premises.js';
+import { levelFor } from './scene-places.js';
 
 let root, input, listEl;
 let items = [];
@@ -9,14 +11,28 @@ let active = 0;
 
 function buildIndex() {
   items = [];
+  const level = levelFor('palette');
+  const tops = sitesAtTop();
+  for (const s of tops) {
+    items.push({
+      kind: 'site', label: s.name, sub: 'site', hue: FALLBACK_HUE,
+      hay: `${s.name} site`.toLowerCase(),
+      run: () => { close(); openPremise(s.id); },
+    });
+  }
+  const many = tops.length > 0 || level.on;
 
   for (const n of A.DATA.nodes) {
     const zone = zoneById(n.zone);
     const hue = zone ? zone.hue : FALLBACK_HUE;
+    const away = !level.holds(n.id);
+    const site = many && (away || !level.on) ? siteOf(n.id) : null;
+    const at = site ? `${site.name} · ` : '';
     items.push({
       kind: 'place',
+      away,
       label: n.name,
-      sub: `${zone ? zone.name : ''}${n.ip && n.ip !== '—' ? ' · ' + n.ip : ''}`.trim(),
+      sub: `${at}${zone ? zone.name : ''}${n.ip && n.ip !== '—' ? ' · ' + n.ip : ''}`.trim(),
       hue,
       hay: `${n.name} ${n.role || ''} ${n.ip || ''} ${zone ? zone.name : ''}`.toLowerCase(),
       run: () => { close(); A.focusNode(n.id); },
@@ -25,8 +41,9 @@ function buildIndex() {
       if (!l?.url) continue;
       items.push({
         kind: 'service',
+        away,
         label: l.label,
-        sub: `${n.name} · ${host(l.url)}`,
+        sub: `${at}${n.name} · ${host(l.url)}`,
         hue: l.hue || hue,
         hay: `${l.label} ${n.name} ${l.url}`.toLowerCase(),
         run: () => {
@@ -40,14 +57,14 @@ function buildIndex() {
 
 function render() {
   const q = input.value.trim().toLowerCase();
-  shown = rank(items, q, CFG.PALETTE_MAX);
+  shown = rankWithin(items, q, CFG.PALETTE_MAX);
   active = 0;
 
   listEl.innerHTML = shown.length
     ? shown.map((it, i) => (
         `<button class="pal-row${i === 0 ? ' active' : ''}" data-i="${i}" role="option">` +
         `<span class="pal-dot" style="background:${esc(it.hue)}"></span>` +
-        `<span class="pal-kind">${it.kind === 'place' ? '◆' : '›'}</span>` +
+        `<span class="pal-kind">${it.kind === 'site' ? '▣' : it.kind === 'place' ? '◆' : '›'}</span>` +
         `<span class="pal-label">${esc(it.label)}</span>` +
         `<span class="pal-sub">${esc(it.sub)}</span></button>`
       )).join('')

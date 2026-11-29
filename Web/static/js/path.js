@@ -4,7 +4,7 @@ import { say } from './words.js';
 import { chainPairs, edgePath, edgesOf, layout, servicesCrossing } from './path-model.js';
 import { PHONE_MEDIA } from './views-model.js';
 import { awayFrom, locationByKey, locationOfRack, placesFor, rackById } from './locations-model.js';
-import { drawPlacePicker, drawRackPicker, markPlace, placeName, whereLine, whereNow } from './scene-places.js';
+import { drawLevelLine, drawPlacePicker, drawRackPicker, levelFor, markPlace, placeName, whereLine, whereNow } from './scene-places.js';
 
 const SVGNS = 'http://www.w3.org/2000/svg';
 let root, svg, nodesEl, legendEl;
@@ -65,22 +65,32 @@ function releaseTrace() {
   if (lastFocus) open(lastFocus.focusId, lastFocus.reachIds, lastFocus.serviceLabel);
 }
 
+let reachOpen = false;
+
 function build() {
   const where = whereNow();
-  const rack = rackById(where, sceneRack);
+  let rack = rackById(where, sceneRack);
   if (!rack) sceneRack = null;
-  const loc = rack ? locationOfRack(where, sceneRack) : locationByKey(where, scenePlace);
+  const level = levelFor('path');
+  let loc = rack ? locationOfRack(where, sceneRack) : locationByKey(where, scenePlace);
+  if (loc && !level.holdsLoc(loc)) { loc = null; rack = null; sceneRack = null; }
   scenePlace = loc ? loc.key : '';
   markPlace('path', scenePlace);
+  const held = !loc && !rack && level.on && !reachOpen ? level.holds : null;
   const whereEl = $('pth-where');
-  if (whereEl) whereEl.textContent = whereLine(loc, rack);
+  if (whereEl) {
+    whereEl.textContent = whereLine(loc, rack);
+    if (!reachOpen) drawLevelLine(whereEl, 'path', () => open());
+  }
   drawPlacePicker($('pth-places'), 'path', scenePlace, (key) => setScenePlace(key));
   drawRackPicker($('pth-racks'), 'path', scenePlace, sceneRack, setSceneRack, loc ? `All of ${placeName(loc)}` : 'All');
-  const nodes = placesFor(where, loc, A.DATA.nodes, A.DATA.routes, rack).filter((n) => !n.off_map || n._folded);
-  const away = awayFrom(where, loc, nodes, rack);
+  const nodes = placesFor(where, loc, A.DATA.nodes, A.DATA.routes, rack, held)
+    .filter((n) => !n.off_map || n._folded || n._premiseOff);
+  const away = awayFrom(where, loc, nodes, rack, held);
   const awayName = (id) => {
     const other = rack && away.get(id) === loc.key ? rackById(where, where.rackOf.get(id)) : null;
-    return other ? other.name : placeName(where.list.find((l) => l.key === away.get(id)));
+    const l = where.list.find((x) => x.key === away.get(id));
+    return other ? other.name : (held && l?.path?.[0]) || placeName(l);
   };
   const feed = A.signalsFeed?.nodes || {};
   drawn = nodes;
@@ -233,6 +243,7 @@ function setSceneRack(rackId) {
 function open(focusId, reachIds, serviceLabel) {
   if (!root) return;
   if (focusId) { scenePlace = ''; sceneRack = null; }
+  reachOpen = Boolean(focusId);
   build();
   tracedEdge = null;
   root.classList.add('open');
@@ -278,6 +289,7 @@ function close() {
 }
 A.openPath = open;
 A.closePath = close;
+addEventListener('atlas:premise', () => { if (root?.classList.contains('open') && !reachOpen) open(); });
 addEventListener('atlas:scene-place', (e) => { if (e.detail?.scene === 'path') setScenePlace(e.detail.place); });
 
 A.buildPathScene = function buildPathScene() {

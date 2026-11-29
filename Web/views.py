@@ -2,7 +2,7 @@ import html
 import logging
 import os
 
-from flask import Blueprint, jsonify, make_response, render_template
+from flask import Blueprint, jsonify, make_response, render_template, send_file
 
 import demoreports
 import mapart
@@ -27,6 +27,7 @@ def index():
         seeded=seeded,
         demo=not seeded and settings.FALLBACK == "bundled",
         client_config=_client_config(style),
+        world_tiles=bool(settings.world_tiles_path()),
         map_image=_map_image(style),
         realm_title=title,
         veil_title=_veil_title(title),
@@ -73,6 +74,14 @@ def _map_image(style=None):
     if path:
         return mapart.url_of(os.path.basename(path), bundled)
     return mapart.url_of(mapart.DEFAULT, True)
+
+
+@bp.route("/world-tiles")
+def world_tiles():
+    path = settings.world_tiles_path()
+    if not path:
+        return jsonify({"error": "no tile file"}), 404
+    return send_file(path, mimetype="application/octet-stream", conditional=True, max_age=3600)
 
 
 @bp.route("/map-art/<name>")

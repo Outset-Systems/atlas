@@ -384,7 +384,7 @@ flowchart TD
 Every response carries:
 
 ```
-default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:;
+default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:;
 frame-src <computed>
 ```
 

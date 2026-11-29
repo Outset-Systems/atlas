@@ -4,8 +4,9 @@ import { say } from './words.js';
 import { makeScene } from './scene.js';
 import {
   DAY_MIN, layoutDay, layoutForge, nextTurning, fmtClock, dayName,
-  every, clockPhrase, isSilent, nextParts, foldDay, weekOf, tally,
+  every, clockPhrase, isSilent, nextParts, foldDay, weekOf, tally, ritesWithin,
 } from './calendar-model.js';
+import { drawLevelLine, levelFor } from './scene-places.js';
 
 const pct = (min) => `${(min / DAY_MIN * 100).toFixed(3)}%`;
 
@@ -184,7 +185,7 @@ export function calendarPointerHTML(node, rites, { now = new Date() } = {}) {
 }
 
 
-let listEl, headEl, RITES = null, offset = 0;
+let listEl, headEl, RITES = null, SHOWN = [], offset = 0;
 const opened = new Set();
 
 function verdictHTML(t) {
@@ -206,7 +207,7 @@ function verdictHTML(t) {
 function weekHTML(day) {
   const drawnIso = day.toISOString().slice(0, 10);
   const todayIso = new Date().toISOString().slice(0, 10);
-  return `<nav class="cal-week" aria-label="The week">${weekOf(RITES, day).map((w) => {
+  return `<nav class="cal-week" aria-label="The week">${weekOf(SHOWN, day).map((w) => {
     const on = w.iso === drawnIso;
     const cls = ['cal-wday', on ? 'on' : '', w.iso === todayIso ? 'today' : '', w.hits ? 'meets' : ''].filter(Boolean).join(' ');
     const tip = `${dayName(w.dow)} ${w.iso} · ${w.drawn} ${say(w.drawn === 1 ? 'rite' : 'rites')}` +
@@ -228,14 +229,17 @@ function paint() {
   const now = new Date();
   const day = drawnDate();
   const today = offset === 0;
-  const view = layoutDay(RITES, { dow: day.getUTCDay() });
+  const level = levelFor('calendar');
+  SHOWN = level.on ? ritesWithin(RITES, A.DATA?.nodes, level.holds) : (RITES || []);
+  drawLevelLine($('cal-where'), 'calendar', paint);
+  const view = layoutDay(SHOWN, { dow: day.getUTCDay() });
   const ctx = { now, today, nowMin: now.getUTCHours() * 60 + now.getUTCMinutes() };
 
   if (headEl) {
     const meetings = view.hits.length
       ? ` · <span class="cal-alarm">${view.hits.length} meeting${view.hits.length === 1 ? '' : 's'} at ${say('the forge')}</span>`
       : '';
-    headEl.innerHTML = `<span class="cal-verdict">${verdictHTML(tally(RITES))}</span>
+    headEl.innerHTML = `<span class="cal-verdict">${verdictHTML(tally(SHOWN))}</span>
       <span class="cal-count">${view.drawn.length} of ${view.lanes.length} ${say('rites')} fall on this day${meetings}</span>
       <span class="cal-step">
         <button class="cal-arrow" id="cal-prev" title="The day before" aria-label="The day before">‹</button>
@@ -260,7 +264,9 @@ function paint() {
   listEl.innerHTML = view.groups.length
     ? rulerHTML(today ? 'UTC · the hairline is now' : `UTC · ${dayName(day.getUTCDay()).toUpperCase()} — not today`)
       + view.groups.map((g) => groupHTML(g, ctx)).join('')
-    : `<div class="ldg-note">${say('no rites charted — add them in the map editor.')}</div>`;
+    : level.on && (RITES || []).length
+      ? `<div class="ldg-note">Nothing scheduled runs in ${esc(level.name)}.</div>`
+      : `<div class="ldg-note">${say('no rites charted — add them in the map editor.')}</div>`;
 }
 
 async function build() {
@@ -299,6 +305,7 @@ async function buildFleet() {
 }
 
 const scene = makeScene({ id: 'calendar', closeId: 'cal-close', build: () => build() });
+addEventListener('atlas:premise', () => { if (RITES && $('calendar')?.classList.contains('open')) paint(); });
 A.openCalendar = scene.open;
 A.closeCalendar = scene.close;
 

@@ -239,7 +239,7 @@ def _install_security_headers(app):
         resp.headers.setdefault(
             "Content-Security-Policy",
             "default-src 'self'; style-src 'self' 'unsafe-inline'; "
-            "img-src 'self' data:; "
+            "img-src 'self' data: blob:; "
             "base-uri 'none'; form-action 'self'; object-src 'none'; "
             "frame-src " + frames,
         )

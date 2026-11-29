@@ -2,6 +2,37 @@
 import { A, esc, themeText } from './config.js';
 import { holdsHardware, holdsPlaces, offered, whereabouts } from './locations-model.js';
 import { holdsHosts, hostsOf } from './tribute-model.js';
+import { scopeHolds, scopeHoldsPremise, scopeName } from './premises.js';
+
+const wide = new Set();
+addEventListener('atlas:premise', () => wide.clear());
+
+export function levelFor(scene) {
+  const name = scopeName();
+  const on = Boolean(name) && !wide.has(scene);
+  return {
+    name, on,
+    holds: (id) => !on || scopeHolds(id),
+    holdsLoc: (loc) => !on || Boolean(loc && loc.premise && scopeHoldsPremise(loc.premise)),
+  };
+}
+
+export function drawLevelLine(el, scene, redraw) {
+  if (!el) return;
+  el.querySelector('.trb-level')?.remove();
+  const name = scopeName();
+  if (!name) return;
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'trb-level';
+  b.textContent = wide.has(scene) ? `Showing everything. Show ${name} only` : `Showing ${name}. Show everything`;
+  b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (wide.has(scene)) wide.delete(scene); else wide.add(scene);
+    redraw();
+  });
+  el.append(b);
+}
 
 let read = { data: null, where: null, hosts: null };
 
@@ -22,7 +53,8 @@ export function offerFor(scene, keep = '') {
   const where = whereNow();
   const holds = scene === 'tribute' ? holdsHosts(hostsNow())
     : scene === 'path' ? holdsPlaces(where) : holdsHardware(where);
-  return offered(where, holds, keep);
+  const level = levelFor(scene);
+  return offered(where, holds, keep).filter((o) => o.loc.key === keep || level.holdsLoc(o.loc));
 }
 
 export const placeName = (loc) => (loc && loc.name) || 'Here';

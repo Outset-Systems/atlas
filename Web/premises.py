@@ -105,6 +105,27 @@ def lineage(data, pid):
     return out
 
 
+def shows_by_collection(data):
+    out = {}
+    listed = data.get("collections") if isinstance(data, dict) else None
+    for c in listed if isinstance(listed, list) else []:
+        if not isinstance(c, dict) or c.get("shows") not in ("site", "floor"):
+            continue
+        for pid in schema.as_list(c.get("places")):
+            if isinstance(pid, str):
+                out.setdefault(pid, c["shows"])
+    return out
+
+
+def level_of(node, via=None):
+    if isinstance(node, dict) and node.get("shows") in ("site", "floor"):
+        return node["shows"]
+    said = (via or {}).get(node.get("id")) if isinstance(node, dict) else None
+    if said:
+        return said
+    return "floor" if isinstance(node, dict) and node.get("device") in schema.FLOOR_DEVICES else "site"
+
+
 def where_each(data):
     rows = _entries(data)
     if not rows:

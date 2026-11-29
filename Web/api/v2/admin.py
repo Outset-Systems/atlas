@@ -4,6 +4,7 @@ import time
 
 from flask import Blueprint, jsonify, request
 
+import addresslookup
 import dataset as ds
 import events
 import maintenance
@@ -232,12 +233,21 @@ def apply_ops():
     plan = _service_moves(ops)
     if plan and plan["moves"]:
         ops = list(ops) + renames.collection_ops(plan["after"], plan["moves"])
+    looked = []
+    if addresslookup.service():
+        current, stamp, _ = _read(atlas())
+        if current is not None:
+            found, looked = addresslookup.fill(current, stamp, ops, body.get("expect"))
+            if found:
+                ops = list(ops) + found
     result, refused = _commit(atlas(), ops, body.get("expect"),
                               str(body.get("note") or "")[:200], body.get("origin"))
     if refused:
         return refused
     if plan:
         result["carried"] = _carry_elsewhere(plan)
+    if looked:
+        result["looked_up"] = looked
     return jsonify(result)
 
 

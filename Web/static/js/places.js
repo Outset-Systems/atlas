@@ -38,7 +38,9 @@ export function applyOverrides() {
     n._home = { x: home.x, y: home.y };
     n._realOff ??= Boolean(n.off_map);
     const at = level ? level[n.id] : drafted[n.id] || A.stylePlaces?.[n.id];
-    n.off_map = n._realOff || Boolean(level && !at) || hiddenByPremise(n);
+    const out = n._realOff || Boolean(level && !at);
+    n._premiseOff = !out && hiddenByPremise(n);
+    n.off_map = out || n._premiseOff;
     n._folded = false;
     const to = at || n._home;
     n.x = to.x; n.y = to.y;

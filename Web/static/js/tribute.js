@@ -1,9 +1,10 @@
 
 import { A, $, esc, zoneById, nodeById, FALLBACK_HUE } from './config.js';
 import { makeScene } from './scene.js';
-import { availableBy, hostsAt, hostsIn, totalsOf, gb } from './tribute-model.js';
+import { availableBy, availableBySite, hostsAt, hostsIn, totalsOf, gb } from './tribute-model.js';
 import { locationByKey, locationOfRack, rackById } from './locations-model.js';
-import { drawPlacePicker, drawRackPicker, hostsNow, markPlace, offerFor, placeName, whereLine, whereNow } from './scene-places.js';
+import { openPremise, sitesAtTop } from './premises.js';
+import { drawLevelLine, drawPlacePicker, drawRackPicker, hostsNow, levelFor, markPlace, offerFor, placeName, whereLine, whereNow } from './scene-places.js';
 
 let vesselEl, sumEl, listEl, cpuVesselEl, cpuSumEl, whereEl, placesEl, racksEl, noteEl, byEl, built = false;
 let place = '';
@@ -32,14 +33,28 @@ function buildTribute() {
   const where = whereNow();
   const shownRack = rackById(where, rack);
   if (!shownRack) rack = null;
-  const loc = shownRack ? locationOfRack(where, rack) : locationByKey(where, place);
+  const level = levelFor('tribute');
+  let loc = shownRack ? locationOfRack(where, rack) : locationByKey(where, place);
+  if (loc && !level.holdsLoc(loc)) { loc = null; rack = null; }
+  const inRack = loc && shownRack ? shownRack : null;
   place = loc ? loc.key : '';
   markPlace('tribute', place);
-  const every = hostsNow();
-  const hosts = shownRack ? hostsIn(every, rack) : hostsAt(every, loc ? loc.key : null);
+  const every = hostsNow().filter((h) => level.holds(h.id));
+  const hosts = inRack ? hostsIn(every, rack) : hostsAt(every, loc ? loc.key : null);
   const t = totalsOf(hosts);
+  const sites = !loc && by === 'guests' ? sitesAtTop() : [];
 
-  if (whereEl) whereEl.textContent = whereLine(loc, shownRack);
+  if (whereEl) {
+    whereEl.textContent = whereLine(loc, inRack);
+    drawLevelLine(whereEl, 'tribute', redraw);
+    if (sites.length) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'trb-level';
+      b.textContent = flat ? 'Showing every machine. Show sites' : 'Showing sites. Show every machine';
+      b.addEventListener('click', (e) => { e.stopPropagation(); flat = !flat; redraw(); });
+      whereEl.append(' ', b);
+    }
+  }
   drawPlacePicker(placesEl, 'tribute', place, (key) => setPlace(key));
   drawRackPicker(racksEl, 'tribute', place, rack, setRack, loc ? `All of ${placeName(loc)}` : 'All');
 
@@ -106,6 +121,7 @@ function buildTribute() {
     b.setAttribute('aria-pressed', String(on));
   }
   if (by !== 'guests') { drawAvailable(where, every, loc); return; }
+  if (sites.length && !flat) { drawAvailable(where, every, loc, availableBySite(every, sites)); return; }
 
   const maxRam = Math.max(...hosts.flatMap((h) => h.guests.map((v) => +v.ram_gb || 0)), 1);
   const row = (v) => {
@@ -141,7 +157,7 @@ function buildTribute() {
     if (shelf.length) groups.push({ hosts: shelf, head: '<span class="trb-place">Not in a rack</span>' });
     if (groups.length < 2) groups.splice(0, groups.length, { hosts, head: null });
   };
-  if (shownRack) groups.push({ hosts, head: null });
+  if (inRack) groups.push({ hosts, head: null });
   else if (loc) byRack(loc);
   else {
     const offer = offerFor('tribute');
@@ -183,8 +199,8 @@ function buildTribute() {
   }
 }
 
-function drawAvailable(where, every, loc) {
-  const rows = availableBy(every, where, by, by === 'rack' && loc ? loc.key : '');
+function drawAvailable(where, every, loc, bySite = null) {
+  const rows = bySite || availableBy(every, where, by, by === 'rack' && loc ? loc.key : '');
   const said = (s) => {
     const parts = [];
     if (s.total_gb > 0) parts.push(`<b>${gb(s.free_gb)} GB free</b> of ${gb(s.total_gb)}`);
@@ -199,21 +215,24 @@ function drawAvailable(where, every, loc) {
   const row = (r) => {
     const s = r.sum;
     const used = s.total_gb > 0 ? Math.min(100, ((s.total_gb - s.free_gb) / s.total_gb) * 100) : 0;
-    const attrs = r.kind === 'place' ? `data-place="${esc(r.key)}"` : r.kind === 'rack' ? `data-rack="${esc(r.id)}" data-at="${esc(r.key)}"` : '';
+    const attrs = r.kind === 'site' ? `data-site="${esc(r.id)}"` : r.kind === 'place' ? `data-place="${esc(r.key)}"` : r.kind === 'rack' ? `data-rack="${esc(r.id)}" data-at="${esc(r.key)}"` : '';
     const tag = attrs ? 'button' : 'div';
     const names = r.hosts.map((h) => nameOf(h.id)).join(', ');
-    return `<${tag} class="trb-row trb-avail" ${attrs}${attrs ? ` title="Show the guests ${r.kind === 'rack' ? 'in' : 'at'} ${esc(r.name)}"` : ''}>
+    return `<${tag} class="trb-row trb-avail" ${attrs}${attrs ? ` title="${r.kind === 'site' ? 'Open' : `Show the guests ${r.kind === 'rack' ? 'in' : 'at'}`} ${esc(r.name)}"` : ''}>
       <span class="trb-name">${esc(r.name)}<small>${esc([by === 'rack' ? r.at : '', names].filter(Boolean).join(' · '))}</small></span>
       <span class="trb-bar"><span class="trb-track" style="width:100%"><span class="trb-fill" style="width:${used.toFixed(1)}%"></span></span></span>
       <span class="trb-stat">${said(s)}</span>
     </${tag}>`;
   };
-  const head = by === 'rack'
+  const head = bySite ? 'Available compute, by site' : by === 'rack'
     ? `Available compute, by hardware${loc ? ` at ${esc(placeName(loc))}` : ''}`
     : 'Available compute, by location';
   listEl.innerHTML = rows.length
     ? `<div class="trb-place-head"><span class="trb-place">${head}</span></div>` + rows.map(row).join('')
     : '<div class="trb-empty">No machine here says what compute it has.</div>';
+  for (const el of listEl.querySelectorAll('[data-site]')) {
+    el.addEventListener('click', () => openPremise(el.dataset.site));
+  }
   for (const el of listEl.querySelectorAll('[data-place]')) {
     el.addEventListener('click', () => { by = 'guests'; setPlace(el.dataset.place); });
   }
@@ -221,6 +240,9 @@ function drawAvailable(where, every, loc) {
     el.addEventListener('click', () => { by = 'guests'; place = el.dataset.at || place; setRack(el.dataset.rack); });
   }
 }
+
+let flat = false;
+addEventListener('atlas:premise', () => { flat = false; redraw(); });
 
 function redraw() {
   built = false;

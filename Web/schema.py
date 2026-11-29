@@ -57,6 +57,9 @@ PREMISE_KINDS = ["", "office", "cubicle", "conference", "idf", "mdf", "server-ro
 DEVICE_KINDS = ["", "server", "switch", "router", "firewall", "ap", "storage", "laptop",
                 "desktop", "kiosk", "printer", "scanner", "mfp", "phone", "display",
                 "room-system", "camera", "iot", "other"]
+SHOWS_AT = ["", "site", "floor"]
+FLOOR_DEVICES = ("laptop", "desktop", "kiosk", "printer", "scanner", "mfp", "phone",
+                 "display", "room-system", "camera", "iot")
 ENDPOINT_DEVICES = ("laptop", "desktop", "phone")
 NAME_EXPOSURES = ["", "public", "internal", "vpn"]
 OPEN_IN = ["auto", "here", "tab"]
@@ -290,7 +293,9 @@ SECTIONS = {
               help="Floors in building order (B1 = -1, 1, 2 …). Others list by name."),
             f("address", "text", help="A site's street address."),
             f("lat", "number", label="Latitude", min=-90, max=90,
-              help="A site's position, kept for a world map later. Admins only."),
+              help="A site's position on the world map. Admins only. Left blank with an "
+                   "address, it is looked up on save if this Atlas has a lookup service "
+                   "set; clear both numbers to look it up again."),
             f("lon", "number", label="Longitude", min=-180, max=180),
             f("note", "longtext", help="A line about it."),
         ]),
@@ -341,6 +346,14 @@ SECTIONS = {
             f("device", "select", options=DEVICE_KINDS, default="",
               help="What it is as a device. A laptop, desktop or phone is inventory: "
                    "listed and placed, never probed (it sleeps and travels)."),
+            f("shows", "select", options=SHOWS_AT, default="", label="Shows at",
+              help="The zoom level the map draws it at. `site`: once its site is open "
+                   "(gateways, switches, servers). `floor`: once its floor is open "
+                   "(laptops, printers). Blank = by its collection, else by its device type."),
+            f("headline", "bool", label="Headline",
+              help="One of the few things its site shows first, when the site is pressed "
+                   "on the map of every site. With none marked, a site shows its routers "
+                   "and firewalls."),
             f("serial", "text", label="Serial",
               help="Its serial number, what a device manager knows it by."),
             f("mac", "text", label="MAC",
@@ -698,6 +711,9 @@ SECTIONS = {
               help="Services in this collection. By key: a Kuma monitor's name, or `<place id>/<label>` for a built-in check (the key the feed files the service under)."),
             f("unmanaged", "bool", label="Unmanaged",
               help="Every place and service in it is unmanaged: on the map, greyed, watched by nothing."),
+            f("shows", "select", options=SHOWS_AT, default="", label="Shows at",
+              help="The zoom level the map draws its places at: `site` or `floor`. A place's "
+                   "own Shows at wins; with several collections, the first in this list."),
         ]),
 
     "names": section(

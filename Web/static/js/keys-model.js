@@ -35,8 +35,6 @@ export function mapKey(ev, state) {
     case 'ArrowRight': return 'pan-right';
     case 'ArrowUp': return 'pan-up';
     case 'ArrowDown': return 'pan-down';
-    case '+': case '=': return 'zoom-in';
-    case '-': return 'zoom-out';
     case 'Home': case 'h': return 'home';
     case 'm': return 'drawer';
     case 'd': return 'descend';
@@ -54,4 +52,11 @@ export function describe(e) {
     editable: !!e.target?.isContentEditable,
     ctrl: e.ctrlKey, meta: e.metaKey, alt: e.altKey,
   };
+}
+
+export function floorKey(ev, state) {
+  if (!state.floors || typing(ev) || chord(ev) || state.scene || state.away) return null;
+  if (ev.key === 'PageUp') return 'floor-up';
+  if (ev.key === 'PageDown') return 'floor-down';
+  return null;
 }

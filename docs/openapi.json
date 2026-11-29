@@ -295,6 +295,18 @@
             "description": "A device word, e.g. `laptop`."
           },
           {
+            "name": "shows",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "site",
+                "floor"
+              ]
+            },
+            "description": "The zoom level the map draws a place at."
+          },
+          {
             "name": "kind",
             "in": "query",
             "schema": {
@@ -761,7 +773,7 @@
                 },
                 "lat": {
                   "type": "number",
-                  "description": "A site's position, kept for a world map later. Admins only."
+                  "description": "A site's position on the world map. Admins only. Left blank with an address, it is looked up on save if this Atlas has a lookup service set; clear both numbers to look it up again."
                 },
                 "lon": {
                   "type": "number"
@@ -873,6 +885,18 @@
                     "other"
                   ],
                   "description": "What it is as a device. A laptop, desktop or phone is inventory: listed and placed, never probed (it sleeps and travels)."
+                },
+                "shows": {
+                  "type": "string",
+                  "examples": [
+                    "site",
+                    "floor"
+                  ],
+                  "description": "The zoom level the map draws it at. `site`: once its site is open (gateways, switches, servers). `floor`: once its floor is open (laptops, printers). Blank = by its collection, else by its device type."
+                },
+                "headline": {
+                  "type": "boolean",
+                  "description": "One of the few things its site shows first, when the site is pressed on the map of every site. With none marked, a site shows its routers and firewalls."
                 },
                 "serial": {
                   "type": "string",
@@ -1840,6 +1864,14 @@
                 "unmanaged": {
                   "type": "boolean",
                   "description": "Every place and service in it is unmanaged: on the map, greyed, watched by nothing."
+                },
+                "shows": {
+                  "type": "string",
+                  "examples": [
+                    "site",
+                    "floor"
+                  ],
+                  "description": "The zoom level the map draws its places at: `site` or `floor`. A place's own Shows at wins; with several collections, the first in this list."
                 }
               }
             },
@@ -2301,6 +2333,13 @@
                   "type": "boolean",
                   "description": "Every place and service in it is unmanaged."
                 },
+                "shows": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The zoom level its places are drawn at, `site` or `floor`; null when it sets none."
+                },
                 "services": {
                   "type": "array",
                   "items": {
@@ -2544,6 +2583,18 @@
                     "iot",
                     "other"
                   ]
+                },
+                "shows": {
+                  "type": "string",
+                  "enum": [
+                    "site",
+                    "floor"
+                  ],
+                  "description": "The zoom level the map draws it at: its own setting, else a collection's, else by its device type."
+                },
+                "headline": {
+                  "type": "boolean",
+                  "description": "One of the few things its site shows first on the map of every site."
                 }
               }
             }

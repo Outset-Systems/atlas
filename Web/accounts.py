@@ -297,12 +297,6 @@ def get_user_by_external_id(external_id):
 
 def upsert_oidc_user(username, *, external_id, display_name="", email="",
                      groups=(), is_admin=False):
-    """Mirror an OpenID Connect identity, keyed on its issuer and subject.
-
-    The user name is fixed at first sign-in. A later sign-in by the same
-    subject keeps that name even if the provider's claim changed; a different
-    subject arriving with a name already held is refused.
-    """
     if not external_id:
         raise ValueError("an OIDC identity needs an issuer and subject")
     username = _norm(username)

@@ -12,6 +12,18 @@ export function score(hay, q) {
   return s;
 }
 
+export function rankWithin(items, q, max) {
+  const here = items.filter((it) => !it.away);
+  const away = items.filter((it) => it.away);
+  if (!q) return here.concat(away).slice(0, max);
+  return here.map((it) => ({ it, sc: score(it.hay, q) }))
+    .concat(away.map((it) => ({ it, sc: score(it.hay, q) })))
+    .filter((r) => r.sc >= 0)
+    .sort((a, b) => b.sc - a.sc || Number(Boolean(a.it.away)) - Number(Boolean(b.it.away))
+      || a.it.label.length - b.it.label.length)
+    .map((r) => r.it).slice(0, max);
+}
+
 export function rank(items, q, max) {
   return (q
     ? items.map((it) => ({ it, sc: score(it.hay, q) }))

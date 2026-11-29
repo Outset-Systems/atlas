@@ -142,4 +142,17 @@ export function availableBy(hosts, where, by, locKey = '') {
   return rows;
 }
 
+export function availableBySite(hosts, sites) {
+  const list = Array.isArray(hosts) ? hosts : [];
+  const taken = new Set();
+  const rows = (Array.isArray(sites) ? sites : []).map((s) => {
+    const mine = list.filter((h) => s.holds(h.id));
+    for (const h of mine) taken.add(h.id);
+    return { kind: 'site', id: s.id, name: s.name, at: '', hosts: mine, sum: availableOf(mine) };
+  });
+  const rest = list.filter((h) => !taken.has(h.id));
+  if (rest.length) rows.push({ kind: 'adrift', name: 'In no site', at: '', hosts: rest, sum: availableOf(rest) });
+  return rows;
+}
+
 export const gb = (n) => (+n).toFixed(1).replace(/\.0$/, '');

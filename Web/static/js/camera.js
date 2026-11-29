@@ -57,7 +57,7 @@ function view() {
     voidDepth, skyNorth,
     cardSharePx: CARD_SHARE_PX, narrow: narrowScreen.matches,
   };
-  cam.max = v.kMax = model.zoomCeiling(v, CFG.FOCUS_ZOOM, CFG.ZOOM_BTN, CFG.ZOOM_MAX);
+  cam.max = v.kMax = model.zoomCeiling(v, CFG.FOCUS_ZOOM, CFG.ZOOM_HEADROOM, CFG.ZOOM_MAX);
   return v;
 }
 
@@ -127,13 +127,44 @@ const zoomVia = (sx, sy, factor) => (A.zoomAt || zoomAt)(sx, sy, factor);
 let drag = null, vel = { x: 0, y: 0 }, inertiaRAF = 0;
 let lastWasDrag = false;
 
+const touches = new Map();
+let pinching = false;
+
 viewport.addEventListener('pointerdown', (e) => {
+  if (e.pointerType === 'touch') {
+    if (e.isPrimary) { touches.clear(); pinching = false; }
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (touches.size === 2) {
+      cancelAnimationFrame(inertiaRAF);
+      drag = null; vel = { x: 0, y: 0 };
+      viewport.classList.remove('dragging');
+      pinching = true; lastWasDrag = true;
+      return;
+    }
+    if (touches.size > 2) return;
+  }
   if (e.button !== 0) return;
   cancelAnimationFrame(inertiaRAF);
   drag = { px: e.clientX, py: e.clientY, moved: false, id: e.pointerId };
 });
 
 viewport.addEventListener('pointermove', (e) => {
+  if (pinching && touches.has(e.pointerId)) {
+    const other = [...touches.entries()].find(([id]) => id !== e.pointerId)?.[1];
+    if (!other) return;
+    const was = touches.get(e.pointerId);
+    const now = { x: e.clientX, y: e.clientY };
+    touches.set(e.pointerId, now);
+    const step = model.pinchMove(was, other, now, other);
+    if (step.pan.x || step.pan.y) {
+      const from = unproject(step.at.x - step.pan.x, step.at.y - step.pan.y);
+      const to = unproject(step.at.x, step.at.y);
+      cam.x += to.x - from.x; cam.y += to.y - from.y;
+      clampCam(); apply(false);
+    }
+    if (step.factor !== 1) zoomVia(step.at.x, step.at.y, step.factor);
+    return;
+  }
   if (!drag) return;
   const dx = e.clientX - drag.px, dy = e.clientY - drag.py;
   if (!drag.moved && Math.abs(dx) + Math.abs(dy) > CFG.DRAG_THRESHOLD_PX) {
@@ -151,7 +182,12 @@ viewport.addEventListener('pointermove', (e) => {
   clampCam(); apply(false);
 });
 
-function endDrag() {
+function endDrag(e) {
+  if (e && touches.delete(e.pointerId) && pinching) {
+    if (!touches.size) pinching = false;
+    lastWasDrag = true;
+    return;
+  }
   if (!drag) return;
   lastWasDrag = drag.moved;
   drag = null;
@@ -170,14 +206,18 @@ function endDrag() {
 viewport.addEventListener('pointerup', endDrag);
 viewport.addEventListener('pointercancel', endDrag);
 
+let wheelSettleUntil = 0;
 viewport.addEventListener('wheel', (e) => {
   e.preventDefault();
   A.toggleDrawer?.(false);
-  if (e.ctrlKey) {
+  const now = performance.now();
+  const intent = model.wheelIntent({ k: cam.k, ctrl: e.ctrlKey, now, settleUntil: wheelSettleUntil }, view());
+  wheelSettleUntil = model.wheelSettle(intent, now, wheelSettleUntil, REDUCED ? 0 : CFG.GLIDE_MS, CFG.WHEEL_QUIET_MS);
+  if (intent === 'zoom') {
     zoomVia(e.clientX, e.clientY, e.deltaY < 0 ? CFG.ZOOM_WHEEL : 1 / CFG.ZOOM_WHEEL);
-  } else if (!model.atSurveyOrBeyond(cam.k, view())) {
-    zoomVia(e.clientX, e.clientY, 1 / CFG.ZOOM_WHEEL);
-  } else {
+  } else if (intent === 'pullback') {
+    (A.recenter || home)(true);
+  } else if (intent === 'travel') {
     const y = cam.y;
     cam.y -= e.deltaY * CFG.WHEEL_PAN;
     autoFrameSky();
@@ -197,14 +237,12 @@ viewport.addEventListener('click', () => {
   A.closeCard?.();
 });
 
-viewport.addEventListener('dblclick', (e) => zoomVia(e.clientX, e.clientY, CFG.ZOOM_DBLCLICK));
 
 addEventListener('keydown', (e) => {
-  const away = document.body.classList.contains('deck');
+  const away = document.body.classList.contains('deck') || document.body.classList.contains('world-open');
   const action = mapKey(describe(e), { scene: !!A.sceneOpen, away });
   if (!action) return;
   const pan = CFG.PAN_KEY_PX;
-  const zoom = (f) => zoomVia(innerWidth / 2, innerHeight / 2, f);
   switch (action) {
     case 'palette': e.preventDefault(); A.openPalette?.(); break;
     case 'escape': {
@@ -219,8 +257,6 @@ addEventListener('keydown', (e) => {
     case 'pan-right': cam.x -= pan; clampCam(); apply(false); break;
     case 'pan-up': cam.y += pan; clampCam(); apply(false); break;
     case 'pan-down': cam.y -= pan; clampCam(); apply(false); break;
-    case 'zoom-in': zoom(CFG.ZOOM_KEY); break;
-    case 'zoom-out': zoom(1 / CFG.ZOOM_KEY); break;
     case 'home': A.closeCard?.(); home(true); break;
     case 'drawer': A.toggleDrawer?.(); break;
     case 'descend': A.descend?.(); break;

@@ -12,7 +12,7 @@ APP_KEY = "atlas"
 
 APP_NAME = _theme.T["app_name"]
 APP_BRAND = os.environ.get("ATLAS_BRAND", "").strip() or "The Atlas"
-APP_VERSION = "0.2.0-dev.53"
+APP_VERSION = "0.2.0-dev.54"
 ACCENT_COLOR = "#C9A554"
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -98,6 +98,20 @@ BEATS_PATH = os.environ.get("ATLAS_BEATS", os.path.join(DATA_DIR, "heartbeats.js
 BEATS_DIR = os.environ.get("ATLAS_BEATS_DIR", os.path.join(DATA_DIR, "beats"))
 
 MAPS_DIR = os.environ.get("ATLAS_MAPS", os.path.join(DATA_DIR, "maps"))
+
+WORLD_TILES = os.environ.get("ATLAS_WORLD_TILES", "").strip()
+DEFAULT_WORLD_TILES = os.path.join(HERE, "default-world-tiles.pmtiles")
+
+
+def world_tiles_path():
+    if WORLD_TILES:
+        return WORLD_TILES if os.path.isfile(WORLD_TILES) else ""
+    if (FALLBACK == "bundled" and DATA_BACKEND == "file" and not os.path.exists(DATA_PATH)
+            and os.path.isfile(DEFAULT_WORLD_TILES)):
+        return DEFAULT_WORLD_TILES
+    return ""
+
+ADDRESS_LOOKUP = os.environ.get("ATLAS_ADDRESS_LOOKUP", "").strip()
 
 ALERTS_ENABLED = env_flag("ATLAS_ALERTS")
 ALERT_HOSTS = os.environ.get("ATLAS_ALERT_HOSTS", "").strip()

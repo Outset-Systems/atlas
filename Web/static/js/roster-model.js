@@ -212,6 +212,7 @@ export const NO_FILTER = Object.freeze({
   things: '',
   premise: '',
   device: '',
+  shows: '',
 });
 
 export function rowState(row) {
@@ -231,6 +232,7 @@ export function filterRows(rows, filter = {}, now = Date.now()) {
     if (f.collection && !(row.collections || []).includes(f.collection)) return false;
     if (f.premise && !(row.premise_path || []).includes(f.premise)) return false;
     if (f.device && row.device !== f.device) return false;
+    if (f.shows && row.shows !== f.shows) return false;
     if (f.unchecked && !rowWaiting(row)) return false;
     if (stale > 0 && !staleFor(row, stale, now)) return false;
     return true;
@@ -240,7 +242,7 @@ export function filterRows(rows, filter = {}, now = Date.now()) {
 export const isEmptyFilter = (filter) => {
   const f = { ...NO_FILTER, ...(filter || {}) };
   return !String(f.text).trim() && !f.state && !f.zone && !f.kind && !f.collection
-    && !f.unchecked && !Number(f.staleDays) && !f.things && !f.premise && !f.device;
+    && !f.unchecked && !Number(f.staleDays) && !f.things && !f.premise && !f.device && !f.shows;
 };
 
 export function cleanFilter(raw) {
@@ -253,6 +255,7 @@ export function cleanFilter(raw) {
     staleDays: Number.isFinite(Number(f.staleDays)) && Number(f.staleDays) > 0 ? Math.floor(Number(f.staleDays)) : 0,
     things: THING_KINDS.includes(f.things) ? f.things : '',
     premise: str(f.premise), device: str(f.device),
+    shows: f.shows === 'site' || f.shows === 'floor' ? f.shows : '',
   };
 }
 
@@ -315,7 +318,8 @@ export function railGroups(roster) {
   walk('', 0);
   const devices = [...byDevice.keys()].sort((a, b) => String(a).localeCompare(String(b)))
     .map((k) => group(k, k, byDevice.get(k)));
-  return { collections, networks, kinds, premises, devices };
+  const levels = premises.length ? ['site', 'floor'].map((k) => group(k, k, rows.filter((x) => x.shows === k))) : [];
+  return { collections, networks, kinds, premises, devices, levels };
 }
 
 export function filterGroups(roster) {
@@ -329,7 +333,7 @@ export const memberList = (places) => (Array.isArray(places) ? places
   : (typeof places === 'string' && places ? [places] : []));
 
 export const RAIL_FIELDS = Object.freeze({ collections: 'collection', premises: 'premise', networks: 'zone',
-  kinds: 'kind', devices: 'device', things: 'things' });
+  kinds: 'kind', devices: 'device', levels: 'shows', things: 'things' });
 
 export function railPress(filter, section, id) {
   const field = RAIL_FIELDS[section];
@@ -347,7 +351,7 @@ export function dropUnknown(filter, groups) {
 }
 
 export const RAIL_KEY = 'atlas.nodes.rail';
-export const RAIL_SECTIONS = Object.freeze(['collections', 'premises', 'networks', 'kinds', 'devices', 'saved']);
+export const RAIL_SECTIONS = Object.freeze(['collections', 'premises', 'levels', 'networks', 'kinds', 'devices', 'saved']);
 
 export function readRail(storage) {
   const raw = readJSON(storage, RAIL_KEY);

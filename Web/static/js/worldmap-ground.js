@@ -1,0 +1,215 @@
+
+import { REDUCED, esc } from './config.js';
+
+const BASE = new URL('./vendor/maplibre/', import.meta.url).href;
+let lib = null;
+
+async function library() {
+  if (lib) return lib;
+  if (!document.getElementById('maplibre-css')) {
+    const link = document.createElement('link');
+    link.id = 'maplibre-css'; link.rel = 'stylesheet'; link.href = `${BASE}maplibre-gl.css`;
+    document.head.append(link);
+  }
+  const m = await import('./vendor/maplibre/maplibre-gl.mjs');
+  m.setWorkerUrl(`${BASE}maplibre-gl-worker.mjs`);
+  lib = m;
+  return m;
+}
+
+function tileReader() {
+  if (window.pmtiles) return Promise.resolve(window.pmtiles);
+  return new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = `${BASE}pmtiles.js`;
+    s.onload = () => resolve(window.pmtiles);
+    s.onerror = () => reject(new Error('the tile reader did not load'));
+    document.head.append(s);
+  });
+}
+
+const token = (name, fallback) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+
+function styleFor(tilesUrl) {
+  const abyss = token('--abyss', '#0D0B07'), surface = token('--surface', '#16120D');
+  const raised = token('--surface-2', '#1E1912'), line = token('--ink-line', '#3A342A');
+  const soft = token('--ink-soft', '#57503F'), gilt = token('--gilt', '#C9A554');
+  const style = {
+    version: 8,
+    sources: {
+      own: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+    },
+    layers: [{ id: 'ground', type: 'background', paint: { 'background-color': abyss } }],
+    light: { anchor: 'viewport', color: '#ffffff', intensity: 0.35, position: [1.2, 210, 40] },
+  };
+  if (tilesUrl) {
+    style.sources.world = { type: 'vector', url: `pmtiles://${tilesUrl}`,
+      attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' };
+    style.layers.push(
+      { id: 'earth', type: 'fill', source: 'world', 'source-layer': 'earth', paint: { 'fill-color': surface } },
+      { id: 'water', type: 'fill', source: 'world', 'source-layer': 'water', paint: { 'fill-color': abyss } },
+      { id: 'roads', type: 'line', source: 'world', 'source-layer': 'roads',
+        paint: { 'line-color': line, 'line-width': ['interpolate', ['linear'], ['zoom'], 8, 0.4, 14, 1.2, 17, 5] } },
+      { id: 'buildings', type: 'fill-extrusion', source: 'world', 'source-layer': 'buildings', minzoom: 13,
+        paint: { 'fill-extrusion-color': raised, 'fill-extrusion-opacity': 0.92,
+          'fill-extrusion-height': ['coalesce', ['get', 'height'], 7],
+          'fill-extrusion-base': ['coalesce', ['get', 'min_height'], 0] } },
+    );
+  }
+  style.layers.push(
+    { id: 'own', type: 'fill-extrusion', source: 'own', minzoom: 12,
+      paint: { 'fill-extrusion-color': soft, 'fill-extrusion-opacity': 0.95,
+        'fill-extrusion-height': ['get', 'height'], 'fill-extrusion-base': 0,
+        'fill-extrusion-vertical-gradient': true } },
+    { id: 'own-edge', type: 'line', source: 'own', minzoom: 12, paint: { 'line-color': gilt, 'line-width': 1.5 } },
+  );
+  if (tilesUrl) {
+    const dim = token('--text-dim', '#9A8F78');
+    const text = { 'text-color': dim, 'text-halo-color': abyss, 'text-halo-width': 1.4 };
+    style.layers.push(
+      { id: 'road-names', type: 'symbol', source: 'world', 'source-layer': 'roads', minzoom: 14,
+        filter: ['has', 'name'],
+        layout: { 'symbol-placement': 'line', 'text-field': ['get', 'name'], 'text-font': [LABEL_FACE],
+          'text-size': ['interpolate', ['linear'], ['zoom'], 14, 10, 17, 13], 'symbol-spacing': 320,
+          'text-max-angle': 35 },
+        paint: text },
+      { id: 'place-names', type: 'symbol', source: 'world', 'source-layer': 'places',
+        filter: ['has', 'name'],
+        layout: { 'text-field': ['get', 'name'], 'text-font': [LABEL_FACE], 'text-transform': 'uppercase',
+          'text-letter-spacing': 0.16, 'text-size': ['interpolate', ['linear'], ['zoom'], 4, 10, 15, 13],
+          'text-max-width': 8, 'symbol-sort-key': ['coalesce', ['get', 'min_zoom'], 20] },
+        paint: text },
+    );
+  }
+  return style;
+}
+
+const LABEL_FACE = 'Alegreya Sans';
+
+const SITE_ZOOM = 17.2, SITE_PITCH = 58, SITE_BEARING = -24;
+
+export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
+  let m;
+  try {
+    m = await library();
+    if (tilesUrl) {
+      const reader = await tileReader();
+      if (!mountGround.protocol) {
+        mountGround.protocol = new reader.Protocol();
+        m.addProtocol('pmtiles', mountGround.protocol.tile);
+      }
+    }
+  } catch (err) {
+    console.warn('world map: the ground did not load, keeping the flat level', err);
+    return null;
+  }
+  let map;
+  try {
+    map = new m.Map({
+      container: host, style: styleFor(tilesUrl ? new URL(tilesUrl, location.href).href : ''),
+      center: [0, 20], zoom: 1, pitch: 0, bearing: 0, maxPitch: 70,
+      attributionControl: tilesUrl ? { compact: false } : false,
+      scrollZoom: false, doubleClickZoom: false, keyboard: false, boxZoom: false,
+      fadeDuration: REDUCED ? 0 : 300,
+    });
+  } catch (err) {
+    console.warn('world map: no WebGL for the ground, keeping the flat level', err);
+    return null;
+  }
+  await new Promise((resolve) => { if (map.loaded()) resolve(); else map.once('load', resolve); });
+
+  let sites = [], labels = [], at = '', bounds = null, first = true;
+  const marks = new Map();
+  let size = { w: host.clientWidth, h: host.clientHeight };
+  const move = (opts) => (REDUCED ? map.jumpTo(opts) : map.flyTo({ ...opts, duration: 1100, essential: true }));
+
+  function toAll() {
+    at = '';
+    host.classList.remove('wm-at-site');
+    for (const l of labels) l.remove();
+    labels = [];
+    if (bounds) {
+      const w = host.clientWidth, h = host.clientHeight;
+      const padding = { top: Math.min(170, h * 0.25), bottom: Math.min(120, h * 0.18),
+        left: Math.min(160, w * 0.15), right: Math.min(300, w * 0.28) };
+      map.fitBounds(bounds, { padding, maxZoom: 15, pitch: 0, bearing: 0, duration: REDUCED ? 0 : 1100, essential: true });
+    }
+    on.stop?.('');
+  }
+
+  function toSite(id) {
+    const s = sites.find((x) => x.id === id);
+    if (!s) return;
+    at = id;
+    host.classList.add('wm-at-site');
+    move({ center: [s.lon, s.lat], zoom: SITE_ZOOM, pitch: SITE_PITCH, bearing: SITE_BEARING });
+    for (const l of labels) l.remove();
+    labels = (s.blocks || []).filter((f) => f.properties.id !== s.id).map((f) => {
+      const ring = f.geometry.coordinates[0];
+      const el = document.createElement('button');
+      el.type = 'button'; el.className = 'wm-block';
+      el.textContent = f.properties.name;
+      el.setAttribute('aria-label', `Open ${f.properties.name}`);
+      el.addEventListener('click', (e) => { e.stopPropagation(); on.open?.(f.properties.id); });
+      return new m.Marker({ element: el, anchor: 'bottom', offset: [0, -8] })
+        .setLngLat([(ring[0][0] + ring[1][0]) / 2, (ring[0][1] + ring[2][1]) / 2]).addTo(map);
+    });
+    on.stop?.(id);
+  }
+
+  map.on('click', 'own', (e) => {
+    const f = e.features?.[0];
+    if (!f) return;
+    if (at === f.properties.site) on.open?.(f.properties.id); else toSite(f.properties.site);
+  });
+  map.on('mouseenter', 'own', () => { map.getCanvas().style.cursor = 'pointer'; });
+  map.on('mouseleave', 'own', () => { map.getCanvas().style.cursor = ''; });
+  let wheelAt = 0;
+  host.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const now = performance.now();
+    if (at && !e.ctrlKey && now - wheelAt > 600) toAll();
+    wheelAt = now;
+  }, { passive: false });
+
+  return {
+    at: () => at,
+    toAll, toSite,
+    update(list, nextBounds) {
+      const moved = JSON.stringify(nextBounds) !== JSON.stringify(bounds);
+      sites = list; bounds = nextBounds;
+      map.getSource('own')?.setData({ type: 'FeatureCollection', features: list.flatMap((s) => s.blocks || []) });
+      const seen = new Set();
+      for (const s of list) {
+        seen.add(s.id);
+        let mk = marks.get(s.id);
+        if (!mk) {
+          const el = document.createElement('button');
+          el.type = 'button';
+          el.addEventListener('click', (e) => { e.stopPropagation(); if (at === s.id) on.open?.(s.id); else toSite(s.id); });
+          mk = new m.Marker({ element: el, anchor: 'left', offset: [-11, 0] }).setLngLat([s.lon, s.lat]).addTo(map);
+          marks.set(s.id, mk);
+        }
+        const el = mk.getElement();
+        el.className = `wm-site wm-pin${s.worst ? ` wm-${s.worst}` : ''}`;
+        el.title = s.address || s.name;
+        el.setAttribute('aria-label', s.say);
+        el.innerHTML = '<span class="wm-mark" aria-hidden="true"></span>' +
+          `<span class="wm-text"><span class="wm-name">${s.dot || ''}${esc(s.name)}</span><span class="wm-n">${esc(s.what)}</span></span>`;
+        mk.setLngLat([s.lon, s.lat]);
+      }
+      for (const [id, mk] of marks) if (!seen.has(id)) { mk.remove(); marks.delete(id); }
+      if (at && !seen.has(at)) at = '';
+      if (!at && (moved || first)) { first = false; toAll(); }
+    },
+    resize() {
+      const w = host.clientWidth, h = host.clientHeight;
+      if (!w || !h || (w === size.w && h === size.h)) return;
+      const fresh = !size.w;
+      size = { w, h };
+      map.resize();
+      if (!at && !fresh) toAll();
+    },
+    destroy() { for (const l of labels) l.remove(); for (const mk of marks.values()) mk.remove(); map.remove(); },
+  };
+}

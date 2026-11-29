@@ -275,20 +275,82 @@ export function hashWithPremise(hash, id) {
 export const ROOM_DEVICES = Object.freeze(new Set(['laptop', 'desktop', 'kiosk', 'printer', 'scanner',
   'mfp', 'phone', 'display', 'room-system', 'camera', 'iot']));
 
-export function hiddenAt(index, where, n, scope) {
+export const SHOWS = Object.freeze(['site', 'floor']);
+
+export function showsByCollection(data) {
+  const out = new Map();
+  for (const c of Array.isArray(data?.collections) ? data.collections : []) {
+    if (!c || !SHOWS.includes(c.shows)) continue;
+    const places = Array.isArray(c.places) ? c.places : (typeof c.places === 'string' && c.places ? [c.places] : []);
+    for (const id of places) if (typeof id === 'string' && !out.has(id)) out.set(id, c.shows);
+  }
+  return out;
+}
+
+export function levelOf(n, via = null) {
+  if (SHOWS.includes(n?.shows)) return n.shows;
+  const said = via?.get(n?.id);
+  if (said) return said;
+  return ROOM_DEVICES.has(n?.device) ? 'floor' : 'site';
+}
+
+export function manySites(index) {
+  return index.tops.filter((p) => p.level === 'site').length >= 2;
+}
+
+export function hiddenAt(index, where, n, scope, via = null) {
   if (!n || !index.size) return false;
   const at = where.get(n.id);
-  const roomy = ROOM_DEVICES.has(n.device);
-  if (!scope) return roomy && Boolean(at);
+  const floorish = levelOf(n, via) === 'floor';
+  if (!scope) return Boolean(at) && (floorish || manySites(index));
   if (!under(index, at, scope)) return true;
-  if (!roomy || at === scope) return false;
+  if (!floorish || at === scope) return false;
   const line = lineage(index, at);
   return line.slice(line.indexOf(scope) + 1).some((id) => index.byId.get(id)?.level === 'floor');
 }
 
+const CAST = [
+  ['gateways', 'Gateways', ['router', 'firewall']],
+  ['switching', 'Switches and wireless', ['switch', 'ap']],
+  ['servers', 'Servers and storage', ['server', 'storage']],
+  ['desks', 'Laptops and desktops', ['laptop', 'desktop', 'kiosk', 'phone']],
+  ['printing', 'Printers and scanners', ['printer', 'scanner', 'mfp']],
+  ['rooms', 'Screens, cameras and sensors', ['display', 'room-system', 'camera', 'iot']],
+];
+const castOf = (n) => {
+  const hit = CAST.find(([, , devices]) => devices.includes(n.device));
+  if (hit) return hit[0];
+  if (n.kind === 'network') return 'switching';
+  return n.kind === 'vm' || n.kind === 'physical' ? 'servers' : 'other';
+};
+
+export function castAt(index, where, nodes, scope, via = null, stateOf = () => null) {
+  const list = (Array.isArray(nodes) ? nodes : [])
+    .filter((n) => n && typeof n.id === 'string' && !hiddenAt(index, where, n, scope, via)
+      && (scope ? true : where.has(n.id)));
+  const groups = new Map();
+  for (const n of list) {
+    const key = castOf(n);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push({ id: n.id, name: n.name || n.id, what: n.device || n.role || n.kind || '',
+      state: stateOf(n.id) || '',
+      services: (Array.isArray(n.links) ? n.links : []).map((l) => l && l.label).filter((l) => typeof l === 'string' && l) });
+  }
+  const order = [...CAST.map(([key, title]) => [key, title]), ['other', 'Other']];
+  return order.filter(([key]) => groups.has(key)).map(([key, title]) => ({ key, title, items: groups.get(key) }));
+}
+
+export function headlineOf(index, where, nodes, site, via = null, max = 5) {
+  const mine = (Array.isArray(nodes) ? nodes : []).filter((n) => n && typeof n.id === 'string'
+    && under(index, where.get(n.id), site) && levelOf(n, via) === 'site');
+  const marked = mine.filter((n) => n.headline === true);
+  const all = marked.length ? marked : mine.filter((n) => n.device === 'router' || n.device === 'firewall');
+  return { items: all.slice(0, max), more: Math.max(0, all.length - max) };
+}
+
 export function schematic(index, where, nodes, scope, stateOf = () => null) {
   const list = (Array.isArray(nodes) ? nodes : []).filter((n) => n && typeof n.id === 'string');
-  const kids = (index.children.get(scope) || []).map((p) => {
+  const kids = ((scope ? index.children.get(scope) : index.tops) || []).map((p) => {
     const inside = list.filter((n) => under(index, where.get(n.id), p.id));
     const states = inside.map((n) => stateOf(n.id));
     const worst = ['down', 'degraded'].find((s) => states.includes(s)) || '';
@@ -306,7 +368,7 @@ export function boxOf(p) {
   return p.w > 0 && p.h > 0 ? { x: p.x, y: p.y, w: p.w, h: p.h } : null;
 }
 
-export function planSpots(index, where, nodes, pid, pins = {}, skip = () => false) {
+export function planSpots(index, where, nodes, pid, pins = {}, skip = () => false, spread = false) {
   const out = {};
   const list = (Array.isArray(nodes) ? nodes : [])
     .filter((n) => n && typeof n.id === 'string' && !skip(n) && under(index, where.get(n.id), pid));
@@ -334,14 +396,42 @@ export function planSpots(index, where, nodes, pid, pins = {}, skip = () => fals
         y: box.y + box.h * (0.22 + 0.66 * (rows === 1 ? 0.5 : r / (rows - 1))) };
     });
   }
+  if (spread && !boxes.size && loose.length) {
+    const cols = Math.max(1, Math.ceil(Math.sqrt(loose.length * 1.6)));
+    const rows = Math.max(1, Math.ceil(loose.length / cols));
+    loose.forEach((id, i) => {
+      const c = i % cols;
+      const r = Math.floor(i / cols);
+      out[id] = { x: 18 + 64 * (cols === 1 ? 0.5 : c / (cols - 1)), y: 28 + 44 * (rows === 1 ? 0.5 : r / (rows - 1)) };
+    });
+    return out;
+  }
   loose.forEach((id, i) => {
     out[id] = { x: loose.length === 1 ? 50 : 4 + (92 * i) / (loose.length - 1), y: 95 };
   });
   return out;
 }
 
+export const DRAWN = 'plan~';
+const realPlan = (data, p) => (p && typeof p.region === 'string' && p.region
+  && (Array.isArray(data?.regions) ? data.regions : []).some((r) => r && r.id === p.region) ? p.region : '');
+
+export function drawnPlans(data, index = premiseIndex(data)) {
+  const out = [];
+  for (const p of index.byId.values()) {
+    if (p.level !== 'floor') continue;
+    if (lineage(index, p.id).some((id) => realPlan(data, index.byId.get(id)))) continue;
+    out.push({ id: DRAWN + p.id, name: p.name || p.id, standalone: true, drawn: true, premise: p.id, map: '' });
+  }
+  return out;
+}
+
 export function premiseOfPlan(index, regionId) {
   if (!regionId) return '';
+  if (String(regionId).startsWith(DRAWN)) {
+    const id = String(regionId).slice(DRAWN.length);
+    return index.byId.has(id) ? id : '';
+  }
   for (const p of index.byId.values()) if (p.region === regionId) return p.id;
   return '';
 }
@@ -382,4 +472,61 @@ export function roomOps(data, owner, name, level, rect, targets = []) {
     else if (t.kind === 'rack' && !t.implied) ops.push({ op: 'upsert', section: 'racks', id: t.id, body: { premise: id } });
   }
   return ops;
+}
+
+
+export function floorLabel(p) {
+  const name = String(p?.name || p?.id || '').trim();
+  const basement = /^(?:sub-?)?basement/i.test(name) || /^b\s*\d+$/i.test(name);
+  const tail = name.match(/(\d+)\s*$/);
+  if (tail) return (basement ? 'B' : '') + tail[1];
+  const word = name.match(/^(basement|ground|mezzanine|roof|lobby)/i);
+  if (word) return word[1][0].toUpperCase();
+  if (Number.isFinite(p?.order)) return p.order < 0 ? `B${-p.order}` : String(p.order);
+  return name.slice(0, 3).toUpperCase();
+}
+
+export function floorStack(index, where, nodes, scope, stateOf = () => null) {
+  if (!scope || !index.byId.has(scope)) return null;
+  const line = lineage(index, scope);
+  const at = [...line].reverse().find((id) => index.byId.get(id)?.level === 'floor') || '';
+  const siblings = at
+    ? (index.parentOf(at) ? index.children.get(index.parentOf(at)) : index.tops)
+    : index.children.get(scope);
+  const floors = (siblings || []).filter((p) => p.level === 'floor');
+  if (floors.length < 2) return null;
+  const list = (Array.isArray(nodes) ? nodes : []).filter((n) => n && typeof n.id === 'string');
+  return {
+    at,
+    holder: at ? index.parentOf(at) || '' : scope,
+    floors: [...floors].reverse().map((p) => {
+      const states = list.filter((n) => under(index, where.get(n.id), p.id)).map((n) => stateOf(n.id));
+      return { id: p.id, name: p.name || p.id, label: floorLabel(p), here: p.id === at,
+        worst: ['down', 'degraded'].find((s) => states.includes(s)) || '' };
+    }),
+  };
+}
+
+export function floorStep(stack, dir) {
+  if (!stack || !stack.floors.length) return '';
+  const i = stack.floors.findIndex((f) => f.here);
+  if (i < 0) {
+    const ground = [...stack.floors].reverse().find((f) => !/^B/.test(f.label));
+    return (ground || stack.floors[stack.floors.length - 1]).id;
+  }
+  const to = stack.floors[i + (dir > 0 ? -1 : 1)];
+  return to ? to.id : '';
+}
+
+
+export function boxStop(box, mapW, mapH, vw, vh, fit, pad = 72) {
+  if (!box || !(box.w > 0) || !(box.h > 0) || !(mapW > 0) || !(mapH > 0)) return null;
+  const k = Math.min((vw - 2 * pad) / ((box.w / 100) * mapW), (vh - 2 * pad) / ((box.h / 100) * mapH));
+  return { nx: box.x + box.w / 2, ny: box.y + box.h / 2, k: Math.max(k, fit) };
+}
+
+export function boxFor(index, owner, id) {
+  if (!id || id === owner) return null;
+  const line = lineage(index, id);
+  return boxesOn(index, owner).find((b) => line.includes(b.p.id))?.box || null;
 }

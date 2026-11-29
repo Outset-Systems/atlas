@@ -28,6 +28,7 @@ import './decoys.js';
 import './regions.js';
 import './premises.js';
 import { applyOverrides } from './places.js';
+import './worldmap.js';
 import './map-editor.js';
 import './location-set.js';
 import './map-box.js';

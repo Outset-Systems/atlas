@@ -299,6 +299,21 @@ export function weekOf(rites, date) {
   return out;
 }
 
+export function riteNode(rite, nodes) {
+  const list = (Array.isArray(nodes) ? nodes : []).filter((n) => n && typeof n.id === 'string');
+  const said = String(rite?.host ?? '').trim().toLowerCase();
+  return list.find((n) => n.id === rite?.asks)
+    || (said ? list.find((n) => n.id.toLowerCase() === said || String(n.name ?? '').trim().toLowerCase() === said) : null)
+    || null;
+}
+
+export function ritesWithin(rites, nodes, holds) {
+  return (rites || []).filter(Boolean).filter((r) => {
+    const n = riteNode(r, nodes);
+    return !n || holds(n.id);
+  });
+}
+
 export function tally(rites) {
   const t = { total: 0, kept: 0, late: 0, silent: 0, awaited: 0, unwatched: 0 };
   for (const r of rites || []) {

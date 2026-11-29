@@ -1,6 +1,6 @@
 
 import { A, REDUCED, $, esc, canAdminWrite, DRAG_END } from './config.js';
-import { planFor, regionChanged, premiseBoxes, paintPremiseBoxes, useRegions } from './premises.js';
+import { planFor, regionChanged, premiseBoxes, paintPremiseBoxes, useRegions, revealPlace, drawnPlansNow } from './premises.js';
 import * as M from './region-model.js';
 import { regionKey, describe } from './keys-model.js';
 import { chosenStyle, refreshStyle, styleName } from './table.js';
@@ -23,7 +23,14 @@ const LEAVE_ARM_MS = 2200;
 const QUIET_MS = 220;
 const PAD = 28;
 
-const datasetRegions = () => (Array.isArray(A.DATA?.regions) ? A.DATA.regions : []);
+let withDrawn = { from: null, drawn: null, list: [] };
+const datasetRegions = () => {
+  const own = Array.isArray(A.DATA?.regions) ? A.DATA.regions : [];
+  const drawn = drawnPlansNow();
+  if (!drawn.length) return own;
+  if (withDrawn.from !== own || withDrawn.drawn !== drawn) withDrawn = { from: own, drawn, list: [...own, ...drawn] };
+  return withDrawn.list;
+};
 let styleRegions = new Map();
 let realmArt = null;
 const onOtherStyle = () => {
@@ -91,6 +98,26 @@ const regionById = (id) => regions().find((r) => r.id === id);
 const nodes = () => A.DATA?.nodes || [];
 const baseTitle = () => styleName() || String(A.DATA?.meta?.title || 'The map').replace(/ Atlas$/, '');
 let MAPS_BY_NAME;
+let sheetFor = '', sheetUrl = '';
+function planSheet() {
+  const css = getComputedStyle(document.documentElement);
+  const ink = (name, fallback) => css.getPropertyValue(name).trim() || fallback;
+  const [ground, line, soft] = [ink('--abyss', '#1d2021'), ink('--ink-line', '#504945'), ink('--ink-soft', '#665c54')];
+  const key = `${ground}|${line}|${soft}`;
+  if (key === sheetFor) return sheetUrl;
+  const W = 1600, H = 1000, step = 50;
+  let grid = '';
+  for (let x = step; x < W; x += step) grid += `M${x} 0V${H}`;
+  for (let y = step; y < H; y += step) grid += `M0 ${y}H${W}`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`
+    + `<rect width="${W}" height="${H}" fill="${ground}"/>`
+    + `<path d="${grid}" stroke="${line}" stroke-width="1" opacity="0.45" fill="none"/>`
+    + `<rect x="60" y="50" width="${W - 120}" height="${H - 100}" fill="none" stroke="${soft}" stroke-width="3"/></svg>`;
+  sheetFor = key;
+  sheetUrl = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+  return sheetUrl;
+}
+const artUrl = (r) => (r.drawn ? planSheet() : mapUrl(r.map));
 const mapUrl = (name) => {
   const known = MAPS_BY_NAME?.[name];
   return known ? known.url : `static/map/${encodeURIComponent(name)}`;
@@ -320,7 +347,7 @@ function buildCrumbs(r) {
 
 function buildLocator(r) {
   const parent = r.parent ? regionById(r.parent) : null;
-  locImg.src = parent ? mapUrl(parent.map) : home.src;
+  locImg.src = parent ? artUrl(parent) : home.src;
   locBox.style.left = r.x + '%';
   locBox.style.top = r.y + '%';
   locBox.style.width = r.w + '%';
@@ -367,6 +394,7 @@ function wear(r, art) {
   A.levelPlaces = placesFor(r);
   A.sizeWorld(art.url, art.w, art.h);
   document.body.classList.add('region-open');
+  document.body.classList.toggle('plan-drawn', Boolean(r.drawn));
   lens.hidden = false;
   lens.setAttribute('aria-label', `${r.name}, detailed map`);
   writeHash(r.id);
@@ -386,7 +414,7 @@ function closeLens() {
   home = null;
   A.levelPlaces = null;
   A.sizeWorld(was.src, was.w, was.h);
-  document.body.classList.remove('region-open');
+  document.body.classList.remove('region-open', 'plan-drawn');
   lens.hidden = true;
   writeHash(null);
   regionChanged(null, left);
@@ -405,7 +433,7 @@ async function enter(id, { auto = false } = {}) {
   busy = true;
   clearTimeout(settleTimer);
   try {
-    const art = await loadArt(mapUrl(r.map));
+    const art = await loadArt(artUrl(r));
     A.closeCard?.();
     const chain = M.chainOf(regions(), r.id);
     const on = chain[chain.findIndex((c) => c.id === level?.id) + 1] || r;
@@ -443,7 +471,7 @@ async function leaveTo(targetId, { home: goHome = false } = {}) {
     const leaving = chain[stop + 1] || level;
     disarmed.add(leaving.id);
     const target = targetId ? regionById(targetId) : null;
-    const art = target ? await loadArt(mapUrl(target.map)) : null;
+    const art = target ? await loadArt(artUrl(target)) : null;
     await crossing(() => {
       if (target) wear(target, art); else closeLens();
       if (goHome && !target) {
@@ -529,6 +557,7 @@ async function reveal(id) {
   return true;
 }
 A.focusNode = async (id, ...rest) => {
+  revealPlace(id);
   if (await reveal(id) === false) return;
   mainFocus(id, ...rest);
 };
@@ -536,6 +565,7 @@ A.focusNode = async (id, ...rest) => {
 A.pinDrag = function pinDrag(e, mk, n) {
   delete mk.dataset.dragged;
   if (!A.editMode || !level) return;
+  if (level.drawn) return;
   const styled = onOtherStyle();
   if (!styled && !canAdminWrite()) return;
   e.stopPropagation(); e.preventDefault();

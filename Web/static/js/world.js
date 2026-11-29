@@ -167,17 +167,6 @@ A.recenter = function recenter(gliding = true) {
   else A.home(gliding);
 };
 
-A.pullBack = function pullBack() {
-  const id = markersEl.querySelector('.mk.active')?.dataset.id || A.netSelected();
-  const n = id ? nodeById(id) : null;
-  const floor = Math.max(A.cam.min, A.fitScale());
-  const atFloor = A.cam.k <= floor * 1.001;
-  const k = Math.max(floor, A.cam.k / CFG.ZOOM_PULLBACK);
-  if (n) A.glideTo(n.x, n.y, k);
-  else if (!atFloor) A.zoomAt(innerWidth / 2, innerHeight / 2, k / A.cam.k);
-  return atFloor ? 'floor' : 'ok';
-};
-
 A.descend = function descend() {
   if (inDepths) {
     A.closeCard();

@@ -210,11 +210,17 @@ other. Each row holds:
   host's, or the one premise its older `location` text names), or null;
   `premise_path`, that premise's ids from the site down; `device`, what it is
   as a device (`laptop`, `printer` …) or null.
+- `shows`: the level it is listed at, `site` or `floor` (its own `shows`, else
+  its first collection's, else by its device: a laptop or a printer is a
+  floor's); `headline`, true when it is one of the few things its site shows
+  first.
 
 Beside the rows: `zones`, `collections` (named lists of places; a collection
 is not an access group), `premises` (every premise: `id`, `name`, `level`,
 `parent`) and `stamp`, the map's version. `?premise=<id>` keeps the places in
-that premise or under it, and `?device=<word>` one kind of device.
+that premise or under it, `?device=<word>` one kind of device and
+`?shows=site` or `?shows=floor` one level. A collection carries its own
+`shows` when it sets one for its places.
 
 The map's `premises` section (2026-11-22) is where things physically stand:
 `site`, `building`, `floor`, `room`, `desk`, each with a `parent` of a broader

@@ -4,7 +4,7 @@ import { makeScene } from './scene.js';
 import { locationByKey, looseAt, rackable, racksAt } from './locations-model.js';
 import { setLocation } from './location-set.js';
 import { DEVICE_GROUPS, SEATS, addBody, addName, typeById } from './hardware-catalog.js';
-import { drawPlacePicker, markPlace, placeName, whereNow } from './scene-places.js';
+import { drawLevelLine, drawPlacePicker, levelFor, markPlace, placeName, whereNow } from './scene-places.js';
 import {
   UH, KIND_HUE, ledColor, uLabel, setRackTheme,
   buildDevices as modelBuildDevices, buildRear, fits as modelFits, faceplate as modelFaceplate,
@@ -20,7 +20,7 @@ let editing = false;
 let devices = [], rackU = 12;
 let racks = [], allRacks = [], rackId = null;
 let place = '';
-let where = null, loc = null;
+let where = null, loc = null, level = null;
 
 const ledFor = (node) => ledColor(node ? A.signalsFeed?.nodes?.[node.id]?.state : '');
 
@@ -29,11 +29,13 @@ const writeOvr = (o) => { try { localStorage.setItem(OVR_KEY, JSON.stringify(o))
 
 function buildDevices() {
   where = whereNow();
+  level = levelFor('rack');
   loc = locationByKey(where, place);
+  if (loc && !level.holdsLoc(loc)) loc = null;
   if (!loc) place = '';
   markPlace('rack', place);
   allRacks = rackList(A.DATA.racks, CFG.THEME?.text?.rack_location);
-  racks = racksAt(where, loc);
+  racks = racksAt(where, loc, level.holdsLoc);
   if (!racks.length) { rackId = null; devices = []; rackU = 1; return; }
   if (!racks.some((r) => r.id === rackId)) {
     let saved = null;
@@ -63,8 +65,9 @@ function pickRack(id) {
 
 function renderRackNav() {
   const here = racks.find((r) => r.id === rackId);
-  if (titleEl) titleEl.textContent = here ? rackTitle(here) : placeName(loc);
+  if (titleEl) titleEl.textContent = here ? rackTitle(here) : !loc && level.on ? level.name : placeName(loc);
   drawPlacePicker($('rel-places'), 'rack', place, (key) => setPlace(key));
+  if (editing || view3d) $('rel-where')?.replaceChildren(); else drawLevelLine($('rel-where'), 'rack', render);
   for (const id of ['rel-view', 'rel-edit', 'rel-add']) $(id)?.toggleAttribute('hidden', !here || (id !== 'rel-view' && view3d));
   if (!here) openAddBox(false);
   paintWrites();
@@ -261,7 +264,7 @@ function renderRear() {
 function renderShelf() {
   rackEl.querySelector('.rel-shelf')?.remove();
   const everywhere = !loc && where.list.length > 1;
-  const loose = looseAt(where, loc).map(({ node, location }) => ({
+  const loose = looseAt(where, loc, level.holdsLoc).map(({ node, location }) => ({
     slot: {}, key: `loose:${node.id}`, node, name: node.name, desc: '', loose: true,
     where: placeName(location), size: 0, top: 0, kind: kindOf({ name: node.name }, node),
   }));
@@ -619,6 +622,10 @@ addEventListener('atlas:scene-tools', (e) => {
   if (e.detail?.scene !== 'reliquary' || e.detail.on) return;
   setEditing(false);
   openAddBox(false);
+});
+addEventListener('atlas:premise', () => {
+  if (!root?.classList.contains('open') || editing || view3d || !$('rel-addbox')?.hidden) return;
+  render();
 });
 addEventListener('atlas:scene-place', (e) => { if (e.detail?.scene === 'rack') setPlace(e.detail.place); });
 

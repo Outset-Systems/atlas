@@ -128,7 +128,7 @@ export function drawRail() {
     start: typing.selectionStart, end: typing.selectionEnd } : null;
 
   const groups = S.roster ? R.railGroups(S.roster)
-    : { collections: [], networks: [], kinds: [], premises: [], devices: [] };
+    : { collections: [], networks: [], kinds: [], premises: [], devices: [], levels: [] };
   const admin = mayWrite() && !phone();
   const list = (section, items, empty = '') => (items.length
     ? `<ul class="nv-rail-list">${railRows(section, items, admin)}</ul>`
@@ -147,6 +147,8 @@ export function drawRail() {
     railSection('collections', t('nodes_rail_collections'),
       list('collections', groups.collections, S.roster ? t('nodes_rail_empty_collections') : '') + foot) +
     (groups.premises.length ? railSection('premises', t('nodes_rail_premises'), list('premises', groups.premises)) : '') +
+    (groups.levels.length ? railSection('levels', t('nodes_rail_levels'),
+      list('levels', groups.levels.map((g) => ({ ...g, name: t(`nodes_level_${g.id}`) })))) : '') +
     railSection('networks', t('nodes_rail_networks'), list('networks', groups.networks)) +
     railSection('kinds', t('nodes_rail_kinds'), list('kinds', groups.kinds) +
       list('things', S.roster ? R.thingGroups(thingList()).map((g) => ({ ...g, name: t(`nodes_kind_${g.id}`) })) : [])) +

@@ -126,12 +126,12 @@ export function locationByKey(where, key) {
   return where.list.find((l) => l.key === k) || null;
 }
 
-export function racksAt(where, loc) {
-  return loc ? loc.racks : where.list.flatMap((l) => l.racks);
+export function racksAt(where, loc, keep = () => true) {
+  return loc ? loc.racks : where.list.filter((l) => keep(l)).flatMap((l) => l.racks);
 }
 
-export function looseAt(where, loc) {
-  const from = loc ? [loc] : where.list;
+export function looseAt(where, loc, keep = () => true) {
+  const from = loc ? [loc] : where.list.filter((l) => keep(l));
   return from.flatMap((l) => l.loose.map((node) => ({ node, location: l })));
 }
 
@@ -141,11 +141,11 @@ export function rackable(data, where) {
   return [...nodes.filter((n) => n.kind === 'physical'), ...nodes.filter((n) => n.kind !== 'physical')];
 }
 
-export function placesFor(where, loc, nodes, routes = [], rack = null) {
+export function placesFor(where, loc, nodes, routes = [], rack = null, held = null) {
   const list = (Array.isArray(nodes) ? nodes : []).filter((n) => n && typeof n.id === 'string');
-  if (!loc && !rack) return list;
+  if (!loc && !rack && !held) return list;
   const here = new Set(list.filter((n) => (rack ? where.rackOf.get(n.id) === rack.id
-    : where.ofNode.get(n.id) === loc.key)).map((n) => n.id));
+    : loc ? where.ofNode.get(n.id) === loc.key : held(n.id))).map((n) => n.id));
   const next = new Set();
   for (const r of Array.isArray(routes) ? routes : []) {
     if (!r) continue;
@@ -155,13 +155,13 @@ export function placesFor(where, loc, nodes, routes = [], rack = null) {
   return list.filter((n) => here.has(n.id) || !where.ofNode.has(n.id) || next.has(n.id));
 }
 
-export function awayFrom(where, loc, nodes, rack = null) {
+export function awayFrom(where, loc, nodes, rack = null, held = null) {
   const away = new Map();
-  if (!loc && !rack) return away;
+  if (!loc && !rack && !held) return away;
   for (const n of nodes || []) {
     const at = where.ofNode.get(n.id);
     if (at === undefined) continue;
-    if (rack ? where.rackOf.get(n.id) !== rack.id : at !== loc.key) away.set(n.id, at);
+    if (rack ? where.rackOf.get(n.id) !== rack.id : loc ? at !== loc.key : !held(n.id)) away.set(n.id, at);
   }
   return away;
 }

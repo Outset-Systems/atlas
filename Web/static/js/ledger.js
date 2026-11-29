@@ -2,6 +2,7 @@
 import { A, CFG, $, esc, zoneById, nodeById, FALLBACK_HUE, getJSON } from './config.js';
 import { say } from './words.js';
 import { makeScene } from './scene.js';
+import { drawLevelLine, levelFor } from './scene-places.js';
 import {
   INTENT_SAYS, INTENT_WORD, certLabel, certTone, namesCount, namesNote, usersTitle, usesLabel,
 } from './names-model.js';
@@ -11,6 +12,10 @@ import {
 } from './ipam.js';
 
 let listEl;
+let level = { name: '', on: false, holds: () => true };
+const touches = (prefix, charted) => !level.on
+  || occupancy(prefix, charted).direct.some(({ node }) => level.holds(node.id))
+  || prefix.children.some((child) => touches(child, charted));
 
 function liveDot(id) {
   const st = A.signalsFeed?.nodes?.[id]?.state;
@@ -27,7 +32,7 @@ function summaryHTML(prefixes, charted) {
   for (const i of ifaces) (byDevice[i.device] ||= []).push(i);
 
   const ports = Object.keys(byDevice).length
-    ? Object.entries(byDevice).map(([device, list]) => {
+    ? Object.entries(byDevice).filter(([device]) => level.holds(device)).map(([device, list]) => {
         const node = nodeById(device);
         return `<div class="ldg-portgroup"><span class="ldg-portgroup-name">` +
           `${esc(node?.name || device)}</span><div class="ldg-ports">` +
@@ -74,7 +79,8 @@ function prefixHTML(prefix, charted, depth = 0) {
         `${version === 6 ? ' · ipv6' : ''}</span>
       <span class="ldg-zcount">${stats.container
         ? `${prefix.children.length} delegated · ${countLabel(stats.free)} undivided`
-        : `${stats.direct.length} charted · ${countLabel(stats.free)} free`}</span>
+        : `${level.on ? `${stats.direct.filter(({ node }) => level.holds(node.id)).length} here · ` : ''}` +
+          `${stats.direct.length} charted · ${countLabel(stats.free)} free`}</span>
     </div>`;
 
   const bar = stats.total > 0n
@@ -105,7 +111,7 @@ function prefixHTML(prefix, charted, depth = 0) {
     free ? `<span class="ldg-legend-item ldg-next">next free <code>${esc(free)}</code></span>` : '',
   ].filter(Boolean).join('');
 
-  const table = stats.direct.map(({ value, node }) => {
+  const table = stats.direct.filter(({ node }) => level.holds(node.id)).map(({ value, node }) => {
     const band = rangeAt(prefix, value);
     const shared = sharersOf(A.DATA.nodes, node);
     return `<button class="ldg-host" data-id="${esc(node.id)}">` +
@@ -122,7 +128,8 @@ function prefixHTML(prefix, charted, depth = 0) {
     ${head}${bar}${grid}
     ${legend ? `<div class="ldg-legend">${legend}</div>` : ''}
     <div class="ldg-hosts">${table}</div>
-  </div>` + prefix.children.map((child) => prefixHTML(child, charted, depth + 1)).join('');
+  </div>` + prefix.children.filter((child) => touches(child, charted))
+    .map((child) => prefixHTML(child, charted, depth + 1)).join('');
 }
 
 function gridHTML(prefix, charted) {
@@ -175,7 +182,10 @@ const NOTES = {
 };
 
 function namesHTML(body) {
-  const rows = body?.names || [];
+  const rows = (body?.names || []).filter((row) => {
+    const places = (row.uses || []).map((u) => u?.place).filter(Boolean);
+    return !places.length || places.some((id) => level.holds(id));
+  });
   const counts = body?.counts || {};
   const said = namesNote(body);
   const note = said ? `<div class="ldg-note">${NOTES[said]}</div>` : '';
@@ -184,7 +194,7 @@ function namesHTML(body) {
       <span class="ldg-fold" aria-hidden="true">▾</span>
       <span class="ldg-zname">NAMES</span>
       <span class="ldg-zsub">every name the map uses, and what it is meant to be</span>
-      <span class="ldg-zcount">${esc(namesCount(counts))}</span>
+      <span class="ldg-zcount">${level.on ? `${rows.length} here · ` : ''}${esc(namesCount(counts))}</span>
     </div>
     ${note}
     <div class="ldg-names">${rows.map(nameRowHTML).join('')}</div>
@@ -228,17 +238,21 @@ async function drawNames(goTo) {
 }
 
 function build() {
+  level = levelFor('ledger');
+  drawLevelLine($('ldg-where'), 'ledger', build);
   const charted = chartedAddresses(A.DATA);
   const prefixes = prefixesOf(A.DATA);
-  const roots = prefixes.filter((p) => !p.parent);
+  const all = prefixes.filter((p) => !p.parent);
+  const roots = all.filter((p) => touches(p, charted));
 
   listEl.innerHTML = summaryHTML(prefixes, charted) +
     (roots.length
       ? roots.map((p) => prefixHTML(p, charted)).join('')
+      : all.length ? `<div class="ldg-note">No address is charted in ${esc(level.name)}.</div>`
       : `<div class="ldg-note">no ground surveyed yet — give a ${say('realm')} a subnet, or add a ` +
         `<code>prefix</code> from the map editor, and its addresses appear here.</div>`);
 
-  const loose = looseAddresses(prefixes, charted);
+  const loose = looseAddresses(prefixes, charted).filter(([, node]) => level.holds(node.id));
   if (loose.length) {
     listEl.insertAdjacentHTML('beforeend',
       `<div class="ldg-block" style="--z-hue:#C49A52">
@@ -269,6 +283,7 @@ function build() {
 
 const scene = makeScene({ id: 'ledger', closeId: 'ldg-close', build: () => build() });
 const { open, close } = scene;
+addEventListener('atlas:premise', () => { if ($('ledger')?.classList.contains('open')) build(); });
 A.openLedger = open;
 A.closeLedger = close;
 

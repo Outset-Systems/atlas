@@ -69,6 +69,30 @@
       "state": "healthy",
       "uptime_30d": 99.7
     },
+    "yard-gateway": {
+      "state": "healthy",
+      "uptime_30d": 99.7
+    },
+    "yard-switch": {
+      "state": "healthy",
+      "uptime_30d": 99.7
+    },
+    "yard-box": {
+      "state": "healthy",
+      "uptime_30d": 99.7
+    },
+    "showroom-gateway": {
+      "state": "healthy",
+      "uptime_30d": 99.7
+    },
+    "showroom-switch": {
+      "state": "healthy",
+      "uptime_30d": 99.7
+    },
+    "showroom-box": {
+      "state": "healthy",
+      "uptime_30d": 99.7
+    },
     "internet": {
       "state": "healthy"
     }
@@ -115,6 +139,18 @@
     },
     "Newsletter": {
       "state": "healthy"
+    },
+    "Yard gateway": {
+      "state": "healthy"
+    },
+    "Gate log": {
+      "state": "healthy"
+    },
+    "Showroom gateway": {
+      "state": "healthy"
+    },
+    "Stock": {
+      "state": "healthy"
     }
   },
   "stones": {
@@ -124,7 +160,7 @@
     }
   },
   "metrics": {
-    "watchfires_up": 13,
-    "watchfires_total": 14
+    "watchfires_up": 17,
+    "watchfires_total": 18
   }
 }

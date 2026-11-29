@@ -143,13 +143,6 @@ def mfa_policy_applies(acc):
 
 
 def finish_primary_login(acc, source, ip, idp_mfa=False):
-    """The one place a first factor turns into a session, for every backend.
-
-    Returns "mfa" (an Atlas TOTP code is still owed), "enroll" (policy demands
-    a second factor the account does not have yet) or "ok".
-    idp_mfa: the identity provider vouched for a second factor, which stands
-    in for forced enrollment only; an account that enrolled TOTP is still asked.
-    """
     import accounts
     username = acc["username"]
     if acc.get("mfa_enabled"):

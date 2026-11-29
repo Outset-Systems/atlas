@@ -103,3 +103,28 @@ export function panFloor(vw, mapW, previous) {
   if (!(vw > 0) || !mapW) return previous;
   return vw / mapW;
 }
+
+
+export function wheelIntent(w, v) {
+  if (w.ctrl) return 'zoom';
+  if (w.now < (w.settleUntil || 0)) return 'settle';
+  return atSurveyOrBeyond(w.k, v) ? 'travel' : 'pullback';
+}
+
+export function wheelSettle(intent, now, settleUntil, glideMs, quietMs) {
+  if (intent === 'pullback') return now + glideMs;
+  if (intent === 'settle') return Math.max(settleUntil || 0, now + quietMs);
+  return settleUntil || 0;
+}
+
+export function pinchMove(a0, b0, a1, b1) {
+  const d0 = Math.hypot(b0.x - a0.x, b0.y - a0.y);
+  const d1 = Math.hypot(b1.x - a1.x, b1.y - a1.y);
+  const mid0 = { x: (a0.x + b0.x) / 2, y: (a0.y + b0.y) / 2 };
+  const mid1 = { x: (a1.x + b1.x) / 2, y: (a1.y + b1.y) / 2 };
+  return {
+    factor: d0 > 0 && d1 > 0 ? d1 / d0 : 1,
+    at: mid1,
+    pan: { x: mid1.x - mid0.x, y: mid1.y - mid0.y },
+  };
+}

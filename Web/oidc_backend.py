@@ -1,14 +1,3 @@
-"""OpenID Connect sign-in: authorization code flow with PKCE (S256).
-
-The Atlas is a confidential client when ATLAS_OIDC_CLIENT_SECRET is set and a
-public client otherwise; PKCE is sent either way. Configuration is read from
-the deployment (environment), never from the settings screen, so the client
-secret is not stored in the data directory.
-
-The identity provider's stable identity is (iss, sub). The Atlas user name is
-taken from ATLAS_OIDC_USERNAME_CLAIM at first sign-in and then kept, so a
-renamed or recycled preferred_username cannot take over someone else's account.
-"""
 import base64
 import hashlib
 import hmac
@@ -34,11 +23,10 @@ ALLOWED_ALGS = ("RS256", "RS384", "RS512", "PS256", "PS384", "PS512",
 
 
 class ProviderError(Exception):
-    """The identity provider could not be reached or answered something unusable."""
+    pass
 
 
 class LoginRefused(Exception):
-    """The provider answered, but this sign-in must not proceed."""
 
     def __init__(self, message, username=""):
         super().__init__(message)
@@ -274,7 +262,6 @@ def new_pending(next_path, reauth=False):
 
 
 def remember_pending(stash, entry):
-    """Keep at most MAX_PENDING unexpired sign-ins (one per open tab)."""
     now = time.time()
     kept = [e for e in (stash or []) if isinstance(e, dict)
             and now - float(e.get("at", 0)) <= STATE_TTL_S]
@@ -283,7 +270,6 @@ def remember_pending(stash, entry):
 
 
 def take_pending(stash, state):
-    """Return (entry, remaining stash). The entry is consumed whatever happens next."""
     state = state or ""
     now = time.time()
     found, rest = None, []
@@ -419,7 +405,6 @@ def admin_groups():
 
 
 def idp_mfa(claims):
-    """True when the provider says this sign-in used more than one factor."""
     if envnames.yes_no(_cfg("ATLAS_OIDC_TRUST_IDP_MFA")) is not True:
         return False
     amr = [a.lower() for a in _as_list(claims.get("amr"))]
@@ -469,7 +454,6 @@ def identity_from_claims(claims):
 
 
 def complete(code, entry, redirect_uri):
-    """Exchange the code, validate the ID token and return the Atlas identity."""
     if not code:
         raise LoginRefused("the provider returned no authorization code")
     tokens = _token_request(code, redirect_uri, entry["verifier"])
