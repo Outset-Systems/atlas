@@ -38,6 +38,7 @@ function styleFor(tilesUrl) {
     version: 8,
     sources: {
       own: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+      links: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
     },
     layers: [{ id: 'ground', type: 'background', paint: { 'background-color': abyss } }],
     light: { anchor: 'viewport', color: '#ffffff', intensity: 0.35, position: [1.2, 210, 40] },
@@ -62,6 +63,8 @@ function styleFor(tilesUrl) {
         'fill-extrusion-height': ['get', 'height'], 'fill-extrusion-base': 0,
         'fill-extrusion-vertical-gradient': true } },
     { id: 'own-edge', type: 'line', source: 'own', minzoom: 12, paint: { 'line-color': gilt, 'line-width': 1.5 } },
+    { id: 'links', type: 'line', source: 'links', layout: { 'line-cap': 'round' },
+      paint: { 'line-color': gilt, 'line-width': 1.6, 'line-opacity': 0.75, 'line-dasharray': [2, 2] } },
   );
   if (tilesUrl) {
     const dim = token('--text-dim', '#9A8F78');
@@ -186,7 +189,7 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
         if (!mk) {
           const el = document.createElement('button');
           el.type = 'button';
-          el.addEventListener('click', (e) => { e.stopPropagation(); if (at === s.id) on.open?.(s.id); else toSite(s.id); });
+          el.addEventListener('click', (e) => { e.stopPropagation(); if (s.direct || at === s.id) on.open?.(s.id); else toSite(s.id); });
           mk = new m.Marker({ element: el, anchor: 'left', offset: [-11, 0] }).setLngLat([s.lon, s.lat]).addTo(map);
           marks.set(s.id, mk);
         }
@@ -201,6 +204,10 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
       for (const [id, mk] of marks) if (!seen.has(id)) { mk.remove(); marks.delete(id); }
       if (at && !seen.has(at)) at = '';
       if (!at && (moved || first)) { first = false; toAll(); }
+    },
+    links(list) {
+      map.getSource('links')?.setData({ type: 'FeatureCollection',
+        features: list.map((line) => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: line } })) });
     },
     resize() {
       const w = host.clientWidth, h = host.clientHeight;

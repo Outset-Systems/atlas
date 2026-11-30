@@ -1,16 +1,15 @@
 
 import { A, $, esc } from './config.js';
 import { headlineOf, premiseIndex, premiseOf, showsByCollection } from './premises-model.js';
-import { openPremise, premiseScope, standAt } from './premises.js';
+import { openPremise, premiseScope, standAt, standHome } from './premises.js';
 import {
-  degreeLabel, fitSites, labelSides, siteBlocks, siteBounds, sitesWithout, worldApplies, worldSites,
+  HOME_SITE, degreeLabel, fitSites, groundOf, impliedSite, labelSides, siteBlocks, siteBounds, siteLinks, sitesWithout,
+  worldApplies, worldSites,
 } from './worldmap-model.js';
 import { mountGround } from './worldmap-ground.js';
 
-const CHOICE_KEY = 'atlas.world';
 const layer = $('world-map');
-let choice = '';
-try { choice = localStorage.getItem(CHOICE_KEY) || ''; } catch {   }
+try { localStorage.removeItem('atlas.world'); } catch {   }
 
 const stateOf = (id) => A.signalsFeed?.nodes?.[id]?.state || null;
 const DOT = { down: 'h-down', degraded: 'h-degraded' };
@@ -30,6 +29,16 @@ function room() {
 }
 
 let flatEl = null, groundHost = null, ground = null, groundTried = false, atSite = '';
+let groundFailed = false;
+let groundLate = false;
+const GROUND_WAIT_MS = 6000;
+let netOn = false;
+let inHome = false;
+let zone = '';
+try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch {   }
+function enterHome() { inHome = true; fanned = ''; paint(); }
+const uncharted = () => document.body.dataset.seeded !== '1' && document.body.dataset.demo !== '1' &&
+  !(A.DATA?.nodes?.length) && !(A.DATA?.premises?.length) && !A.DATA?.meta?.ground;
 function parts() {
   if (!flatEl) {
     groundHost = document.createElement('div'); groundHost.className = 'wm-map';
@@ -41,14 +50,15 @@ function parts() {
 function startGround() {
   if (groundTried) return;
   groundTried = true;
+  setTimeout(() => { if (!ground && !groundFailed) { groundLate = true; paint(); } }, GROUND_WAIT_MS);
   mountGround(groundHost, {
     tilesUrl: document.body.dataset.worldTiles === '1' ? 'world-tiles' : '',
     on: {
-      open: (id) => openPremise(id),
-      stop: (site) => { atSite = site; layer.classList.toggle('wm-at-site', Boolean(site)); standAt(site); paint(); },
+      open: (id) => (id === HOME_SITE ? enterHome() : openPremise(id)),
+      stop: (site) => { if (site !== atSite) unfolded = ''; atSite = site; layer.classList.toggle('wm-at-site', Boolean(site)); standAt(site, false); paint(); },
     },
   }).then((g) => {
-    if (!g) return;
+    if (!g) { groundFailed = true; paint(); return; }
     ground = g;
     layer.classList.add('wm-live');
     paint();
@@ -56,6 +66,7 @@ function startGround() {
 }
 
 let fanned = '';
+let unfolded = '';
 function fanFor(site, style = '') {
   const { ix, where, via } = tree();
   const { items, more } = headlineOf(ix, where, A.DATA?.nodes, site.id, via);
@@ -75,22 +86,30 @@ function fanFor(site, style = '') {
 function paint() {
   if (!layer) return;
   const { ix, where } = tree();
-  const sites = ix.size ? worldSites(ix, where, A.DATA?.nodes, stateOf) : [];
-  const can = sites.length >= 2 && A.VIEW === 'map' && !A.PHONE;
+  const real = ix.size ? worldSites(ix, where, A.DATA?.nodes, stateOf) : [];
+  const home = real.length ? null : impliedSite(A.DATA, zone, stateOf);
+  if (!home) inHome = false;
+  const sites = home ? [home] : real;
+  const can = Boolean(A.DATA) && groundOf(A.DATA) === 'world' && A.VIEW === 'map' && !A.PHONE;
   const cl = document.body.classList;
-  const on = can && worldApplies(sites, choice) && !premiseScope() && !A.inRegion?.() &&
+  standHome(can && home ? home.name : '', inHome);
+  const on = can && !inHome && worldApplies(sites, groundOf(A.DATA)) && !premiseScope() && !A.inRegion?.() &&
     !cl.contains('in-sky') && !cl.contains('depths') && !A.cardOpen?.();
   const couldBefore = document.body.classList.contains('world-can');
   document.body.classList.toggle('world-can', can && !premiseScope());
   const was = !layer.hidden;
   layer.hidden = !on;
+  if (A.DATA) document.body.classList.remove('world-first');
   document.body.classList.toggle('world-open', on);
   if (was !== on || couldBefore !== (can && !premiseScope())) dispatchEvent(new CustomEvent('atlas:world', { detail: { open: on } }));
   const flat = parts();
+  document.body.classList.toggle('world-net', on && netOn);
   if (!on) { fanned = ''; standAt(''); flat.replaceChildren(); return; }
-  standAt(ground ? atSite : '');
+  standAt(ground ? atSite : '', Boolean(ground && atSite && unfolded === atSite));
   if (fanned && !sites.some((s) => s.id === fanned)) fanned = '';
+  if (uncharted()) { flat.replaceChildren(); return; }
   startGround();
+  if (!ground && !groundFailed && !groundLate) { flat.replaceChildren(); return; }
 
   let fit = fitSites(sites, innerWidth, innerHeight, room());
   let sides = labelSides(fit.points);
@@ -122,24 +141,39 @@ function paint() {
       `<span class="wm-n">${esc(what.join(' · '))}</span></span></button>`;
   }).join('');
   const missing = sitesWithout(ix);
-  const note = missing
-    ? `<p class="wm-note">${missing} ${missing === 1 ? 'site has' : 'sites have'} no coordinates yet, and ${missing === 1 ? 'is' : 'are'} not drawn here. ` +
-      'Find them under Premises.</p>' : '';
+  const plain = groundFailed
+    ? '<p class="wm-note wm-note-plain">This browser could not start the street map (it needs WebGL 2, which is off or blocked here), ' +
+      'so the sites stand on a plain grid. Everything still opens as usual.</p>' : '';
+  const note = plain + (home
+    ? '<p class="wm-note">This map has no site with coordinates yet, so it stands at a spot picked for it. ' +
+      'Give a site its latitude and longitude under MAP EDITOR, Premises, to put it where it is.</p>'
+    : !sites.length && !missing
+    ? '<p class="wm-note">No site is on the world yet. Add one, with its latitude and longitude, under MAP EDITOR, Premises. ' +
+      'Places with no site are not drawn here: to see them on a picture, set that under MAP EDITOR, Map style.</p>'
+    : missing
+      ? `<p class="wm-note">${missing} ${missing === 1 ? 'site has' : 'sites have'} no coordinates yet, and ${missing === 1 ? 'is' : 'are'} not drawn here. ` +
+        'Find them under Premises, in the ATLAS menu.</p>' : '');
+  const joined = netOn ? siteLinks(ix, where, A.DATA?.routes, sites) : [];
+  const linkLines = joined.map((l) => {
+    const a = at.get(l.a), b = at.get(l.b);
+    return a && b ? `<line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}"/>` : '';
+  }).join('');
+  const netNote = netOn && !joined.length && sites.length > 1
+    ? '<p class="wm-note wm-note-net">No route on this map joins one site to another.</p>' : '';
   flat.innerHTML =
     `<svg class="wm-ground" width="${innerWidth}" height="${innerHeight}" aria-hidden="true"><g class="wm-lines">${lines}</g>` +
-    `<g class="wm-ticks">${ticks}</g></svg>${marks}${note}` +
+    `<g class="wm-ticks">${ticks}</g></svg>` +
+    (linkLines ? `<svg class="wm-links" width="${innerWidth}" height="${innerHeight}" aria-hidden="true">${linkLines}</svg>` : '') +
+    `${marks}${note}${netNote}` +
     (() => {
       const id = ground ? atSite : fanned;
       const s = sites.find((x) => x.id === id);
       if (!s) return '';
-      if (ground) return fanFor(s, ' data-at="ground"');
+      if (ground) return unfolded === s.id ? fanFor(s, ' data-at="ground"') : '';
       const p = at.get(s.id);
       const left = side.get(s.id) === 'left';
       return fanFor(s, ` data-at="flat" style="top:${(p.y + 30).toFixed(1)}px;${left ? `right:${(innerWidth - p.x + 14).toFixed(1)}px` : `left:${(p.x + 14).toFixed(1)}px`}"`);
-    })() +
-    '<div class="wm-up"><button type="button" data-up>‹ Every site</button>' +
-    `<span class="wm-here" aria-current="location">${esc(sites.find((s) => s.id === atSite)?.name || '')}</span></div>` +
-    '<button type="button" class="wm-picture" data-picture>Show the picture instead</button>';
+    })();
   if (ground) {
     ground.resize();
     ground.update(sites.map((s) => {
@@ -148,14 +182,14 @@ function paint() {
       if (s.trouble) what.push(`${s.trouble} in trouble`);
       return { ...s, what: what.join(' · '), say: `${s.name}: ${what.join(', ')}. Press to go down to it.`,
         dot: s.worst ? `<span class="svc-health ${DOT[s.worst]}" aria-hidden="true"></span>` : '',
-        blocks: siteBlocks(ix, s) };
+        direct: Boolean(s.implied), blocks: s.implied ? [] : siteBlocks(ix, s) };
     }), siteBounds(sites));
+    const spot = new Map(sites.map((s) => [s.id, [s.lon, s.lat]]));
+    ground.links(joined.map((l) => [spot.get(l.a), spot.get(l.b)]).filter((l) => l[0] && l[1]));
   }
 }
 
 layer?.addEventListener('click', (e) => {
-  if (e.target.closest('[data-picture]')) { choose('picture'); return; }
-  if (e.target.closest('[data-up]')) { ground?.toAll(); return; }
   const item = e.target.closest('[data-fan-node]');
   if (item) {
     const n = (A.DATA?.nodes || []).find((x) => x && x.id === item.dataset.fanNode);
@@ -166,6 +200,7 @@ layer?.addEventListener('click', (e) => {
   const open = e.target.closest('[data-open-site]');
   if (open) { openPremise(open.dataset.openSite); return; }
   const site = e.target.closest('[data-site]');
+  if (site?.dataset.site === HOME_SITE) { enterHome(); return; }
   if (site) {
     if (fanned === site.dataset.site) { openPremise(site.dataset.site); return; }
     fanned = site.dataset.site;
@@ -174,7 +209,7 @@ layer?.addEventListener('click', (e) => {
     return;
   }
   if (fanned && !e.target.closest('.wm-fan')) { fanned = ''; paint(); return; }
-  if (ground?.at() && !dragged && !e.target.closest('.wm-fan, .wm-up, button, a')) ground.toAll();
+  if (ground?.at() && !dragged && !e.target.closest('.wm-fan, button, a')) ground.toAll();
 });
 let downAt = null, dragged = false;
 layer?.addEventListener('pointerdown', (e) => { downAt = { x: e.clientX, y: e.clientY }; dragged = false; }, true);
@@ -182,17 +217,16 @@ layer?.addEventListener('pointerup', (e) => {
   dragged = Boolean(downAt) && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 6;
   downAt = null;
 }, true);
+addEventListener('atlas:site-fan', () => {
+  if (!ground || !atSite) return;
+  unfolded = unfolded === atSite ? '' : atSite;
+  paint();
+});
+addEventListener('atlas:world-net', () => { netOn = !netOn; paint(); dispatchEvent(new CustomEvent('atlas:world', { detail: { open: !layer.hidden } })); });
 addEventListener('atlas:top', () => {
-  fanned = '';
+  fanned = ''; unfolded = ''; inHome = false;
   if (ground?.at()) ground.toAll(); else paint();
 });
-
-function choose(next) {
-  choice = next;
-  try { if (next) localStorage.setItem(CHOICE_KEY, next); else localStorage.removeItem(CHOICE_KEY); } catch {   }
-  paint();
-}
-addEventListener('atlas:world-choice', (e) => choose(e.detail?.choice === 'picture' ? 'picture' : ''));
 
 for (const ev of ['atlas:data', 'atlas:premise', 'atlas:view', 'resize']) addEventListener(ev, paint);
 let asideWas = '';

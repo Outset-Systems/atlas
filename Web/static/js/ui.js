@@ -452,6 +452,16 @@ viewMenu.addEventListener('click', (e) => {
     dispatchEvent(new CustomEvent('atlas:records'));
     return;
   }
+  const premise = e.target.closest('[data-premise]');
+  if (premise) {
+    e.stopPropagation();
+    const byKeys = e.detail === 0;
+    if (A.VIEW !== 'map') { closeAllScenes(); setSceneActive('atlas'); A.setView('map', { remember: true }); }
+    closeViewMenu(byKeys);
+    if (!byKeys && viewMenu.contains(document.activeElement)) document.activeElement.blur();
+    dispatchEvent(new CustomEvent('atlas:premise-pick', { detail: { id: premise.dataset.premise } }));
+    return;
+  }
   const item = e.target.closest('[data-view]');
   if (!item) return;
   e.stopPropagation();

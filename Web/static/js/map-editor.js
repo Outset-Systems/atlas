@@ -2,6 +2,7 @@
 import { A, $, esc, canAdminWrite, themeText } from './config.js';
 import { setZoomMapShown, zoomMaps } from './regions.js';
 import { LEVELS, fromLocations, premiseIndex } from './premises-model.js';
+import { GROUNDS, groundOf } from './worldmap-model.js';
 
 const drawer = $('map-drawer');
 const zoomList = $('med-zoom');
@@ -16,6 +17,7 @@ export function toggleMapEditor(open) {
   if (will === mapEditorOpen()) return will;
   if (will) {
     A.buildCartographer?.();
+    drawGround();
     drawZoomMaps();
     drawNames();
     drawPremises();
@@ -28,6 +30,39 @@ export function toggleMapEditor(open) {
   dispatchEvent(new CustomEvent('atlas:map-editor-state', { detail: { open: will } }));
   return will;
 }
+
+const GROUND_SAY = 'For everyone who sees this map. The world is latitude and longitude and needs no picture: each site stands where its coordinates put it. A picture is one of the backgrounds below; one with zoom maps can be zoomed.';
+function drawGround() {
+  const pick = $('med-ground');
+  const say = $('med-ground-say');
+  if (!pick || !say) return;
+  const now = groundOf(A.DATA);
+  const can = canAdminWrite() && Boolean(A.editorReady?.());
+  for (const box of pick.querySelectorAll('input[type="radio"]')) {
+    box.checked = box.value === now;
+    box.disabled = !can;
+  }
+  say.textContent = can ? GROUND_SAY : `${GROUND_SAY} ${WHY}`;
+}
+$('med-ground')?.addEventListener('change', async () => {
+  const pick = $('med-ground');
+  const say = $('med-ground-say');
+  const next = pick.querySelector('input[type="radio"]:checked')?.value;
+  if (!GROUNDS.includes(next) || next === groundOf(A.DATA)) return;
+  for (const box of pick.querySelectorAll('input[type="radio"]')) box.disabled = true;
+  try {
+    const { Editor } = await import('./editor/index.js');
+    await Editor.load();
+    await Editor.apply([{ op: 'upsert', section: 'meta', body: { ground: next } }],
+      `the map stands on ${next === 'world' ? 'the world' : 'a picture'} (MAP EDITOR)`);
+    A.showToast?.(next === 'world' ? 'The map stands on the world.' : 'The map stands on its picture.');
+  } catch (err) {
+    say.textContent = `Not saved: ${err.message || err}`;
+  } finally {
+    drawGround();
+  }
+});
+addEventListener('atlas:data', () => { if (mapEditorOpen()) drawGround(); });
 
 
 function drawZoomMaps() {

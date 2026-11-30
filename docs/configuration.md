@@ -64,7 +64,7 @@ beside `ATLAS_DATA` and rarely need changing.
 | `ATLAS_REPORTS` | `<data dir>/reports` | Directory of generated reports the app serves. `/report/security` reads `security-report.md` there (admins only). | no | no |
 | `ATLAS_MAINTENANCE` | `<data dir>/maintenance.json` | Planned maintenance windows. | no | no |
 | `ATLAS_MAPS` | `<data dir>/maps` | Uploaded map images. Images bundled in the image win over uploads with the same name. A `<image>.style.json` beside an image can name that map style and give it zoom regions, see below. | no | no |
-| `ATLAS_WORLD_TILES` | (unset) | Path to one PMTiles file, cut round your sites, that the world map draws streets and buildings from. The world map is the top level of a map with two or more sites that have coordinates. Atlas serves the file itself, so no outside map service is asked. Unset, the world map stands on plain ground with only your own buildings. | no | no |
+| `ATLAS_WORLD_TILES` | (unset) | Path to one PMTiles file, cut round your sites, that the world map draws streets and buildings from. The world map is the ground a map stands on unless it is set to a picture (map editor, Map style). Atlas serves the file itself, so no outside map service is asked. Unset, the world map stands on plain ground with only your own buildings. | no | no |
 | `ATLAS_ADDRESS_LOOKUP` | (unset) | URL of a Nominatim-style search service, for example your own Nominatim's `/search`. When set, an admin who saves a site with an address and no coordinates has them filled in. **The address is sent to that service**, so choose one whose terms you accept (the public OpenStreetMap Nominatim allows one request a second and asks for attribution). Unset, nothing is sent and coordinates are typed by hand. Typed coordinates are never overwritten; clear both to look a site up again. |
 | `ATLAS_ACCOUNTS_DB` | `<data dir>/accounts.db` | The SQLite accounts store (`accounts` and `hybrid` modes): users, password hashes, encrypted TOTP secrets, the sign-in audit log. | no | no |
 | `ATLAS_AUTH_CONFIG` | `<data dir>/auth-config.json` | Where Directory settings saved on the Settings screen are stored. | no | no |
@@ -99,7 +99,7 @@ the default only when you run the code directly from a checkout (development).
 | `ATLAS_AUTH_MODE` | `accounts` in the image, `standalone` from a checkout | `standalone`, `accounts`, `hub` or `hybrid`. Any other value makes every gated request fail with a 500 (fail closed). | no | no |
 | `ATLAS_ADMIN_GROUP` | `atlas-admins` | The group that makes a viewer an Atlas admin when the identity comes from the hub. Also the default for `ATLAS_LDAP_ADMIN_GROUPS` and `ATLAS_OIDC_ADMIN_GROUPS`. | no | no |
 | `ATLAS_LINK_DEFAULT_GROUP` | (empty) | The group that sees a service link, and its favourite, when the link names no group of its own. Empty: every reader sees it. Places are unaffected and admins see everything. Give a link `*` as its group to show it to everyone. Read at start. | no | no |
-| `ATLAS_TRUSTED_PROXIES` | (unset) | Comma-separated IPs or CIDRs of the reverse proxies whose `X-Forwarded-For` header the app believes, for example `172.18.0.2` or `172.18.0.0/16`. Used for the sign-in throttle and the audit log. Unset trusts no proxy and uses the socket peer. A bare number (a hop count) is refused and logged. See [install.md](install.md#put-it-behind-a-reverse-proxy). | no | no |
+| `ATLAS_TRUSTED_PROXIES` | (unset) | Comma-separated IPs or CIDRs of the reverse proxies whose `X-Forwarded-Proto` and `X-Forwarded-For` headers the app believes, for example `172.18.0.2` or `172.18.0.0/16`. `X-Forwarded-Proto` tells the app the browser is on https; `X-Forwarded-For` feeds the sign-in throttle, token network checks and the audit log. Unset trusts no proxy: forwarded headers are dropped and the socket peer is used. A bare number (a hop count) is refused and logged. See [install.md](install.md#put-it-behind-a-reverse-proxy). | no | no |
 | `ATLAS_INSECURE_COOKIES` | (unset) | `1` (or `true`, `yes`) drops the `Secure` flag from the session cookie, for testing over plain http. Without it, most browsers discard the cookie on plain http to anything but `localhost`, and sign-in returns you to the sign-in page. Do not use behind TLS. | no | no |
 
 ### Standalone identity
@@ -230,7 +230,7 @@ claims; `Web/hub_auth/auth.py` has the reference `mint_token`.
 
 | Variable | Default | What it does | Secret | Settings screen |
 |---|---|---|---|---|
-| `ATLAS_HUB_SECRET` | (unset) | The shared secret the hub signs identity tokens with. **Set it.** In `hub` mode without it the app falls back to trusting plaintext `X-Remote-User` / `X-Remote-Email` / `X-Remote-Groups` headers, which is safe only if nothing but the hub can reach the port. In `hybrid` mode without it, hub sign-in is disabled and everyone uses the sign-in page. | yes, `ATLAS_HUB_SECRET_FILE` | no |
+| `ATLAS_HUB_SECRET` | (unset) | The shared secret the hub signs identity tokens with. **Required** in `hub` and `hybrid` modes: without it (or with an `ATLAS_HUB_SECRET_FILE` that is missing or empty) the app refuses to start. Plaintext `X-Remote-User` / `X-Remote-Groups` headers are never believed. | yes, `ATLAS_HUB_SECRET_FILE` | no |
 | `ATLAS_HUB_AUTH_HEADER` | `X-Hub-Auth` | The request header that carries the signed token. | no | no |
 | `HUB_URL` | (unset) | Where the hub lives, used for the "sign out at the hub" link. A request's `X-Hub-URL` header takes precedence. | no | yes (Realm) |
 | `ATLAS_HUB_URL` | (unset) | The hub's base URL for the calendar feed: when set, `/api/v2/calendar` asks the hub for the combined day of every app it fronts (signed as a machine identity with `ATLAS_HUB_SECRET`) and falls back to the Atlas's own schedule when the hub does not answer. Separate from `HUB_URL`. | no | no |
@@ -334,6 +334,7 @@ can stop returning data until Atlas catches up. Nothing it does changes your dev
 | System | Places | Other |
 |---|---|---|
 | Proxmox VE | nodes, virtual machines, containers | a guest's host is set as its `parent` |
+| Hyper-V | hosts, virtual machines | a virtual machine's host is set as its `parent`; read by the relay, see below |
 | Portainer | environments | stacks, as services on their environment |
 | Komodo | servers | stacks, as services on their server |
 | NetBox | devices, virtual machines | VLANs, as realms, with the subnet of their first prefix |
@@ -368,6 +369,14 @@ can stop returning data until Atlas catches up. Nothing it does changes your dev
   Its link opens the stack in Portainer or Komodo, because neither says where a stack answers.
 - **Ignore** hides a row from later reviews. Ignored rows stay listed at the foot of the review,
   where you can bring them back. The list is the same one The Survey uses.
+- **Hyper-V is read by the relay** (2026-11-27), not by Atlas: WinRM is not something to open
+  to a hosted Atlas, and the Windows account should not leave your network. The relay's
+  `[hyperv]` task (`relay/README.md`) pushes a snapshot to `/api/v2/ingest/hyperv`, Atlas keeps
+  the last one, and Review lists it with how old it is. So this connection has no URL and no
+  credential to save, and its button says Check, not Test. Standalone hosts only: failover
+  clusters and SCVMM are not built. A virtual machine is known by its Hyper-V id, so a rename
+  does not make a second place; a replica is left out. On an Atlas that cannot take relay
+  pushes, `python cli.py hyperv-load hyperv.json` keeps a snapshot file the relay wrote.
 - **A guest's address** is best effort. Proxmox lists no addresses for guests, so a running
   container is asked directly, and a virtual machine needs the QEMU guest agent and a role
   that may read it. A guest that does not say lands with no address.
@@ -412,7 +421,7 @@ The policy that lists dataset origins is only sent to signed-in viewers in
 
 | Variable | Default | What it does | Secret | Settings screen |
 |---|---|---|---|---|
-| `ATLAS_INGEST_ENABLED` | (unset) | `1` turns on the relay ingest API (`/api/v2/ingest/{signals,inventory,observed}`), which accepts signals, inventory and observations pushed by the relay agent with a per-site token (`python cli.py token-issue`). Needs `ATLAS_DATA_BACKEND=db`; ignored otherwise. The tripwires webhook beside it has its own switch, `ATLAS_TRIPWIRES_WEBHOOK`. | no | no |
+| `ATLAS_INGEST_ENABLED` | (unset) | `1` turns on the relay ingest API (`/api/v2/ingest/{signals,inventory,observed,hyperv}`), which accepts signals, inventory, observations and Hyper-V snapshots pushed by the relay agent with a per-site token (`python cli.py token-issue`). Needs `ATLAS_DATA_BACKEND=db`; ignored otherwise. The tripwires webhook beside it has its own switch, `ATLAS_TRIPWIRES_WEBHOOK`. | no | no |
 | `ATLAS_BEAT_TOKEN` | (unset) | Shared token that lets a scheduled job report "I ran" with `POST /api/v2/rites/<key>/beat` (`Authorization: Bearer <token>` or an `X-Atlas-Beat` header). Unset turns the endpoint off (503). In `accounts` and `hybrid` modes the sign-in gate answers before the token is checked, so use the beats directory there. | yes, `ATLAS_BEAT_TOKEN_FILE` | yes (Realm, stored encrypted) |
 | `ATLAS_BEATS` | `<data dir>/heartbeats.json` | Where received heartbeats are stored. | no | no |
 | `ATLAS_BEATS_DIR` | `<data dir>/beats` | Drop directory: a job that cannot reach the app reports by creating a file named after its key here (`touch /data/beats/<key>`). The app picks the file up and deletes it. | no | no |

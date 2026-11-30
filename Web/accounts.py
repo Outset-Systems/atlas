@@ -115,17 +115,25 @@ def init_db():
 _migrated = False
 
 
+def _add_column(conn, column, ddl):
+    try:
+        conn.execute(f"ALTER TABLE users ADD COLUMN {column} {ddl}")
+    except sqlite3.OperationalError as e:
+        if "duplicate column name" not in str(e).lower():
+            raise
+
+
 def _migrate(conn):
     global _migrated
     if _migrated:
         return
     cols = {r[1] for r in conn.execute("PRAGMA table_info(users)")}
     if "emblem" not in cols:
-        conn.execute("ALTER TABLE users ADD COLUMN emblem TEXT NOT NULL DEFAULT ''")
+        _add_column(conn, "emblem", "TEXT NOT NULL DEFAULT ''")
     if "mfa_last_step" not in cols:
-        conn.execute("ALTER TABLE users ADD COLUMN mfa_last_step INTEGER")
+        _add_column(conn, "mfa_last_step", "INTEGER")
     if "external_id" not in cols:
-        conn.execute("ALTER TABLE users ADD COLUMN external_id TEXT")
+        _add_column(conn, "external_id", "TEXT")
     _backfill_utc_stamps(conn)
     _migrated = True
 

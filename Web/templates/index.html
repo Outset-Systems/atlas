@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="static/topology-canvas.css?v={{ v }}">
 <link rel="preload" as="image" href="{{ map_image }}" fetchpriority="high">
 </head>
-<body class="pre" data-editable="{{ '1' if editable else '0' }}" data-seeded="{{ '1' if seeded else '0' }}" data-demo="{{ '1' if demo else '0' }}" data-world-tiles="{{ '1' if world_tiles else '0' }}">
+<body class="pre{{ ' world-first' if ground == 'world' else '' }}" data-editable="{{ '1' if editable else '0' }}" data-seeded="{{ '1' if seeded else '0' }}" data-demo="{{ '1' if demo else '0' }}" data-world-tiles="{{ '1' if world_tiles else '0' }}">
 
 <div id="veil">
   <div class="veil-inner">
@@ -179,6 +179,7 @@
   <button type="button" role="menuitem" data-view="nodes">{{ theme.text.view_nodes }}</button>
   <button type="button" role="menuitem" data-view="topology">{{ theme.text.view_topology }}</button>
   <button type="button" role="menuitem" id="view-records" data-act="records" hidden>{{ theme.text.view_records }}</button>
+  <div class="band-menu-head" id="view-premises-head" aria-hidden="true" hidden>Premises</div>
 </div>
 
 
@@ -214,6 +215,12 @@
       <div class="sp-sec" data-sec="table">
         <button class="sp-sub" type="button">MAP STYLE <span class="sp-sub-plain">· background and tilt</span></button>
         <div class="sp-sec-body">
+          <div class="sp-row"><span id="med-ground-label">The map stands on</span></div>
+          <div class="sp-scheme" id="med-ground" role="radiogroup" aria-labelledby="med-ground-label">
+            <label class="sp-scheme-opt"><input type="radio" name="med-ground" value="world"> <span>The world</span></label>
+            <label class="sp-scheme-opt"><input type="radio" name="med-ground" value="picture"> <span>A picture</span></label>
+          </div>
+          <div class="sp-hint" id="med-ground-say">For everyone who sees this map. The world is latitude and longitude and needs no picture: each site stands where its coordinates put it. A picture is one of the backgrounds below; one with zoom maps can be zoomed.</div>
           <div class="sp-maps" id="sp-maps"></div>
           <div class="sp-hint">Your choice, in this browser only. The default for everyone is set under Every record.
             A background with a different shape may need its places moved.</div>

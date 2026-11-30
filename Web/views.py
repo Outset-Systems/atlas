@@ -28,10 +28,28 @@ def index():
         demo=not seeded and settings.FALLBACK == "bundled",
         client_config=_client_config(style),
         world_tiles=bool(settings.world_tiles_path()),
+        ground=_ground(),
         map_image=_map_image(style),
         realm_title=title,
         veil_title=_veil_title(title),
     )
+
+
+GROUNDS = ("world", "picture")
+
+
+def ground_of(data):
+    meta = data.get("meta") if isinstance(data, dict) else None
+    said = meta.get("ground") if isinstance(meta, dict) else None
+    return said if said in GROUNDS else "world"
+
+
+def _ground():
+    try:
+        data, _, _ = atlas().dataset()
+    except (OSError, ValueError):
+        return "world"
+    return ground_of(data)
 
 
 def _realm_title():

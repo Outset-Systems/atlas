@@ -841,6 +841,11 @@ SECTIONS = {
               help="`[{\"name\": \"floor-2.webp\", \"label\": \"Second floor\"}]`: what a map "
                    "image is called in the list of map styles, in place of its file name. "
                    "Set from the map editor, under Map style, Rename."),
+            f("ground", "select", options=["world", "picture"], default="", label="Stands on",
+              help="What the map stands on at its top, for everyone: `world`, the lines of "
+                   "latitude and longitude with each site where its coordinates put it "
+                   "(needs no picture), or `picture`, the map's own art. Blank is the world. "
+                   "Set from the map editor, under Map style."),
             f("surveyed", "text", help="When the map was last walked, `YYYY-MM-DD`."),
             f("art", "text", help="Which base render is in use — a note to your future self."),
             f("map_image", "text", label="Base render",
@@ -927,7 +932,7 @@ HIDING = {
     "maintenance": {"id": "slug", "reason": "words", "collections": "safe",
                     "services": "keys", "note": "words"},
     "meta": {"title": "safe", "surveyed": "safe", "art": "safe", "map_image": "safe",
-             "tribute": "safe", "map_art": "safe"},
+             "tribute": "safe", "map_art": "safe", "ground": "safe"},
 }
 
 WORDS_DROP_ENTRY = frozenset({"cables", "stubs", "interfaces", "rack", "rack_rear", "vms",

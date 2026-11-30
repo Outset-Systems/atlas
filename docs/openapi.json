@@ -545,6 +545,14 @@
               "map_art": {
                 "description": "`[{\"name\": \"floor-2.webp\", \"label\": \"Second floor\"}]`: what a map image is called in the list of map styles, in place of its file name. Set from the map editor, under Map style, Rename."
               },
+              "ground": {
+                "type": "string",
+                "examples": [
+                  "world",
+                  "picture"
+                ],
+                "description": "What the map stands on at its top, for everyone: `world`, the lines of latitude and longitude with each site where its coordinates put it (needs no picture), or `picture`, the map's own art. Blank is the world. Set from the map editor, under Map style."
+              },
               "surveyed": {
                 "type": "string",
                 "description": "When the map was last walked, `YYYY-MM-DD`."

@@ -57,12 +57,22 @@ function stepRealm() {
     'else here.');
   const form = buildForm('meta', Editor.data?.meta || {}, { only: ['title'] });
   bodyEl.append(form.el);
+  const now = firstGround || (Editor.data?.meta?.ground === 'picture' ? 'picture' : 'world');
+  const ground = el('div', 'wiz-ground',
+    '<div class="sp-row"><span id="wiz-ground-label">The map stands on</span></div>' +
+    '<div class="sp-scheme" role="radiogroup" aria-labelledby="wiz-ground-label">' +
+    `<label class="sp-scheme-opt"><input type="radio" name="wiz-ground" value="world"${now === 'world' ? ' checked' : ''}> <span>The world</span></label>` +
+    `<label class="sp-scheme-opt"><input type="radio" name="wiz-ground" value="picture"${now === 'picture' ? ' checked' : ''}> <span>A picture</span></label></div>` +
+    '<div class="sp-hint">The world is latitude and longitude and needs no picture: each site stands where its coordinates put it. ' +
+    'A picture is a background you choose or upload. It can change later, in the map editor.</div>');
+  bodyEl.append(ground);
   laterNote('The backdrop, the survey date and the host\'s memory and cores');
   bar(
     button('Skip', '', stepStart),
     button('Next ›', 'go', async () => {
       try {
-        await Editor.upsert('meta', null, form.read());
+        const picked = ground.querySelector('input[name="wiz-ground"]:checked')?.value;
+        await Editor.upsert('meta', null, { ...form.read(), ...(picked ? { ground: picked } : {}) });
         stepStart();
       } catch (err) { fail(err); }
     }));
@@ -356,8 +366,10 @@ function paste(kind, back) {
 }
 
 
-export async function openWizard() {
+let firstGround = '';
+export async function openWizard({ ground = '' } = {}) {
   if (!root) return;
+  firstGround = ground === 'world' || ground === 'picture' ? ground : '';
   if (!Editor.loaded) {
     try { await Editor.load(); } catch { return; }
   }

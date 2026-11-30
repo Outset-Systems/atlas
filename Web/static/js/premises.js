@@ -15,6 +15,7 @@ const announce = $('premise-announce');
 let scope = '';
 try { scope = localStorage.getItem(SCOPE_KEY) || ''; } catch {   }
 let menuOpen = false;
+let sheetAt = '';
 
 
 let read = { data: null, ix: null, where: null, own: null, via: null, drawn: [] };
@@ -33,12 +34,23 @@ export function premiseScope() {
   return scope && ix?.byId.has(scope) ? scope : '';
 }
 
-let stoodAt = '';
-export function standAt(siteId) {
+let stoodAt = '', stoodFan = false;
+export function standAt(siteId, fanOut = false) {
   const next = siteId && tree().ix?.byId.has(siteId) ? siteId : '';
-  if (next === stoodAt) return;
-  stoodAt = next;
+  const fan = Boolean(next && fanOut);
+  if (next === stoodAt && fan === stoodFan) return;
+  const moved = next !== stoodAt;
+  stoodAt = next; stoodFan = fan;
+  paintBar();
+  if (!moved) return;
   if (!premiseScope()) dispatchEvent(new CustomEvent('atlas:premise', { detail: { id: '', stood: next } }));
+}
+let homeName = '', homeIn = false;
+export function standHome(name, inside) {
+  const next = String(name || '');
+  if (next === homeName && Boolean(inside) === homeIn) return;
+  homeName = next; homeIn = Boolean(inside);
+  paintBar();
 }
 const listScope = () => premiseScope() || (stoodAt && tree().ix?.byId.has(stoodAt) ? stoodAt : '');
 
@@ -257,7 +269,7 @@ function treeRows(ix) {
 function paintBar() {
   if (!bar) return;
   const { ix, own } = tree();
-  const on = Boolean(ix.size) && (A.PHONE || A.VIEW === 'map');
+  const on = A.PHONE ? Boolean(ix.size) : (Boolean(ix.size) || Boolean(homeName)) && A.VIEW === 'map';
   bar.hidden = !on;
   document.body.classList.toggle('phone-premises', on && Boolean(A.PHONE));
   if (!on) return;
@@ -267,24 +279,73 @@ function paintBar() {
     const last = i === trail.length - 1;
     const skipped = c.skipped.length
       ? ` title="${esc(`Opened through ${c.skipped.map((s) => s.name).join(', ')}`)}"` : '';
-    return '<span class="rl-sep" aria-hidden="true">›</span>' + (last
-      ? `<span class="rl-crumb rl-here" aria-current="location"${skipped}>${esc(crumbLabel(c))}</span>`
+    const shut = sheetAt !== at;
+    const sep = '<span class="rl-sep" aria-hidden="true">›</span>';
+    return sep + (last
+      ? (A.PHONE
+        ? `<span class="rl-crumb rl-here" aria-current="location"${skipped}>${esc(crumbLabel(c))}</span>`
+        : `<button type="button" class="rl-crumb rl-here pm-fold" data-fold aria-current="location" aria-expanded="${!shut}"${
+          skipped || ` title="${shut ? 'Show what stands here' : 'Hide this, and see only the map'}"`}>${esc(crumbLabel(c))}</button>`)
       : `<button type="button" class="rl-crumb" data-premise="${esc(c.id)}"${skipped}>${esc(crumbLabel(c))}</button>`);
   }).join('');
   const rows = treeRows(ix).map(({ p, depth }) =>
     `<button type="button" role="menuitem" class="pm-row" data-premise="${esc(p.id)}" style="--pm-depth:${depth}"` +
     `${p.id === at ? ' aria-current="true"' : ''}><span class="pm-name">${esc(p.name || p.id)}</span>` +
     `<span class="pm-level">${esc(LEVEL_WORD[p.level] || p.level || '')}</span></button>`).join('');
+  const cl = document.body.classList;
+  const world = cl.contains('world-open');
+  const stood = !at && world && stoodAt ? ix.byId.get(stoodAt) : null;
+  const inHome = !at && Boolean(homeName) && homeIn;
+  const top = !at && !stood && !inHome;
+  const net = world && !at
+    ? `<button type="button" class="rl-crumb pm-net" data-net aria-pressed="${cl.contains('world-net')}" ` +
+      'title="Show the links between sites" aria-label="The links between sites">' +
+      '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">' +
+      '<circle cx="12" cy="5" r="2.3" fill="currentColor" stroke="none"/><circle cx="5" cy="18.5" r="2.3" fill="currentColor" stroke="none"/>' +
+      '<circle cx="19" cy="18.5" r="2.3" fill="currentColor" stroke="none"/><path d="M12 7.1 L5.6 16.6 M12 7.1 L18.4 16.6 M7 18.5 L17 18.5"/></svg></button>' : '';
+  const every = top
+    ? '<span class="rl-crumb rl-here" aria-current="location">Every site</span>'
+    : '<button type="button" class="rl-crumb" data-top title="Back to every site">Every site</button>';
+  const stoodHtml = stood
+    ? '<span class="rl-sep" aria-hidden="true">›</span>' +
+      `<button type="button" class="rl-crumb rl-here pm-fold" data-site-fan aria-current="location" aria-expanded="${stoodFan}" ` +
+      `title="${stoodFan ? 'Hide this, and see only the map' : 'Show what this site shows first'}">${esc(stood.name || stood.id)}</button>`
+    : inHome
+      ? `<span class="rl-sep" aria-hidden="true">›</span><span class="rl-crumb rl-here" aria-current="location">${esc(homeName)}</span>`
+      : '';
   bar.innerHTML =
-    `<button type="button" class="rl-crumb pm-open" aria-haspopup="menu" aria-expanded="${menuOpen}" ` +
-    `aria-controls="premise-menu">Premises ▾</button>${crumbHtml}` +
+    (A.PHONE ? `<button type="button" class="rl-crumb pm-open" aria-haspopup="menu" aria-expanded="${menuOpen}" ` +
+      'aria-controls="premise-menu">Premises ▾</button>' : net + every + stoodHtml) + crumbHtml +
     (at ? '<button type="button" class="rl-crumb pm-out" data-out title="Back out (Esc)" aria-label="Back out">✕</button>' : '') +
-    (!at && document.body.classList.contains('world-can') && !document.body.classList.contains('world-open')
-      ? '<span class="rl-sep" aria-hidden="true">›</span><button type="button" class="rl-crumb" data-world>Every site on the world</button>' : '') +
-    `<div class="pm-menu" id="premise-menu" role="menu"${menuOpen ? '' : ' hidden'}>` +
-    `<button type="button" role="menuitem" class="pm-row" data-premise=""${at ? '' : ' aria-current="true"'}>` +
-    '<span class="pm-name">Every premise</span></button>' + rows + '</div>';
+    (A.PHONE ? `<div class="pm-menu" id="premise-menu" role="menu"${menuOpen ? '' : ' hidden'}>` +
+      `<button type="button" role="menuitem" class="pm-row" data-premise=""${at ? '' : ' aria-current="true"'}>` +
+      '<span class="pm-name">Every premise</span></button>' + rows + '</div>' : '');
 }
+
+function paintTree() {
+  const head = $('view-premises-head');
+  const menu = head?.parentElement;
+  if (!head || !menu) return;
+  const { ix } = tree();
+  const at = premiseScope();
+  menu.querySelectorAll('[data-premise]').forEach((b) => b.remove());
+  head.hidden = !ix.size;
+  if (!ix.size) return;
+  const row = (id, name, depth, level) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.setAttribute('role', 'menuitem');
+    b.dataset.premise = id;
+    b.style.setProperty('--pm-depth', String(depth));
+    if (id === at) b.setAttribute('aria-current', 'true');
+    b.textContent = name;
+    if (level) b.title = level;
+    return b;
+  };
+  menu.append(row('', 'Every premise', 0, ''),
+    ...treeRows(ix).map(({ p, depth }) => row(p.id, p.name || p.id, depth, LEVEL_WORD[p.level] || '')));
+}
+addEventListener('atlas:premise-pick', (e) => openPremise(String(e.detail?.id || '')));
 
 bar?.addEventListener('click', (e) => {
   if (e.target.closest('.pm-open')) {
@@ -294,7 +355,26 @@ bar?.addEventListener('click', (e) => {
     return;
   }
   if (e.target.closest('[data-out]')) { leavePremise(); return; }
-  if (e.target.closest('[data-world]')) { dispatchEvent(new CustomEvent('atlas:world-choice', { detail: { choice: 'world' } })); return; }
+  if (e.target.closest('[data-fold]')) {
+    sheetAt = sheetAt === premiseScope() ? '' : premiseScope();
+    paint();
+    bar.querySelector('[data-fold]')?.focus({ preventScroll: true });
+    return;
+  }
+  if (e.target.closest('[data-top]')) {
+    dispatchEvent(new CustomEvent('atlas:top', { cancelable: true }));
+    return;
+  }
+  if (e.target.closest('[data-site-fan]')) {
+    dispatchEvent(new CustomEvent('atlas:site-fan'));
+    bar.querySelector('[data-site-fan]')?.focus({ preventScroll: true });
+    return;
+  }
+  if (e.target.closest('[data-net]')) {
+    dispatchEvent(new CustomEvent('atlas:world-net'));
+    bar.querySelector('[data-net]')?.focus({ preventScroll: true });
+    return;
+  }
   const row = e.target.closest('[data-premise]');
   if (!row) return;
   openPremise(row.dataset.premise, { exact: row.classList.contains('rl-crumb') });
@@ -331,7 +411,9 @@ function paintSheet() {
   const cl = document.body.classList;
   const everySite = !at && ix.size > 0 && manySites(ix) && !cl.contains('world-open') && !regionOpen() &&
     !cl.contains('in-sky') && !cl.contains('depths') && !A.cardOpen?.() && !A.PHONE;
-  const on = A.VIEW === 'map' && (everySite || (Boolean(at) && !(plan && regionOpen() === plan.region)));
+  if (sheetAt && sheetAt !== at) sheetAt = '';
+  const on = A.VIEW === 'map' &&
+    (everySite || (Boolean(at) && sheetAt === at && !(plan && regionOpen() === plan.region)));
   sheet.hidden = !on;
   document.body.classList.toggle('premise-sheet-open', on);
   if (!on) return;
@@ -464,6 +546,7 @@ function paint() {
   const open = regionOpen();
   document.body.classList.toggle('premise-plan-open', Boolean(open && tree().ix.size && premiseOfPlan(tree().ix, open)));
   paintBar();
+  paintTree();
   paintSheet();
   paintFloors();
 }

@@ -83,15 +83,23 @@ function addMenuEntry() {
 function offerFirstSurvey() {
   if (document.body.dataset.seeded === '1') return;
   const demo = document.body.dataset.demo === '1';
-  const invite = document.createElement(demo ? 'div' : 'button');
+  const invite = document.createElement('div');
   invite.id = 'first-survey';
   if (demo) invite.classList.add('fs-demo');
   invite.innerHTML = demo
     ? '<span class="fs-head">YOU ARE LOOKING AT THE DEMO LAB</span>' +
       '<span class="fs-sub">to chart your own, set ATLAS_FALLBACK=empty in .env and run up -d</span>'
     : '<span class="fs-head">THIS ATLAS IS UNCHARTED</span>' +
-      '<span class="fs-sub">start guided setup ›</span>';
-  if (!demo) invite.addEventListener('click', () => openWizard());
+      '<span class="fs-sub">start guided setup on</span>' +
+      '<span class="fs-choices"><button type="button" class="dsk-btn" data-ground="world">The world</button>' +
+      '<button type="button" class="dsk-btn" data-ground="picture">A picture</button></span>';
+  if (!demo) {
+    invite.classList.add('fs-first');
+    invite.addEventListener('click', (e) => {
+      const pick = e.target.closest('[data-ground]');
+      if (pick) openWizard({ ground: pick.dataset.ground });
+    });
+  }
   document.body.append(invite);
 }
 

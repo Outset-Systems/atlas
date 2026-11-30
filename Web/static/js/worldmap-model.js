@@ -31,12 +31,86 @@ export function worldSites(index, where, nodes, stateOf = () => null) {
   return out;
 }
 
+export const HOME_SITE = '~home';
+const ZONE_SPOTS = {
+  'America/New_York': [40.71, -74.01], 'America/Denver': [39.74, -104.99],
+  'America/Phoenix': [33.45, -112.07], 'America/Los_Angeles': [34.05, -118.24], 'America/Anchorage': [61.22, -149.9],
+  'Pacific/Honolulu': [21.31, -157.86], 'America/Toronto': [43.65, -79.38], 'America/Vancouver': [49.28, -123.12],
+  'America/Mexico_City': [19.43, -99.13], 'America/Bogota': [4.71, -74.07], 'America/Lima': [-12.05, -77.04],
+  'America/Sao_Paulo': [-23.55, -46.63], 'America/Argentina/Buenos_Aires': [-34.6, -58.38], 'America/Santiago': [-33.45, -70.67],
+  'Europe/London': [51.51, -0.13], 'Europe/Dublin': [53.35, -6.26], 'Europe/Lisbon': [38.72, -9.14],
+  'Europe/Madrid': [40.42, -3.7], 'Europe/Paris': [48.86, 2.35], 'Europe/Brussels': [50.85, 4.35],
+  'Europe/Amsterdam': [52.37, 4.9], 'Europe/Berlin': [52.52, 13.4], 'Europe/Zurich': [47.38, 8.54],
+  'Europe/Rome': [41.9, 12.5], 'Europe/Vienna': [48.21, 16.37], 'Europe/Prague': [50.08, 14.44],
+  'Europe/Warsaw': [52.23, 21.01], 'Europe/Stockholm': [59.33, 18.07], 'Europe/Oslo': [59.91, 10.75],
+  'Europe/Copenhagen': [55.68, 12.57], 'Europe/Helsinki': [60.17, 24.94], 'Europe/Athens': [37.98, 23.73],
+  'Europe/Istanbul': [41.01, 28.98], 'Europe/Kyiv': [50.45, 30.52], 'Europe/Moscow': [55.76, 37.62],
+  'Atlantic/Reykjavik': [64.15, -21.94], 'Africa/Cairo': [30.04, 31.24], 'Africa/Lagos': [6.52, 3.38],
+  'Africa/Nairobi': [-1.29, 36.82], 'Africa/Johannesburg': [-26.2, 28.05], 'Asia/Dubai': [25.2, 55.27],
+  'Asia/Karachi': [24.86, 67.0], 'Asia/Kolkata': [19.08, 72.88], 'Asia/Dhaka': [23.81, 90.41],
+  'Asia/Bangkok': [13.76, 100.5], 'Asia/Singapore': [1.35, 103.82], 'Asia/Jakarta': [-6.21, 106.85],
+  'Asia/Hong_Kong': [22.32, 114.17], 'Asia/Shanghai': [31.23, 121.47], 'Asia/Manila': [14.6, 120.98],
+  'Asia/Seoul': [37.57, 126.98], 'Asia/Tokyo': [35.68, 139.69], 'Australia/Perth': [-31.95, 115.86],
+  'Australia/Adelaide': [-34.93, 138.6], 'Australia/Brisbane': [-27.47, 153.03], 'Australia/Sydney': [-33.87, 151.21],
+  'Australia/Melbourne': [-37.81, 144.96], 'Pacific/Auckland': [-36.85, 174.76],
+};
+const ANY_SPOTS = [[51.51, -0.13], [40.71, -74.01], [35.68, 139.69], [-33.87, 151.21], [48.86, 2.35], [-23.55, -46.63],
+  [1.35, 103.82], [52.52, 13.4], [-26.2, 28.05], [19.43, -99.13], [59.33, 18.07]];
+
+export function homeSpot(title = '', zone = '') {
+  const known = ZONE_SPOTS[zone];
+  if (known) return { lat: known[0], lon: known[1] };
+  let h = 0;
+  for (const ch of String(title)) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+  const [lat, lon] = ANY_SPOTS[h % ANY_SPOTS.length];
+  return { lat, lon };
+}
+
+export function impliedSite(data, zone = '', stateOf = () => null) {
+  const nodes = (Array.isArray(data?.nodes) ? data.nodes : []).filter((n) => n && typeof n.id === 'string');
+  if (!nodes.length) return null;
+  const placed = (Array.isArray(data?.premises) ? data.premises : [])
+    .some((p) => p && p.level === 'site' && !p.parent && coordsOf(p));
+  if (placed) return null;
+  const title = String(data?.meta?.title || '').trim();
+  const name = (title.endsWith(' Atlas') ? title.slice(0, -6) : title).trim() || 'This map';
+  const states = nodes.map((n) => stateOf(n.id));
+  return {
+    id: HOME_SITE, implied: true, name, address: '', ...homeSpot(title, zone), count: nodes.length, buildings: 0,
+    trouble: states.filter((s) => s === 'down' || s === 'degraded').length,
+    worst: ['down', 'degraded'].find((s) => states.includes(s)) || '',
+  };
+}
+
+export function siteLinks(index, where, routes, sites) {
+  const ids = sites.map((s) => s.id);
+  const siteOf = (node) => {
+    const at = where.get(node);
+    return at ? ids.find((id) => under(index, at, id)) || '' : '';
+  };
+  const pairs = new Map();
+  for (const r of Array.isArray(routes) ? routes : []) {
+    if (!r || typeof r.from !== 'string' || typeof r.to !== 'string') continue;
+    const a = siteOf(r.from), b = siteOf(r.to);
+    if (!a || !b || a === b) continue;
+    const key = [a, b].sort().join('\u0000');
+    pairs.set(key, (pairs.get(key) || 0) + 1);
+  }
+  return [...pairs].map(([key, count]) => { const [a, b] = key.split('\u0000'); return { a, b, count }; });
+}
+
 export function sitesWithout(index) {
   return index.tops.filter((p) => p.level === 'site' && !coordsOf(p)).length;
 }
 
-export function worldApplies(sites, choice = '') {
-  return sites.length >= 2 && choice !== 'picture';
+export const GROUNDS = ['world', 'picture'];
+export function groundOf(data) {
+  const said = data?.meta?.ground;
+  return GROUNDS.includes(said) ? said : 'world';
+}
+
+export function worldApplies(sites, ground = 'world') {
+  return ground !== 'picture';
 }
 
 export function mercator(lat, lon) {
@@ -56,8 +130,9 @@ export function graticuleStep(span) {
 }
 
 export function fitSites(sites, vw, vh, box = { left: 0, top: 0, right: vw, bottom: vh }) {
-  if (!sites.length || !(vw > 0) || !(vh > 0)) return { scale: 0, points: [], lines: [], bounds: null };
-  const m = sites.map((s) => ({ s, ...mercator(s.lat, s.lon) }));
+  if (!(vw > 0) || !(vh > 0)) return { scale: 0, points: [], lines: [], bounds: null };
+  const frame = sites.length ? sites : [{ lat: 68, lon: -150 }, { lat: -50, lon: 160 }];
+  const m = frame.map((s) => ({ s, ...mercator(s.lat, s.lon) }));
   const minX = Math.min(...m.map((p) => p.x)), maxX = Math.max(...m.map((p) => p.x));
   const minY = Math.min(...m.map((p) => p.y)), maxY = Math.max(...m.map((p) => p.y));
   const w = Math.max(1, box.right - box.left), h = Math.max(1, box.bottom - box.top);
@@ -65,7 +140,7 @@ export function fitSites(sites, vw, vh, box = { left: 0, top: 0, right: vw, bott
   const scale = Math.min(w / Math.max(maxX - minX, 1e-12), h / Math.max(maxY - minY, 1e-12), MAX_SCALE);
   const ox = box.left + w / 2 - ((minX + maxX) / 2) * scale;
   const oy = box.top + h / 2 - ((minY + maxY) / 2) * scale;
-  const points = m.map((p) => ({ id: p.s.id, x: p.x * scale + ox, y: p.y * scale + oy }));
+  const points = sites.length ? m.map((p) => ({ id: p.s.id, x: p.x * scale + ox, y: p.y * scale + oy })) : [];
   const west = lonOf((0 - ox) / scale), east = lonOf((vw - ox) / scale);
   const north = latOf(Math.max(0, (0 - oy) / scale)), south = latOf(Math.min(1, (vh - oy) / scale));
   const step = graticuleStep(Math.max(east - west, 1e-9));
