@@ -297,6 +297,15 @@ SECTIONS = {
                    "address, it is looked up on save if this Atlas has a lookup service "
                    "set; clear both numbers to look it up again."),
             f("lon", "number", label="Longitude", min=-180, max=180),
+            f("foot_lat", "number", label="Box latitude", min=-90, max=90,
+              help="A building's own box on the world map's street view: the middle of it. "
+                   "Drawn and turned in the map editor, under Building boxes; blank, the "
+                   "building is drawn as a stand-in at its site."),
+            f("foot_lon", "number", label="Box longitude", min=-180, max=180),
+            f("foot_w", "number", label="Box width (m)", min=0, max=5000),
+            f("foot_d", "number", label="Box depth (m)", min=0, max=5000),
+            f("foot_turn", "number", label="Box turn (degrees)", min=-180, max=180,
+              help="How far the box is turned, clockwise from north."),
             f("note", "longtext", help="A line about it."),
         ]),
 
@@ -892,7 +901,9 @@ HIDING = {
     "zones": {"id": "safe", "name": "safe", "vlan": "safe", "lore": "words", "origin": "words"},
     "regions": {"id": "safe", "name": "safe", "map": "safe", "parent": "safe", "places": "pins"},
     "premises": {"id": "slug", "name": "words", "parent": "safe", "region": "safe",
-                 "address": "words", "note": "words", "lat": "admin", "lon": "admin"},
+                 "address": "words", "note": "words", "lat": "admin", "lon": "admin",
+                 "foot_lat": "admin", "foot_lon": "admin", "foot_w": "admin", "foot_d": "admin",
+                 "foot_turn": "admin"},
     "nodes": {
         "id": "safe", "name": "safe", "zone": "safe", "role": "words", "lore": "words",
         "hw": "words", "location": "words", "mac": "safe", "scroll": "safe",

@@ -1,10 +1,10 @@
 
-import { A, $, esc } from './config.js';
-import { headlineOf, premiseIndex, premiseOf, showsByCollection } from './premises-model.js';
+import { A, $, esc, canAdminWrite } from './config.js';
+import { headlineOf, planTarget, premiseIndex, premiseOf, showsByCollection } from './premises-model.js';
 import { openPremise, premiseScope, standAt, standHome } from './premises.js';
 import {
-  HOME_SITE, degreeLabel, fitSites, groundOf, impliedSite, labelSides, siteBlocks, siteBounds, siteLinks, sitesWithout,
-  worldApplies, worldSites,
+  HOME_SITE, boxFromCorners, degreeLabel, fitSites, footprintFields, footprintOf, footprintRing, groundOf, impliedSite,
+  labelSides, siteBlocks, siteBounds, siteLinks, sitesWithout, worldApplies, worldSites,
 } from './worldmap-model.js';
 import { mountGround } from './worldmap-ground.js';
 
@@ -34,6 +34,7 @@ let groundLate = false;
 const GROUND_WAIT_MS = 6000;
 let netOn = false;
 let inHome = false;
+let cardHere = false;
 let zone = '';
 try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch {   }
 function enterHome() { inHome = true; fanned = ''; paint(); }
@@ -54,8 +55,8 @@ function startGround() {
   mountGround(groundHost, {
     tilesUrl: document.body.dataset.worldTiles === '1' ? 'world-tiles' : '',
     on: {
-      open: (id) => (id === HOME_SITE ? enterHome() : openPremise(id)),
-      stop: (site) => { if (site !== atSite) unfolded = ''; atSite = site; layer.classList.toggle('wm-at-site', Boolean(site)); standAt(site, false); paint(); },
+      open: (id) => (id === HOME_SITE ? enterHome() : openPremise(planTarget(tree().ix, id))),
+      stop: (site) => { if (site !== atSite) unfolded = site || ''; atSite = site; layer.classList.toggle('wm-at-site', Boolean(site)); standAt(site, false); paint(); },
     },
   }).then((g) => {
     if (!g) { groundFailed = true; paint(); return; }
@@ -92,9 +93,11 @@ function paint() {
   const sites = home ? [home] : real;
   const can = Boolean(A.DATA) && groundOf(A.DATA) === 'world' && A.VIEW === 'map' && !A.PHONE;
   const cl = document.body.classList;
+  if (cardHere && !A.cardOpen?.()) cardHere = false;
   standHome(can && home ? home.name : '', inHome);
   const on = can && !inHome && worldApplies(sites, groundOf(A.DATA)) && !premiseScope() && !A.inRegion?.() &&
-    !cl.contains('in-sky') && !cl.contains('depths') && !A.cardOpen?.();
+    !cl.contains('in-sky') && !cl.contains('depths') && !(A.cardOpen?.() && !cardHere);
+  cl.toggle('world-card', on && cardHere);
   const couldBefore = document.body.classList.contains('world-can');
   document.body.classList.toggle('world-can', can && !premiseScope());
   const was = !layer.hidden;
@@ -187,14 +190,14 @@ function paint() {
     const spot = new Map(sites.map((s) => [s.id, [s.lon, s.lat]]));
     ground.links(joined.map((l) => [spot.get(l.a), spot.get(l.b)]).filter((l) => l[0] && l[1]));
   }
+  paintFoot();
 }
 
 layer?.addEventListener('click', (e) => {
   const item = e.target.closest('[data-fan-node]');
   if (item) {
     const n = (A.DATA?.nodes || []).find((x) => x && x.id === item.dataset.fanNode);
-    openPremise(item.dataset.fanSite, { exact: true });
-    if (n) A.openCard?.(n);
+    if (n) { cardHere = true; A.openCard?.(n); paint(); }
     return;
   }
   const open = e.target.closest('[data-open-site]');
@@ -202,7 +205,7 @@ layer?.addEventListener('click', (e) => {
   const site = e.target.closest('[data-site]');
   if (site?.dataset.site === HOME_SITE) { enterHome(); return; }
   if (site) {
-    if (fanned === site.dataset.site) { openPremise(site.dataset.site); return; }
+    if (fanned === site.dataset.site) { fanned = ''; paint(); return; }
     fanned = site.dataset.site;
     paint();
     layer.querySelector('.wm-fan button')?.focus({ preventScroll: true });
@@ -223,6 +226,79 @@ addEventListener('atlas:site-fan', () => {
   paint();
 });
 addEventListener('atlas:world-net', () => { netOn = !netOn; paint(); dispatchEvent(new CustomEvent('atlas:world', { detail: { open: !layer.hidden } })); });
+const foot = { pick: $('med-foot-pick'), draw: $('med-foot-draw'), turn: $('med-foot-turn'), deg: $('med-foot-deg'),
+  save: $('med-foot-save'), clear: $('med-foot-clear'), say: $('med-foot-say') };
+let footBox = null, footOff = null, footFor = '';
+const FOOT_SAY = 'Pick a building, draw its box on the street map, then turn it to lie along the real one.';
+function footBuildings() {
+  const { ix } = tree();
+  return atSite ? (ix.children.get(atSite) || []).filter((p) => p.level === 'building') : [];
+}
+function paintFoot() {
+  if (!foot.pick) return;
+  const may = canAdminWrite() && Boolean(A.editorReady?.());
+  const list = !layer.hidden && ground ? footBuildings() : [];
+  const ready = may && list.length > 0;
+  if (footFor !== atSite) { footFor = atSite; footBox = null; footOff?.(); footOff = null; ground?.draft(null); }
+  const had = foot.pick.value;
+  foot.pick.innerHTML = list.map((b) => `<option value="${esc(b.id)}">${esc(b.name || b.id)}</option>`).join('');
+  if (list.some((b) => b.id === had)) foot.pick.value = had;
+  const chosen = list.find((b) => b.id === foot.pick.value);
+  if (!footBox && chosen && footprintOf(chosen)) footBox = footprintOf(chosen);
+  foot.pick.disabled = !ready;
+  foot.draw.disabled = !ready;
+  foot.turn.disabled = !ready || !footBox;
+  foot.save.disabled = !ready || !footBox;
+  foot.clear.disabled = !ready || !chosen || !footprintOf(chosen);
+  foot.turn.value = String(Math.round(footBox?.turn || 0));
+  foot.deg.textContent = `${foot.turn.value}°`;
+  foot.say.textContent = !may ? 'Off here: it needs an admin, on an Atlas that takes changes.'
+    : layer.hidden || !ground ? 'Building boxes are drawn on the world map\'s street view, which is not up now.'
+      : !atSite ? 'On the world map, press a site to go down to it. Then pick one of its buildings here and draw its box.'
+        : !list.length ? 'This site has no building yet. Add one under Premises.'
+          : FOOT_SAY;
+}
+foot.pick?.addEventListener('change', () => { footBox = null; ground?.draft(null); paintFoot(); if (footBox) ground?.draft(footprintRing(footBox)); });
+foot.draw?.addEventListener('click', () => {
+  if (!ground || foot.draw.disabled) return;
+  footOff?.();
+  foot.say.textContent = 'Drag from one corner of the building to the opposite one.';
+  footOff = ground.drawBox((a, b) => {
+    footOff = null;
+    footBox = a && b ? boxFromCorners(a, b) : footBox;
+    if (footBox) ground.draft(footprintRing(footBox));
+    paintFoot();
+    foot.turn.focus({ preventScroll: true });
+  });
+});
+foot.turn?.addEventListener('input', () => {
+  if (!footBox) return;
+  footBox = { ...footBox, turn: Number(foot.turn.value) || 0 };
+  foot.deg.textContent = `${foot.turn.value}°`;
+  ground?.draft(footprintRing(footBox));
+});
+async function saveFoot(body, said) {
+  const id = foot.pick.value;
+  if (!id) return;
+  foot.save.disabled = true; foot.clear.disabled = true;
+  try {
+    const { Editor } = await import('./editor/index.js');
+    await Editor.load();
+    await Editor.apply([{ op: 'upsert', section: 'premises', id, body }], `${said} (MAP EDITOR)`);
+    footBox = null;
+    ground?.draft(null);
+    A.showToast?.(said.replace(/^./, (c) => c.toUpperCase()) + '.');
+  } catch (err) {
+    foot.say.textContent = `Not saved: ${err.message || err}`;
+  } finally {
+    paintFoot();
+  }
+}
+foot.save?.addEventListener('click', () => { if (footBox) saveFoot(footprintFields(footBox), 'the building\'s box is saved'); });
+foot.clear?.addEventListener('click', () => saveFoot(
+  { foot_lat: null, foot_lon: null, foot_w: null, foot_d: null, foot_turn: null }, 'the building\'s box is removed'));
+addEventListener('atlas:map-editor-state', paintFoot);
+
 addEventListener('atlas:top', () => {
   fanned = ''; unfolded = ''; inHome = false;
   if (ground?.at()) ground.toAll(); else paint();

@@ -294,6 +294,22 @@ export function levelOf(n, via = null) {
   return ROOM_DEVICES.has(n?.device) ? 'floor' : 'site';
 }
 
+export function planTarget(index, id) {
+  const p = index?.byId.get(id);
+  if (!p) return id;
+  const kids = (level) => (index.children.get(p.id) || []).filter((c) => c.level === level);
+  if (p.level === 'site') {
+    const buildings = kids('building');
+    return buildings.length === 1 ? planTarget(index, buildings[0].id) : id;
+  }
+  if (p.level !== 'building') return id;
+  const floors = kids('floor');
+  if (!floors.length) return id;
+  const order = (f) => (Number.isFinite(f.order) ? f.order : 0);
+  const above = floors.filter((f) => order(f) >= 0);
+  return (above.length ? above : floors).reduce((a, b) => (order(b) < order(a) ? b : a)).id;
+}
+
 export function manySites(index) {
   return index.tops.filter((p) => p.level === 'site').length >= 2;
 }

@@ -326,20 +326,5 @@ function pick(m) {
   buildTable();
 }
 
-const tiltOn = () => { try { return localStorage.getItem(TILT_KEY) === '1'; } catch { return false; } };
-function applyTilt(on) {
-  document.body.classList.toggle('tilted', on);
-}
-applyTilt(tiltOn());
-
-const spTilt = $('sp-tilt');
-if (spTilt) {
-  spTilt.checked = tiltOn();
-  spTilt.addEventListener('change', (e) => {
-    try { localStorage.setItem(TILT_KEY, e.target.checked ? '1' : '0'); } catch {   }
-    applyTilt(e.target.checked);
-    if (e.target.checked) {
-      A.showToast?.('The table tilts — the sand table seen at an angle.');
-    }
-  });
-}
+try { localStorage.removeItem(TILT_KEY); } catch {   }
+document.body.classList.remove('tilted');

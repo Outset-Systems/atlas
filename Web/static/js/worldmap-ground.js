@@ -39,6 +39,7 @@ function styleFor(tilesUrl) {
     sources: {
       own: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       links: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+      draft: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
     },
     layers: [{ id: 'ground', type: 'background', paint: { 'background-color': abyss } }],
     light: { anchor: 'viewport', color: '#ffffff', intensity: 0.35, position: [1.2, 210, 40] },
@@ -63,6 +64,8 @@ function styleFor(tilesUrl) {
         'fill-extrusion-height': ['get', 'height'], 'fill-extrusion-base': 0,
         'fill-extrusion-vertical-gradient': true } },
     { id: 'own-edge', type: 'line', source: 'own', minzoom: 12, paint: { 'line-color': gilt, 'line-width': 1.5 } },
+    { id: 'draft-fill', type: 'fill', source: 'draft', paint: { 'fill-color': gilt, 'fill-opacity': 0.22 } },
+    { id: 'draft-edge', type: 'line', source: 'draft', paint: { 'line-color': gilt, 'line-width': 2 } },
     { id: 'links', type: 'line', source: 'links', layout: { 'line-cap': 'round' },
       paint: { 'line-color': gilt, 'line-width': 1.6, 'line-opacity': 0.75, 'line-dasharray': [2, 2] } },
   );
@@ -146,6 +149,11 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
     at = id;
     host.classList.add('wm-at-site');
     move({ center: [s.lon, s.lat], zoom: SITE_ZOOM, pitch: SITE_PITCH, bearing: SITE_BEARING });
+    nameBlocks(s);
+    on.stop?.(id);
+  }
+
+  function nameBlocks(s) {
     for (const l of labels) l.remove();
     labels = (s.blocks || []).filter((f) => f.properties.id !== s.id).map((f) => {
       const ring = f.geometry.coordinates[0];
@@ -155,9 +163,8 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
       el.setAttribute('aria-label', `Open ${f.properties.name}`);
       el.addEventListener('click', (e) => { e.stopPropagation(); on.open?.(f.properties.id); });
       return new m.Marker({ element: el, anchor: 'bottom', offset: [0, -8] })
-        .setLngLat([(ring[0][0] + ring[1][0]) / 2, (ring[0][1] + ring[2][1]) / 2]).addTo(map);
+        .setLngLat([(ring[0][0] + ring[2][0]) / 2, (ring[0][1] + ring[2][1]) / 2]).addTo(map);
     });
-    on.stop?.(id);
   }
 
   map.on('click', 'own', (e) => {
@@ -189,7 +196,10 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
         if (!mk) {
           const el = document.createElement('button');
           el.type = 'button';
-          el.addEventListener('click', (e) => { e.stopPropagation(); if (s.direct || at === s.id) on.open?.(s.id); else toSite(s.id); });
+          el.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (s.direct) on.open?.(s.id); else if (at === s.id) toAll(); else toSite(s.id);
+          });
           mk = new m.Marker({ element: el, anchor: 'left', offset: [-11, 0] }).setLngLat([s.lon, s.lat]).addTo(map);
           marks.set(s.id, mk);
         }
@@ -203,7 +213,35 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
       }
       for (const [id, mk] of marks) if (!seen.has(id)) { mk.remove(); marks.delete(id); }
       if (at && !seen.has(at)) at = '';
+      if (at) nameBlocks(sites.find((x) => x.id === at));
       if (!at && (moved || first)) { first = false; toAll(); }
+    },
+    draft(ring) {
+      map.getSource('draft')?.setData({ type: 'FeatureCollection',
+        features: ring ? [{ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [ring] } }] : [] });
+    },
+    drawBox(done) {
+      map.easeTo({ pitch: 0, bearing: 0, duration: REDUCED ? 0 : 500 });
+      map.dragPan.disable();
+      const canvas = map.getCanvas();
+      canvas.style.cursor = 'crosshair';
+      let from = null;
+      const ring = (a, b) => [[a[0], a[1]], [b[0], a[1]], [b[0], b[1]], [a[0], b[1]], [a[0], a[1]]];
+      const down = (e) => { from = [e.lngLat.lng, e.lngLat.lat]; e.preventDefault(); };
+      const move = (e) => { if (from) this.draft(ring(from, [e.lngLat.lng, e.lngLat.lat])); };
+      const stop = () => {
+        map.off('mousedown', down); map.off('mousemove', move); map.off('mouseup', up);
+        map.dragPan.enable();
+        canvas.style.cursor = '';
+      };
+      const up = (e) => {
+        const a = from, b = [e.lngLat.lng, e.lngLat.lat];
+        stop();
+        from = null;
+        if (a && (a[0] !== b[0] || a[1] !== b[1])) done(a, b); else { this.draft(null); done(null, null); }
+      };
+      map.on('mousedown', down); map.on('mousemove', move); map.on('mouseup', up);
+      return () => { stop(); this.draft(null); };
     },
     links(list) {
       map.getSource('links')?.setData({ type: 'FeatureCollection',

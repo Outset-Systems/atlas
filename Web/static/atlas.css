@@ -4071,6 +4071,11 @@ body:is([data-view="overview"], [data-view="nodes"], [data-view="topology"]) #co
 .premise-bar .pm-fold { cursor: pointer; }
 .premise-bar .pm-fold[aria-expanded="false"] { color: var(--text-dim); }
 .premise-bar .pm-fold:is(:hover, :focus-visible) { color: var(--gilt-bright); }
+body.world-card #card {
+  --parchment: var(--crumb-glass); --parchment-dim: var(--crumb-glass); --card-ink: var(--text);
+  border: 1px solid rgba(var(--gilt-rgb), 0.35); border-radius: 8px; box-shadow: var(--crumb-shadow);
+  backdrop-filter: blur(6px);
+}
 .premise-bar .pm-net { display: inline-flex; align-items: center; margin-right: 6px; cursor: pointer; color: var(--text-dim); }
 .premise-bar .pm-net:is(:hover, :focus-visible), .premise-bar .pm-net[aria-pressed="true"] { color: var(--gilt-bright); }
 .wm-links { position: absolute; inset: 0; pointer-events: none; }

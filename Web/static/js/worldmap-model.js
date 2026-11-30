@@ -178,6 +178,34 @@ export function blockHeight(index, buildingId, storey = 3.5) {
 
 const M_PER_DEG = 111320;
 
+const real = (v) => typeof v === 'number' && Number.isFinite(v);
+
+export function footprintOf(p) {
+  if (!p || !real(p.foot_lat) || !real(p.foot_lon) || !real(p.foot_w) || !real(p.foot_d)) return null;
+  if (p.foot_w <= 0 || p.foot_d <= 0 || Math.abs(p.foot_lat) > 90 || Math.abs(p.foot_lon) > 180) return null;
+  return { lat: p.foot_lat, lon: p.foot_lon, w: p.foot_w, d: p.foot_d, turn: real(p.foot_turn) ? p.foot_turn : 0 };
+}
+
+export function footprintRing(f) {
+  const mLon = M_PER_DEG * Math.cos((f.lat * Math.PI) / 180) || 1;
+  const t = ((f.turn || 0) * Math.PI) / 180, c = Math.cos(t), s = Math.sin(t);
+  const at = (x, y) => [f.lon + (x * c + y * s) / mLon, f.lat + (-x * s + y * c) / M_PER_DEG];
+  const hw = f.w / 2, hd = f.d / 2;
+  const ring = [at(-hw, -hd), at(hw, -hd), at(hw, hd), at(-hw, hd)];
+  return [...ring, ring[0]];
+}
+
+export function boxFromCorners(a, b) {
+  const lat = (a[1] + b[1]) / 2, lon = (a[0] + b[0]) / 2;
+  const mLon = M_PER_DEG * Math.cos((lat * Math.PI) / 180) || 1;
+  return { lat, lon, w: Math.abs(a[0] - b[0]) * mLon, d: Math.abs(a[1] - b[1]) * M_PER_DEG, turn: 0 };
+}
+
+export function footprintFields(f) {
+  const to = (v, n) => Math.round(v * 10 ** n) / 10 ** n;
+  return { foot_lat: to(f.lat, 6), foot_lon: to(f.lon, 6), foot_w: to(f.w, 1), foot_d: to(f.d, 1), foot_turn: to(f.turn || 0, 0) };
+}
+
 export function siteBlocks(index, site, { w = 34, d = 22, gap = 14, storey = 3.5 } = {}) {
   const kids = (index.children.get(site.id) || []).filter((p) => p.level === 'building');
   const list = kids.length ? kids : [{ id: site.id, name: site.name, self: true }];
@@ -190,7 +218,9 @@ export function siteBlocks(index, site, { w = 34, d = 22, gap = 14, storey = 3.5
       type: 'Feature',
       properties: { id: b.id, site: site.id, name: b.name || b.id,
         height: b.self ? storey : blockHeight(index, b.id, storey) },
-      geometry: { type: 'Polygon', coordinates: [[at(x0, -d / 2), at(x1, -d / 2), at(x1, d / 2), at(x0, d / 2), at(x0, -d / 2)]] },
+      geometry: { type: 'Polygon', coordinates: [b.self || !footprintOf(b)
+        ? [at(x0, -d / 2), at(x1, -d / 2), at(x1, d / 2), at(x0, d / 2), at(x0, -d / 2)]
+        : footprintRing(footprintOf(b))] },
     };
   });
 }

@@ -213,7 +213,7 @@
   <div class="med-body" id="map-editor-body">
     <div class="sp-group" data-group="map">
       <div class="sp-sec" data-sec="table">
-        <button class="sp-sub" type="button">MAP STYLE <span class="sp-sub-plain">· background and tilt</span></button>
+        <button class="sp-sub" type="button">MAP STYLE <span class="sp-sub-plain">· what the map stands on</span></button>
         <div class="sp-sec-body">
           <div class="sp-row"><span id="med-ground-label">The map stands on</span></div>
           <div class="sp-scheme" id="med-ground" role="radiogroup" aria-labelledby="med-ground-label">
@@ -224,11 +224,6 @@
           <div class="sp-maps" id="sp-maps"></div>
           <div class="sp-hint">Your choice, in this browser only. The default for everyone is set under Every record.
             A background with a different shape may need its places moved.</div>
-          <label class="sp-row">
-            <span>Tilt the map</span>
-            <input type="checkbox" id="sp-tilt">
-          </label>
-          <div class="sp-hint">Shows the map at an angle.</div>
         </div>
       </div>
       <div class="sp-sec" data-sec="words">
@@ -248,6 +243,25 @@
               <button class="sp-btn" id="med-names-save" type="button">Save names</button>
             </div>
             <div class="sp-hint" id="med-names-say">For everyone who sees this map: the heading, the map's label and the Index all take the name.</div>
+          </div>
+        </div>
+      </div>
+      <div class="sp-sec" data-sec="foot">
+        <button class="sp-sub" type="button">BUILDING BOXES <span class="sp-sub-plain">· where each stands on the street map</span></button>
+        <div class="sp-sec-body">
+          <div class="sp-hint" id="med-foot-say">On the world map, press a site to go down to it. Then pick one of its buildings here and draw its box.</div>
+          <label class="rel-add-field"><span>Building</span>
+            <select id="med-foot-pick" class="dir-input" disabled></select></label>
+          <div class="sp-actions">
+            <button class="sp-btn" id="med-foot-draw" type="button" disabled>Draw its box</button>
+          </div>
+          <label class="sp-row" for="med-foot-turn">
+            <span>Turn it <output id="med-foot-deg" for="med-foot-turn">0°</output></span>
+            <input type="range" id="med-foot-turn" min="-90" max="90" step="1" value="0" disabled>
+          </label>
+          <div class="sp-actions">
+            <button class="sp-btn" id="med-foot-save" type="button" disabled>Save box</button>
+            <button class="sp-btn" id="med-foot-clear" type="button" disabled>Remove box</button>
           </div>
         </div>
       </div>

@@ -786,6 +786,23 @@
                 "lon": {
                   "type": "number"
                 },
+                "foot_lat": {
+                  "type": "number",
+                  "description": "A building's own box on the world map's street view: the middle of it. Drawn and turned in the map editor, under Building boxes; blank, the building is drawn as a stand-in at its site."
+                },
+                "foot_lon": {
+                  "type": "number"
+                },
+                "foot_w": {
+                  "type": "number"
+                },
+                "foot_d": {
+                  "type": "number"
+                },
+                "foot_turn": {
+                  "type": "number",
+                  "description": "How far the box is turned, clockwise from north."
+                },
                 "note": {
                   "type": "string",
                   "description": "A line about it."
