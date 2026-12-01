@@ -40,14 +40,23 @@ function arrive(site) {
   if (cardHere) { cardHere = false; A.closeCard?.(); }
   unfolded = site || '';
 }
-let cardFade = 0;
+let cardFade = 0, fadeEnd = null;
 function dressCard(on) {
   const cl = document.body.classList;
+  const card = $('card');
   clearTimeout(cardFade);
+  if (fadeEnd) { card?.removeEventListener('transitionend', fadeEnd); fadeEnd = null; }
   if (on) { cl.add('world-card'); return; }
   if (!cl.contains('world-card')) return;
-  if (A.cardOpen?.()) { cl.remove('world-card'); return; }
-  cardFade = setTimeout(() => { if (!(cardHere && A.cardOpen?.())) cl.remove('world-card'); }, 420);
+  if (A.cardOpen?.() || !card) { cl.remove('world-card'); return; }
+  const undress = () => {
+    clearTimeout(cardFade);
+    if (fadeEnd) { card.removeEventListener('transitionend', fadeEnd); fadeEnd = null; }
+    if (!(cardHere && A.cardOpen?.())) cl.remove('world-card');
+  };
+  fadeEnd = (e) => { if (e.target === card && e.propertyName === 'opacity') undress(); };
+  card.addEventListener('transitionend', fadeEnd);
+  cardFade = setTimeout(undress, 1200);
 }
 function coreSpec(sites) {
   if (!ground || !atSite || unfolded !== atSite) return null;
