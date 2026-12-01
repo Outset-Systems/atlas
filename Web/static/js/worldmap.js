@@ -3,8 +3,8 @@ import { A, $, esc, canAdminWrite } from './config.js';
 import { headlineOf, planTarget, premiseIndex, premiseOf, showsByCollection } from './premises-model.js';
 import { openPremise, premiseScope, standAt, standHome } from './premises.js';
 import {
-  HOME_SITE, boxFromCorners, degreeLabel, fitSites, footprintFields, footprintOf, footprintRing, groundOf, impliedSite,
-  labelSides, siteBlocks, siteBounds, siteLinks, sitesWithout, worldApplies, worldSites,
+  HOME_SITE, boxFromCorners, coreLayout, degreeLabel, fitSites, footprintFields, footprintOf, footprintRing, groundOf, impliedSite,
+  labelSides, siteBlocks, siteBounds, siteCore, siteLinks, sitesWithout, wanLine, worldApplies, worldSites,
 } from './worldmap-model.js';
 import { mountGround } from './worldmap-ground.js';
 
@@ -35,15 +35,47 @@ const GROUND_WAIT_MS = 6000;
 let netOn = false;
 let inHome = false;
 let cardHere = false;
-function headline(siteId) {
-  const { ix, where, via } = tree();
-  return siteId && ix.byId.has(siteId) ? headlineOf(ix, where, A.DATA?.nodes, siteId, via).items : [];
-}
 function showCard(n) { cardHere = true; A.openCard?.(n); }
 function arrive(site) {
   if (cardHere) { cardHere = false; A.closeCard?.(); }
-  const items = headline(site);
-  if (items.length === 1) { unfolded = ''; showCard(items[0]); } else unfolded = site || '';
+  unfolded = site || '';
+}
+let cardFade = 0;
+function dressCard(on) {
+  const cl = document.body.classList;
+  clearTimeout(cardFade);
+  if (on) { cl.add('world-card'); return; }
+  if (!cl.contains('world-card')) return;
+  if (A.cardOpen?.()) { cl.remove('world-card'); return; }
+  cardFade = setTimeout(() => { if (!(cardHere && A.cardOpen?.())) cl.remove('world-card'); }, 420);
+}
+function coreSpec(sites) {
+  if (!ground || !atSite || unfolded !== atSite) return null;
+  const s = sites.find((x) => x.id === atSite);
+  if (!s || s.implied) return null;
+  const { ix, where } = tree();
+  const core = siteCore(ix, where, A.DATA?.nodes, A.DATA?.routes, s.id, sites);
+  const lay = coreLayout(s, core.items);
+  const nodes = new Map((A.DATA?.nodes || []).filter((n) => n && n.id).map((n) => [n.id, n]));
+  const spot = new Map(sites.map((x) => [x.id, [x.lon, x.lat]]));
+  return {
+    items: core.items.map((n) => {
+      const st = stateOf(n.id);
+      return { id: n.id, name: n.name, at: lay.at[n.id],
+        what: String(n.device || nodes.get(n.id)?.role || '').replace(/-/g, ' '),
+        dot: st && DOT[st] ? `<span class="svc-health ${DOT[st]}"></span>` : '' };
+    }),
+    inner: core.inner.map(([a, b]) => [lay.at[a], lay.at[b]]).filter((l) => l[0] && l[1]),
+    wan: core.wan.filter((w) => lay.at[w.from]).map((w) => {
+      const { line, at } = wanLine(lay.at[w.from], w.site ? spot.get(w.site) : null, lay);
+      return { line, at, label: `WAN · ${w.name}` };
+    }),
+  };
+}
+function siteFocus(s) {
+  if (s.implied) return null;
+  const { ix, where } = tree();
+  return coreLayout(s, siteCore(ix, where, A.DATA?.nodes, A.DATA?.routes, s.id).items).focus;
 }
 let zone = '';
 try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch {   }
@@ -107,7 +139,7 @@ function paint() {
   standHome(can && home ? home.name : '', inHome);
   const on = can && !inHome && worldApplies(sites, groundOf(A.DATA)) && !premiseScope() && !A.inRegion?.() &&
     !cl.contains('in-sky') && !cl.contains('depths') && !(A.cardOpen?.() && !cardHere);
-  cl.toggle('world-card', on && cardHere);
+  dressCard(on && cardHere);
   const couldBefore = document.body.classList.contains('world-can');
   document.body.classList.toggle('world-can', can && !premiseScope());
   const was = !layer.hidden;
@@ -182,7 +214,7 @@ function paint() {
       const id = ground ? atSite : fanned;
       const s = sites.find((x) => x.id === id);
       if (!s) return '';
-      if (ground) return unfolded === s.id && !cardHere ? fanFor(s, ' data-at="ground"') : '';
+      if (ground) return '';
       const p = at.get(s.id);
       const left = side.get(s.id) === 'left';
       return fanFor(s, ` data-at="flat" style="top:${(p.y + 30).toFixed(1)}px;${left ? `right:${(innerWidth - p.x + 14).toFixed(1)}px` : `left:${(p.x + 14).toFixed(1)}px`}"`);
@@ -195,8 +227,12 @@ function paint() {
       if (s.trouble) what.push(`${s.trouble} in trouble`);
       return { ...s, what: what.join(' · '), say: `${s.name}: ${what.join(', ')}. Press to go down to it.`,
         dot: s.worst ? `<span class="svc-health ${DOT[s.worst]}" aria-hidden="true"></span>` : '',
-        direct: Boolean(s.implied), blocks: s.implied ? [] : siteBlocks(ix, s) };
+        direct: Boolean(s.implied), blocks: s.implied ? [] : siteBlocks(ix, s), focus: siteFocus(s) };
     }), siteBounds(sites));
+    ground.core(coreSpec(sites), (id) => {
+      const n = (A.DATA?.nodes || []).find((x) => x && x.id === id);
+      if (n) { showCard(n); paint(); }
+    });
     const spot = new Map(sites.map((s) => [s.id, [s.lon, s.lat]]));
     ground.links(joined.map((l) => [spot.get(l.a), spot.get(l.b)]).filter((l) => l[0] && l[1]));
   }
@@ -232,13 +268,8 @@ layer?.addEventListener('pointerup', (e) => {
 }, true);
 addEventListener('atlas:site-fan', () => {
   if (!ground || !atSite) return;
-  const items = headline(atSite);
-  if (items.length === 1) {
-    if (cardHere && A.cardOpen?.()) { cardHere = false; A.closeCard?.(); } else showCard(items[0]);
-  } else {
-    if (cardHere) { cardHere = false; A.closeCard?.(); }
-    unfolded = unfolded === atSite ? '' : atSite;
-  }
+  if (cardHere) { cardHere = false; A.closeCard?.(); }
+  unfolded = unfolded === atSite ? '' : atSite;
   paint();
 });
 addEventListener('atlas:world-net', () => { netOn = !netOn; paint(); dispatchEvent(new CustomEvent('atlas:world', { detail: { open: !layer.hidden } })); });

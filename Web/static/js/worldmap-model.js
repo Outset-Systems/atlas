@@ -231,3 +231,85 @@ export function siteBounds(sites) {
   const pad = 0.002;
   return [[Math.min(...lons) - pad, Math.min(...lats) - pad], [Math.max(...lons) + pad, Math.max(...lats) + pad]];
 }
+
+
+export const SITE_VIEW = Object.freeze({ zoom: 17.2, pitch: 58, bearing: -24 });
+
+const CORE_TIER = { router: 0, firewall: 0, switch: 1, server: 2, storage: 2 };
+const CORE_MAX = 12;
+const OUT_KINDS = new Set(['wan', 'edge']);
+
+export function siteCore(index, where, nodes, routes, siteId, sites = []) {
+  const list = (Array.isArray(nodes) ? nodes : []).filter((n) => n && typeof n.id === 'string');
+  const byId = new Map(list.map((n) => [n.id, n]));
+  const inSite = (id) => under(index, where.get(id), siteId);
+  const tierOf = (n) => (n.device in CORE_TIER ? CORE_TIER[n.device] : n.headline === true ? 1 : -1);
+  const items = list.filter((n) => inSite(n.id) && tierOf(n) >= 0)
+    .map((n) => ({ id: n.id, name: n.name || n.id, device: n.device || '', role: n.role || '', tier: tierOf(n) }))
+    .sort((a, b) => a.tier - b.tier || a.name.localeCompare(b.name))
+    .slice(0, CORE_MAX);
+  const shown = new Set(items.map((n) => n.id));
+  const gate = items.find((n) => n.tier === 0)?.id || items[0]?.id || '';
+  const otherSite = (id) => sites.find((s) => s.id !== siteId && under(index, where.get(id), s.id)) || null;
+  const inner = [], wan = [], seen = new Set();
+  for (const r of Array.isArray(routes) ? routes : []) {
+    if (!r || typeof r.from !== 'string' || typeof r.to !== 'string' || r.kind === 'telemetry') continue;
+    const aIn = inSite(r.from), bIn = inSite(r.to);
+    if (aIn && bIn) {
+      if (!shown.has(r.from) || !shown.has(r.to)) continue;
+      const key = [r.from, r.to].sort().join('\u0000');
+      if (!seen.has(key)) { seen.add(key); inner.push([r.from, r.to]); }
+      continue;
+    }
+    if (aIn === bIn) continue;
+    const here = aIn ? r.from : r.to, there = aIn ? r.to : r.from;
+    const from = shown.has(here) ? here : gate;
+    if (!from) continue;
+    const site = otherSite(there);
+    if (!site && !OUT_KINDS.has(r.kind)) continue;
+    const to = site ? site.id : `~${there}`;
+    const key = `${from}\u0000${to}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    wan.push(site ? { from, site: site.id, name: site.name, kind: r.kind || '' }
+      : { from, site: '', name: byId.get(there)?.name || there, kind: r.kind || '' });
+  }
+  return { items, inner, wan };
+}
+
+export function coreLayout(site, items, view = SITE_VIEW) {
+  const mpp = (156543.03392 * Math.cos((site.lat * Math.PI) / 180)) / 2 ** view.zoom;
+  const b = (view.bearing * Math.PI) / 180;
+  const mLon = M_PER_DEG * Math.cos((site.lat * Math.PI) / 180) || 1;
+  const spot = (right, fwd) => {
+    const east = (right * Math.cos(b) + fwd * Math.sin(b)) * mpp;
+    const north = (-right * Math.sin(b) + fwd * Math.cos(b)) * mpp;
+    return [site.lon + east / mLon, site.lat + north / M_PER_DEG];
+  };
+  const ROW = 190, FIRST = 150, GAP = 200;
+  const rows = [0, 1, 2].map((t) => items.filter((n) => n.tier === t));
+  const used = rows.filter((r) => r.length);
+  const at = {};
+  used.forEach((row, ri) => {
+    row.forEach((n, i) => { at[n.id] = spot((i - (row.length - 1) / 2) * GAP, -(FIRST + ri * ROW)); });
+  });
+  const deep = used.length ? FIRST + (used.length - 1) * ROW : 0;
+  return { at, focus: spot(0, -deep / 2 - 40), mpp, spot };
+}
+
+export function wanLine(from, to, layout, len = 320) {
+  if (!to) {
+    const o = layout.spot(0, 0), r = layout.spot(1, 0);
+    const side = (from[0] - o[0]) * (r[0] - o[0]) + (from[1] - o[1]) * (r[1] - o[1]) < -1e-12 ? -1 : 1;
+    const v = [layout.spot(150 * side, 45)[0] - o[0], layout.spot(150 * side, 45)[1] - o[1]];
+    const end = [from[0] + v[0], from[1] + v[1]];
+    const far = [from[0] + v[0] * 2.6, from[1] + v[1] * 2.6];
+    return { line: [from, far], at: end };
+  }
+  const lat0 = from[1];
+  const mLon = M_PER_DEG * Math.cos((lat0 * Math.PI) / 180) || 1;
+  const dx = (to[0] - from[0]) * mLon, dy = (to[1] - from[1]) * M_PER_DEG;
+  const dist = Math.hypot(dx, dy) || 1;
+  const want = Math.min(len * layout.mpp, dist / 2);
+  return { line: [from, to], at: [from[0] + (dx / dist) * want / mLon, from[1] + (dy / dist) * want / M_PER_DEG] };
+}
