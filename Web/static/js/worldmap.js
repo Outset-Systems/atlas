@@ -35,6 +35,16 @@ const GROUND_WAIT_MS = 6000;
 let netOn = false;
 let inHome = false;
 let cardHere = false;
+function headline(siteId) {
+  const { ix, where, via } = tree();
+  return siteId && ix.byId.has(siteId) ? headlineOf(ix, where, A.DATA?.nodes, siteId, via).items : [];
+}
+function showCard(n) { cardHere = true; A.openCard?.(n); }
+function arrive(site) {
+  if (cardHere) { cardHere = false; A.closeCard?.(); }
+  const items = headline(site);
+  if (items.length === 1) { unfolded = ''; showCard(items[0]); } else unfolded = site || '';
+}
 let zone = '';
 try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch {   }
 function enterHome() { inHome = true; fanned = ''; paint(); }
@@ -56,7 +66,7 @@ function startGround() {
     tilesUrl: document.body.dataset.worldTiles === '1' ? 'world-tiles' : '',
     on: {
       open: (id) => (id === HOME_SITE ? enterHome() : openPremise(planTarget(tree().ix, id))),
-      stop: (site) => { if (site !== atSite) unfolded = site || ''; atSite = site; layer.classList.toggle('wm-at-site', Boolean(site)); standAt(site, false); paint(); },
+      stop: (site) => { if (site !== atSite) arrive(site); atSite = site; layer.classList.toggle('wm-at-site', Boolean(site)); standAt(site, false); paint(); },
     },
   }).then((g) => {
     if (!g) { groundFailed = true; paint(); return; }
@@ -108,7 +118,7 @@ function paint() {
   const flat = parts();
   document.body.classList.toggle('world-net', on && netOn);
   if (!on) { fanned = ''; standAt(''); flat.replaceChildren(); return; }
-  standAt(ground ? atSite : '', Boolean(ground && atSite && unfolded === atSite));
+  standAt(ground ? atSite : '', Boolean(ground && atSite && (unfolded === atSite || cardHere)));
   if (fanned && !sites.some((s) => s.id === fanned)) fanned = '';
   if (uncharted()) { flat.replaceChildren(); return; }
   startGround();
@@ -172,7 +182,7 @@ function paint() {
       const id = ground ? atSite : fanned;
       const s = sites.find((x) => x.id === id);
       if (!s) return '';
-      if (ground) return unfolded === s.id ? fanFor(s, ' data-at="ground"') : '';
+      if (ground) return unfolded === s.id && !cardHere ? fanFor(s, ' data-at="ground"') : '';
       const p = at.get(s.id);
       const left = side.get(s.id) === 'left';
       return fanFor(s, ` data-at="flat" style="top:${(p.y + 30).toFixed(1)}px;${left ? `right:${(innerWidth - p.x + 14).toFixed(1)}px` : `left:${(p.x + 14).toFixed(1)}px`}"`);
@@ -197,7 +207,7 @@ layer?.addEventListener('click', (e) => {
   const item = e.target.closest('[data-fan-node]');
   if (item) {
     const n = (A.DATA?.nodes || []).find((x) => x && x.id === item.dataset.fanNode);
-    if (n) { cardHere = true; A.openCard?.(n); paint(); }
+    if (n) { showCard(n); paint(); }
     return;
   }
   const open = e.target.closest('[data-open-site]');
@@ -222,7 +232,13 @@ layer?.addEventListener('pointerup', (e) => {
 }, true);
 addEventListener('atlas:site-fan', () => {
   if (!ground || !atSite) return;
-  unfolded = unfolded === atSite ? '' : atSite;
+  const items = headline(atSite);
+  if (items.length === 1) {
+    if (cardHere && A.cardOpen?.()) { cardHere = false; A.closeCard?.(); } else showCard(items[0]);
+  } else {
+    if (cardHere) { cardHere = false; A.closeCard?.(); }
+    unfolded = unfolded === atSite ? '' : atSite;
+  }
   paint();
 });
 addEventListener('atlas:world-net', () => { netOn = !netOn; paint(); dispatchEvent(new CustomEvent('atlas:world', { detail: { open: !layer.hidden } })); });
