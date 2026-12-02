@@ -4,7 +4,7 @@ import { headlineOf, premiseIndex, premiseOf, showsByCollection, under } from '.
 import { openPremise, premiseScope, standAt, standHome } from './premises.js';
 import {
   HOME_SITE, boxFromCorners, coreGroups, degreeLabel, fitSites, footprintFields, footprintOf, footprintRing, groundOf, impliedSite,
-  labelSides, siteBlocks, siteBounds, siteCore, siteLinks, sitesWithout, treeFrame, treeLayout, wanLine, worldApplies, worldSites,
+  labelSides, siteBlocks, siteBounds, siteCore, siteLinks, sitesWithout, treeFitted, wanSpot, worldApplies, worldSites,
 } from './worldmap-model.js';
 import { serviceEntries } from './world-model.js';
 import { mountGround } from './worldmap-ground.js';
@@ -62,7 +62,7 @@ function dressCard(on) {
   card.addEventListener('transitionend', fadeEnd);
   cardFade = setTimeout(undress, 1200);
 }
-function siteTree(s, sites, state = { open: openBuildings, item: openItem }) {
+function siteTree(s, sites, state = { open: openBuildings, item: openItem }, side = {}) {
   const { ix, where } = tree();
   const core = siteCore(ix, where, A.DATA?.nodes, A.DATA?.routes, s.id, sites);
   const split = coreGroups(ix, where, core.items, s.id);
@@ -72,21 +72,12 @@ function siteTree(s, sites, state = { open: openBuildings, item: openItem }) {
     const r = f.geometry.coordinates[0];
     return [f.properties.id, [(r[0][0] + r[2][0]) / 2, (r[0][1] + r[2][1]) / 2]];
   }));
-  return { core, split, services, lay: treeLayout(s, split, { open: state.open, item: state.item, services, heads }) };
+  const { lay, frame } = treeFitted(s, split, { open: state.open, item: state.item, services, heads }, innerWidth, innerHeight, side);
+  return { core, split, services, lay, frame };
 }
-function coreSpec(sites) {
-  if (!ground || !atSite || unfolded !== atSite) return null;
-  const s = sites.find((x) => x.id === atSite);
-  if (!s || s.implied) return null;
-  const { core, split, services, lay } = siteTree(s, sites);
-  const nodes = new Map((A.DATA?.nodes || []).filter((n) => n && n.id).map((n) => [n.id, n]));
+function waysOut(sites, core, split, lay) {
   const spot = new Map(sites.map((x) => [x.id, [x.lon, x.lat]]));
   const groupOf = new Map((split.groups || []).flatMap((g) => g.items.map((n) => [n.id, g])));
-  const say = (g) => {
-    const n = g.items.length;
-    return n ? `${n} core ${n === 1 ? 'device' : 'devices'}` : 'no core device';
-  };
-  const svc = new Map(services.map((x) => [x.key, x]));
   const fromKey = (id) => (lay.at[`n:${id}`] ? `n:${id}` : groupOf.has(id) && lay.at[`b:${groupOf.get(id).id}`] ? `b:${groupOf.get(id).id}` : 'site');
   const wans = [], seenWan = new Set();
   for (const w of core.wan) {
@@ -94,10 +85,29 @@ function coreSpec(sites) {
     const k = `${from}\u0000${w.site || w.name}`;
     if (seenWan.has(k)) continue;
     seenWan.add(k);
-    const { line, at } = wanLine(lay.at[from], w.site ? spot.get(w.site) : null, lay);
-    wans.push({ line, at, label: `WAN · ${w.name}` });
+    const drawn = wanSpot(lay, lay.at[from], w.site ? spot.get(w.site) : null, wans.map((x) => x.at));
+    wans.push({ line: drawn.line, at: drawn.at, label: `WAN · ${w.name}` });
   }
-  const frame = treeFrame(lay, innerWidth, innerHeight);
+  return wans;
+}
+function coreSpec(sites) {
+  if (!ground || !atSite || unfolded !== atSite) return null;
+  const s = sites.find((x) => x.id === atSite);
+  if (!s || s.implied) return null;
+  const card = cardHere && A.cardOpen?.() ? $('card') : null;
+  const side = {};
+  if (card && card.offsetWidth) {
+    if (card.classList.contains('card-left')) side.left = card.offsetLeft + card.offsetWidth + 16;
+    else side.right = innerWidth - card.offsetLeft + 16;
+  }
+  const { core, split, services, lay, frame } = siteTree(s, sites, undefined, side);
+  const nodes = new Map((A.DATA?.nodes || []).filter((n) => n && n.id).map((n) => [n.id, n]));
+  const say = (g) => {
+    const n = g.items.length;
+    return n ? `${n} core ${n === 1 ? 'device' : 'devices'}` : 'no core device';
+  };
+  const svc = new Map(services.map((x) => [x.key, x]));
+  const wans = waysOut(sites, core, split, lay);
   return {
     items: lay.nodes.map((n) => {
       if (n.kind === 'building') {
@@ -122,7 +132,7 @@ function coreSpec(sites) {
 }
 function siteFrame(s, sites) {
   if (s.implied) return null;
-  return treeFrame(siteTree(s, sites, { open: new Set(), item: '' }).lay, innerWidth, innerHeight);
+  return siteTree(s, sites, { open: new Set(), item: '' }).frame;
 }
 function pressTree(kind, id) {
   if (kind === 'building') {
@@ -130,7 +140,11 @@ function pressTree(kind, id) {
       openBuildings.delete(id);
       const { ix, where } = tree();
       if (openItem && under(ix, where.get(openItem), id)) shutCard();
-    } else openBuildings.add(id);
+    } else {
+      openBuildings = new Set([id]);
+      const { ix, where } = tree();
+      if (openItem && !under(ix, where.get(openItem), id)) shutCard();
+    }
     openBuildings = new Set(openBuildings);
     paint();
     return;

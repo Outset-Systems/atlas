@@ -71,9 +71,9 @@ function styleFor(tilesUrl) {
     { id: 'links', type: 'line', source: 'links', layout: { 'line-cap': 'round' },
       paint: { 'line-color': gilt, 'line-width': 1.6, 'line-opacity': 0.75, 'line-dasharray': [2, 2] } },
     { id: 'core-stem', type: 'line', source: 'core', filter: ['==', ['get', 'kind'], 'stem'], layout: { 'line-cap': 'round' },
-      paint: { 'line-color': token('--text-dim', '#9A8F78'), 'line-width': 1, 'line-opacity': 0.55, 'line-dasharray': [1, 2] } },
+      paint: { 'line-color': token('--text-dim', '#9A8F78'), 'line-width': 2, 'line-opacity': 0.9, 'line-dasharray': [0, 2.5] } },
     { id: 'core-inner', type: 'line', source: 'core', filter: ['==', ['get', 'kind'], 'inner'], layout: { 'line-cap': 'round' },
-      paint: { 'line-color': token('--text-dim', '#9A8F78'), 'line-width': 1.4, 'line-opacity': 0.8 } },
+      paint: { 'line-color': token('--text-dim', '#9A8F78'), 'line-width': 1, 'line-opacity': 0.35 } },
     { id: 'core-wan', type: 'line', source: 'core', filter: ['==', ['get', 'kind'], 'wan'], layout: { 'line-cap': 'round' },
       paint: { 'line-color': gilt, 'line-width': 2, 'line-opacity': 0.85, 'line-dasharray': [2, 1.5] } },
   );
@@ -137,6 +137,36 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
   let coreMarks = [], coreKey = '', frameKey = '';
   let noded = new Set();
   const shade = () => { for (const l of labels) l.getElement().hidden = noded.has(l.getElement().dataset.id); };
+  function standWans() {
+    const box = (el) => el.getBoundingClientRect();
+    const hit = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > -6 &&
+      Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > -4;
+    const taken = coreMarks.filter((mk) => !mk.wanLine).map((mk) => box(mk.getElement()));
+    const card = document.getElementById('card');
+    if (card?.classList.contains('visible')) taken.push(box(card));
+    for (const c of document.querySelectorAll('.rl-crumb')) taken.push(box(c));
+    const top = (document.getElementById('scenes-list')?.getBoundingClientRect().bottom || 56) + 4;
+    for (const mk of coreMarks.filter((x) => x.wanLine)) {
+      const el = mk.getElement();
+      const w = el.offsetWidth, h = el.offsetHeight;
+      const [a, b] = mk.wanLine;
+      const pa = map.project(a);
+      let best = null;
+      for (let i = 1; i <= 48 && !(best && best.cover === 0); i++) {
+        const t = i / 48;
+        const ll = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+        const p = map.project(ll);
+        if (Math.hypot(p.x - pa.x, p.y - pa.y) < 40) continue;
+        const r = { left: p.x - w / 2, right: p.x + w / 2, top: p.y - h / 2, bottom: p.y + h / 2 };
+        if (r.left < 8 || r.right > innerWidth - 8 || r.top < top || r.bottom > innerHeight - 30) continue;
+        const cover = taken.reduce((sum, q) => sum + (hit(r, q)
+          ? Math.max(0, Math.min(r.right, q.right) - Math.max(r.left, q.left)) * Math.max(0, Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top)) + 1 : 0), 0);
+        if (!best || cover < best.cover) best = { ll, r, cover };
+      }
+      if (best) { mk.setLngLat(best.ll); taken.push(best.r); } else taken.push(box(el));
+      el.style.visibility = '';
+    }
+  }
   function hideCore() {
     for (const mk of coreMarks) mk.remove();
     coreMarks = []; coreKey = '';
@@ -323,9 +353,15 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
         ...spec.wan.map((w) => {
           const el = document.createElement('span');
           el.className = 'wm-wan'; el.textContent = w.label;
-          return new m.Marker({ element: el, anchor: 'center' }).setLngLat(w.at).addTo(map);
+          el.style.visibility = 'hidden';
+          const mk = new m.Marker({ element: el, anchor: 'center' }).setLngLat(w.at).addTo(map);
+          mk.wanLine = w.line;
+          return mk;
         }),
       ];
+      const mine = coreKey;
+      const settle = () => { if (coreKey === mine) standWans(); };
+      if (map.isMoving()) map.once('moveend', settle); else requestAnimationFrame(settle);
     },
     links(list) {
       map.getSource('links')?.setData({ type: 'FeatureCollection',

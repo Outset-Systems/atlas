@@ -302,7 +302,8 @@ export function wanLine(from, to, layout, len = 320) {
     const o = layout.spot(0, 0), r = layout.spot(1, 0);
     const side = (from[0] - o[0]) * (r[0] - o[0]) + (from[1] - o[1]) * (r[1] - o[1]) < -1e-12 ? -1 : 1;
     const v = [layout.spot(150 * side, 45)[0] - o[0], layout.spot(150 * side, 45)[1] - o[1]];
-    const end = [from[0] + v[0], from[1] + v[1]];
+    const k = len / 320;
+    const end = [from[0] + v[0] * k, from[1] + v[1] * k];
     const far = [from[0] + v[0] * 2.6, from[1] + v[1] * 2.6];
     return { line: [from, far], at: end };
   }
@@ -328,113 +329,116 @@ export function coreGroups(index, where, items, siteId) {
   return { groups, loose };
 }
 
-const SVC_ROW = 120, SVC_GAP = 130, COL_GAP = 110;
+const PX = 2;
+const RING_GAP = 85, RING_MIN = 112, SVC_R = 82, SVC_GAP = 76, SVC_RISE = 52, HEAD_GAP = 75, FIRST = 150;
+const OPEN_ZOOM = 0.8;
+const DEEP = 1.7;
 
-export function treeLayout(site, split, { open = new Set(), item = '', services = [], heads = {} } = {}, view = SITE_VIEW) {
-  const { mpp, spot } = coreLayout(site, [], view);
+export function treeLayout(site, split, { open = new Set(), item = '', services = [], heads = {}, tight = 1 } = {}, view = SITE_VIEW) {
+  const near = Boolean(split?.groups && split.groups.some((g) => open.has(g.id) && g.items.length));
+  const zoom = view.zoom + (near ? OPEN_ZOOM : 0);
+  const { mpp, spot } = coreLayout(site, [], { ...view, zoom });
   const b = (view.bearing * Math.PI) / 180;
   const mLon = M_PER_DEG * Math.cos((site.lat * Math.PI) / 180) || 1;
   const local = (ll) => {
     const east = (ll[0] - site.lon) * mLon, north = (ll[1] - site.lat) * M_PER_DEG;
     return [(east * Math.cos(b) - north * Math.sin(b)) / mpp, (east * Math.sin(b) + north * Math.cos(b)) / mpp];
   };
-  const ROW = 190, FIRST = 150, GAP = 200;
-  const column = (list, parent, firstStep) => {
-    const rows = [];
-    [0, 1, 2].map((t) => list.filter((n) => n.tier === t)).filter((r) => r.length).forEach((row, ri) => {
-      const cells = row.map((n, i) => ({ key: `n:${n.id}`, id: n.id, name: n.name, kind: 'item',
-        x: (i - (row.length - 1) / 2) * GAP, parent: ri === 0 ? parent : '' }));
-      rows.push({ step: ri === 0 ? firstStep : ROW, cells });
-      const host = cells.find((c) => c.id === item);
-      if (host && services.length) {
-        rows.push({ step: SVC_ROW, cells: services.map((s, i) => ({ key: `s:${i}`, id: s.key, name: s.name, kind: 'service',
-          x: host.x + (i - (services.length - 1) / 2) * SVC_GAP, parent: host.key })) });
-      }
-    });
-    return rows;
-  };
-  const ext = (rows, head = false) => {
-    const xs = rows.flatMap((r) => r.cells.map((c) => c.x));
-    if (head) xs.push(0);
-    return xs.length ? [Math.min(...xs) - GAP / 2, Math.max(...xs) + GAP / 2] : [0, 0];
-  };
-  const cols = [];
-  if (!split?.groups) {
-    cols.push({ head: null, rows: column(split?.loose || [], 'site', FIRST), fwd0: 0 });
-  } else {
-    if (split.loose.length) cols.push({ head: null, rows: column(split.loose, 'site', FIRST), fwd0: 0 });
-    for (const g of split.groups) {
-      const head = { key: `b:${g.id}`, id: g.id, name: g.name, kind: 'building', x: 0, parent: 'site' };
-      const box = Array.isArray(heads[g.id]) ? local(heads[g.id]) : null;
-      cols.push({ head, box, rows: open.has(g.id) ? column(g.items, head.key, ROW) : [], fwd0: box ? box[1] : -FIRST });
-    }
-  }
-  if (cols.some((c) => c.box)) {
-    const nodes = [], stems = [], at = { site: spot(0, 0) };
-    let minX = 0, maxX = 0, minF = 0, maxF = 0, edge = -Infinity;
-    const put = (cell, x, fwd) => {
-      at[cell.key] = spot(x, fwd);
-      nodes.push({ key: cell.key, kind: cell.kind, id: cell.id, name: cell.name, parent: cell.box ? '' : cell.parent });
-      if (cell.parent && !cell.box) stems.push([cell.parent, cell.key]);
-      minX = Math.min(minX, x); maxX = Math.max(maxX, x); minF = Math.min(minF, fwd); maxF = Math.max(maxF, fwd);
-    };
-    const order = cols.map((c) => ({ ...c, hx: c.box ? c.box[0] : 0 })).sort((p, q) => p.hx - q.hx);
-    const HEAD_GAP = 150;
-    const boxed = order.filter((c) => c.box);
-    if (boxed.length > 1) {
-      const want = boxed.map((c) => c.box[0]);
-      const got = [];
-      want.forEach((x, i) => got.push(i ? Math.max(x, got[i - 1] + HEAD_GAP) : x));
-      const drift = (got.reduce((a, v) => a + v, 0) - want.reduce((a, v) => a + v, 0)) / got.length;
-      boxed.forEach((c, i) => { c.box = [got[i] - drift, c.box[1]]; c.hx = c.box[0]; });
-    }
-    for (const c of order) {
-      if (c.head && c.box) put({ ...c.head, box: true }, c.box[0], c.box[1]);
-      else if (c.head) put(c.head, c.hx, c.fwd0);
-      if (!c.rows.length) continue;
-      const [lo, hi] = ext(c.rows);
-      const cx = Math.max(c.hx, edge + COL_GAP - lo);
-      edge = cx + hi;
-      let fwd = c.fwd0;
-      for (const r of c.rows) {
-        fwd -= r.step;
-        for (const cell of r.cells) put(cell, cx + cell.x, fwd);
-      }
-    }
-    return { nodes, at, stems, mpp, spot,
-      focus: spot((minX + maxX) / 2, (minF + maxF) / 2 - (maxF - minF) * 0.08 - 40), span: { w: maxX - minX + GAP, d: maxF - minF } };
-  }
-  let cursor = 0;
-  const placed = cols.map((c) => {
-    const [lo, hi] = ext(c.rows, Boolean(c.head));
-    const mid = cursor - lo;
-    cursor = mid + hi + COL_GAP;
-    return { ...c, mid };
-  });
-  const shift = cols.length ? (cursor - COL_GAP) / 2 : 0;
-  const nodes = [], stems = [], at = { site: spot(0, 0) };
-  let minX = 0, maxX = 0, minF = 0;
-  const put = (cell, x, fwd) => {
+  const nodes = [], stems = [], at = { site: spot(0, 0) }, xy = { site: [0, 0] };
+  const put = (cell, x, fwd, stem = true) => {
     at[cell.key] = spot(x, fwd);
-    nodes.push({ key: cell.key, kind: cell.kind, id: cell.id, name: cell.name, parent: cell.parent });
-    if (cell.parent) stems.push([cell.parent, cell.key]);
-    minX = Math.min(minX, x); maxX = Math.max(maxX, x); minF = Math.min(minF, fwd);
+    xy[cell.key] = [x, fwd];
+    nodes.push({ key: cell.key, kind: cell.kind, id: cell.id, name: cell.name, parent: stem ? cell.parent : '' });
+    if (stem && cell.parent) stems.push([cell.parent, cell.key]);
   };
-  for (const c of placed) {
-    const cx = c.mid - shift;
-    if (c.head) put(c.head, cx, c.fwd0);
-    let fwd = c.fwd0;
-    for (const r of c.rows) {
-      fwd -= r.step;
-      for (const cell of r.cells) put(cell, cx + cell.x, fwd);
+  const ring = (list, key) => {
+    const [cx, cf] = xy[key];
+    const things = [0, 1, 2].flatMap((t) => list.filter((n) => n.tier === t)).concat(list.filter((n) => ![0, 1, 2].includes(n.tier)));
+    const r = Math.max(RING_MIN, (things.length * RING_GAP) / (2 * Math.PI)) * tight;
+    things.forEach((n, i) => {
+      const t = (i / things.length) * 2 * Math.PI;
+      put({ key: `n:${n.id}`, id: n.id, name: n.name, kind: 'item', parent: key },
+        cx + r * Math.sin(t), cf + r * DEEP * Math.cos(t) * (Math.cos(t) > 0 ? 1.25 : 1));
+    });
+    const host = things.find((n) => n.id === item);
+    if (!host || !services.length) return;
+    const [hx, hf] = xy[`n:${host.id}`];
+    const away = Math.atan2(hx - cx, (hf - cf) / DEEP);
+    const SPAN = (2 * Math.PI) / 3;
+    let i = 0, far = SVC_R * tight;
+    while (i < services.length) {
+      const take = services.slice(i, i + Math.floor((SPAN * far) / SVC_GAP) + 1);
+      const step = take.length > 1 ? SPAN / (take.length - 1) : 0;
+      take.forEach((sv, j) => {
+        const t = away + (j - (take.length - 1) / 2) * step;
+        put({ key: `s:${i + j}`, id: sv.key, name: sv.name, kind: 'service', parent: `n:${host.id}` },
+          hx + far * Math.sin(t), hf + far * DEEP * Math.cos(t) * (Math.cos(t) > 0 ? 1.5 : 1));
+      });
+      i += take.length;
+      far += SVC_RISE;
     }
+  };
+  if (!split?.groups) {
+    ring(split?.loose || [], 'site');
+  } else {
+    const cells = split.groups.map((g) => ({ g, box: Array.isArray(heads[g.id]) ? local(heads[g.id]) : null }));
+    const free = cells.filter((c) => !c.box);
+    free.forEach((c, i) => { c.at = [(i - (free.length - 1) / 2) * HEAD_GAP, -FIRST]; });
+    const boxed = cells.filter((c) => c.box).sort((p, q) => p.box[0] - q.box[0]);
+    const got = [];
+    boxed.forEach((c, i) => got.push(i ? Math.max(c.box[0], got[i - 1] + HEAD_GAP) : c.box[0]));
+    const drift = got.length ? (got.reduce((a, v) => a + v, 0) - boxed.reduce((a, c) => a + c.box[0], 0)) / got.length : 0;
+    boxed.forEach((c, i) => { c.at = [got[i] - drift, c.box[1]]; });
+    for (const c of cells) {
+      put({ key: `b:${c.g.id}`, id: c.g.id, name: c.g.name, kind: 'building', parent: 'site' }, c.at[0], c.at[1], !c.box);
+    }
+    if (split.loose.length) ring(split.loose, 'site');
+    for (const c of cells) if (open.has(c.g.id)) ring(c.g.items, `b:${c.g.id}`);
   }
-  return { nodes, at, stems, mpp, spot,
-    focus: spot((minX + maxX) / 2, minF / 2 + minF * 0.08 - 40), span: { w: maxX - minX + GAP, d: -minF } };
+  return framed({ nodes, at, stems, mpp, spot, local, zoom }, Object.values(xy));
 }
 
-export function treeFrame(layout, vw, vh, view = SITE_VIEW) {
-  const need = Math.max(1, (layout.span.w + 380) / Math.max(1, vw), (layout.span.d * 1.15 + 300) / Math.max(1, vh));
-  const zoom = Math.max(15, view.zoom - Math.log2(need));
-  return { center: layout.focus, zoom: Math.round(zoom * 100) / 100 };
+function framed(lay, pts) {
+  const xs = pts.map((p) => p[0]), fs = pts.map((p) => p[1]);
+  const minX = Math.min(...xs), maxX = Math.max(...xs), minF = Math.min(...fs), maxF = Math.max(...fs);
+  const mid = [(minX + maxX) / 2, (minF + maxF) / 2 - (maxF - minF) * 0.08 - 20];
+  return { ...lay, mid, focus: lay.spot(mid[0], mid[1]), span: { w: maxX - minX + RING_GAP, d: maxF - minF } };
+}
+
+export function wanSpot(layout, from, to, taken = [], lens = [160, 220, 320, 470, 620]) {
+  const clear = (ll) => {
+    const [x, f] = layout.local(ll);
+    const off = (q) => { const [qx, qf] = layout.local(q); return [Math.abs(x - qx) * PX, ((qf - f) * PX) / DEEP]; };
+    return Object.values(layout.at).every((q) => { const [dx, dy] = off(q); return dx > 135 || dy < -65 || dy > 115; })
+      && taken.every((q) => { const [dx, dy] = off(q); return dx > 210 || Math.abs(dy) > 34; });
+  };
+  let first = null;
+  for (const len of lens) {
+    const w = wanLine(from, to, layout, len);
+    if (!first) first = w;
+    if (clear(w.at)) return w;
+  }
+  return first;
+}
+
+export function treeFrame(layout, vw, vh, view = SITE_VIEW, { left = 0, right = 0, hold = false } = {}) {
+  const room = Math.max(1, vw - left - right);
+  const need = Math.max(1, (layout.span.w * PX * 1.2 + 300) / room, ((layout.span.d * PX) / DEEP * 1.1 + 220) / Math.max(1, vh));
+  const base = layout.zoom ?? view.zoom;
+  const zoom = hold ? base : Math.max(15, base - Math.log2(need));
+  const aside = (left - right) / 2;
+  const center = aside && layout.mid ? layout.spot(layout.mid[0] - (aside / PX) * 2 ** (base - zoom), layout.mid[1]) : layout.focus;
+  return { center, zoom: Math.round(zoom * 100) / 100 };
+}
+
+export function treeFitted(site, split, opts, vw, vh, side = {}, view = SITE_VIEW) {
+  const lay = treeLayout(site, split, opts, view);
+  const frame = treeFrame(lay, vw, vh, view, side);
+  const back = lay.zoom - frame.zoom;
+  if (back <= 0.01) return { lay, frame };
+  const at = { ...view, zoom: view.zoom - back };
+  const again = treeLayout(site, split, opts, at);
+  const short = again.zoom - treeFrame(again, vw, vh, at, side).zoom;
+  const fit = short > 0.01 ? treeLayout(site, split, { ...opts, tight: Math.max(0.8, 2 ** -short) }, at) : again;
+  return { lay: fit, frame: treeFrame(fit, vw, vh, view, { ...side, hold: true }) };
 }
