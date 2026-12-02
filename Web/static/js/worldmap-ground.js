@@ -70,6 +70,8 @@ function styleFor(tilesUrl) {
     { id: 'draft-edge', type: 'line', source: 'draft', paint: { 'line-color': gilt, 'line-width': 2 } },
     { id: 'links', type: 'line', source: 'links', layout: { 'line-cap': 'round' },
       paint: { 'line-color': gilt, 'line-width': 1.6, 'line-opacity': 0.75, 'line-dasharray': [2, 2] } },
+    { id: 'core-stem', type: 'line', source: 'core', filter: ['==', ['get', 'kind'], 'stem'], layout: { 'line-cap': 'round' },
+      paint: { 'line-color': token('--text-dim', '#9A8F78'), 'line-width': 1, 'line-opacity': 0.55, 'line-dasharray': [1, 2] } },
     { id: 'core-inner', type: 'line', source: 'core', filter: ['==', ['get', 'kind'], 'inner'], layout: { 'line-cap': 'round' },
       paint: { 'line-color': token('--text-dim', '#9A8F78'), 'line-width': 1.4, 'line-opacity': 0.8 } },
     { id: 'core-wan', type: 'line', source: 'core', filter: ['==', ['get', 'kind'], 'wan'], layout: { 'line-cap': 'round' },
@@ -132,10 +134,13 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
   setTimeout(() => host.classList.add('wm-ready'), 4000);
 
   let sites = [], labels = [], at = '', bounds = null, first = true;
-  let coreMarks = [], coreKey = '';
+  let coreMarks = [], coreKey = '', frameKey = '';
+  let noded = new Set();
+  const shade = () => { for (const l of labels) l.getElement().hidden = noded.has(l.getElement().dataset.id); };
   function hideCore() {
     for (const mk of coreMarks) mk.remove();
     coreMarks = []; coreKey = '';
+    noded = new Set(); shade();
     map.getSource('core')?.setData({ type: 'FeatureCollection', features: [] });
   }
   const marks = new Map();
@@ -144,6 +149,7 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
 
   function toAll(jump = false) {
     at = '';
+    frameKey = '';
     hideCore();
     host.classList.remove('wm-at-site');
     for (const l of labels) l.remove();
@@ -162,7 +168,8 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
     if (!s) return;
     at = id;
     host.classList.add('wm-at-site');
-    move({ center: s.focus || [s.lon, s.lat], zoom: SITE_ZOOM, pitch: SITE_PITCH, bearing: SITE_BEARING });
+    frameKey = s.frame ? JSON.stringify(s.frame) : '';
+    move({ center: s.frame?.center || [s.lon, s.lat], zoom: s.frame?.zoom || SITE_ZOOM, pitch: SITE_PITCH, bearing: SITE_BEARING });
     nameBlocks(s);
     on.stop?.(id);
   }
@@ -173,6 +180,8 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
       const ring = f.geometry.coordinates[0];
       const el = document.createElement('button');
       el.type = 'button'; el.className = 'wm-block';
+      el.dataset.id = f.properties.id;
+      el.hidden = noded.has(f.properties.id);
       el.textContent = f.properties.name;
       el.setAttribute('aria-label', `Open ${f.properties.name}`);
       el.addEventListener('click', (e) => { e.stopPropagation(); on.open?.(f.properties.id); });
@@ -212,7 +221,10 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
           el.type = 'button';
           el.addEventListener('click', (e) => {
             e.stopPropagation();
-            if (s.direct) on.open?.(s.id); else if (at === s.id) toAll(); else toSite(s.id);
+            const cur = sites.find((x) => x.id === s.id) || s;
+            if (cur.direct) on.open?.(cur.id);
+            else if (at === cur.id) (on.again ? on.again(cur.id) : toAll());
+            else toSite(cur.id);
           });
           mk = new m.Marker({ element: el, anchor: 'left', offset: [-11, 0] }).setLngLat([s.lon, s.lat]).addTo(map);
           marks.set(s.id, mk);
@@ -268,17 +280,44 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
       hideCore();
       if (!spec) return;
       coreKey = key;
+      const fk = spec.frame ? JSON.stringify(spec.frame) : '';
+      if (at && fk && fk !== frameKey) {
+        frameKey = fk;
+        const to = { center: spec.frame.center, zoom: spec.frame.zoom, pitch: SITE_PITCH, bearing: SITE_BEARING };
+        if (REDUCED) map.jumpTo(to); else map.easeTo({ ...to, duration: 700, essential: true });
+      }
       const line = (coords, kind) => ({ type: 'Feature', properties: { kind }, geometry: { type: 'LineString', coordinates: coords } });
       map.getSource('core')?.setData({ type: 'FeatureCollection',
-        features: [...spec.inner.map((l) => line(l, 'inner')), ...spec.wan.map((w) => line(w.line, 'wan'))] });
+        features: [...(spec.stems || []).map((l) => line(l, 'stem')), ...spec.inner.map((l) => line(l, 'inner')),
+          ...spec.wan.map((w) => line(w.line, 'wan'))] });
+      noded = new Set(spec.items.filter((n) => n.kind === 'building').map((n) => n.id));
+      shade();
       coreMarks = [
         ...spec.items.map((n) => {
-          const el = document.createElement('button');
-          el.type = 'button'; el.className = 'wm-core'; el.dataset.coreNode = n.id;
-          el.setAttribute('aria-label', `${n.name}, ${n.what}. Press for its card.`);
+          if (n.kind === 'building') {
+            const el = document.createElement('div');
+            el.className = `wm-core wm-core-building${n.open ? ' wm-core-open' : ''}`;
+            el.dataset.coreKey = n.key;
+            el.innerHTML = `<button type="button" class="wm-core-mark" aria-expanded="${Boolean(n.open)}" ` +
+              `aria-label="${esc(`${n.name}, ${n.what}. Press to ${n.open ? 'fold it away' : 'see what it stands on'}.`)}"></button>` +
+              `<button type="button" class="wm-core-text" aria-label="${esc(`Open ${n.name}`)}">` +
+              `<span class="wm-core-name">${esc(n.name)}</span><span class="wm-core-what">${esc(n.what)}</span></button>`;
+            el.querySelector('.wm-core-mark').addEventListener('click', (e) => { e.stopPropagation(); pick?.(n.kind, n.id); });
+            el.querySelector('.wm-core-text').addEventListener('click', (e) => { e.stopPropagation(); on.open?.(n.id); });
+            return new m.Marker({ element: el, anchor: 'top', offset: [0, -9] }).setLngLat(n.at).addTo(map);
+          }
+          const svc = n.kind === 'service';
+          const el = document.createElement(svc ? 'span' : 'button');
+          el.className = `wm-core wm-core-${n.kind}${n.open ? ' wm-core-open' : ''}`;
+          el.dataset.coreKey = n.key;
+          if (!svc) {
+            el.type = 'button';
+            el.setAttribute('aria-expanded', String(Boolean(n.open)));
+            el.setAttribute('aria-label', `${n.name}, ${n.what}. Press ${n.open ? 'to shut its card' : 'for its card and its services'}.`);
+            el.addEventListener('click', (e) => { e.stopPropagation(); pick?.(n.kind, n.id); });
+          } else el.title = n.what;
           el.innerHTML = `<span class="wm-core-mark" aria-hidden="true">${n.dot || ''}</span>` +
             `<span class="wm-core-text"><span class="wm-core-name">${esc(n.name)}</span><span class="wm-core-what">${esc(n.what)}</span></span>`;
-          el.addEventListener('click', (e) => { e.stopPropagation(); pick?.(n.id); });
           return new m.Marker({ element: el, anchor: 'top', offset: [0, -9] }).setLngLat(n.at).addTo(map);
         }),
         ...spec.wan.map((w) => {

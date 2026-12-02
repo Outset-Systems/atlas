@@ -377,7 +377,9 @@ bar?.addEventListener('click', (e) => {
   }
   const row = e.target.closest('[data-premise]');
   if (!row) return;
-  openPremise(row.dataset.premise, { exact: row.classList.contains('rl-crumb') });
+  const crumb = row.classList.contains('rl-crumb');
+  if (crumb && !dispatchEvent(new CustomEvent('atlas:site-crumb', { cancelable: true, detail: { id: row.dataset.premise } }))) return;
+  openPremise(row.dataset.premise, { exact: crumb });
 });
 bar?.addEventListener('keydown', (e) => {
   if (!menuOpen) return;

@@ -1,11 +1,12 @@
 
 import { A, $, esc, canAdminWrite } from './config.js';
-import { headlineOf, planTarget, premiseIndex, premiseOf, showsByCollection } from './premises-model.js';
+import { headlineOf, premiseIndex, premiseOf, showsByCollection, under } from './premises-model.js';
 import { openPremise, premiseScope, standAt, standHome } from './premises.js';
 import {
-  HOME_SITE, boxFromCorners, coreLayout, degreeLabel, fitSites, footprintFields, footprintOf, footprintRing, groundOf, impliedSite,
-  labelSides, siteBlocks, siteBounds, siteCore, siteLinks, sitesWithout, wanLine, worldApplies, worldSites,
+  HOME_SITE, boxFromCorners, coreGroups, degreeLabel, fitSites, footprintFields, footprintOf, footprintRing, groundOf, impliedSite,
+  labelSides, siteBlocks, siteBounds, siteCore, siteLinks, sitesWithout, treeFrame, treeLayout, wanLine, worldApplies, worldSites,
 } from './worldmap-model.js';
+import { serviceEntries } from './world-model.js';
 import { mountGround } from './worldmap-ground.js';
 
 const layer = $('world-map');
@@ -36,8 +37,11 @@ let netOn = false;
 let inHome = false;
 let cardHere = false;
 function showCard(n) { cardHere = true; A.openCard?.(n); }
+let openBuildings = new Set(), openItem = '';
+function shutCard() { if (cardHere) { cardHere = false; A.closeCard?.(); } openItem = ''; }
 function arrive(site) {
-  if (cardHere) { cardHere = false; A.closeCard?.(); }
+  shutCard();
+  openBuildings = new Set();
   unfolded = site || '';
 }
 let cardFade = 0, fadeEnd = null;
@@ -58,33 +62,86 @@ function dressCard(on) {
   card.addEventListener('transitionend', fadeEnd);
   cardFade = setTimeout(undress, 1200);
 }
+function siteTree(s, sites, state = { open: openBuildings, item: openItem }) {
+  const { ix, where } = tree();
+  const core = siteCore(ix, where, A.DATA?.nodes, A.DATA?.routes, s.id, sites);
+  const split = coreGroups(ix, where, core.items, s.id);
+  const services = state.item ? serviceEntries(A.DATA?.nodes || [], state.item)
+    .map((e, i) => ({ key: `${e.host.id}:${i}`, name: e.link?.label || e.link?.url || 'service', desc: e.link?.desc || '' })) : [];
+  const heads = Object.fromEntries(siteBlocks(ix, s).map((f) => {
+    const r = f.geometry.coordinates[0];
+    return [f.properties.id, [(r[0][0] + r[2][0]) / 2, (r[0][1] + r[2][1]) / 2]];
+  }));
+  return { core, split, services, lay: treeLayout(s, split, { open: state.open, item: state.item, services, heads }) };
+}
 function coreSpec(sites) {
   if (!ground || !atSite || unfolded !== atSite) return null;
   const s = sites.find((x) => x.id === atSite);
   if (!s || s.implied) return null;
-  const { ix, where } = tree();
-  const core = siteCore(ix, where, A.DATA?.nodes, A.DATA?.routes, s.id, sites);
-  const lay = coreLayout(s, core.items);
+  const { core, split, services, lay } = siteTree(s, sites);
   const nodes = new Map((A.DATA?.nodes || []).filter((n) => n && n.id).map((n) => [n.id, n]));
   const spot = new Map(sites.map((x) => [x.id, [x.lon, x.lat]]));
+  const groupOf = new Map((split.groups || []).flatMap((g) => g.items.map((n) => [n.id, g])));
+  const say = (g) => {
+    const n = g.items.length;
+    return n ? `${n} core ${n === 1 ? 'device' : 'devices'}` : 'no core device';
+  };
+  const svc = new Map(services.map((x) => [x.key, x]));
+  const fromKey = (id) => (lay.at[`n:${id}`] ? `n:${id}` : groupOf.has(id) && lay.at[`b:${groupOf.get(id).id}`] ? `b:${groupOf.get(id).id}` : 'site');
+  const wans = [], seenWan = new Set();
+  for (const w of core.wan) {
+    const from = fromKey(w.from);
+    const k = `${from}\u0000${w.site || w.name}`;
+    if (seenWan.has(k)) continue;
+    seenWan.add(k);
+    const { line, at } = wanLine(lay.at[from], w.site ? spot.get(w.site) : null, lay);
+    wans.push({ line, at, label: `WAN · ${w.name}` });
+  }
+  const frame = treeFrame(lay, innerWidth, innerHeight);
   return {
-    items: core.items.map((n) => {
+    items: lay.nodes.map((n) => {
+      if (n.kind === 'building') {
+        const g = split.groups.find((x) => x.id === n.id);
+        return { key: n.key, kind: 'building', id: n.id, name: n.name, at: lay.at[n.key], open: openBuildings.has(n.id),
+          what: say(g), dot: '' };
+      }
+      if (n.kind === 'service') {
+        return { key: n.key, kind: 'service', id: n.id, name: n.name, at: lay.at[n.key], what: svc.get(n.id)?.desc || 'service', dot: '' };
+      }
       const st = stateOf(n.id);
-      return { id: n.id, name: n.name, at: lay.at[n.id],
-        what: String(n.device || nodes.get(n.id)?.role || '').replace(/-/g, ' '),
+      const it = core.items.find((x) => x.id === n.id);
+      return { key: n.key, kind: 'item', id: n.id, name: n.name, at: lay.at[n.key], open: openItem === n.id,
+        what: String(it?.device || nodes.get(n.id)?.role || '').replace(/-/g, ' '),
         dot: st && DOT[st] ? `<span class="svc-health ${DOT[st]}"></span>` : '' };
     }),
-    inner: core.inner.map(([a, b]) => [lay.at[a], lay.at[b]]).filter((l) => l[0] && l[1]),
-    wan: core.wan.filter((w) => lay.at[w.from]).map((w) => {
-      const { line, at } = wanLine(lay.at[w.from], w.site ? spot.get(w.site) : null, lay);
-      return { line, at, label: `WAN · ${w.name}` };
-    }),
+    stems: lay.stems.map(([a, b]) => [lay.at[a], lay.at[b]]).filter((l) => l[0] && l[1]),
+    inner: core.inner.map(([a, b]) => [lay.at[`n:${a}`], lay.at[`n:${b}`]]).filter((l) => l[0] && l[1]),
+    wan: wans,
+    frame,
   };
 }
-function siteFocus(s) {
+function siteFrame(s, sites) {
   if (s.implied) return null;
-  const { ix, where } = tree();
-  return coreLayout(s, siteCore(ix, where, A.DATA?.nodes, A.DATA?.routes, s.id).items).focus;
+  return treeFrame(siteTree(s, sites, { open: new Set(), item: '' }).lay, innerWidth, innerHeight);
+}
+function pressTree(kind, id) {
+  if (kind === 'building') {
+    if (openBuildings.has(id)) {
+      openBuildings.delete(id);
+      const { ix, where } = tree();
+      if (openItem && under(ix, where.get(openItem), id)) shutCard();
+    } else openBuildings.add(id);
+    openBuildings = new Set(openBuildings);
+    paint();
+    return;
+  }
+  if (kind !== 'item') return;
+  if (openItem === id) { shutCard(); paint(); return; }
+  const n = (A.DATA?.nodes || []).find((x) => x && x.id === id);
+  if (!n) return;
+  showCard(n);
+  openItem = id;
+  paint();
 }
 let zone = '';
 try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch {   }
@@ -106,7 +163,11 @@ function startGround() {
   mountGround(groundHost, {
     tilesUrl: document.body.dataset.worldTiles === '1' ? 'world-tiles' : '',
     on: {
-      open: (id) => (id === HOME_SITE ? enterHome() : openPremise(planTarget(tree().ix, id))),
+      open: (id) => {
+        if (id === HOME_SITE) { enterHome(); return; }
+        openPremise(id, { exact: tree().ix.byId.get(id)?.level === 'building' });
+      },
+      again: (site) => { if (site === atSite) { foldSite(); } },
       stop: (site) => { if (site !== atSite) arrive(site); atSite = site; layer.classList.toggle('wm-at-site', Boolean(site)); standAt(site, false); paint(); },
     },
   }).then((g) => {
@@ -144,7 +205,7 @@ function paint() {
   const sites = home ? [home] : real;
   const can = Boolean(A.DATA) && groundOf(A.DATA) === 'world' && A.VIEW === 'map' && !A.PHONE;
   const cl = document.body.classList;
-  if (cardHere && !A.cardOpen?.()) cardHere = false;
+  if (cardHere && !A.cardOpen?.()) { cardHere = false; openItem = ''; }
   standHome(can && home ? home.name : '', inHome);
   const on = can && !inHome && worldApplies(sites, groundOf(A.DATA)) && !premiseScope() && !A.inRegion?.() &&
     !cl.contains('in-sky') && !cl.contains('depths') && !(A.cardOpen?.() && !cardHere);
@@ -236,12 +297,9 @@ function paint() {
       if (s.trouble) what.push(`${s.trouble} in trouble`);
       return { ...s, what: what.join(' · '), say: `${s.name}: ${what.join(', ')}. Press to go down to it.`,
         dot: s.worst ? `<span class="svc-health ${DOT[s.worst]}" aria-hidden="true"></span>` : '',
-        direct: Boolean(s.implied), blocks: s.implied ? [] : siteBlocks(ix, s), focus: siteFocus(s) };
+        direct: Boolean(s.implied), blocks: s.implied ? [] : siteBlocks(ix, s), frame: siteFrame(s, sites) };
     }), siteBounds(sites));
-    ground.core(coreSpec(sites), (id) => {
-      const n = (A.DATA?.nodes || []).find((x) => x && x.id === id);
-      if (n) { showCard(n); paint(); }
-    });
+    ground.core(coreSpec(sites), pressTree);
     const spot = new Map(sites.map((s) => [s.id, [s.lon, s.lat]]));
     ground.links(joined.map((l) => [spot.get(l.a), spot.get(l.b)]).filter((l) => l[0] && l[1]));
   }
@@ -275,10 +333,27 @@ layer?.addEventListener('pointerup', (e) => {
   dragged = Boolean(downAt) && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 6;
   downAt = null;
 }, true);
+function foldSite() {
+  shutCard();
+  openBuildings = new Set();
+  unfolded = unfolded === atSite ? '' : atSite;
+  paint();
+}
 addEventListener('atlas:site-fan', () => {
   if (!ground || !atSite) return;
-  if (cardHere) { cardHere = false; A.closeCard?.(); }
-  unfolded = unfolded === atSite ? '' : atSite;
+  foldSite();
+});
+addEventListener('atlas:site-crumb', (e) => {
+  const id = String(e.detail?.id || '');
+  if (!ground || groundFailed || A.PHONE || groundOf(A.DATA) !== 'world') return;
+  const { ix } = tree();
+  if (ix.byId.get(id)?.level !== 'site') return;
+  e.preventDefault();
+  openPremise('', { exact: true });
+  fanned = ''; inHome = false;
+  arrive(id);
+  atSite = '';
+  ground.toSite(id);
   paint();
 });
 addEventListener('atlas:world-net', () => { netOn = !netOn; paint(); dispatchEvent(new CustomEvent('atlas:world', { detail: { open: !layer.hidden } })); });
@@ -356,8 +431,9 @@ foot.clear?.addEventListener('click', () => saveFoot(
 addEventListener('atlas:map-editor-state', paintFoot);
 
 addEventListener('atlas:top', () => {
-  fanned = ''; unfolded = ''; inHome = false;
-  if (ground?.at()) ground.toAll(); else paint();
+  fanned = ''; inHome = false;
+  arrive('');
+  if (ground) ground.toAll(); else paint();
 });
 
 for (const ev of ['atlas:data', 'atlas:premise', 'atlas:view', 'resize']) addEventListener(ev, paint);

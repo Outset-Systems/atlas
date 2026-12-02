@@ -313,3 +313,128 @@ export function wanLine(from, to, layout, len = 320) {
   const want = Math.min(len * layout.mpp, dist / 2);
   return { line: [from, to], at: [from[0] + (dx / dist) * want / mLon, from[1] + (dy / dist) * want / M_PER_DEG] };
 }
+
+
+export function coreGroups(index, where, items, siteId) {
+  const buildings = (index?.children.get(siteId) || []).filter((p) => p.level === 'building');
+  const list = Array.isArray(items) ? items : [];
+  if (buildings.length < 2) return { groups: null, loose: list.slice() };
+  const groups = buildings.map((b) => ({ id: b.id, name: b.name || b.id, items: [] }));
+  const loose = [];
+  for (const n of list) {
+    const g = groups.find((x) => under(index, where.get(n.id), x.id));
+    (g ? g.items : loose).push(n);
+  }
+  return { groups, loose };
+}
+
+const SVC_ROW = 120, SVC_GAP = 130, COL_GAP = 110;
+
+export function treeLayout(site, split, { open = new Set(), item = '', services = [], heads = {} } = {}, view = SITE_VIEW) {
+  const { mpp, spot } = coreLayout(site, [], view);
+  const b = (view.bearing * Math.PI) / 180;
+  const mLon = M_PER_DEG * Math.cos((site.lat * Math.PI) / 180) || 1;
+  const local = (ll) => {
+    const east = (ll[0] - site.lon) * mLon, north = (ll[1] - site.lat) * M_PER_DEG;
+    return [(east * Math.cos(b) - north * Math.sin(b)) / mpp, (east * Math.sin(b) + north * Math.cos(b)) / mpp];
+  };
+  const ROW = 190, FIRST = 150, GAP = 200;
+  const column = (list, parent, firstStep) => {
+    const rows = [];
+    [0, 1, 2].map((t) => list.filter((n) => n.tier === t)).filter((r) => r.length).forEach((row, ri) => {
+      const cells = row.map((n, i) => ({ key: `n:${n.id}`, id: n.id, name: n.name, kind: 'item',
+        x: (i - (row.length - 1) / 2) * GAP, parent: ri === 0 ? parent : '' }));
+      rows.push({ step: ri === 0 ? firstStep : ROW, cells });
+      const host = cells.find((c) => c.id === item);
+      if (host && services.length) {
+        rows.push({ step: SVC_ROW, cells: services.map((s, i) => ({ key: `s:${i}`, id: s.key, name: s.name, kind: 'service',
+          x: host.x + (i - (services.length - 1) / 2) * SVC_GAP, parent: host.key })) });
+      }
+    });
+    return rows;
+  };
+  const ext = (rows, head = false) => {
+    const xs = rows.flatMap((r) => r.cells.map((c) => c.x));
+    if (head) xs.push(0);
+    return xs.length ? [Math.min(...xs) - GAP / 2, Math.max(...xs) + GAP / 2] : [0, 0];
+  };
+  const cols = [];
+  if (!split?.groups) {
+    cols.push({ head: null, rows: column(split?.loose || [], 'site', FIRST), fwd0: 0 });
+  } else {
+    if (split.loose.length) cols.push({ head: null, rows: column(split.loose, 'site', FIRST), fwd0: 0 });
+    for (const g of split.groups) {
+      const head = { key: `b:${g.id}`, id: g.id, name: g.name, kind: 'building', x: 0, parent: 'site' };
+      const box = Array.isArray(heads[g.id]) ? local(heads[g.id]) : null;
+      cols.push({ head, box, rows: open.has(g.id) ? column(g.items, head.key, ROW) : [], fwd0: box ? box[1] : -FIRST });
+    }
+  }
+  if (cols.some((c) => c.box)) {
+    const nodes = [], stems = [], at = { site: spot(0, 0) };
+    let minX = 0, maxX = 0, minF = 0, maxF = 0, edge = -Infinity;
+    const put = (cell, x, fwd) => {
+      at[cell.key] = spot(x, fwd);
+      nodes.push({ key: cell.key, kind: cell.kind, id: cell.id, name: cell.name, parent: cell.box ? '' : cell.parent });
+      if (cell.parent && !cell.box) stems.push([cell.parent, cell.key]);
+      minX = Math.min(minX, x); maxX = Math.max(maxX, x); minF = Math.min(minF, fwd); maxF = Math.max(maxF, fwd);
+    };
+    const order = cols.map((c) => ({ ...c, hx: c.box ? c.box[0] : 0 })).sort((p, q) => p.hx - q.hx);
+    const HEAD_GAP = 150;
+    const boxed = order.filter((c) => c.box);
+    if (boxed.length > 1) {
+      const want = boxed.map((c) => c.box[0]);
+      const got = [];
+      want.forEach((x, i) => got.push(i ? Math.max(x, got[i - 1] + HEAD_GAP) : x));
+      const drift = (got.reduce((a, v) => a + v, 0) - want.reduce((a, v) => a + v, 0)) / got.length;
+      boxed.forEach((c, i) => { c.box = [got[i] - drift, c.box[1]]; c.hx = c.box[0]; });
+    }
+    for (const c of order) {
+      if (c.head && c.box) put({ ...c.head, box: true }, c.box[0], c.box[1]);
+      else if (c.head) put(c.head, c.hx, c.fwd0);
+      if (!c.rows.length) continue;
+      const [lo, hi] = ext(c.rows);
+      const cx = Math.max(c.hx, edge + COL_GAP - lo);
+      edge = cx + hi;
+      let fwd = c.fwd0;
+      for (const r of c.rows) {
+        fwd -= r.step;
+        for (const cell of r.cells) put(cell, cx + cell.x, fwd);
+      }
+    }
+    return { nodes, at, stems, mpp, spot,
+      focus: spot((minX + maxX) / 2, (minF + maxF) / 2 - (maxF - minF) * 0.08 - 40), span: { w: maxX - minX + GAP, d: maxF - minF } };
+  }
+  let cursor = 0;
+  const placed = cols.map((c) => {
+    const [lo, hi] = ext(c.rows, Boolean(c.head));
+    const mid = cursor - lo;
+    cursor = mid + hi + COL_GAP;
+    return { ...c, mid };
+  });
+  const shift = cols.length ? (cursor - COL_GAP) / 2 : 0;
+  const nodes = [], stems = [], at = { site: spot(0, 0) };
+  let minX = 0, maxX = 0, minF = 0;
+  const put = (cell, x, fwd) => {
+    at[cell.key] = spot(x, fwd);
+    nodes.push({ key: cell.key, kind: cell.kind, id: cell.id, name: cell.name, parent: cell.parent });
+    if (cell.parent) stems.push([cell.parent, cell.key]);
+    minX = Math.min(minX, x); maxX = Math.max(maxX, x); minF = Math.min(minF, fwd);
+  };
+  for (const c of placed) {
+    const cx = c.mid - shift;
+    if (c.head) put(c.head, cx, c.fwd0);
+    let fwd = c.fwd0;
+    for (const r of c.rows) {
+      fwd -= r.step;
+      for (const cell of r.cells) put(cell, cx + cell.x, fwd);
+    }
+  }
+  return { nodes, at, stems, mpp, spot,
+    focus: spot((minX + maxX) / 2, minF / 2 + minF * 0.08 - 40), span: { w: maxX - minX + GAP, d: -minF } };
+}
+
+export function treeFrame(layout, vw, vh, view = SITE_VIEW) {
+  const need = Math.max(1, (layout.span.w + 380) / Math.max(1, vw), (layout.span.d * 1.15 + 300) / Math.max(1, vh));
+  const zoom = Math.max(15, view.zoom - Math.log2(need));
+  return { center: layout.focus, zoom: Math.round(zoom * 100) / 100 };
+}
