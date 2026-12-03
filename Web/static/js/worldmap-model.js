@@ -428,7 +428,7 @@ export function treeFrame(layout, vw, vh, view = SITE_VIEW, { left = 0, right = 
   const zoom = hold ? base : Math.max(15, base - Math.log2(need));
   const aside = (left - right) / 2;
   const center = aside && layout.mid ? layout.spot(layout.mid[0] - (aside / PX) * 2 ** (base - zoom), layout.mid[1]) : layout.focus;
-  return { center, zoom: Math.round(zoom * 100) / 100 };
+  return { center, focus: layout.focus, offset: [Math.round(aside), 0], zoom: Math.round(zoom * 100) / 100 };
 }
 
 export function treeFitted(site, split, opts, vw, vh, side = {}, view = SITE_VIEW) {

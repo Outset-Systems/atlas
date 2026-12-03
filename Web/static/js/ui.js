@@ -326,7 +326,17 @@ document.querySelectorAll('[data-scene]').forEach(btn => {
   });
 });
 
-$('btn-net').addEventListener('click', () => A.toggleNet());
+const onWorld = () => document.body.classList.contains('world-open');
+const zoomBtn = (dir) => {
+  if (onWorld()) dispatchEvent(new CustomEvent('atlas:world-zoom', { detail: { dir } }));
+  else A.zoomAt(innerWidth / 2, innerHeight / 2, dir > 0 ? CFG.ZOOM_BTN : 1 / CFG.ZOOM_BTN);
+};
+$('btn-zoom-in').addEventListener('click', () => zoomBtn(1));
+$('btn-zoom-out').addEventListener('click', () => zoomBtn(-1));
+$('btn-net').addEventListener('click', () => {
+  if (onWorld()) dispatchEvent(new CustomEvent('atlas:world-net')); else A.toggleNet();
+});
+$('btn-rotate')?.addEventListener('click', () => dispatchEvent(new CustomEvent('atlas:world-rotate')));
 
 const reveals = new Set();
 function hoverReveal(anchor, cluster, { delay = 220, onChange = () => {}, refuse = () => false, shut = () => {} } = {}) {

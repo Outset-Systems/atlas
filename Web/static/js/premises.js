@@ -269,7 +269,8 @@ function treeRows(ix) {
 function paintBar() {
   if (!bar) return;
   const { ix, own } = tree();
-  const on = A.PHONE ? Boolean(ix.size) : (Boolean(ix.size) || Boolean(homeName)) && A.VIEW === 'map';
+  const overWorld = !A.PHONE && document.body.classList.contains('world-open') && !premiseScope();
+  const on = !overWorld && (A.PHONE ? Boolean(ix.size) : (Boolean(ix.size) || Boolean(homeName)) && A.VIEW === 'map');
   bar.hidden = !on;
   document.body.classList.toggle('phone-premises', on && Boolean(A.PHONE));
   if (!on) return;
@@ -292,30 +293,17 @@ function paintBar() {
     `<button type="button" role="menuitem" class="pm-row" data-premise="${esc(p.id)}" style="--pm-depth:${depth}"` +
     `${p.id === at ? ' aria-current="true"' : ''}><span class="pm-name">${esc(p.name || p.id)}</span>` +
     `<span class="pm-level">${esc(LEVEL_WORD[p.level] || p.level || '')}</span></button>`).join('');
-  const cl = document.body.classList;
-  const world = cl.contains('world-open');
-  const stood = !at && world && stoodAt ? ix.byId.get(stoodAt) : null;
   const inHome = !at && Boolean(homeName) && homeIn;
-  const top = !at && !stood && !inHome;
-  const net = world && !at
-    ? `<button type="button" class="rl-crumb pm-net" data-net aria-pressed="${cl.contains('world-net')}" ` +
-      'title="Show the links between sites" aria-label="The links between sites">' +
-      '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">' +
-      '<circle cx="12" cy="5" r="2.3" fill="currentColor" stroke="none"/><circle cx="5" cy="18.5" r="2.3" fill="currentColor" stroke="none"/>' +
-      '<circle cx="19" cy="18.5" r="2.3" fill="currentColor" stroke="none"/><path d="M12 7.1 L5.6 16.6 M12 7.1 L18.4 16.6 M7 18.5 L17 18.5"/></svg></button>' : '';
+  const top = !at && !inHome;
   const every = top
     ? '<span class="rl-crumb rl-here" aria-current="location">Every site</span>'
     : '<button type="button" class="rl-crumb" data-top title="Back to every site">Every site</button>';
-  const stoodHtml = stood
-    ? '<span class="rl-sep" aria-hidden="true">›</span>' +
-      `<button type="button" class="rl-crumb rl-here pm-fold" data-site-fan aria-current="location" aria-expanded="${stoodFan}" ` +
-      `title="${stoodFan ? 'Hide this, and see only the map' : 'Show what this site shows first'}">${esc(stood.name || stood.id)}</button>`
-    : inHome
-      ? `<span class="rl-sep" aria-hidden="true">›</span><span class="rl-crumb rl-here" aria-current="location">${esc(homeName)}</span>`
-      : '';
+  const homeHtml = inHome
+    ? `<span class="rl-sep" aria-hidden="true">›</span><span class="rl-crumb rl-here" aria-current="location">${esc(homeName)}</span>`
+    : '';
   bar.innerHTML =
     (A.PHONE ? `<button type="button" class="rl-crumb pm-open" aria-haspopup="menu" aria-expanded="${menuOpen}" ` +
-      'aria-controls="premise-menu">Premises ▾</button>' : net + every + stoodHtml) + crumbHtml +
+      'aria-controls="premise-menu">Premises ▾</button>' : every + homeHtml) + crumbHtml +
     (at ? '<button type="button" class="rl-crumb pm-out" data-out title="Back out (Esc)" aria-label="Back out">✕</button>' : '') +
     (A.PHONE ? `<div class="pm-menu" id="premise-menu" role="menu"${menuOpen ? '' : ' hidden'}>` +
       `<button type="button" role="menuitem" class="pm-row" data-premise=""${at ? '' : ' aria-current="true"'}>` +
@@ -363,16 +351,6 @@ bar?.addEventListener('click', (e) => {
   }
   if (e.target.closest('[data-top]')) {
     dispatchEvent(new CustomEvent('atlas:top', { cancelable: true }));
-    return;
-  }
-  if (e.target.closest('[data-site-fan]')) {
-    dispatchEvent(new CustomEvent('atlas:site-fan'));
-    bar.querySelector('[data-site-fan]')?.focus({ preventScroll: true });
-    return;
-  }
-  if (e.target.closest('[data-net]')) {
-    dispatchEvent(new CustomEvent('atlas:world-net'));
-    bar.querySelector('[data-net]')?.focus({ preventScroll: true });
     return;
   }
   const row = e.target.closest('[data-premise]');

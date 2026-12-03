@@ -145,6 +145,7 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
     const card = document.getElementById('card');
     if (card?.classList.contains('visible')) taken.push(box(card));
     for (const c of document.querySelectorAll('.rl-crumb')) taken.push(box(c));
+    for (const c of document.querySelectorAll('.zoom-stack .chrome')) if (c.offsetWidth) taken.push(box(c));
     const top = (document.getElementById('scenes-list')?.getBoundingClientRect().bottom || 56) + 4;
     for (const mk of coreMarks.filter((x) => x.wanLine)) {
       const el = mk.getElement();
@@ -166,6 +167,22 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
       if (best) { mk.setLngLat(best.ll); taken.push(best.r); } else taken.push(box(el));
       el.style.visibility = '';
     }
+  }
+  function refit(offset) {
+    const rs = coreMarks.filter((mk) => !mk.wanLine).map((mk) => mk.getElement().getBoundingClientRect()).filter((r) => r.width);
+    if (!rs.length) return;
+    const pad = 110;
+    const x0 = Math.min(...rs.map((r) => r.left)) - pad, x1 = Math.max(...rs.map((r) => r.right)) + pad;
+    const y0 = Math.min(...rs.map((r) => r.top)) - pad / 2, y1 = Math.max(...rs.map((r) => r.bottom)) + pad / 2;
+    const side = Math.abs(offset[0]) * 2;
+    const top = (document.getElementById('scenes-list')?.getBoundingClientRect().bottom || 56) + 8;
+    const roomW = Math.max(1, innerWidth - side - 70), roomH = Math.max(1, innerHeight - top - 30);
+    const need = Math.max((x1 - x0) / roomW, (y1 - y0) / roomH);
+    const inside = x0 >= (offset[0] > 0 ? side : 0) + 60 && x1 <= innerWidth - (offset[0] < 0 ? side : 0) - 8 && y0 >= top && y1 <= innerHeight - 30;
+    if (need <= 1 && inside) return;
+    const mid = map.unproject([(x0 + x1) / 2, (y0 + y1) / 2]);
+    const zoom = map.getZoom() - Math.min(1.5, Math.max(0, Math.log2(need)) + 0.05);
+    map.easeTo({ center: mid, offset: [offset[0], (top - 30) / 2], zoom, duration: REDUCED ? 0 : 400, essential: true });
   }
   function hideCore() {
     for (const mk of coreMarks) mk.remove();
@@ -227,6 +244,36 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
   });
   map.on('mouseenter', 'own', () => { map.getCanvas().style.cursor = 'pointer'; });
   map.on('mouseleave', 'own', () => { map.getCanvas().style.cursor = ''; });
+  map.on('moveend', () => { if (!turnFrom && coreMarks.some((mk) => mk.wanLine)) standWans(); });
+
+  let turning = false, turnFrom = null, drawing = false;
+  const canvasBox = map.getCanvasContainer();
+  canvasBox.addEventListener('pointerdown', (e) => {
+    if (!turning || e.ctrlKey || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if (e.target !== map.getCanvas()) return;
+    turnFrom = { x: e.clientX, y: e.clientY, bearing: map.getBearing(), pitch: map.getPitch(), id: e.pointerId };
+    canvasBox.setPointerCapture?.(e.pointerId);
+    e.preventDefault();
+  });
+  canvasBox.addEventListener('pointermove', (e) => {
+    if (!turnFrom || e.pointerId !== turnFrom.id) return;
+    const dx = e.clientX - turnFrom.x, dy = e.clientY - turnFrom.y;
+    map.jumpTo({ bearing: turnFrom.bearing - dx * 0.5, pitch: Math.max(0, Math.min(70, turnFrom.pitch - dy * 0.3)) });
+  });
+  const turnEnd = (e) => {
+    if (!turnFrom || e.pointerId !== turnFrom.id) return;
+    turnFrom = null;
+    map.fire('moveend');
+  };
+  canvasBox.addEventListener('pointerup', turnEnd);
+  canvasBox.addEventListener('pointercancel', turnEnd);
+  function setTurning(want) {
+    turning = Boolean(want);
+    if (turning) { map.dragPan.disable(); map.touchZoomRotate.disableRotation(); } else { map.dragPan.enable(); map.touchZoomRotate.enableRotation(); }
+    canvasBox.classList.toggle('wm-turning', turning);
+    on.turn?.(turning);
+  }
+
   let wheelAt = 0;
   host.addEventListener('wheel', (e) => {
     e.preventDefault();
@@ -238,6 +285,8 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
   return {
     at: () => at,
     toAll, toSite,
+    zoomBy(dir) { map.easeTo({ zoom: map.getZoom() + (dir > 0 ? 1 : -1), duration: REDUCED ? 0 : 300, essential: true }); },
+    turn(want = !turning) { if (!drawing) setTurning(want); return turning; },
     update(list, nextBounds) {
       const moved = JSON.stringify(nextBounds) !== JSON.stringify(bounds);
       sites = list; bounds = nextBounds;
@@ -282,6 +331,8 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
         features: ring ? [{ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [ring] } }] : [] });
     },
     drawBox(done) {
+      if (turning) setTurning(false);
+      drawing = true;
       map.easeTo({ pitch: 0, bearing: 0, duration: REDUCED ? 0 : 500 });
       map.dragPan.disable();
       const canvas = map.getCanvas();
@@ -293,6 +344,7 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
       const stop = () => {
         map.off('mousedown', down); map.off('mousemove', move); map.off('mouseup', up);
         map.dragPan.enable();
+        drawing = false;
         canvas.style.cursor = '';
       };
       const up = (e) => {
@@ -313,8 +365,17 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
       const fk = spec.frame ? JSON.stringify(spec.frame) : '';
       if (at && fk && fk !== frameKey) {
         frameKey = fk;
-        const to = { center: spec.frame.center, zoom: spec.frame.zoom, pitch: SITE_PITCH, bearing: SITE_BEARING };
-        if (REDUCED) map.jumpTo(to); else map.easeTo({ ...to, duration: 700, essential: true });
+        const f = spec.frame;
+        const to = f.focus
+          ? { center: f.focus, offset: f.offset || [0, 0], zoom: f.zoom, pitch: map.getPitch(), bearing: map.getBearing() }
+          : { center: f.center, zoom: f.zoom, pitch: map.getPitch(), bearing: map.getBearing() };
+        map.easeTo({ ...to, duration: REDUCED ? 0 : 700, essential: true });
+        const turned = Math.abs(((map.getBearing() - SITE_BEARING + 540) % 360) - 180) > 8;
+        if (turned) {
+          const mine = key;
+          const later = () => { if (coreKey === mine) refit(f.offset || [0, 0]); };
+          if (map.isMoving()) map.once('moveend', later); else requestAnimationFrame(later);
+        }
       }
       const line = (coords, kind) => ({ type: 'Feature', properties: { kind }, geometry: { type: 'LineString', coordinates: coords } });
       map.getSource('core')?.setData({ type: 'FeatureCollection',

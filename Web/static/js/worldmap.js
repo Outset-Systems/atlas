@@ -183,6 +183,7 @@ function startGround() {
       },
       again: (site) => { if (site === atSite) { foldSite(); } },
       stop: (site) => { if (site !== atSite) arrive(site); atSite = site; layer.classList.toggle('wm-at-site', Boolean(site)); standAt(site, false); paint(); },
+      turn: (on) => dressColumn(on),
     },
   }).then((g) => {
     if (!g) { groundFailed = true; paint(); return; }
@@ -233,6 +234,7 @@ function paint() {
   if (was !== on || couldBefore !== (can && !premiseScope())) dispatchEvent(new CustomEvent('atlas:world', { detail: { open: on } }));
   const flat = parts();
   document.body.classList.toggle('world-net', on && netOn);
+  dressColumn();
   if (!on) { fanned = ''; standAt(''); flat.replaceChildren(); return; }
   standAt(ground ? atSite : '', Boolean(ground && atSite && (unfolded === atSite || cardHere)));
   if (fanned && !sites.some((s) => s.id === fanned)) fanned = '';
@@ -353,10 +355,6 @@ function foldSite() {
   unfolded = unfolded === atSite ? '' : atSite;
   paint();
 }
-addEventListener('atlas:site-fan', () => {
-  if (!ground || !atSite) return;
-  foldSite();
-});
 addEventListener('atlas:site-crumb', (e) => {
   const id = String(e.detail?.id || '');
   if (!ground || groundFailed || A.PHONE || groundOf(A.DATA) !== 'world') return;
@@ -371,6 +369,25 @@ addEventListener('atlas:site-crumb', (e) => {
   paint();
 });
 addEventListener('atlas:world-net', () => { netOn = !netOn; paint(); dispatchEvent(new CustomEvent('atlas:world', { detail: { open: !layer.hidden } })); });
+let turnOn = false;
+function dressColumn(turning) {
+  if (turning !== undefined) turnOn = turning;
+  const world = Boolean(layer && !layer.hidden);
+  const net = $('btn-net'), rot = $('btn-rotate');
+  net?.classList.toggle('lit', world ? netOn : Boolean(A.netOn?.()));
+  net?.setAttribute('title', world ? 'Show the links between sites' : 'Show the network layer (N)');
+  rot?.classList.toggle('lit', world && turnOn);
+  for (const id of ['btn-zoom-in', 'btn-zoom-out', 'btn-rotate']) { const b = $(id); if (b) b.disabled = world && !ground; }
+  rot?.setAttribute('aria-pressed', String(world && turnOn));
+}
+addEventListener('atlas:world-zoom', (e) => {
+  if (!ground || layer.hidden) return;
+  ground.zoomBy(Number(e.detail?.dir) || 1);
+});
+addEventListener('atlas:world-rotate', () => {
+  if (!ground || layer.hidden) return;
+  ground.turn();
+});
 const foot = { pick: $('med-foot-pick'), draw: $('med-foot-draw'), turn: $('med-foot-turn'), deg: $('med-foot-deg'),
   save: $('med-foot-save'), clear: $('med-foot-clear'), say: $('med-foot-say') };
 let footBox = null, footOff = null, footFor = '';

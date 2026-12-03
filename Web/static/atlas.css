@@ -1666,7 +1666,7 @@ body.editor-open .rl-locator { left: calc(24px + var(--editor-clear)); }
 #card.card-left {
   --card-in: translateX(-34px) scale(0.985);
   right: calc(100vw - (var(--card-w) + var(--card-edge)));   
-  --card-clear: 178px;   
+  --card-clear: 282px;   
 }
 #card.visible {
   opacity: 1; transform: none; pointer-events: auto;
@@ -3816,9 +3816,9 @@ body.premise-plan-open #region-lens .rl-crumbs { display: none; }
 body.editor-open .premise-bar { left: calc(76px + var(--editor-clear)); }
 .premise-bar .pm-out { margin-left: 4px; }
 .floor-stack {
-  position: fixed; left: 24px; top: calc(var(--crown-clear) + 52px); z-index: 963;
+  position: fixed; left: 24px; top: calc(var(--crown-clear) + 156px); z-index: 963;
   display: flex; flex-direction: column; gap: 8px;
-  max-height: calc(100vh - var(--crown-clear) - 130px); overflow-y: auto; scrollbar-width: none;
+  max-height: calc(100vh - var(--crown-clear) - 234px); overflow-y: auto; scrollbar-width: none;
   padding: 4px; margin: -4px;   
   transition: opacity 250ms, transform 220ms var(--glide);
 }
@@ -3833,7 +3833,7 @@ body.in-sky .floor-stack, body.depths .floor-stack { opacity: 0; pointer-events:
 body.pre .floor-stack { visibility: hidden; }
 body.scene-open .floor-stack, body.deck:not(.phone) .floor-stack { display: none; }
 body.editor-open .floor-stack { transform: translateX(var(--editor-clear)); }
-body.has-floors #card.card-left { --card-clear: calc(178px + var(--floors-h, 0px) + 10px); }
+body.has-floors #card.card-left { --card-clear: calc(282px + var(--floors-h, 0px) + 10px); }
 .pm-menu {
   position: absolute; left: 0; top: calc(100% + 6px); min-width: 240px; max-height: min(60vh, 520px);
   overflow: auto; padding: 6px; border-radius: 8px; display: flex; flex-direction: column;
@@ -4076,8 +4076,6 @@ body.world-card #card {
   border: 1px solid rgba(var(--gilt-rgb), 0.35); border-radius: 8px; box-shadow: var(--crumb-shadow);
   backdrop-filter: blur(6px);
 }
-.premise-bar .pm-net { display: inline-flex; align-items: center; margin-right: 6px; cursor: pointer; color: var(--text-dim); }
-.premise-bar .pm-net:is(:hover, :focus-visible), .premise-bar .pm-net[aria-pressed="true"] { color: var(--gilt-bright); }
 .wm-links { position: absolute; inset: 0; pointer-events: none; }
 .wm-links line { stroke: var(--gilt); stroke-width: 1.6; stroke-dasharray: 5 5; opacity: 0.75; }
 .wm-note.wm-note-net { bottom: 168px; }
@@ -4176,7 +4174,11 @@ body.scene-open .world-map, body.deck .world-map { display: none; }
 .wm-note { position: absolute; left: 130px; bottom: 56px; margin: 0; max-width: 46ch; font-size: 0.9rem; color: var(--text-dim); }
 .wm-note.wm-note-plain { bottom: 112px; }
 .wm-note.wm-note-plain:only-of-type { bottom: 56px; }
-body.world-open .zoom-stack, body.world-first .zoom-stack { opacity: 0; pointer-events: none; }
+body.world-first:not(.world-open) .zoom-stack { opacity: 0; pointer-events: none; }
+body:not(.world-open) #btn-rotate { display: none; }
+body.world-open #card.card-left { --card-clear: 334px; }
+.wm-turning, .wm-turning canvas { cursor: ew-resize; touch-action: none; }
+.zoom-stack .chrome:disabled { opacity: 0.4; cursor: default; }
 body.world-first .world-map[hidden] { display: block !important; }
 body.pre:is(.world-first, .world-open) .world-map { visibility: visible; z-index: 899; }
 .world-map .wm-map { opacity: 0; transition: opacity 320ms var(--glide, ease); }
