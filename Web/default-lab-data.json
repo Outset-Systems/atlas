@@ -103,7 +103,7 @@
       "address": "12 Example Lane",
       "lat": 64.1466,
       "lon": -21.9426,
-      "note": "Headquarters: the workshop itself, and where the other two sites call home."
+      "note": "Headquarters: the office in the main building, the workshop in the annex, and where the other two sites call home."
     },
     {
       "id": "fh-main",
@@ -116,49 +116,74 @@
       "name": "Ground floor",
       "level": "floor",
       "parent": "fh-main",
-      "order": 0
-    },
-    {
-      "id": "fh-office",
-      "name": "Front office",
-      "level": "room",
-      "kind": "office",
-      "parent": "fh-ground"
-    },
-    {
-      "id": "fh-shop",
-      "name": "Workshop",
-      "level": "room",
-      "kind": "other",
-      "parent": "fh-ground"
-    },
-    {
-      "id": "fh-upstairs",
-      "name": "Upstairs",
-      "level": "floor",
-      "parent": "fh-main",
-      "order": 1
-    },
-    {
-      "id": "fh-meeting",
-      "name": "Meeting room",
-      "level": "room",
-      "kind": "conference",
-      "parent": "fh-upstairs"
+      "order": 0,
+      "region": "plan-hq-ground"
     },
     {
       "id": "fh-desk-1",
       "name": "Desk 1",
       "level": "desk",
       "kind": "cubicle",
-      "parent": "fh-upstairs"
+      "parent": "fh-ground",
+      "x": 20.0,
+      "y": 13.0,
+      "w": 7.2,
+      "h": 14.0
     },
     {
       "id": "fh-desk-2",
       "name": "Desk 2",
       "level": "desk",
       "kind": "cubicle",
-      "parent": "fh-upstairs"
+      "parent": "fh-ground",
+      "x": 27.4,
+      "y": 13.0,
+      "w": 7.2,
+      "h": 14.0
+    },
+    {
+      "id": "fh-meeting",
+      "name": "Meeting room",
+      "level": "room",
+      "kind": "conference",
+      "parent": "fh-ground",
+      "x": 50.0,
+      "y": 10.0,
+      "w": 21.0,
+      "h": 28.0
+    },
+    {
+      "id": "fh-office",
+      "name": "Front office",
+      "level": "room",
+      "kind": "office",
+      "parent": "fh-ground",
+      "x": 46.0,
+      "y": 47.0,
+      "w": 17.0,
+      "h": 20.0
+    },
+    {
+      "id": "fh-print",
+      "name": "Print room",
+      "level": "room",
+      "kind": "print",
+      "parent": "fh-ground",
+      "x": 63.8,
+      "y": 48.0,
+      "w": 7.0,
+      "h": 19.0
+    },
+    {
+      "id": "fh-comms",
+      "name": "Comms closet",
+      "level": "room",
+      "kind": "idf",
+      "parent": "fh-ground",
+      "x": 71.4,
+      "y": 48.0,
+      "w": 8.4,
+      "h": 19.0
     },
     {
       "id": "fh-annex",
@@ -171,6 +196,13 @@
       "name": "Annex floor",
       "level": "floor",
       "parent": "fh-annex"
+    },
+    {
+      "id": "fh-shop",
+      "name": "Workshop",
+      "level": "room",
+      "kind": "other",
+      "parent": "fh-annex-floor"
     },
     {
       "id": "fh-store",
@@ -186,19 +218,64 @@
       "address": "3 Sample Quay",
       "lat": 64.1502,
       "lon": -21.944,
-      "note": "Where the timber seasons. One shed and a gate camera."
+      "note": "Where the timber seasons: an office, a warehouse bay, a lumber shed and the loading yard."
     },
     {
-      "id": "fh-yard-shed",
-      "name": "Drying shed",
+      "id": "fh-yard-main",
+      "name": "Yard building",
       "level": "building",
       "parent": "fh-yard"
     },
     {
       "id": "fh-yard-floor",
-      "name": "Shed floor",
+      "name": "Ground floor",
       "level": "floor",
-      "parent": "fh-yard-shed"
+      "parent": "fh-yard-main",
+      "region": "plan-yard-floor"
+    },
+    {
+      "id": "fh-yard-office",
+      "name": "Yard office",
+      "level": "room",
+      "kind": "office",
+      "parent": "fh-yard-floor",
+      "x": 6.2,
+      "y": 11.0,
+      "w": 24.0,
+      "h": 43.0
+    },
+    {
+      "id": "fh-yard-bay",
+      "name": "Warehouse bay",
+      "level": "room",
+      "kind": "storage",
+      "parent": "fh-yard-floor",
+      "x": 30.5,
+      "y": 11.0,
+      "w": 23.3,
+      "h": 34.0
+    },
+    {
+      "id": "fh-yard-shed",
+      "name": "Lumber shed",
+      "level": "room",
+      "kind": "storage",
+      "parent": "fh-yard-floor",
+      "x": 59.0,
+      "y": 11.0,
+      "w": 35.0,
+      "h": 34.0
+    },
+    {
+      "id": "fh-yard-loading",
+      "name": "Loading yard",
+      "level": "room",
+      "kind": "other",
+      "parent": "fh-yard-floor",
+      "x": 4.0,
+      "y": 58.0,
+      "w": 92.0,
+      "h": 35.0
     },
     {
       "id": "fh-showroom",
@@ -207,7 +284,7 @@
       "address": "40 Placeholder Street",
       "lat": 64.144,
       "lon": -21.9335,
-      "note": "A shopfront in town: two floors, mostly chairs."
+      "note": "A shopfront in town: one floor of timber, a back office and a stockroom."
     },
     {
       "id": "fh-show-shop",
@@ -220,14 +297,41 @@
       "name": "Shop floor",
       "level": "floor",
       "parent": "fh-show-shop",
-      "order": 0
+      "order": 0,
+      "region": "plan-show-ground"
     },
     {
-      "id": "fh-show-upper",
-      "name": "Upper gallery",
-      "level": "floor",
-      "parent": "fh-show-shop",
-      "order": 1
+      "id": "fh-show-sales",
+      "name": "Sales floor",
+      "level": "room",
+      "kind": "other",
+      "parent": "fh-show-ground",
+      "x": 12.0,
+      "y": 27.0,
+      "w": 60.0,
+      "h": 37.0
+    },
+    {
+      "id": "fh-show-back",
+      "name": "Back office",
+      "level": "room",
+      "kind": "office",
+      "parent": "fh-show-ground",
+      "x": 38.0,
+      "y": 11.0,
+      "w": 12.0,
+      "h": 15.0
+    },
+    {
+      "id": "fh-show-stock",
+      "name": "Stockroom",
+      "level": "room",
+      "kind": "storage",
+      "parent": "fh-show-ground",
+      "x": 72.0,
+      "y": 11.0,
+      "w": 21.0,
+      "h": 42.0
     }
   ],
   "nodes": [
@@ -241,7 +345,7 @@
       "x": 38.0,
       "y": 38.0,
       "ip": "172.28.110.1",
-      "location": "Front office",
+      "location": "Comms closet",
       "role": "Router + firewall",
       "lore": "Four networks and one modest rule: members never reach the machines.",
       "hw": "MikroTik RB5009 · 1 GB",
@@ -865,7 +969,7 @@
       "ip": "172.28.130.40",
       "role": "Printer · scans to the files",
       "device": "mfp",
-      "premise": "fh-office",
+      "premise": "fh-print",
       "lore": "Out of cyan since the spring.",
       "links": [],
       "reaches": [
@@ -927,7 +1031,7 @@
       "y": 54.0,
       "ip": "172.28.150.1",
       "device": "router",
-      "premise": "fh-yard-shed",
+      "premise": "fh-yard-main",
       "role": "Router · tunnel to headquarters",
       "lore": "The yard's only way home. When it drops, the gate log waits and catches up.",
       "hw": "MikroTik hEX S · 256 MB",
@@ -956,7 +1060,7 @@
       "y": 63.0,
       "ip": "172.28.150.2",
       "device": "switch",
-      "premise": "fh-yard-shed",
+      "premise": "fh-yard-main",
       "role": "Switch · 8 ports",
       "lore": "Eight ports, five in use.",
       "hw": "8× 1GbE · PoE",
@@ -974,7 +1078,7 @@
       "y": 58.0,
       "ip": "172.28.150.10",
       "device": "server",
-      "premise": "fh-yard-shed",
+      "premise": "fh-yard-main",
       "role": "Small server · the gate log",
       "lore": "Keeps the gate log and a copy of the camera's last week.",
       "hw": "Mini PC · 4 cores · 8 GB",
@@ -1004,7 +1108,7 @@
       "ip": "172.28.150.50",
       "role": "Camera",
       "device": "camera",
-      "premise": "fh-yard-floor",
+      "premise": "fh-yard-loading",
       "lore": "Counts the lorries in and out.",
       "links": []
     },
@@ -1018,7 +1122,7 @@
       "ip": "172.28.150.51",
       "role": "Laptop",
       "device": "laptop",
-      "premise": "fh-yard-floor",
+      "premise": "fh-yard-office",
       "lore": "Lives in a drawer with the moisture meter.",
       "links": [],
       "unmanaged": true
@@ -1033,7 +1137,7 @@
       "ip": "172.28.150.52",
       "role": "Printer · stack labels",
       "device": "printer",
-      "premise": "fh-yard-floor",
+      "premise": "fh-yard-bay",
       "lore": "Prints a label for every stack.",
       "links": []
     },
@@ -1124,7 +1228,7 @@
       "ip": "172.28.160.50",
       "role": "Kiosk · point of sale",
       "device": "kiosk",
-      "premise": "fh-show-ground",
+      "premise": "fh-show-sales",
       "lore": "Rings up chairs.",
       "links": []
     },
@@ -1138,7 +1242,7 @@
       "ip": "172.28.160.51",
       "role": "Printer",
       "device": "printer",
-      "premise": "fh-show-ground",
+      "premise": "fh-show-sales",
       "lore": "Jams on Saturdays.",
       "links": []
     },
@@ -1152,7 +1256,7 @@
       "ip": "172.28.160.52",
       "role": "Display",
       "device": "display",
-      "premise": "fh-show-ground",
+      "premise": "fh-show-sales",
       "lore": "Loops the workshop's film to the street.",
       "links": []
     },
@@ -1166,8 +1270,8 @@
       "ip": "172.28.160.53",
       "role": "Laptop",
       "device": "laptop",
-      "premise": "fh-show-upper",
-      "lore": "Upstairs, for orders and tea.",
+      "premise": "fh-show-back",
+      "lore": "In the back office, for orders and tea.",
       "links": [],
       "unmanaged": true
     }
@@ -1476,7 +1580,7 @@
     {
       "id": "rack-office",
       "name": "Wall cabinet",
-      "location": "Front office"
+      "location": "Comms closet"
     },
     {
       "id": "rack-shop",
@@ -1902,6 +2006,71 @@
       "w": 36.0,
       "h": 36.0,
       "auto": true
+    },
+    {
+      "id": "plan-hq-ground",
+      "name": "Ground floor",
+      "map": "fernhill-hq-ground.webp",
+      "standalone": true,
+      "auto": false,
+      "x": 0.0,
+      "y": 0.0,
+      "w": 100.0,
+      "h": 100.0
+    },
+    {
+      "id": "plan-yard-floor",
+      "name": "Yard ground floor",
+      "map": "fernhill-yard-floor.webp",
+      "standalone": true,
+      "auto": false,
+      "x": 0.0,
+      "y": 0.0,
+      "w": 100.0,
+      "h": 100.0,
+      "places": {
+        "yard-laptop": {
+          "x": 17.0,
+          "y": 30.0
+        },
+        "yard-printer": {
+          "x": 41.0,
+          "y": 22.0
+        },
+        "yard-camera": {
+          "x": 42.0,
+          "y": 88.0
+        }
+      }
+    },
+    {
+      "id": "plan-show-ground",
+      "name": "Shop floor",
+      "map": "fernhill-showroom-floor.webp",
+      "standalone": true,
+      "auto": false,
+      "x": 0.0,
+      "y": 0.0,
+      "w": 100.0,
+      "h": 100.0,
+      "places": {
+        "showroom-till": {
+          "x": 54.0,
+          "y": 57.0
+        },
+        "showroom-receipts": {
+          "x": 60.0,
+          "y": 57.0
+        },
+        "showroom-window": {
+          "x": 30.0,
+          "y": 61.0
+        },
+        "showroom-laptop": {
+          "x": 40.5,
+          "y": 18.0
+        }
+      }
     }
   ],
   "stones": [
