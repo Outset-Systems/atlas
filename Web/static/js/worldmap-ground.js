@@ -380,9 +380,7 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
       if (at && fk && fk !== frameKey) {
         frameKey = fk;
         const f = spec.frame;
-        const to = f.focus
-          ? { center: f.focus, offset: f.offset || [0, 0], zoom: f.zoom, pitch: map.getPitch(), bearing: map.getBearing() }
-          : { center: f.center, zoom: f.zoom, pitch: map.getPitch(), bearing: map.getBearing() };
+        const to = { center: f.focus || f.center, offset: f.offset || [0, 0], zoom: f.zoom, pitch: map.getPitch(), bearing: map.getBearing() };
         map.easeTo({ ...to, duration: REDUCED ? 0 : 700, essential: true });
         const tilted = Math.abs(map.getPitch() - SITE_PITCH) > 8;
         if (tilted) {
@@ -402,7 +400,6 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
           if (n.kind === 'building') {
             const el = document.createElement('div');
             el.className = `wm-core wm-core-building${n.open ? ' wm-core-open' : ''}`;
-            el.dataset.coreKey = n.key;
             el.innerHTML = `<button type="button" class="wm-core-mark" aria-expanded="${Boolean(n.open)}" ` +
               `aria-label="${esc(`${n.name}, ${n.what}. Press to ${n.open ? 'fold it away' : 'see what it stands on'}.`)}"></button>` +
               `<button type="button" class="wm-core-text" aria-label="${esc(`Open ${n.name}`)}">` +
@@ -414,7 +411,6 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
           const svc = n.kind === 'service';
           const el = document.createElement(svc ? 'span' : 'button');
           el.className = `wm-core wm-core-${n.kind}${n.open ? ' wm-core-open' : ''}`;
-          el.dataset.coreKey = n.key;
           if (!svc) {
             el.type = 'button';
             el.setAttribute('aria-expanded', String(Boolean(n.open)));

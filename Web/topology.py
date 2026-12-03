@@ -2,7 +2,6 @@ import math
 import re
 
 INFRA_STUBS = ("internet", "switch", "patch")
-LAYERS = ("cable", "route", "parent")
 PATH_JOIN = " › "
 
 _NO_ADDRESS = frozenset(("", "—", "-", "–"))

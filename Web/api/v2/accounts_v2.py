@@ -2,7 +2,7 @@ import logging
 import time
 from functools import wraps
 
-from flask import Blueprint, abort, jsonify, request, session
+from flask import Blueprint, abort, jsonify, session
 
 import atlas_auth
 import security

@@ -53,16 +53,6 @@ def _split(obj, keymap, skip=()):
     return cols, extra
 
 
-def _emit(row, keymap):
-    out = {}
-    for k, col in keymap.items():
-        v = getattr(row, col)
-        if v is not None:
-            out[k] = v
-    out.update(row.extra_json or {})
-    return out
-
-
 def get_site(session, site_slug):
     return session.scalar(select(Site).where(Site.slug == site_slug))
 

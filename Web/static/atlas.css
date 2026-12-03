@@ -4244,7 +4244,6 @@ body.pre:is(.world-first, .world-open) .world-map { visibility: visible; z-index
   padding: 8px; border-radius: 8px; background: var(--crumb-glass); border: 1px solid rgba(var(--gilt-rgb), 0.35);
   box-shadow: var(--crumb-shadow); pointer-events: auto;
 }
-.wm-fan[data-at="ground"] { left: 130px; top: calc(var(--crown-clear) + 96px); }
 .wm-fan-item {
   display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; cursor: pointer;
   background: none; border: 0; border-radius: 4px; padding: 5px 6px; color: var(--text);

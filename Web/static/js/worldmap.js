@@ -183,7 +183,7 @@ function startGround() {
         openPremise(id, { exact: tree().ix.byId.get(id)?.level === 'building' });
       },
       again: (site) => { if (site === atSite) { foldSite(); } },
-      stop: (site) => { if (site !== atSite) { facing = SITE_VIEW.bearing; arrive(site); } atSite = site; layer.classList.toggle('wm-at-site', Boolean(site)); standAt(site, false); paint(); },
+      stop: (site) => { if (site !== atSite) { facing = SITE_VIEW.bearing; arrive(site); } atSite = site; layer.classList.toggle('wm-at-site', Boolean(site)); standAt(site); paint(); },
       turn: (on) => dressColumn(on),
       turned: (bearing) => { facing = bearing; if (atSite && unfolded === atSite) paint(); },
     },
@@ -203,7 +203,7 @@ function fanFor(site, style = '') {
   const rows = items.map((n) => {
     const st = stateOf(n.id);
     const dot = st && DOT[st] ? `<span class="svc-health ${DOT[st]}" aria-hidden="true"></span>` : '<span class="wm-fan-dot" aria-hidden="true"></span>';
-    return `<button type="button" class="wm-fan-item" data-fan-node="${esc(n.id)}" data-fan-site="${esc(site.id)}">${dot}` +
+    return `<button type="button" class="wm-fan-item" data-fan-node="${esc(n.id)}">${dot}` +
       `<span class="wm-fan-name">${esc(n.name || n.id)}</span>` +
       `<span class="wm-fan-what">${esc(String(n.device || n.role || '').replace(/-/g, ' '))}</span></button>`;
   }).join('');
@@ -235,10 +235,9 @@ function paint() {
   document.body.classList.toggle('world-open', on);
   if (was !== on || couldBefore !== (can && !premiseScope())) dispatchEvent(new CustomEvent('atlas:world', { detail: { open: on } }));
   const flat = parts();
-  document.body.classList.toggle('world-net', on && netOn);
   dressColumn();
   if (!on) { fanned = ''; standAt(''); flat.replaceChildren(); return; }
-  standAt(ground ? atSite : '', Boolean(ground && atSite && (unfolded === atSite || cardHere)));
+  standAt(ground ? atSite : '');
   if (fanned && !sites.some((s) => s.id === fanned)) fanned = '';
   if (uncharted()) { flat.replaceChildren(); return; }
   startGround();
@@ -299,13 +298,11 @@ function paint() {
     (linkLines ? `<svg class="wm-links" width="${innerWidth}" height="${innerHeight}" aria-hidden="true">${linkLines}</svg>` : '') +
     `${marks}${note}${netNote}` +
     (() => {
-      const id = ground ? atSite : fanned;
-      const s = sites.find((x) => x.id === id);
+      const s = ground ? null : sites.find((x) => x.id === fanned);
       if (!s) return '';
-      if (ground) return '';
       const p = at.get(s.id);
       const left = side.get(s.id) === 'left';
-      return fanFor(s, ` data-at="flat" style="top:${(p.y + 30).toFixed(1)}px;${left ? `right:${(innerWidth - p.x + 14).toFixed(1)}px` : `left:${(p.x + 14).toFixed(1)}px`}"`);
+      return fanFor(s, ` style="top:${(p.y + 30).toFixed(1)}px;${left ? `right:${(innerWidth - p.x + 14).toFixed(1)}px` : `left:${(p.x + 14).toFixed(1)}px`}"`);
     })();
   if (ground) {
     ground.resize();

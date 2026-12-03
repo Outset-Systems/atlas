@@ -192,7 +192,6 @@ function start() {
   rectEl.hidden = true;
   hint(DRAG_HINT);
   layer.classList.add('on');
-  document.body.classList.add('box-drawing');
   $('mbx-draw')?.classList.add('on');
 }
 
@@ -201,7 +200,6 @@ function stop() {
   hideForm();
   if (rectEl) rectEl.hidden = true;
   layer?.classList.remove('on');
-  document.body.classList.remove('box-drawing');
   $('mbx-draw')?.classList.remove('on');
 }
 

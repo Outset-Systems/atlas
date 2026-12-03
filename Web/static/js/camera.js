@@ -101,7 +101,6 @@ function home(gliding = true) {
   apply(gliding);
 }
 A.home = home;
-A.atHome = () => model.sameView(A.cam, model.homeTarget(view(), placesMidX()));
 A.focusScale = () => model.focusScale(view(), CFG.FOCUS_ZOOM);
 
 function glideTo(nx, ny, k, anchorX = innerWidth / 2) {

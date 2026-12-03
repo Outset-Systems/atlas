@@ -150,6 +150,7 @@ def _session():
 
 def _get_json(url, **kwargs):
     import requests
+    kwargs.setdefault("allow_redirects", False)
     try:
         resp = _session().get(url, timeout=timeout(), verify=_verify(), **kwargs)
     except requests.RequestException as e:
@@ -428,7 +429,7 @@ def identity_from_claims(claims):
 
     uclaim = username_claim()
     username = str(_claim(claims, uclaim) or "").strip().lower()
-    if uclaim == "email" and claims.get("email_verified") is False:
+    if uclaim == "email" and str(claims.get("email_verified")).strip().lower() == "false":
         raise LoginRefused("the provider says this email address is not verified", username)
     if not username:
         raise LoginRefused(f"the ID token has no {uclaim!r} claim to use as a user name")

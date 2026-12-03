@@ -7,8 +7,6 @@ from layoutgrid import (
     BAND_LABEL_X as _BAND_LABEL_X,
     BAND_STEP as _BAND_STEP,
     BAND_TOP as _BAND_TOP,
-    GRID_COLS as _GRID_COLS,
-    GRID_STEP as _GRID_STEP,
     X_MAX as _X_MAX,
     X_MIN as _X_MIN,
     Y_MAX as _Y_MAX,

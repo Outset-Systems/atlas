@@ -1,5 +1,5 @@
 
-import { A, REDUCED } from './config.js';
+import { REDUCED } from './config.js';
 import {
   isToggleKey, migrateOnce, nextChoice, panelScheme, parsePick, pickAttr, readStored,
   whereFrom, writeStored,
@@ -38,9 +38,7 @@ export function setPick(pick) {
   picked = parsePick(pick);
   writeStored(store, picked);
   paint();
-  dispatchEvent(new CustomEvent('atlas:scheme', { detail: { pick: picked } }));
 }
-A.setScheme = setPick;
 
 function press() {
   setPick(nextChoice(picked, media?.matches, whereFrom(document.body.classList)));

@@ -5,7 +5,7 @@ from flask import request
 
 import hub_auth.auth as auth
 import schema
-from hub_auth.auth import get_remote_groups, verify_token
+from hub_auth.auth import verify_token
 
 import envnames
 
@@ -25,15 +25,13 @@ def viewer_groups():
         return atlas_auth.current_groups()
     if auth.AUTH_MODE != "hub":
         return None
-    if auth.AUTH_SECRET:
-        claims = verify_token(request.headers.get(SIGNED_HEADER, ""))
-        if not claims:
-            return set()
-        raw = claims.get("g", [])
-        if not isinstance(raw, list):
-            raw = str(raw).split(",")
-        return {str(g).strip() for g in raw if str(g).strip()}
-    return {g for g in get_remote_groups() if g}
+    claims = verify_token(request.headers.get(SIGNED_HEADER, ""))
+    if not claims:
+        return set()
+    raw = claims.get("g", [])
+    if not isinstance(raw, list):
+        raw = str(raw).split(",")
+    return {str(g).strip() for g in raw if str(g).strip()}
 
 
 VIEWER_VARY = f"Cookie, {SIGNED_HEADER}"
@@ -603,6 +601,33 @@ def redact_for_groups(data):
     return out, key
 
 
+def _premise_ids(data):
+    rows = data.get("premises") if isinstance(data, dict) else None
+    return {p["id"] for p in rows or []
+            if isinstance(p, dict) and isinstance(p.get("id"), str)}
+
+
+def _drop_withheld_premises(d, data, names, slugs):
+    gone = {pid for pid in _premise_ids(data) - _premise_ids(d)
+            if _names_hidden(pid, "slug", names, slugs)}
+    if not gone:
+        return
+    rows = [p for p in d.get("premises") or [] if isinstance(p, dict)]
+    while True:
+        under = {p["id"] for p in rows
+                 if isinstance(p.get("id"), str) and p.get("parent") in gone}
+        if not under:
+            break
+        gone |= under
+        rows = [p for p in rows if p.get("id") not in under]
+    if isinstance(d.get("premises"), list):
+        d["premises"] = rows
+    for key in ("nodes", "racks"):
+        for entry in d.get(key) or []:
+            if isinstance(entry, dict) and entry.get("premise") in gone:
+                entry.pop("premise")
+
+
 def clearance_key(groups, token=False):
     if sees_everything(groups):
         return ""
@@ -646,6 +671,7 @@ def redact(data, groups, token=False):
     hidden_keys = visible_monitors(data, None) - visible_monitors(data, groups)
     if names or slugs or hidden_keys:
         _words_pass(d, names, slugs, hidden_keys)
+        _drop_withheld_premises(d, data, names, slugs)
     for n in d["nodes"]:
         if n.get("links"):
             links = n["links"] if isinstance(n["links"], list) else []

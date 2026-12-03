@@ -6,6 +6,7 @@ from flask import Blueprint, jsonify, make_response, render_template, send_file
 
 import demoreports
 import mapart
+import redaction
 import reports
 import settings
 from context import atlas
@@ -27,7 +28,7 @@ def index():
         seeded=seeded,
         demo=not seeded and settings.FALLBACK == "bundled",
         client_config=_client_config(style),
-        world_tiles=bool(settings.world_tiles_path()),
+        world_tiles=bool(_world_tiles()),
         ground=_ground(),
         map_image=_map_image(style),
         realm_title=title,
@@ -96,10 +97,20 @@ def _map_image(style=None):
 
 @bp.route("/world-tiles")
 def world_tiles():
-    path = settings.world_tiles_path()
+    path = _world_tiles()
     if not path:
         return jsonify({"error": "no tile file"}), 404
-    return send_file(path, mimetype="application/octet-stream", conditional=True, max_age=3600)
+    resp = send_file(path, mimetype="application/octet-stream", conditional=True, max_age=3600)
+    resp.cache_control.public = False
+    resp.cache_control.private = True
+    return redaction.vary_on_viewer(resp)
+
+
+def _world_tiles():
+    path = settings.world_tiles_path()
+    if not path or not redaction.sees_everything(redaction.viewer_groups()):
+        return ""
+    return path
 
 
 @bp.route("/map-art/<name>")

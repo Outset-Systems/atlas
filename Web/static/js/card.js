@@ -312,7 +312,8 @@ function fillServices(n, entries) {
   const nodeFeed = A.signalsFeed?.nodes || {};
   for (const dot of linksEl.querySelectorAll('.svc-health[data-node]')) {
     const st = nodeFeed[dot.dataset.node]?.state;
-    if (st) dot.classList.add(A.svcHealthClass[st] || '');
+    const cls = st && A.svcHealthClass[st];
+    if (cls) dot.classList.add(cls);
   }
   for (const btn of linksEl.querySelectorAll('[data-svc]')) {
     btn.addEventListener('click', (e) => { e.stopPropagation(); showServiceDetail(n, links[Number(btn.dataset.svc)]); });

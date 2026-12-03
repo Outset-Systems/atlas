@@ -1,7 +1,7 @@
 
 import { A, $, esc, canAdminWrite } from './config.js';
 import {
-  LEVELS, boxesOn, crumbLabel, crumbs, descend, hashWithPremise, hiddenAt, leaveTo, lineage, ownHolders,
+  boxesOn, crumbLabel, crumbs, descend, hashWithPremise, hiddenAt, leaveTo, lineage, ownHolders,
   planSpots, premiseFromHash, premiseIndex, premiseOf, premiseOfPlan, schematic, under,
   floorStack, floorStep, boxFor, boxStop, castAt, manySites, showsByCollection, levelOf, drawnPlans, DRAWN,
 } from './premises-model.js';
@@ -34,15 +34,12 @@ export function premiseScope() {
   return scope && ix?.byId.has(scope) ? scope : '';
 }
 
-let stoodAt = '', stoodFan = false;
-export function standAt(siteId, fanOut = false) {
+let stoodAt = '';
+export function standAt(siteId) {
   const next = siteId && tree().ix?.byId.has(siteId) ? siteId : '';
-  const fan = Boolean(next && fanOut);
-  if (next === stoodAt && fan === stoodFan) return;
-  const moved = next !== stoodAt;
-  stoodAt = next; stoodFan = fan;
+  if (next === stoodAt) return;
+  stoodAt = next;
   paintBar();
-  if (!moved) return;
   if (!premiseScope()) dispatchEvent(new CustomEvent('atlas:premise', { detail: { id: '', stood: next } }));
 }
 let homeName = '', homeIn = false;
@@ -99,7 +96,7 @@ export function hiddenByPremise(n) {
 const stateOf = (id) => A.signalsFeed?.nodes?.[id]?.state || null;
 
 
-export function openPremise(id, { exact = false, quiet = false } = {}) {
+export function openPremise(id, { exact = false } = {}) {
   const { ix, own } = tree();
   let to = id && ix.byId.has(id) ? id : '';
   if (to && !exact) to = descend(ix, own, to);
@@ -115,7 +112,7 @@ export function openPremise(id, { exact = false, quiet = false } = {}) {
     A.buildWorld?.();
     A.repaintSignals?.();
     dispatchEvent(new CustomEvent('atlas:premise', { detail: { id: to } }));
-    if (!quiet && announce) {
+    if (announce) {
       const p = ix.byId.get(to);
       announce.textContent = p ? `${p.name}, ${p.level}. Escape goes back out.` : 'Every premise.';
     }
@@ -387,7 +384,6 @@ function paintSheet() {
   const on = A.VIEW === 'map' &&
     (everySite || (Boolean(at) && sheetAt === at && !(plan && regionOpen() === plan.region)));
   sheet.hidden = !on;
-  document.body.classList.toggle('premise-sheet-open', on);
   if (!on) return;
   const p = at ? ix.byId.get(at) : { level: '', name: 'Every site', id: '' };
   const { kids } = schematic(ix, where, A.DATA?.nodes, at, stateOf);

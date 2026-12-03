@@ -1,7 +1,11 @@
 import json
+import math
+import re
 import time
 
 MODES = ("standalone",)
+
+_CONTROL = re.compile(r"[\x00-\x1f\x7f]+")
 
 HOST_BUDGET = 120
 
@@ -52,12 +56,14 @@ class Unanswered(Exception):
 def _text(value, limit=255):
     if isinstance(value, bool) or not isinstance(value, (str, int, float)):
         return ""
-    return str(value).strip()[:limit]
+    return _CONTROL.sub(" ", str(value)).strip()[:limit]
 
 
 def _number(value):
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return 0
+    if isinstance(value, float) and not math.isfinite(value):
+        raise ValueError("a count that is not a finite number")
     return max(0, int(value))
 
 

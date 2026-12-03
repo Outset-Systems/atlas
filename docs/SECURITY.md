@@ -80,6 +80,23 @@ running instance.
 
 ## Hardening log
 
+### 2026-12-03
+
+- The world map's tile file (`/world-tiles`) is served only to a viewer who is
+  given the sites' coordinates (an admin, or anyone on an Atlas with no
+  sign-in). The file is cut round the sites and its header says where, which
+  the map already kept from other viewers. It is also sent `private`, so a
+  shared cache in front of the Atlas does not keep one viewer's copy.
+- A premise withheld from a viewer (its name names a place they may not see)
+  now takes what stood under it along, and no place or rack still names it.
+- Single sign-on: the discovery document, the key set and the userinfo answer
+  are read at the address asked and a redirect is refused, as the token
+  request already refused it. An `email_verified` of `"false"` sent as text is
+  refused like the boolean.
+- Hyper-V: a host's or a VM's name is kept as one printable line, so it cannot
+  write a line of its own into the relay's log, and a count that is not a
+  finite number is refused with a 422 instead of failing the request.
+
 ### 2026-11-26
 
 - `hub` and `hybrid` modes refuse to start without `ATLAS_HUB_SECRET` (or with

@@ -201,10 +201,8 @@ def has_viewer():
         return True
     if mode() == "hub":
         import hub_auth.auth as hub
-        if hub.AUTH_SECRET:
-            claims = hub._claims()
-            return bool(claims and claims.get("u"))
-        return bool(hub.get_remote_user())
+        claims = hub._claims()
+        return bool(claims and claims.get("u"))
     return bool(current_user())
 
 
