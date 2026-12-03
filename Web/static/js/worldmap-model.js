@@ -355,10 +355,21 @@ export function treeLayout(site, split, { open = new Set(), item = '', services 
     const [cx, cf] = xy[key];
     const things = [0, 1, 2].flatMap((t) => list.filter((n) => n.tier === t)).concat(list.filter((n) => ![0, 1, 2].includes(n.tier)));
     const r = Math.max(RING_MIN, (things.length * RING_GAP) / (2 * Math.PI)) * tight;
+    const slot = (t, k = 1) => [cx + r * k * Math.sin(t), cf + r * k * DEEP * Math.cos(t) * (Math.cos(t) > 0 ? 1.25 : 1)];
+    const others = Object.keys(xy).filter((k) => k.startsWith('b:') && k !== key).map((k) => xy[k]);
+    const clash = (p) => others.filter((q) => Math.abs(p[0] - q[0]) * PX < 170 && Math.abs(p[1] - q[1]) * PX / DEEP < 100).length;
+    let turn = 0, wide = 1, worst = Infinity;
+    search: for (const k of [1, 1.3, 1.6, 2]) {
+      for (const step of [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7, 8, -8, 9, -9, 10, -10, 11, -11, 12]) {
+        const o = (step * Math.PI) / 12;
+        const n = things.reduce((sum, _, i) => sum + clash(slot((i / things.length) * 2 * Math.PI + o, k)), 0);
+        if (n < worst) { worst = n; turn = o; wide = k; }
+        if (!n) break search;
+      }
+    }
     things.forEach((n, i) => {
-      const t = (i / things.length) * 2 * Math.PI;
-      put({ key: `n:${n.id}`, id: n.id, name: n.name, kind: 'item', parent: key },
-        cx + r * Math.sin(t), cf + r * DEEP * Math.cos(t) * (Math.cos(t) > 0 ? 1.25 : 1));
+      const [x, f] = slot((i / things.length) * 2 * Math.PI + turn, wide);
+      put({ key: `n:${n.id}`, id: n.id, name: n.name, kind: 'item', parent: key }, x, f);
     });
     const host = things.find((n) => n.id === item);
     if (!host || !services.length) return;
