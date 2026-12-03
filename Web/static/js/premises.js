@@ -270,18 +270,19 @@ function paintBar() {
   if (!bar) return;
   const { ix, own } = tree();
   const overWorld = !A.PHONE && document.body.classList.contains('world-open') && !premiseScope();
-  const on = !overWorld && (A.PHONE ? Boolean(ix.size) : (Boolean(ix.size) || Boolean(homeName)) && A.VIEW === 'map');
+  const at = premiseScope();
+  const inHome = !at && Boolean(homeName) && homeIn;
+  const on = !overWorld && (A.PHONE ? Boolean(ix.size) : (Boolean(at) || inHome) && A.VIEW === 'map');
   bar.hidden = !on;
   document.body.classList.toggle('phone-premises', on && Boolean(A.PHONE));
   if (!on) return;
-  const at = premiseScope();
   const trail = at ? crumbs(ix, own, at) : [];
   const crumbHtml = trail.map((c, i) => {
     const last = i === trail.length - 1;
     const skipped = c.skipped.length
       ? ` title="${esc(`Opened through ${c.skipped.map((s) => s.name).join(', ')}`)}"` : '';
     const shut = sheetAt !== at;
-    const sep = '<span class="rl-sep" aria-hidden="true">›</span>';
+    const sep = i || A.PHONE ? '<span class="rl-sep" aria-hidden="true">›</span>' : '';
     return sep + (last
       ? (A.PHONE
         ? `<span class="rl-crumb rl-here" aria-current="location"${skipped}>${esc(crumbLabel(c))}</span>`
@@ -293,17 +294,12 @@ function paintBar() {
     `<button type="button" role="menuitem" class="pm-row" data-premise="${esc(p.id)}" style="--pm-depth:${depth}"` +
     `${p.id === at ? ' aria-current="true"' : ''}><span class="pm-name">${esc(p.name || p.id)}</span>` +
     `<span class="pm-level">${esc(LEVEL_WORD[p.level] || p.level || '')}</span></button>`).join('');
-  const inHome = !at && Boolean(homeName) && homeIn;
-  const top = !at && !inHome;
-  const every = top
-    ? '<span class="rl-crumb rl-here" aria-current="location">Every site</span>'
-    : '<button type="button" class="rl-crumb" data-top title="Back to every site">Every site</button>';
   const homeHtml = inHome
-    ? `<span class="rl-sep" aria-hidden="true">›</span><span class="rl-crumb rl-here" aria-current="location">${esc(homeName)}</span>`
+    ? `<span class="rl-crumb rl-here" aria-current="location">${esc(homeName)}</span>`
     : '';
   bar.innerHTML =
     (A.PHONE ? `<button type="button" class="rl-crumb pm-open" aria-haspopup="menu" aria-expanded="${menuOpen}" ` +
-      'aria-controls="premise-menu">Premises ▾</button>' : every + homeHtml) + crumbHtml +
+      'aria-controls="premise-menu">Premises ▾</button>' : homeHtml) + crumbHtml +
     (at ? '<button type="button" class="rl-crumb pm-out" data-out title="Back out (Esc)" aria-label="Back out">✕</button>' : '') +
     (A.PHONE ? `<div class="pm-menu" id="premise-menu" role="menu"${menuOpen ? '' : ' hidden'}>` +
       `<button type="button" role="menuitem" class="pm-row" data-premise=""${at ? '' : ' aria-current="true"'}>` +
@@ -347,10 +343,6 @@ bar?.addEventListener('click', (e) => {
     sheetAt = sheetAt === premiseScope() ? '' : premiseScope();
     paint();
     bar.querySelector('[data-fold]')?.focus({ preventScroll: true });
-    return;
-  }
-  if (e.target.closest('[data-top]')) {
-    dispatchEvent(new CustomEvent('atlas:top', { cancelable: true }));
     return;
   }
   const row = e.target.closest('[data-premise]');

@@ -152,19 +152,25 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
       const w = el.offsetWidth, h = el.offsetHeight;
       const [a, b] = mk.wanLine;
       const pa = map.project(a);
+      const pb = map.project(b);
+      const len = Math.hypot(pb.x - pa.x, pb.y - pa.y) || 1;
+      const across = [-(pb.y - pa.y) / len, (pb.x - pa.x) / len];
       let best = null;
-      for (let i = 1; i <= 48 && !(best && best.cover === 0); i++) {
-        const t = i / 48;
-        const ll = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-        const p = map.project(ll);
-        if (Math.hypot(p.x - pa.x, p.y - pa.y) < 40) continue;
-        const r = { left: p.x - w / 2, right: p.x + w / 2, top: p.y - h / 2, bottom: p.y + h / 2 };
-        if (r.left < 8 || r.right > innerWidth - 8 || r.top < top || r.bottom > innerHeight - 30) continue;
-        const cover = taken.reduce((sum, q) => sum + (hit(r, q)
-          ? Math.max(0, Math.min(r.right, q.right) - Math.max(r.left, q.left)) * Math.max(0, Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top)) + 1 : 0), 0);
-        if (!best || cover < best.cover) best = { ll, r, cover };
+      for (const nudge of [0, 20, -20, 40, -40]) {
+        for (let i = 1; i <= 48 && !(best && best.cover === 0); i++) {
+          const t = i / 48;
+          const along = map.project([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+          const p = { x: along.x + across[0] * nudge, y: along.y + across[1] * nudge };
+          if (Math.hypot(p.x - pa.x, p.y - pa.y) < 40) continue;
+          const r = { left: p.x - w / 2, right: p.x + w / 2, top: p.y - h / 2, bottom: p.y + h / 2 };
+          if (r.left < 8 || r.right > innerWidth - 8 || r.top < top || r.bottom > innerHeight - 30) continue;
+          const cover = taken.reduce((sum, q) => sum + (hit(r, q)
+            ? Math.max(0, Math.min(r.right, q.right) - Math.max(r.left, q.left)) * Math.max(0, Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top)) + 1 : 0), 0);
+          if (!best || cover < best.cover) best = { p, r, cover };
+        }
+        if (best && best.cover === 0) break;
       }
-      if (best) { mk.setLngLat(best.ll); taken.push(best.r); } else taken.push(box(el));
+      if (best) { mk.setLngLat(map.unproject([best.p.x, best.p.y])); taken.push(best.r); } else taken.push(box(el));
       el.style.visibility = '';
     }
   }
@@ -245,6 +251,14 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
   map.on('mouseenter', 'own', () => { map.getCanvas().style.cursor = 'pointer'; });
   map.on('mouseleave', 'own', () => { map.getCanvas().style.cursor = ''; });
   map.on('moveend', () => { if (!turnFrom && coreMarks.some((mk) => mk.wanLine)) standWans(); });
+  let faced = SITE_BEARING;
+  map.on('moveend', () => {
+    if (turnFrom) return;
+    const b = map.getBearing();
+    if (Math.abs(((b - faced + 540) % 360) - 180) < 4) return;
+    faced = b;
+    on.turned?.(Math.round(b * 10) / 10);
+  });
 
   let turning = false, turnFrom = null, drawing = false;
   const canvasBox = map.getCanvasContainer();
@@ -370,8 +384,8 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
           ? { center: f.focus, offset: f.offset || [0, 0], zoom: f.zoom, pitch: map.getPitch(), bearing: map.getBearing() }
           : { center: f.center, zoom: f.zoom, pitch: map.getPitch(), bearing: map.getBearing() };
         map.easeTo({ ...to, duration: REDUCED ? 0 : 700, essential: true });
-        const turned = Math.abs(((map.getBearing() - SITE_BEARING + 540) % 360) - 180) > 8;
-        if (turned) {
+        const tilted = Math.abs(map.getPitch() - SITE_PITCH) > 8;
+        if (tilted) {
           const mine = key;
           const later = () => { if (coreKey === mine) refit(f.offset || [0, 0]); };
           if (map.isMoving()) map.once('moveend', later); else requestAnimationFrame(later);

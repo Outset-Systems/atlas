@@ -4,7 +4,7 @@ import { headlineOf, premiseIndex, premiseOf, showsByCollection, under } from '.
 import { openPremise, premiseScope, standAt, standHome } from './premises.js';
 import {
   HOME_SITE, boxFromCorners, coreGroups, degreeLabel, fitSites, footprintFields, footprintOf, footprintRing, groundOf, impliedSite,
-  labelSides, siteBlocks, siteBounds, siteCore, siteLinks, sitesWithout, treeFitted, wanSpot, worldApplies, worldSites,
+  SITE_VIEW, labelSides, siteBlocks, siteBounds, siteCore, siteLinks, sitesWithout, treeFitted, wanSpot, worldApplies, worldSites,
 } from './worldmap-model.js';
 import { serviceEntries } from './world-model.js';
 import { mountGround } from './worldmap-ground.js';
@@ -62,7 +62,8 @@ function dressCard(on) {
   card.addEventListener('transitionend', fadeEnd);
   cardFade = setTimeout(undress, 1200);
 }
-function siteTree(s, sites, state = { open: openBuildings, item: openItem }, side = {}) {
+let facing = SITE_VIEW.bearing;
+function siteTree(s, sites, state = { open: openBuildings, item: openItem }, side = {}, view = { ...SITE_VIEW, bearing: facing }) {
   const { ix, where } = tree();
   const core = siteCore(ix, where, A.DATA?.nodes, A.DATA?.routes, s.id, sites);
   const split = coreGroups(ix, where, core.items, s.id);
@@ -72,7 +73,7 @@ function siteTree(s, sites, state = { open: openBuildings, item: openItem }, sid
     const r = f.geometry.coordinates[0];
     return [f.properties.id, [(r[0][0] + r[2][0]) / 2, (r[0][1] + r[2][1]) / 2]];
   }));
-  const { lay, frame } = treeFitted(s, split, { open: state.open, item: state.item, services, heads }, innerWidth, innerHeight, side);
+  const { lay, frame } = treeFitted(s, split, { open: state.open, item: state.item, services, heads }, innerWidth, innerHeight, side, view);
   return { core, split, services, lay, frame };
 }
 function waysOut(sites, core, split, lay) {
@@ -132,7 +133,7 @@ function coreSpec(sites) {
 }
 function siteFrame(s, sites) {
   if (s.implied) return null;
-  return siteTree(s, sites, { open: new Set(), item: '' }).frame;
+  return siteTree(s, sites, { open: new Set(), item: '' }, {}, SITE_VIEW).frame;
 }
 function pressTree(kind, id) {
   if (kind === 'building') {
@@ -182,8 +183,9 @@ function startGround() {
         openPremise(id, { exact: tree().ix.byId.get(id)?.level === 'building' });
       },
       again: (site) => { if (site === atSite) { foldSite(); } },
-      stop: (site) => { if (site !== atSite) arrive(site); atSite = site; layer.classList.toggle('wm-at-site', Boolean(site)); standAt(site, false); paint(); },
+      stop: (site) => { if (site !== atSite) { facing = SITE_VIEW.bearing; arrive(site); } atSite = site; layer.classList.toggle('wm-at-site', Boolean(site)); standAt(site, false); paint(); },
       turn: (on) => dressColumn(on),
+      turned: (bearing) => { facing = bearing; if (atSite && unfolded === atSite) paint(); },
     },
   }).then((g) => {
     if (!g) { groundFailed = true; paint(); return; }
