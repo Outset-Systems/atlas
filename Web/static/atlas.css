@@ -1329,6 +1329,12 @@ body.decoys-on .mk.has-stone .mk-label { opacity: 1; transform: translateX(-50%)
 }
 #scenes-list .ci-gear:hover,
 #scenes-list .ci-gear.active { box-shadow: none; }
+#scenes-list .ci-search { position: static; flex: none; margin-right: 4px; width: 30px; height: 30px; }
+#scenes-list .ci-search:hover { box-shadow: none; }
+.scene[data-mark]::after {
+  content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+  margin-left: 6px; vertical-align: 0.12em; background: #C06B62;
+}
 #scenes-list .ci-gear.active { border-color: rgba(var(--gilt-rgb), 0.7); color: var(--gilt-bright); }
 
 #scenes-list .ci-menu.lit {
@@ -1361,6 +1367,7 @@ body.scene-open #scenes-list {
 }
 @media (max-width: 1100px) {
   .scene { padding: 8px 5px 7px; letter-spacing: 0.1em; }
+  #scenes-list .ci-search { display: none; }
 }
 .scene:hover {
   color: var(--gilt); text-shadow: 0 0 10px rgba(var(--gilt-rgb), 0.75);
@@ -4087,6 +4094,22 @@ body:is([data-view="overview"], [data-view="nodes"], [data-view="topology"]) #co
   color: var(--text-dim); opacity: 0.7; padding: 8px 12px 2px; white-space: nowrap;
 }
 .band-menu > .band-menu-head ~ button[data-premise] { padding-left: 22px; }
+.band-menu > button[role="menuitem"] { display: flex; align-items: baseline; justify-content: space-between; gap: 18px; }
+.band-menu > button[hidden] { display: none; }
+.band-row-name { display: inline-flex; align-items: baseline; gap: 8px; min-width: 0; }
+.band-row-via, .band-row-tally {
+  font: 500 0.7rem/1 'Alegreya Sans', sans-serif; letter-spacing: 0.02em; text-transform: none;
+  color: var(--text-dim); opacity: 0.8; white-space: nowrap;
+}
+.band-row-tally { font-family: 'JetBrains Mono', monospace; font-size: 0.66rem; font-variant-numeric: tabular-nums; margin-left: auto; }
+.band-row-tally.is-down { color: #C06B62; opacity: 1; }
+.band-menu > button.band-fold {
+  display: flex; align-items: center; gap: 6px; width: 100%; background: transparent; border: 0; cursor: pointer; text-align: left;
+}
+.band-menu > button.band-fold:is(:hover, :focus-visible) { color: var(--gilt); opacity: 1; }
+.band-fold-mark { display: inline-block; transition: transform 200ms; }
+.band-fold[aria-expanded="true"] > .band-fold-mark { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) { .band-fold-mark { transition: none; } }
 .view-menu > .band-menu-head[hidden] { display: none; }
 .view-menu > button[data-premise] { padding-left: calc(22px + var(--pm-depth, 0) * 12px); }
 .view-menu > .vm-prem { display: flex; align-items: stretch; padding-left: calc(6px + var(--pm-depth, 0) * 12px); }

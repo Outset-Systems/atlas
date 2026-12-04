@@ -45,6 +45,13 @@ export function mapKey(ev, state) {
   }
 }
 
+export function zoomKey(ev, state) {
+  if (typing(ev) || chord(ev) || state.scene || state.deck) return null;
+  if (ev.key === '+' || ev.key === '=') return 'zoom-in';
+  if (ev.key === '-' || ev.key === '_') return 'zoom-out';
+  return null;
+}
+
 export function describe(e) {
   return {
     key: e.key,

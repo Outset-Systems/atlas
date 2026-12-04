@@ -41,6 +41,7 @@ A.paintServiceHealth = function paintServiceHealth(rootEl) {
 
 function apply(feed) {
   A.signalsFeed = feed;
+  dispatchEvent(new CustomEvent('atlas:feed'));
   const nodes = feed?.nodes || {};
   const darkNames = [];
   const unmanaged = new Set(Array.isArray(feed?.unmanaged) ? feed.unmanaged : []);
@@ -128,6 +129,7 @@ function goStatic(note) {
     restoreBase(mk);
   }
   A.signalsFeed = null;
+  dispatchEvent(new CustomEvent('atlas:feed'));
   A.paintServiceHealth?.();
   A.paintRoutes?.();
   A.paintFolds?.();

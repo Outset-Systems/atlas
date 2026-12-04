@@ -236,6 +236,11 @@ viewport.addEventListener('click', () => {
   A.closeCard?.();
 });
 
+viewport.addEventListener('dblclick', (e) => {
+  if (e.target !== viewport && !(e.target instanceof HTMLImageElement)) return;
+  e.preventDefault();
+  zoomVia(e.clientX, e.clientY, e.shiftKey ? 1 / CFG.ZOOM_BTN : CFG.ZOOM_BTN);
+});
 
 addEventListener('keydown', (e) => {
   const away = document.body.classList.contains('deck') || document.body.classList.contains('world-open');

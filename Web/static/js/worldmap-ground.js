@@ -123,7 +123,7 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
       container: host, style: styleFor(tilesUrl ? new URL(tilesUrl, location.href).href : ''),
       center: [0, 20], zoom: 1, pitch: 0, bearing: 0, maxPitch: 70,
       attributionControl: tilesUrl ? { compact: false } : false,
-      scrollZoom: false, doubleClickZoom: false, keyboard: false, boxZoom: false,
+      scrollZoom: true, doubleClickZoom: false, keyboard: false, boxZoom: false,
       fadeDuration: REDUCED ? 0 : 300,
     });
   } catch (err) {
@@ -134,6 +134,7 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
   setTimeout(() => host.classList.add('wm-ready'), 4000);
 
   let sites = [], labels = [], at = '', bounds = null, first = true;
+  let stopZoom = SITE_ZOOM;
   let coreMarks = [], coreKey = '', frameKey = '';
   let noded = new Set();
   const shade = () => { for (const l of labels) l.getElement().hidden = noded.has(l.getElement().dataset.id); };
@@ -211,7 +212,9 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
       const w = host.clientWidth, h = host.clientHeight;
       const padding = { top: Math.min(170, h * 0.25), bottom: Math.min(120, h * 0.18),
         left: Math.min(160, w * 0.15), right: Math.min(300, w * 0.28) };
+      map.setMinZoom(0);
       map.fitBounds(bounds, { padding, maxZoom: 15, pitch: 0, bearing: 0, duration: REDUCED || jump ? 0 : 1100, essential: true });
+      map.once('moveend', () => { if (!at) map.setMinZoom(Math.max(0, map.getZoom() - 0.75)); });
     }
     on.stop?.('');
   }
@@ -222,7 +225,8 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
     at = id;
     host.classList.add('wm-at-site');
     frameKey = s.frame ? JSON.stringify(s.frame) : '';
-    move({ center: s.frame?.center || [s.lon, s.lat], zoom: s.frame?.zoom || SITE_ZOOM, pitch: SITE_PITCH, bearing: SITE_BEARING });
+    stopZoom = s.frame?.zoom || SITE_ZOOM;
+    move({ center: s.frame?.center || [s.lon, s.lat], zoom: stopZoom, pitch: SITE_PITCH, bearing: SITE_BEARING });
     nameBlocks(s);
     on.stop?.(id);
   }
@@ -288,13 +292,23 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
     on.turn?.(turning);
   }
 
-  let wheelAt = 0;
-  host.addEventListener('wheel', (e) => {
-    e.preventDefault();
+  let wheelAt = 0, upAt = 0;
+  host.addEventListener('wheel', () => { wheelAt = performance.now(); }, { passive: true, capture: true });
+  map.on('zoom', () => {
     const now = performance.now();
-    if (at && !e.ctrlKey && now - wheelAt > 600) toAll();
-    wheelAt = now;
-  }, { passive: false });
+    if (!at || now - wheelAt > 1200 || now - upAt < 900) return;
+    if (map.getZoom() < stopZoom - 0.6) {
+      upAt = now;
+      map.scrollZoom.disable();
+      toAll();
+      setTimeout(() => map.scrollZoom.enable(), REDUCED ? 300 : 1300);
+    }
+  });
+  map.on('dblclick', (e) => {
+    if (drawing || turning || e.originalEvent?.target !== map.getCanvas()) return;
+    map.easeTo({ zoom: map.getZoom() + (e.originalEvent.shiftKey ? -1 : 1), around: e.lngLat,
+      duration: REDUCED ? 0 : 300, essential: true });
+  });
 
   return {
     at: () => at,
@@ -416,6 +430,7 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
       if (at && fk && fk !== frameKey) {
         frameKey = fk;
         const f = spec.frame;
+        stopZoom = f.zoom;
         const to = { center: f.focus || f.center, offset: f.offset || [0, 0], zoom: f.zoom, pitch: map.getPitch(), bearing: map.getBearing() };
         map.easeTo({ ...to, duration: REDUCED ? 0 : 700, essential: true });
         const tilted = Math.abs(map.getPitch() - SITE_PITCH) > 8;

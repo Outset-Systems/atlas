@@ -1,6 +1,7 @@
 
 import { A, CFG, $, esc, host, glassAttrs, svcKey, zoneById, canAdminWrite, ago, FALLBACK_HUE } from './config.js';
 import { say } from './words.js';
+import { describe, zoomKey } from './keys-model.js';
 import { chronicleItems, buildChronicle, buildAbyss } from './chronicle.js';
 import { makeScene } from './scene.js';
 import { sceneChanged } from './scheme.js';
@@ -333,6 +334,32 @@ const zoomBtn = (dir) => {
 };
 $('btn-zoom-in').addEventListener('click', () => zoomBtn(1));
 $('btn-zoom-out').addEventListener('click', () => zoomBtn(-1));
+$('btn-search')?.addEventListener('click', (e) => { e.stopPropagation(); A.openPalette?.(); });
+
+function paintMarks() {
+  const feed = A.signalsFeed || {};
+  const tripped = Object.values(feed.stones || {}).filter((s) => s && s.state === 'speaking').length;
+  const down = Object.values(feed.nodes || {}).filter((n) => n && n.state === 'down').length;
+  const mark = (scene, n, words) => {
+    const b = document.querySelector(`.scene[data-scene="${scene}"]`);
+    if (!b) return;
+    if (!b.dataset.rest && b.title) b.dataset.rest = b.title;
+    if (n) { b.dataset.mark = String(n); b.title = words; }
+    else { delete b.dataset.mark; if (b.dataset.rest) b.title = b.dataset.rest; else b.removeAttribute('title'); }
+  };
+  mark('stones', tripped, `${tripped} tripped`);
+  mark('atlas', down, `${down} ${down === 1 ? 'place is' : 'places are'} down. Back to the whole map`);
+}
+addEventListener('atlas:feed', paintMarks);
+
+addEventListener('keydown', (e) => {
+  const action = zoomKey(describe(e), { scene: !!A.sceneOpen, deck: document.body.classList.contains('deck') });
+  if (!action) return;
+  const btn = $(action === 'zoom-in' ? 'btn-zoom-in' : 'btn-zoom-out');
+  if (!btn || btn.disabled) return;
+  e.preventDefault();
+  zoomBtn(action === 'zoom-in' ? 1 : -1);
+});
 $('btn-net').addEventListener('click', () => {
   if (onWorld()) dispatchEvent(new CustomEvent('atlas:world-net')); else A.toggleNet();
 });

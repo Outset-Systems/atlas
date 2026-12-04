@@ -1,6 +1,6 @@
 
 import { A, esc, themeText } from './config.js';
-import { holdsHardware, holdsPlaces, offered, shelved, whereabouts } from './locations-model.js';
+import { hardwareCount, holdsHardware, holdsPlaces, offered, placesAtKey, placesCount, shelved, whereabouts } from './locations-model.js';
 import { holdsHosts, hostsOf } from './tribute-model.js';
 import { scopeHolds, scopeHoldsPremise, scopeName } from './premises.js';
 
@@ -55,6 +55,16 @@ export function offerFor(scene, keep = '') {
     : scene === 'path' ? holdsPlaces(where) : holdsHardware(where);
   const level = levelFor(scene);
   return offered(where, holds, keep).filter((o) => o.loc.key === keep || level.holdsLoc(o.loc));
+}
+
+export function tallyFor(scene, loc) {
+  const where = whereNow();
+  const n = scene === 'tribute' ? hostsNow().filter((h) => h.location === loc.key && h.guests.length).length
+    : scene === 'path' ? placesCount(where, loc) : hardwareCount(where, loc);
+  const word = scene === 'tribute' ? (n === 1 ? 'host' : 'hosts') : scene === 'path' ? (n === 1 ? 'place' : 'places') : (n === 1 ? 'thing' : 'things');
+  const feed = A.signalsFeed?.nodes || {};
+  const down = placesAtKey(where, loc.key).filter((id) => feed[id]?.state === 'down').length;
+  return { n, word, down };
 }
 
 export const placeName = (loc) => (loc && loc.name) || 'Here';
