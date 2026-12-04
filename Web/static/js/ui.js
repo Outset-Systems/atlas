@@ -473,7 +473,7 @@ viewMenu.addEventListener('click', (e) => {
     return;
   }
   const item = e.target.closest('[data-view]');
-  if (!item) return;
+  if (!item || item === viewMenu || !viewMenu.contains(item)) return;
   e.stopPropagation();
   const keyboard = e.detail === 0;
   const wasAway = A.VIEW !== 'map';

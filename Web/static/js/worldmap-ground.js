@@ -351,24 +351,60 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
       map.dragPan.disable();
       const canvas = map.getCanvas();
       canvas.style.cursor = 'crosshair';
-      let from = null;
+      let from = null, last = null;
       const ring = (a, b) => [[a[0], a[1]], [b[0], a[1]], [b[0], b[1]], [a[0], b[1]], [a[0], a[1]]];
-      const down = (e) => { from = [e.lngLat.lng, e.lngLat.lat]; e.preventDefault(); };
-      const move = (e) => { if (from) this.draft(ring(from, [e.lngLat.lng, e.lngLat.lat])); };
+      const down = (e) => { from = [e.lngLat.lng, e.lngLat.lat]; last = from; e.preventDefault(); };
+      const move = (e) => { if (from) { last = [e.lngLat.lng, e.lngLat.lat]; this.draft(ring(from, last)); } };
       const stop = () => {
         map.off('mousedown', down); map.off('mousemove', move); map.off('mouseup', up);
+        removeEventListener('mouseup', away);
         map.dragPan.enable();
         drawing = false;
         canvas.style.cursor = '';
       };
-      const up = (e) => {
-        const a = from, b = [e.lngLat.lng, e.lngLat.lat];
+      const finish = (b) => {
+        const a = from;
         stop();
         from = null;
-        if (a && (a[0] !== b[0] || a[1] !== b[1])) done(a, b); else { this.draft(null); done(null, null); }
+        if (a && b && (a[0] !== b[0] || a[1] !== b[1])) done(a, b); else { this.draft(null); done(null, null); }
       };
+      const up = (e) => finish([e.lngLat.lng, e.lngLat.lat]);
+      const away = () => { if (from) finish(last); };
       map.on('mousedown', down); map.on('mousemove', move); map.on('mouseup', up);
+      addEventListener('mouseup', away);
       return () => { stop(); this.draft(null); };
+    },
+    dragBox(ring, moved) {
+      let at = null;
+      const inside = (p, poly) => {
+        let hit = false;
+        for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+          const [xi, yi] = poly[i], [xj, yj] = poly[j];
+          if ((yi > p[1]) !== (yj > p[1]) && p[0] < ((xj - xi) * (p[1] - yi)) / (yj - yi) + xi) hit = !hit;
+        }
+        return hit;
+      };
+      const canvas = map.getCanvas();
+      const down = (e) => {
+        const poly = drawing || turning ? null : ring();
+        if (!poly || !inside([e.lngLat.lng, e.lngLat.lat], poly)) return;
+        at = e.lngLat;
+        e.preventDefault();
+        canvas.style.cursor = 'move';
+      };
+      const move = (e) => {
+        if (!at) return;
+        moved(e.lngLat.lng - at.lng, e.lngLat.lat - at.lat);
+        at = e.lngLat;
+      };
+      const up = () => { if (at) { at = null; canvas.style.cursor = ''; } };
+      map.on('mousedown', down); map.on('mousemove', move); map.on('mouseup', up);
+      addEventListener('mouseup', up);
+      return () => {
+        map.off('mousedown', down); map.off('mousemove', move); map.off('mouseup', up);
+        removeEventListener('mouseup', up);
+        up();
+      };
     },
     core(spec, pick) {
       const key = spec ? JSON.stringify(spec) : '';

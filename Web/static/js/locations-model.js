@@ -1,6 +1,6 @@
 
 import { inRack, isEmpty, rackList } from './rack-model.js';
-import { lineage, premiseIndex, premiseOf, rackPremises } from './premises-model.js';
+import { ROOM_DEVICES, lineage, premiseIndex, premiseOf, rackPremises } from './premises-model.js';
 
 export const locKey = (name) => String(name ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
 const clean = (name) => String(name ?? '').trim().replace(/\s+/g, ' ');
@@ -110,9 +110,11 @@ export function offered(where, holds, keep = '') {
     .map((l) => ({ loc: l, racks: l.racks.filter((r) => holds(l, r)) }));
 }
 
+export const shelved = (n) => Boolean(n) && !ROOM_DEVICES.has(n.device);
+
 export const holdsHardware = (where) => (l, r) => (r
   ? (where.fitted.get(r.id) || 0) > 0
-  : l.loose.length > 0 || l.racks.some((x) => (where.fitted.get(x.id) || 0) > 0));
+  : l.loose.some(shelved) || l.racks.some((x) => (where.fitted.get(x.id) || 0) > 0));
 
 export function holdsPlaces(where) {
   const keys = new Set(where.ofNode.values());
@@ -132,7 +134,7 @@ export function racksAt(where, loc, keep = () => true) {
 
 export function looseAt(where, loc, keep = () => true) {
   const from = loc ? [loc] : where.list.filter((l) => keep(l));
-  return from.flatMap((l) => l.loose.map((node) => ({ node, location: l })));
+  return from.flatMap((l) => l.loose.filter(shelved).map((node) => ({ node, location: l })));
 }
 
 export function rackable(data, where) {

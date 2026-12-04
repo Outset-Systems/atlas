@@ -258,6 +258,12 @@
           <div class="sp-actions">
             <button class="sp-btn" id="med-foot-draw" type="button" disabled>Draw its box</button>
           </div>
+          <div class="med-foot-size">
+            <label class="rel-add-field"><span>Width (m)</span>
+              <input type="number" id="med-foot-w" class="dir-input" min="1" max="2000" step="0.5" inputmode="decimal" disabled></label>
+            <label class="rel-add-field"><span>Depth (m)</span>
+              <input type="number" id="med-foot-d" class="dir-input" min="1" max="2000" step="0.5" inputmode="decimal" disabled></label>
+          </div>
           <label class="sp-row" for="med-foot-turn">
             <span>Turn it <output id="med-foot-deg" for="med-foot-turn">0°</output></span>
             <input type="range" id="med-foot-turn" min="-90" max="90" step="1" value="0" disabled>
@@ -294,7 +300,7 @@
             <span>Move and resize the boxes</span>
             <input type="checkbox" id="med-resize">
           </label>
-          <div class="sp-hint" id="med-resize-say">Drag a box to move it, or a corner to resize it. Each change is saved for everyone when you let go.</div>
+          <div class="sp-hint" id="med-resize-say">Drag a box to move it, or a side or corner to resize it. On a floor's plan the boxes are its rooms. Each change is saved for everyone when you let go; Esc puts a box back.</div>
           <div class="sp-actions">
             <button class="sp-btn" id="med-zoom-add" type="button">Add or remove…</button>
           </div>

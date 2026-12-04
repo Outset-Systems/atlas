@@ -93,6 +93,11 @@ running instance.
   are read at the address asked and a redirect is refused, as the token
   request already refused it. An `email_verified` of `"false"` sent as text is
   refused like the boolean.
+- The decoy feed is read at the address set and a redirect is not followed,
+  by the live source and by the Sources page's Test alike. Its read key rides
+  in a header that would have gone along to wherever the redirect pointed. A
+  feed that redirects now reads as lost contact, and Test names where it
+  pointed: set `ATLAS_DECOYS_URL` to the final address.
 - Hyper-V: a host's or a VM's name is kept as one printable line, so it cannot
   write a line of its own into the relay's log, and a count that is not a
   finite number is refused with a 422 instead of failing the request.

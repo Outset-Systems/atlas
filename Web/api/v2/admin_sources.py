@@ -58,7 +58,11 @@ def _probe(kind, url, key, path=None, verify=True):
             import integrations
             header = envnames.env("ATLAS_DECOYS_KEY_HEADER")
             r = requests.get(base + (path or integrations.decoys_path()),
-                             headers={header: key or ""}, timeout=5)
+                             headers={header: key or ""}, timeout=5, allow_redirects=False)
+            if 300 <= r.status_code < 400:
+                where = "".join(c for c in str(r.headers.get("Location") or "") if c.isprintable())
+                return False, ("the decoy feed redirected to " + (where[:120] or "somewhere else")
+                               + ", and the key is not sent on. Use the final URL.")
             if r.status_code in (401, 403, 404):
                 return False, "the decoy feed did not admit that key"
             r.raise_for_status()

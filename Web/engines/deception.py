@@ -24,7 +24,11 @@ class DeceptionAdapter(_Adapter):
             self.url + self.path,
             headers={self.key_header: self.read_key},
             timeout=_TIMEOUT,
+            allow_redirects=False,
         )
+        if 300 <= resp.status_code < 400:
+            raise RuntimeError("the decoy feed answered with a redirect, which is not "
+                               "followed: set ATLAS_DECOYS_URL to the final address")
         raw = resp.json()
         if not isinstance(raw, dict):
             return {}

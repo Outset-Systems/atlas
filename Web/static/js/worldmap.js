@@ -17,7 +17,7 @@ const DOT = { down: 'h-down', degraded: 'h-degraded' };
 
 let read = { data: null, ix: null, where: null, via: null };
 function tree() {
-  if (read.data !== A.DATA) {
+  if (!read.ix || read.data !== A.DATA) {
     const ix = premiseIndex(A.DATA);
     read = { data: A.DATA, ix, where: premiseOf(A.DATA, ix), via: showsByCollection(A.DATA) };
   }
@@ -388,9 +388,15 @@ addEventListener('atlas:world-rotate', () => {
   ground.turn();
 });
 const foot = { pick: $('med-foot-pick'), draw: $('med-foot-draw'), turn: $('med-foot-turn'), deg: $('med-foot-deg'),
+  wide: $('med-foot-w'), deep: $('med-foot-d'),
   save: $('med-foot-save'), clear: $('med-foot-clear'), say: $('med-foot-say') };
-let footBox = null, footOff = null, footFor = '';
-const FOOT_SAY = 'Pick a building, draw its box on the street map, then turn it to lie along the real one.';
+let footBox = null, footOff = null, footFor = '', footDrag = null;
+const FOOT_SAY = 'Pick a building and draw its box on the street map. Then drag the box to move it, set its width and depth, and turn it to lie along the real one.';
+const FOOT_MIN = 1, FOOT_MAX = 2000;
+const showFoot = () => ground?.draft(footBox ? footprintRing(footBox) : null);
+const footSec = foot.pick?.closest('.sp-sec');
+const footOut = () => document.body.classList.contains('editor-open') && Boolean(footSec) && !footSec.classList.contains('closed');
+footSec?.querySelector('.sp-sub')?.addEventListener('click', () => setTimeout(paintFoot, 0));
 function footBuildings() {
   const { ix } = tree();
   return atSite ? (ix.children.get(atSite) || []).filter((p) => p.level === 'building') : [];
@@ -413,13 +419,27 @@ function paintFoot() {
   foot.clear.disabled = !ready || !chosen || !footprintOf(chosen);
   foot.turn.value = String(Math.round(footBox?.turn || 0));
   foot.deg.textContent = `${foot.turn.value}°`;
+  for (const [el, v] of [[foot.wide, footBox?.w], [foot.deep, footBox?.d]]) {
+    if (!el) continue;
+    el.disabled = !ready || !footBox;
+    if (document.activeElement !== el) el.value = footBox ? String(Math.round(v * 10) / 10) : '';
+  }
+  const editing = ready && footOut();
+  if (!footOff) ground?.draft(editing && footBox ? footprintRing(footBox) : null);
+  if (ground && !footDrag) {
+    const held = () => footBox && !footOff && footOut();
+    footDrag = ground.dragBox(() => (held() ? footprintRing(footBox) : null), (dLon, dLat) => {
+      footBox = { ...footBox, lon: footBox.lon + dLon, lat: footBox.lat + dLat };
+      showFoot();
+    });
+  }
   foot.say.textContent = !may ? 'Off here: it needs an admin, on an Atlas that takes changes.'
     : layer.hidden || !ground ? 'Building boxes are drawn on the world map\'s street view, which is not up now.'
       : !atSite ? 'On the world map, press a site to go down to it. Then pick one of its buildings here and draw its box.'
         : !list.length ? 'This site has no building yet. Add one under Premises.'
           : FOOT_SAY;
 }
-foot.pick?.addEventListener('change', () => { footBox = null; ground?.draft(null); paintFoot(); if (footBox) ground?.draft(footprintRing(footBox)); });
+foot.pick?.addEventListener('change', () => { footBox = null; ground?.draft(null); paintFoot(); });
 foot.draw?.addEventListener('click', () => {
   if (!ground || foot.draw.disabled) return;
   footOff?.();
@@ -427,7 +447,6 @@ foot.draw?.addEventListener('click', () => {
   footOff = ground.drawBox((a, b) => {
     footOff = null;
     footBox = a && b ? boxFromCorners(a, b) : footBox;
-    if (footBox) ground.draft(footprintRing(footBox));
     paintFoot();
     foot.turn.focus({ preventScroll: true });
   });
@@ -436,8 +455,17 @@ foot.turn?.addEventListener('input', () => {
   if (!footBox) return;
   footBox = { ...footBox, turn: Number(foot.turn.value) || 0 };
   foot.deg.textContent = `${foot.turn.value}°`;
-  ground?.draft(footprintRing(footBox));
+  showFoot();
 });
+for (const [el, key] of [[foot.wide, 'w'], [foot.deep, 'd']]) {
+  el?.addEventListener('input', () => {
+    const v = Number(el.value);
+    if (!footBox || !Number.isFinite(v) || v < FOOT_MIN || v > FOOT_MAX) return;
+    footBox = { ...footBox, [key]: v };
+    showFoot();
+  });
+  el?.addEventListener('change', paintFoot);
+}
 async function saveFoot(body, said) {
   const id = foot.pick.value;
   if (!id) return;

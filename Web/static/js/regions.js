@@ -1,6 +1,6 @@
 
 import { A, REDUCED, $, esc, canAdminWrite, DRAG_END } from './config.js';
-import { planFor, regionChanged, premiseBoxes, paintPremiseBoxes, useRegions, revealPlace, drawnPlansNow } from './premises.js';
+import { planFor, regionChanged, premiseBoxes, paintPremiseBoxes, useRegions, revealPlace, drawnPlansNow, planRooms } from './premises.js';
 import * as M from './region-model.js';
 import { regionKey, describe } from './keys-model.js';
 import { chosenStyle, refreshStyle, styleName } from './table.js';
@@ -518,6 +518,7 @@ locator.addEventListener('click', () => leaveOne());
 locator.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); leaveOne(); } });
 
 addEventListener('keydown', (e) => {
+  if (document.body.classList.contains('mrz-dragging')) return;
   const action = regionKey(describe(e), {
     region: !!level, scene: !!A.sceneOpen, glass: !!A.glassOpen?.(), card: !!A.cardOpen?.(),
   });
@@ -682,8 +683,13 @@ export const boxContext = () => ({
 
 export const frameRegions = () => ({
   level: level ? { id: level.id, name: level.name } : null,
-  list: regions().filter((r) => (r.parent || null) === (level?.id ?? null)
-    && [r.x, r.y, r.w, r.h].every(Number.isFinite)),
+  list: [
+    ...regions().filter((r) => (r.parent || null) === (level?.id ?? null) && r.standalone !== true
+      && [r.x, r.y, r.w, r.h].every(Number.isFinite))
+      .map((r) => ({ key: `regions:${r.id}`, section: 'regions', id: r.id, name: r.name || r.id, x: r.x, y: r.y, w: r.w, h: r.h })),
+    ...(level ? planRooms(level.id) : [])
+      .map((r) => ({ key: `premises:${r.id}`, section: 'premises', id: r.id, name: r.name, x: r.x, y: r.y, w: r.w, h: r.h, auto: r.auto })),
+  ],
 });
 
 const prevMove = A.onCameraMove;

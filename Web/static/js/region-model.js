@@ -357,6 +357,21 @@ export function clampRect(rect, digits = 1) {
   return { x: x0, y: y0, w: round(x1 - x0), h: round(y1 - y0) };
 }
 
+export function dragRect(rect, handle, dx, dy, min = 2) {
+  let x0 = rect.x, y0 = rect.y, x1 = rect.x + rect.w, y1 = rect.y + rect.h;
+  const held = String(handle || '');
+  if (!held) {
+    const mx = Math.max(-x0, Math.min(100 - x1, dx));
+    const my = Math.max(-y0, Math.min(100 - y1, dy));
+    return { x: x0 + mx, y: y0 + my, w: rect.w, h: rect.h };
+  }
+  if (held.includes('w')) x0 = Math.max(0, Math.min(x0 + dx, x1 - min));
+  if (held.includes('e')) x1 = Math.min(100, Math.max(x1 + dx, x0 + min));
+  if (held.includes('n')) y0 = Math.max(0, Math.min(y0 + dy, y1 - min));
+  if (held.includes('s')) y1 = Math.min(100, Math.max(y1 + dy, y0 + min));
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+
 export function rectFromView(cam, mapW, mapH, vw, vh, digits = 1) {
   return clampRect(viewRect(cam, mapW, mapH, vw, vh), digits);
 }

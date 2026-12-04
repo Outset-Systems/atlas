@@ -1,6 +1,6 @@
 
 import { A, esc, themeText } from './config.js';
-import { holdsHardware, holdsPlaces, offered, whereabouts } from './locations-model.js';
+import { holdsHardware, holdsPlaces, offered, shelved, whereabouts } from './locations-model.js';
 import { holdsHosts, hostsOf } from './tribute-model.js';
 import { scopeHolds, scopeHoldsPremise, scopeName } from './premises.js';
 
@@ -98,7 +98,8 @@ export function racksOffered(scene, key) {
   const at = key ? offer.find((o) => o.loc.key === key) : (where.list.length === 1 ? offer[0] : null);
   if (!at) return [];
   if (at.racks.length >= 2) return at.racks;
-  const more = at.loc.loose.length > 0 || at.loc.racks.filter((r) => (where.fitted.get(r.id) || 0) > 0).length > 1;
+  const beside = scene === 'rack' ? at.loc.loose.filter(shelved) : at.loc.loose;
+  const more = beside.length > 0 || at.loc.racks.filter((r) => (where.fitted.get(r.id) || 0) > 0).length > 1;
   return at.racks.length === 1 && where.list.length > 1 && more ? at.racks : [];
 }
 

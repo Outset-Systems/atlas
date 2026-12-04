@@ -528,3 +528,21 @@ export function boxFor(index, owner, id) {
   const line = lineage(index, id);
   return boxesOn(index, owner).find((b) => line.includes(b.p.id))?.box || null;
 }
+
+
+export function menuRows(index, open = new Set()) {
+  const out = [];
+  const walk = (list, depth, shown) => {
+    for (const p of list) {
+      if (p.level === 'desk' || depth > 8) continue;
+      const kids = (index.children.get(p.id) || []).filter((k) => k.level !== 'desk');
+      const unfolded = kids.length > 0 && open.has(p.id);
+      out.push({ p, depth, folds: kids.length > 0, open: unfolded, shown });
+      walk(kids, depth + 1, shown && unfolded);
+    }
+  };
+  walk(index.tops, 0, true);
+  return out;
+}
+
+export const unfoldTo = (index, id) => lineage(index, id).slice(0, -1);
