@@ -303,6 +303,12 @@ document.querySelectorAll('[data-scene]').forEach(btn => {
                      settings: A.openSettings };
     const deselect = btn.classList.contains('active');
     if (btn.dataset.scene === 'atlas') {
+      if (A.sceneOpen) {
+        closeAllScenes();
+        setSceneActive('atlas');
+        closeViewMenu(false);
+        return;
+      }
       closeAllScenes();
       setSceneActive('atlas');
       A.closeCard?.();
@@ -334,6 +340,7 @@ const zoomBtn = (dir) => {
 };
 $('btn-zoom-in').addEventListener('click', () => zoomBtn(1));
 $('btn-zoom-out').addEventListener('click', () => zoomBtn(-1));
+$('btn-fit')?.addEventListener('click', () => { if (onWorld()) dispatchEvent(new CustomEvent('atlas:top', { cancelable: true })); });
 $('btn-search')?.addEventListener('click', (e) => { e.stopPropagation(); A.openPalette?.(); });
 
 function paintMarks() {

@@ -4242,7 +4242,8 @@ body.scene-open .world-map, body.deck .world-map { display: none; }
 .wm-note.wm-note-plain:only-of-type { bottom: 56px; }
 body.world-first:not(.world-open) .zoom-stack { opacity: 0; pointer-events: none; }
 body:not(.world-open) #btn-rotate { display: none; }
-body.world-open #card.card-left { --card-clear: 334px; }
+body:not(.world-open) #btn-fit { display: none; }
+body.world-open #card.card-left { --card-clear: 386px; }
 .wm-turning, .wm-turning canvas { cursor: ew-resize; touch-action: none; }
 .zoom-stack .chrome:disabled { opacity: 0.4; cursor: default; }
 body.world-first .world-map[hidden] { display: block !important; }

@@ -1,6 +1,6 @@
 
 import { A, $, esc, canAdminWrite } from './config.js';
-import { headlineOf, premiseIndex, premiseOf, showsByCollection, under } from './premises-model.js';
+import { headlineOf, lineage, premiseIndex, premiseOf, showsByCollection, under } from './premises-model.js';
 import { openPremise, premiseScope, standAt, standHome } from './premises.js';
 import {
   HOME_SITE, boxFromCorners, coreGroups, degreeLabel, fitSites, footprintFields, footprintOf, footprintRing, groundOf, impliedSite,
@@ -367,6 +367,15 @@ addEventListener('atlas:site-crumb', (e) => {
   ground.toSite(id);
   paint();
 });
+addEventListener('atlas:scene-place', (e) => {
+  const key = String(e.detail?.place || '');
+  if (!key.startsWith('@') || !ground || groundFailed || layer.hidden) return;
+  const { ix } = tree();
+  const site = lineage(ix, key.slice(1))[0];
+  if (!site || ix.byId.get(site)?.level !== 'site' || site === ground.at()) return;
+  fanned = ''; inHome = false;
+  ground.toSite(site);
+});
 addEventListener('atlas:world-net', () => { netOn = !netOn; paint(); dispatchEvent(new CustomEvent('atlas:world', { detail: { open: !layer.hidden } })); });
 let turnOn = false;
 function dressColumn(turning) {
@@ -376,7 +385,7 @@ function dressColumn(turning) {
   net?.classList.toggle('lit', world ? netOn : Boolean(A.netOn?.()));
   net?.setAttribute('title', world ? 'Show the links between sites' : 'Show the network layer (N)');
   rot?.classList.toggle('lit', world && turnOn);
-  for (const id of ['btn-zoom-in', 'btn-zoom-out', 'btn-rotate']) { const b = $(id); if (b) b.disabled = world && !ground; }
+  for (const id of ['btn-zoom-in', 'btn-zoom-out', 'btn-rotate', 'btn-fit']) { const b = $(id); if (b) b.disabled = world && !ground; }
   rot?.setAttribute('aria-pressed', String(world && turnOn));
 }
 addEventListener('atlas:world-zoom', (e) => {

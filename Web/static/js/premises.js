@@ -278,10 +278,16 @@ function paintBar() {
   const overWorld = !A.PHONE && document.body.classList.contains('world-open') && !premiseScope();
   const at = premiseScope();
   const inHome = !at && Boolean(homeName) && homeIn;
-  const on = !overWorld && (A.PHONE ? Boolean(ix.size) : (Boolean(at) || inHome) && A.VIEW === 'map');
+  const atStop = overWorld && Boolean(stoodAt) && A.VIEW === 'map';
+  const on = atStop || (!overWorld && (A.PHONE ? Boolean(ix.size) : (Boolean(at) || inHome) && A.VIEW === 'map'));
   bar.hidden = !on;
   document.body.classList.toggle('phone-premises', on && Boolean(A.PHONE));
   if (!on) return;
+  if (atStop) {
+    bar.innerHTML = `<span class="rl-crumb rl-here" aria-current="location">${esc(ix.byId.get(stoodAt)?.name || stoodAt)}</span>` +
+      '<button type="button" class="rl-crumb pm-out" data-up title="Up to every site (Esc)" aria-label="Up to every site">✕</button>';
+    return;
+  }
   const trail = at ? crumbs(ix, own, at) : [];
   const crumbHtml = trail.map((c, i) => {
     const last = i === trail.length - 1;
@@ -414,6 +420,7 @@ bar?.addEventListener('click', (e) => {
     return;
   }
   if (e.target.closest('[data-out]')) { leavePremise(); return; }
+  if (e.target.closest('[data-up]')) { dispatchEvent(new CustomEvent('atlas:top', { cancelable: true })); return; }
   const twist = e.target.closest('[data-fold-premise]');
   if (twist) {
     const id = twist.dataset.foldPremise;
