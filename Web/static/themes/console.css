@@ -1,0 +1,179 @@
+/* The console theme (ATLAS_THEME=console). Loaded after every other sheet,
+   only when the theme names it. Near-black grid ground, gold mark, cyan for
+   what is live, monospaced labels. Dark only: the scheme picker still runs,
+   but this sheet holds the bar and the panels dark. */
+
+/* Faces: the classic theme's display and text faces are stood in for by the
+   self-hosted mono and sans, so every rule that names them follows along. */
+@font-face { font-family: 'Cinzel'; font-weight: 600; font-display: swap; src: url('../fonts/JetBrainsMono-600.woff2') format('woff2'); }
+@font-face { font-family: 'Cinzel'; font-weight: 700; font-display: swap; src: url('../fonts/JetBrainsMono-600.woff2') format('woff2'); }
+@font-face { font-family: 'Alegreya Sans'; font-weight: 400; font-display: swap; src: url('../fonts/LibreFranklin-400-600.woff2') format('woff2'); }
+@font-face { font-family: 'Alegreya Sans'; font-weight: 500; font-display: swap; src: url('../fonts/LibreFranklin-400-600.woff2') format('woff2'); }
+@font-face { font-family: 'Alegreya Sans'; font-weight: 700; font-display: swap; src: url('../fonts/LibreFranklin-400-600.woff2') format('woff2'); }
+@font-face { font-family: 'EB Garamond'; font-weight: 400 500; font-display: swap; src: url('../fonts/LibreFranklin-400-600.woff2') format('woff2'); }
+@font-face { font-family: 'EB Garamond'; font-style: italic; font-weight: 400; font-display: swap; src: url('../fonts/LibreFranklin-400-600.woff2') format('woff2'); }
+@font-face { font-family: 'IM Fell English'; font-weight: 400; font-display: swap; src: url('../fonts/LibreFranklin-400-600.woff2') format('woff2'); }
+@font-face { font-family: 'IM Fell English'; font-style: italic; font-weight: 400; font-display: swap; src: url('../fonts/LibreFranklin-400-600.woff2') format('woff2'); }
+@font-face { font-family: 'IBM Plex Mono'; font-weight: 400; font-display: swap; src: url('../fonts/JetBrainsMono-400.woff2') format('woff2'); }
+@font-face { font-family: 'IBM Plex Mono'; font-weight: 500; font-display: swap; src: url('../fonts/JetBrainsMono-600.woff2') format('woff2'); }
+
+/* Tokens. The second selector beats the light scheme's per-panel overrides. */
+:root[data-shell="console"],
+:root[data-shell="console"] :is(#scenes-list, .scene-home, .chrome, .rl-crumbs, .rl-locator, .rl-hint,
+  #view-menu, .band-menu, .view-strip, .scene-more, #index-drawer, #map-drawer,
+  .ldg-panel, .trb-panel, .rel-panel, .pth-panel, .pal-panel, #topology-sheet, #settings-panel,
+  .gl-panel, .dsk-panel, .wiz-panel, #nodes-sheet, #overview-tiles, #embed-max, .loc-box,
+  #annals, #ledger, #calendar, #seals, #stones, #tribute, #reliquary, #accounts, #trust, #settings) {
+  --cs-ground: #070a10 !important;
+  --cs-grid: #111723 !important;
+  --cs-line: #1c2433 !important;
+  --cs-cyan: #3fc1d0 !important;
+  --abyss: #0a0e16 !important;
+  --surface: #0f141e !important;
+  --surface-2: #151b27 !important;
+  --ink-line: #2a3344 !important;
+  --ink-soft: #4a5568 !important;
+  --text: #e6ebf2 !important;
+  --text-dim: #8b97ab !important;
+  --text-soft: #b6c0cf !important;
+  --gilt: #e3b341 !important;
+  --gilt-bright: #f5cf6a !important;
+  --gilt-deep: #c9962a !important;
+  --gilt-rgb: 227, 179, 65 !important;
+  --on-gilt: #070a10 !important;
+  --sem-up: #3ecf8e !important;
+  --sem-warn: #f0a43a !important;
+  --sem-down: #f04f43 !important;
+  --sem-info: #3fc1d0 !important;
+  --down-rgb: 240, 79, 67 !important;
+  --tone-up: #3ecf8e !important;
+  --tone-warn: #f0a43a !important;
+  --tone-down: #f04f43 !important;
+  --tone-info: #3fc1d0 !important;
+  --shade-rgb: 0, 0, 0 !important;
+  --shade-k: 1 !important;
+  --hair: rgba(255, 255, 255, 0.06) !important;
+  --frame-ground: #070a10 !important;
+  --bar-glass: rgba(7, 10, 16, 0.88) !important;
+  --bar-glass-firm: rgba(7, 10, 16, 0.96) !important;
+  --chrome-glass: rgba(9, 12, 19, 0.9) !important;
+  --chrome-glass-firm: rgba(9, 12, 19, 0.96) !important;
+  --crumb-glass: rgba(9, 12, 19, 0.92) !important;
+  --hint-glass: rgba(9, 12, 19, 0.94) !important;
+  --scene-shadow: none !important;
+  --scene-active-bg: #1a1508 !important;
+  color-scheme: dark;
+}
+:root[data-shell="console"] { --crown-b: 94px; }
+:root[data-shell="console"][data-scheme="light"] :is(.ldg-panel, .trb-panel, .rel-panel, .pth-panel, .pal-panel,
+  .gl-panel, .dsk-panel, .wiz-panel) {
+  background: rgba(10, 14, 22, 0.94); border-color: var(--cs-line); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+}
+:root[data-shell="console"] body { background: var(--cs-ground); }
+
+/* Boot screen */
+:root[data-shell="console"] #veil {
+  background:
+    linear-gradient(var(--cs-grid) 1px, transparent 1px) 0 0 / 48px 48px,
+    linear-gradient(90deg, var(--cs-grid) 1px, transparent 1px) 0 0 / 48px 48px,
+    radial-gradient(ellipse at 50% 42%, #0f1626 0%, #070a10 55%, #04060a 100%);
+  transition: opacity 0.6s ease, visibility 0s linear 0.6s;
+}
+.cs-boot { display: flex; flex-direction: column; align-items: center; padding: 24px; }
+.cs-mark { width: min(200px, 44vw); height: auto; }
+.cs-ring { fill: none; stroke: #1e2636; stroke-width: 1; }
+.cs-ring-in { stroke: #18202e; stroke-dasharray: 2 6; }
+.cs-needle { fill: var(--gilt); }
+.cs-needle-x { opacity: 0.45; }
+.cs-hub { fill: var(--cs-ground); }
+.cs-moon { fill: var(--gilt); }
+.cs-moon-halo { fill: var(--gilt); opacity: 0.18; }
+.cs-orbit { transform-origin: 120px 120px; animation: cs-orbit 3.2s linear infinite; }
+@keyframes cs-orbit { to { transform: rotate(360deg); } }
+:root[data-shell="console"] #veil .cs-title {
+  margin: 26px 0 0; padding-left: 0.5em;
+  font: 600 clamp(1.8rem, 5vw, 2.6rem)/1 'JetBrains Mono', monospace; letter-spacing: 0.5em; color: var(--gilt);
+}
+.cs-sub { margin-top: 12px; font: 400 0.78rem/1.2 'JetBrains Mono', monospace; letter-spacing: 0.22em; color: #7b869a; text-align: center; }
+.cs-progress { width: min(440px, 84vw); height: 2px; margin-top: 44px; background: #1a2130; border-radius: 1px; overflow: hidden; }
+.cs-progress-fill { width: 0; height: 100%; background: linear-gradient(90deg, var(--cs-cyan), var(--gilt)); transition: width 300ms ease; }
+.cs-steps { width: min(440px, 84vw); margin: 16px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 9px; font: 400 0.8rem/1.2 'JetBrains Mono', monospace; text-align: left; }
+.cs-steps li { display: flex; align-items: baseline; gap: 10px; color: #4f596b; }
+.cs-tick { width: 16px; flex: none; text-align: center; }
+.cs-tick::before { content: '·'; }
+.cs-step-name { flex: 1; }
+.cs-step-note { color: #5c6779; white-space: nowrap; }
+.cs-steps li[data-state="done"] { color: #9aa6b8; }
+.cs-steps li[data-state="done"] .cs-tick::before { content: '✓'; color: var(--sem-up); }
+.cs-steps li[data-state="now"] { color: var(--text); }
+.cs-steps li[data-state="now"] .cs-tick::before { content: '›'; color: var(--gilt); }
+.cs-steps li[data-state="slow"] { color: var(--text); }
+.cs-steps li[data-state="slow"] .cs-tick::before { content: '…'; color: var(--sem-warn); }
+.cs-steps li[data-state="slow"] .cs-step-note { color: var(--sem-warn); }
+:root[data-shell="console"] .veil-fail .veil-title { font-family: 'JetBrains Mono', monospace; color: var(--sem-down); }
+
+/* Crown: a full-width bar, status band over the scene tabs */
+:root[data-shell="console"] #scenes-list {
+  top: 0; left: 0; right: 0; flex-wrap: wrap; row-gap: 0;
+  padding: 0 12px 4px; border-radius: 0;
+  border: 0; border-bottom: 1px solid var(--cs-line);
+  background: var(--bar-glass); box-shadow: none;
+}
+:root[data-shell="console"] body.scene-open #scenes-list { border-color: var(--cs-line); box-shadow: none; }
+:root[data-shell="console"] .band-labels { flex: 1 1 0; }
+.cs-band { flex: 1 0 100%; display: flex; align-items: center; gap: 20px; height: 50px; min-width: 0; }
+.cs-brand { display: flex; align-items: center; gap: 10px; padding: 0; border: 0; background: none; cursor: pointer; text-align: left; flex: none; color: inherit; }
+.cs-brand-mark { width: 28px; height: 28px; }
+.cs-brand-mark circle { fill: none; stroke: var(--gilt); stroke-width: 1.4; }
+.cs-brand-mark path { fill: var(--gilt); }
+.cs-brand-words { display: flex; flex-direction: column; gap: 5px; }
+.cs-brand-name { font: 600 0.95rem/1 'JetBrains Mono', monospace; letter-spacing: 0.32em; color: var(--gilt); }
+.cs-brand-realm { font: 400 0.62rem/1 'JetBrains Mono', monospace; letter-spacing: 0.14em; color: #7b869a; max-width: 22ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-brand.active .cs-brand-name, .cs-brand:hover .cs-brand-name { color: var(--gilt-bright); }
+.cs-brand:focus-visible { outline: 2px solid var(--gilt); outline-offset: 4px; }
+.cs-stats { display: flex; align-items: center; gap: 18px; margin: 0; min-width: 0; overflow: hidden; font: 400 0.72rem/1 'JetBrains Mono', monospace; white-space: nowrap; }
+.cs-stat { display: flex; flex-direction: row-reverse; gap: 6px; }
+.cs-stat dt { color: #7b869a; letter-spacing: 0.08em; }
+.cs-stat dd { margin: 0; color: var(--text); font-variant-numeric: tabular-nums; }
+.cs-clock dd { color: var(--cs-cyan); }
+.cs-stat[data-tone="up"] dd { color: var(--sem-up); }
+.cs-stat[data-tone="warn"] dd { color: var(--sem-warn); }
+.cs-stat[data-tone="down"] dd { color: var(--sem-down); }
+.cs-stat[data-tone="quiet"] dd { color: #7b869a; }
+#cs-live dd::before { content: '● '; }
+
+/* Scene tabs: monospaced, gold when open */
+:root[data-shell="console"] .scene {
+  font-family: 'JetBrains Mono', monospace; font-weight: 600; font-size: 0.66rem; letter-spacing: 0.14em;
+  color: var(--text-dim); border-radius: 8px; padding: 7px 11px;
+}
+:root[data-shell="console"] .scene:hover { color: var(--text); text-shadow: none; background: #121825; }
+:root[data-shell="console"] .scene.active { color: var(--gilt); background: var(--scene-active-bg); border-color: #4a3c14; }
+
+/* Round controls become squared console buttons */
+:root[data-shell="console"] .chrome {
+  border-radius: 10px; border-color: var(--cs-line); color: var(--text-dim); backdrop-filter: none;
+}
+:root[data-shell="console"] .chrome:hover { color: var(--text); border-color: #2f3a4d; box-shadow: none; }
+:root[data-shell="console"] .zoom-stack { left: 14px; gap: 6px; }
+
+@media (max-width: 1100px) {
+  .cs-stat.cs-wide { display: none; }
+}
+@media (max-width: 720px) {
+  :root[data-shell="console"] { --crown-b: 88px; }
+  .cs-band { gap: 12px; height: 46px; }
+  .cs-brand-realm { display: none; }
+  .cs-stats { gap: 12px; }
+  .cs-clock { display: none; }
+}
+@media (max-width: 420px) {
+  .cs-stat:not(#cs-live, #cs-trouble) { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cs-orbit { animation: none; }
+  .cs-progress-fill { transition: none; }
+}
+
+/* nothing peeks over the boot screen */
+:root[data-shell="console"] body.pre :is(.zoom-stack, .chrome) { opacity: 0; pointer-events: none; }
