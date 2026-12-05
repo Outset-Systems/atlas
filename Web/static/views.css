@@ -874,3 +874,14 @@ body.overview-up .mk.s-degraded { --ov-ring: var(--sem-warn); }
 body.overview-up .wm-site:is(.wm-down, .wm-degraded) .wm-mark { box-shadow: 0 0 0 5px rgba(13, 11, 7, 0.55), 0 0 0 7px var(--ov-ring, var(--sem-down)); }
 body.overview-up .wm-site.wm-degraded { --ov-ring: var(--sem-warn); }
 @media (prefers-reduced-motion: reduce) { body.overview-up .ov-panel { transition: none; } }
+
+.nv-head .view-close, .tp-head .view-close {
+  margin-left: auto; align-self: center; flex: none;
+  width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center;
+  background: none; border: 1px solid transparent; border-radius: 50%; color: var(--text-dim); cursor: pointer;
+  transition: color 150ms, border-color 150ms;
+}
+.nv-head .view-close svg, .tp-head .view-close svg { width: 16px; height: 16px; display: block; }
+.nv-head .view-close:is(:hover, :focus-visible), .tp-head .view-close:is(:hover, :focus-visible) { color: var(--gilt); border-color: rgba(var(--gilt-rgb), 0.35); }
+.nv-head .view-close:focus-visible, .tp-head .view-close:focus-visible { outline: 2px solid var(--gilt-bright); outline-offset: 1px; }
+body.phone :is(.nv-head, .tp-head) .view-close { display: none; }

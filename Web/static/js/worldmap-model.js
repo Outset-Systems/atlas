@@ -195,6 +195,29 @@ export function footprintRing(f) {
   return [...ring, ring[0]];
 }
 
+export function spotsInBox(ring, n) {
+  if (!Array.isArray(ring) || ring.length < 4 || !(n > 0)) return [];
+  const c = ring.slice(0, 4);
+  const lat = (c[0][1] + c[2][1]) / 2;
+  const mLon = M_PER_DEG * Math.cos((lat * Math.PI) / 180) || 1;
+  const k = c.map((p, i) => [p[1] * M_PER_DEG - p[0] * mLon, i]).sort((x, y) => y[0] - x[0])[0][1];
+  const a = c[k], p1 = c[(k + 1) % 4], p3 = c[(k + 3) % 4];
+  const [b, d] = p1[0] - a[0] >= p3[0] - a[0] ? [p1, p3] : [p3, p1];
+  const len = (p, q) => Math.hypot((q[0] - p[0]) * mLon, (q[1] - p[1]) * M_PER_DEG);
+  const across = len(a, b) || 1, down = len(a, d) || 1;
+  let cols = Math.max(1, Math.min(n, Math.round(Math.sqrt((n * across) / down))));
+  const rows = Math.ceil(n / cols);
+  cols = Math.ceil(n / rows);
+  const spots = [];
+  for (let i = 0; i < n; i++) {
+    const r = Math.floor(i / cols), col = i % cols;
+    const inRow = Math.min(cols, n - r * cols);
+    const u = (col + 0.5) / inRow, v = (r + 0.5) / rows;
+    spots.push([a[0] + u * (b[0] - a[0]) + v * (d[0] - a[0]), a[1] + u * (b[1] - a[1]) + v * (d[1] - a[1])]);
+  }
+  return spots;
+}
+
 export function boxFromCorners(a, b) {
   const lat = (a[1] + b[1]) / 2, lon = (a[0] + b[0]) / 2;
   const mLon = M_PER_DEG * Math.cos((lat * Math.PI) / 180) || 1;

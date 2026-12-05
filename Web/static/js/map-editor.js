@@ -240,6 +240,8 @@ sideBtn?.addEventListener('click', () => {
   paintSide(sideRight);
 });
 
+$('med-min')?.addEventListener('click', () => toggleMapEditor(false));
+
 const NAMED = [['med-sky', 'upper'], ['med-depths', 'lower']];
 const NAMES_SAY = $('med-names-say')?.textContent || '';
 async function drawNames() {

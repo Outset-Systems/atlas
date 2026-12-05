@@ -1,10 +1,10 @@
 
 import { A, $, esc, canAdminWrite } from './config.js';
 import { headlineOf, lineage, premiseIndex, premiseOf, showsByCollection, under } from './premises-model.js';
-import { openPremise, premiseScope, standAt, standHome } from './premises.js';
+import { openPremise, premiseScope, standAt, standHome, standIn } from './premises.js';
 import {
   HOME_SITE, boxFromCorners, coreGroups, degreeLabel, fitSites, footprintFields, footprintOf, footprintRing, groundOf, impliedSite,
-  SITE_VIEW, labelSides, siteBlocks, siteBounds, siteCore, siteLinks, sitesWithout, treeFitted, wanSpot, worldApplies, worldSites,
+  SITE_VIEW, labelSides, siteBlocks, siteBounds, siteCore, siteLinks, sitesWithout, spotsInBox, treeFitted, wanSpot, worldApplies, worldSites,
 } from './worldmap-model.js';
 import { serviceEntries } from './world-model.js';
 import { mountGround } from './worldmap-ground.js';
@@ -40,11 +40,34 @@ let inHome = false;
 let cardHere = false;
 function showCard(n) { cardHere = true; A.openCard?.(n); }
 let openBuildings = new Set(), openItem = '';
+let inside = '', boxed = '', converting = false;
+const siteOfBuilding = (id) => (id ? lineage(tree().ix, id)[0] || '' : '');
 function shutCard() { if (cardHere) { cardHere = false; A.closeCard?.(); } openItem = ''; }
 function arrive(site) {
   shutCard();
   openBuildings = new Set();
   unfolded = site || '';
+  inside = ''; boxed = '';
+}
+function enterBuilding(id) {
+  const site = siteOfBuilding(id);
+  if (!site) return;
+  shutCard();
+  fanned = ''; inHome = false;
+  inside = id; boxed = '';
+  openBuildings = new Set([id]);
+  unfolded = site;
+  paint();
+}
+function leaveBuilding() {
+  if (!inside) return;
+  const site = siteOfBuilding(inside);
+  shutCard();
+  inside = ''; boxed = '';
+  openBuildings = new Set();
+  facing = SITE_VIEW.bearing;
+  if (ground && site) ground.toSite(site);
+  paint();
 }
 let cardFade = 0, fadeEnd = null;
 function dressCard(on) {
@@ -103,8 +126,33 @@ function coreSpec(sites) {
     if (card.classList.contains('card-left')) side.left = card.offsetLeft + card.offsetWidth + 16;
     else side.right = innerWidth - card.offsetLeft + 16;
   }
-  const { core, split, services, lay, frame } = siteTree(s, sites, undefined, side);
   const nodes = new Map((A.DATA?.nodes || []).filter((n) => n && n.id).map((n) => [n.id, n]));
+  if (inside) {
+    const { ix, where } = tree();
+    const blocks = siteBlocks(ix, s);
+    const box = blocks.find((f) => f.properties.id === inside);
+    if (box) {
+      const core = siteCore(ix, where, A.DATA?.nodes, A.DATA?.routes, s.id, sites);
+      const held = core.items.filter((n) => under(ix, where.get(n.id), inside));
+      const spots = spotsInBox(box.geometry.coordinates[0], held.length);
+      const at = new Map(held.map((n, i) => [n.id, spots[i]]));
+      return {
+        items: held.map((n) => {
+          const st = stateOf(n.id);
+          return { key: `n:${n.id}`, kind: 'item', id: n.id, name: n.name, at: at.get(n.id), open: openItem === n.id, plain: true,
+            what: String(n.device || nodes.get(n.id)?.role || '').replace(/-/g, ' '),
+            dot: st && DOT[st] ? `<span class="svc-health ${DOT[st]}"></span>` : '' };
+        }),
+        stems: [],
+        inner: core.inner.filter(([a, b]) => at.has(a) && at.has(b)).map(([a, b]) => [at.get(a), at.get(b)]),
+        wan: [],
+        frame: null,
+        quiet: blocks.map((f) => f.properties.id),
+        box: box.geometry.coordinates[0],
+      };
+    }
+  }
+  const { core, split, services, lay, frame } = siteTree(s, sites, undefined, side);
   const say = (g) => {
     const n = g.items.length;
     return n ? `${n} core ${n === 1 ? 'device' : 'devices'}` : 'no core device';
@@ -138,20 +186,7 @@ function siteFrame(s, sites) {
   return siteTree(s, sites, { open: new Set(), item: '' }, {}, SITE_VIEW).frame;
 }
 function pressTree(kind, id) {
-  if (kind === 'building') {
-    if (openBuildings.has(id)) {
-      openBuildings.delete(id);
-      const { ix, where } = tree();
-      if (openItem && under(ix, where.get(openItem), id)) shutCard();
-    } else {
-      openBuildings = new Set([id]);
-      const { ix, where } = tree();
-      if (openItem && !under(ix, where.get(openItem), id)) shutCard();
-    }
-    openBuildings = new Set(openBuildings);
-    paint();
-    return;
-  }
+  if (kind === 'building') { if (inside === id) leaveBuilding(); else enterBuilding(id); return; }
   if (kind !== 'item') return;
   if (openItem === id) { shutCard(); paint(); return; }
   const n = (A.DATA?.nodes || []).find((x) => x && x.id === id);
@@ -182,10 +217,18 @@ function startGround() {
     on: {
       open: (id) => {
         if (id === HOME_SITE) { enterHome(); return; }
-        openPremise(id, { exact: tree().ix.byId.get(id)?.level === 'building' });
+        if (tree().ix.byId.get(id)?.level === 'building') { if (inside !== id) enterBuilding(id); return; }
+        openPremise(id, { exact: false });
       },
       again: (site) => { if (site === atSite) { foldSite(); } },
-      stop: (site) => { if (site !== atSite) { facing = SITE_VIEW.bearing; arrive(site); } atSite = site; layer.classList.toggle('wm-at-site', Boolean(site)); standAt(site); paint(); },
+      stop: (site) => {
+        if (site !== atSite) {
+          facing = SITE_VIEW.bearing;
+          const keep = inside && siteOfBuilding(inside) === site ? inside : '';
+          arrive(site);
+          if (keep) { inside = keep; openBuildings = new Set([keep]); }
+        }
+        atSite = site; layer.classList.toggle('wm-at-site', Boolean(site)); standAt(site); paint(); },
       turn: (on) => dressColumn(on),
       turned: (bearing) => { facing = bearing; if (atSite && unfolded === atSite) paint(); },
     },
@@ -228,6 +271,14 @@ function paint() {
   const sites = home ? [home] : real;
   const can = Boolean(A.DATA) && groundOf(A.DATA) === 'world' && (A.VIEW === 'map' || overviewLayered()) && !A.PHONE;
   const cl = document.body.classList;
+  const scope = premiseScope();
+  if (can && scope && !converting && !groundFailed && !A.inRegion?.() && worldApplies(sites, groundOf(A.DATA)) &&
+      ix.byId.get(scope)?.level === 'building' && real.some((x) => x.id === siteOfBuilding(scope))) {
+    converting = true;
+    try { openPremise('', { exact: true }); } finally { converting = false; }
+    enterBuilding(scope);
+    return;
+  }
   if (cardHere && !A.cardOpen?.()) { cardHere = false; openItem = ''; }
   standHome(can && home ? home.name : '', inHome);
   const on = can && !inHome && worldApplies(sites, groundOf(A.DATA)) && !premiseScope() && !A.inRegion?.() &&
@@ -242,8 +293,9 @@ function paint() {
   if (was !== on || couldBefore !== (can && !premiseScope())) dispatchEvent(new CustomEvent('atlas:world', { detail: { open: on } }));
   const flat = parts();
   dressColumn();
-  if (!on) { fanned = ''; standAt(''); flat.replaceChildren(); return; }
+  if (!on) { fanned = ''; standIn(''); standAt(''); flat.replaceChildren(); return; }
   standAt(ground ? atSite : '');
+  standIn(ground && inside && siteOfBuilding(inside) === atSite ? inside : '');
   if (fanned && !sites.some((s) => s.id === fanned)) fanned = '';
   if (uncharted()) { flat.replaceChildren(); return; }
   startGround();
@@ -320,7 +372,13 @@ function paint() {
         dot: s.worst ? `<span class="svc-health ${DOT[s.worst]}" aria-hidden="true"></span>` : '',
         direct: Boolean(s.implied), blocks: s.implied ? [] : siteBlocks(ix, s), frame: siteFrame(s, sites) };
     }), siteBounds(sites));
-    ground.core(coreSpec(sites), pressTree);
+    if (inside && ground.at() !== siteOfBuilding(inside)) {
+      if (sites.some((x) => x.id === siteOfBuilding(inside))) { ground.toSite(siteOfBuilding(inside)); return; }
+      inside = ''; boxed = '';
+    }
+    const spec = coreSpec(sites);
+    ground.core(spec, pressTree);
+    if (inside && spec?.box && boxed !== inside) { boxed = inside; ground.toBox(spec.box); }
     const spot = new Map(sites.map((s) => [s.id, [s.lon, s.lat]]));
     ground.links(joined.map((l) => [spot.get(l.a), spot.get(l.b)]).filter((l) => l[0] && l[1]));
   }
@@ -372,6 +430,15 @@ addEventListener('atlas:site-crumb', (e) => {
   atSite = '';
   ground.toSite(id);
   paint();
+});
+addEventListener('atlas:premise-out', (e) => {
+  if (A.PHONE || groundFailed || groundOf(A.DATA) !== 'world') return;
+  const { ix } = tree();
+  const id = String(e.detail?.id || '');
+  const b = lineage(ix, id).find((x) => ix.byId.get(x)?.level === 'building');
+  if (!b || b === id) return;
+  e.preventDefault();
+  openPremise(b, { exact: true });
 });
 addEventListener('atlas:scene-place', (e) => {
   const key = String(e.detail?.place || '');
@@ -534,6 +601,7 @@ addEventListener('keydown', (e) => {
   if (e.target.closest?.('input, textarea, select, [contenteditable="true"], .pm-menu')) return;
   e.preventDefault();
   e.stopImmediatePropagation();
+  if (inside) { leaveBuilding(); return; }
   if (ground?.at()) { ground.toAll(); return; }
   const was = fanned;
   fanned = '';

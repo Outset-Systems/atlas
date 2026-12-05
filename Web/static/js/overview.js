@@ -570,6 +570,7 @@ addEventListener('atlas:view', (e) => {
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && shown() && timer) read(); });
 addEventListener('atlas:charts', () => { if (layered() && shown()) readDepths(); });
+addEventListener('atlas:card-opening', () => { if (layered() && shown()) closeLayer(); });
 new MutationObserver(() => {
   if (layered() && shown() && document.body.classList.contains('scene-open')) A.setView?.('map', { remember: true });
 }).observe(document.body, { attributes: true, attributeFilter: ['class'] });

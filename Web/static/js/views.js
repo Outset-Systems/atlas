@@ -148,6 +148,11 @@ function paintHome() {
   }
 }
 addEventListener('atlas:map-editor-state', paintHome);
+document.addEventListener('click', (e) => {
+  if (!e.target.closest?.('[data-view-close]') || A.PHONE) return;
+  A.setView('map', { remember: true });
+  A.setSceneActive?.('atlas');
+});
 
 A.setView = function setView(name, { remember = false } = {}) {
   const atCharts = namesCharts(name);

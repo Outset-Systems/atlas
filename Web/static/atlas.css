@@ -1487,6 +1487,8 @@ body.editor-right #index-drawer { z-index: 972; }
 body.editor-right .med-side svg { transform: rotate(180deg); }
 body.editor-right .mbx-say { left: calc(50% - 169px); }
 @media (prefers-reduced-motion: reduce) { .med-side svg { transition: none; } }
+.med-min svg { width: 16px; height: 16px; display: block; }
+#map-drawer .med-side { margin-left: 6px; }
 
 .med-names { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
 .med-names[hidden] { display: none; }
@@ -1612,6 +1614,7 @@ body.editor-open .rl-locator { left: calc(24px + var(--editor-clear)); }
   padding: 20px 20px 14px; border-bottom: 1px solid var(--ink-line);
 }
 .drawer-title { font-family: 'Cinzel', serif; font-weight: 700; font-size: 0.72rem; letter-spacing: 0.3em; color: var(--gilt); }
+.idx-tools { display: none; }
 
 .drawer-tabs { display: flex; gap: 4px; padding: 10px 12px 0; }
 .drawer-tabs .dtab { flex: 1 1 auto; min-width: 0; }
@@ -3855,6 +3858,8 @@ body.region-open:not(.premise-plan-open) .premise-bar { top: calc(var(--crown-cl
 body.premise-plan-open #region-lens .rl-crumbs { display: none; }
 body.editor-open .premise-bar { left: calc(76px + var(--editor-clear)); }
 .premise-bar .pm-out { margin-left: 4px; }
+.premise-bar .pm-dot { color: rgba(var(--gilt-rgb), 0.6); }
+.premise-bar .pm-floor { color: var(--text); }
 .floor-stack {
   position: fixed; left: 24px; top: calc(var(--crown-clear) + 156px); z-index: 963;
   display: flex; flex-direction: column; gap: 8px;
@@ -4236,7 +4241,7 @@ body.phone .chron-buttons, body.phone .abyss-buttons { gap: 8px; margin-top: 12p
 .world-map { position: fixed; inset: 0; z-index: 920; background: var(--abyss); overflow: hidden; }
 .world-map[hidden] { display: none; }
 body.pre .world-map { visibility: hidden; }
-body.scene-open .world-map, body.deck .world-map { display: none; }
+body.deck .world-map { display: none; }
 .wm-ground { position: absolute; inset: 0; }
 .wm-lines line { stroke: var(--ink-line); stroke-width: 1; shape-rendering: crispEdges; }
 .wm-ticks text { fill: var(--ink-soft); font: 400 11px 'JetBrains Mono', monospace; }

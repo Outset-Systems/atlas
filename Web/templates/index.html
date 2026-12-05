@@ -203,6 +203,7 @@
 <aside id="index-drawer" aria-hidden="true">
   <div class="drawer-head">
     <span class="drawer-title">THE INDEX</span>
+    <span class="idx-tools" id="idx-tools"></span>
   </div>
   <div class="drawer-tabs">
     <button class="dtab active" data-tab="places">PLACES</button>
@@ -225,6 +226,8 @@
 <aside id="map-drawer" aria-hidden="true" aria-label="{{ theme.text.view_map_editor|capitalize }}">
   <div class="drawer-head">
     <span class="drawer-title">{{ theme.text.view_map_editor }}</span>
+    <button class="ldg-close med-min view-close" id="med-min" type="button"
+            title="Close the map editor" aria-label="Close the map editor"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M6 12h12"/></svg></button>
     <button class="ldg-close med-side" id="med-side" type="button" title="Move to the right side" aria-label="Move to the right side"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
   </div>
   <div class="med-body" id="map-editor-body">

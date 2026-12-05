@@ -225,6 +225,10 @@ let chromeClear = { top: 72, left: 76 };
 function measureChrome() {
   const bar = $('scenes-list')?.getBoundingClientRect();
   const zoom = document.querySelector('.zoom-stack')?.getBoundingClientRect();
+  if (document.body.classList.contains('chrome-rail')) {
+    chromeClear = { top: 72, left: bar && bar.width ? bar.right + 10 : 76 };
+    return;
+  }
   chromeClear = {
     top: bar && bar.height ? bar.bottom + 8 : 72,
     left: zoom && zoom.width ? zoom.right + 10 : 76,

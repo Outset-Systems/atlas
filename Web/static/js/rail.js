@@ -14,6 +14,12 @@ body.classList.toggle('chrome-rail', chromeFor({ phone: Boolean(A.PHONE) }) === 
 
 export const onRail = () => body.classList.contains('chrome-rail');
 
+const idxTools = $('idx-tools');
+if (onRail() && idxTools) {
+  for (const id of ['btn-search', 'btn-menu-settings']) { const b = $(id); if (b) idxTools.append(b); }
+  idxTools.addEventListener('click', () => A.toggleDrawer?.(false), true);
+}
+
 const nav = $('scenes-list');
 const foldBtn = $('rail-fold');
 const flagEl = $('rail-flag');

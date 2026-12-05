@@ -313,6 +313,15 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
   return {
     at: () => at,
     toAll, toSite,
+    toBox(ring) {
+      if (!Array.isArray(ring) || ring.length < 4) return;
+      const lons = ring.map((q) => q[0]), lats = ring.map((q) => q[1]);
+      const w = host.clientWidth, h = host.clientHeight;
+      const padding = { top: Math.min(150, h * 0.2), bottom: Math.min(110, h * 0.15),
+        left: Math.min(140, w * 0.12), right: Math.min(160, w * 0.14) };
+      map.fitBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]],
+        { padding, maxZoom: 20.5, pitch: 0, bearing: 0, duration: REDUCED ? 0 : 900, essential: true });
+    },
     zoomBy(dir) { map.easeTo({ zoom: map.getZoom() + (dir > 0 ? 1 : -1), duration: REDUCED ? 0 : 300, essential: true }); },
     shown(id, on) { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'); },
     turn(want = !turning) { if (!drawing) setTurning(want); return turning; },
@@ -445,7 +454,7 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
       map.getSource('core')?.setData({ type: 'FeatureCollection',
         features: [...(spec.stems || []).map((l) => line(l, 'stem')), ...spec.inner.map((l) => line(l, 'inner')),
           ...spec.wan.map((w) => line(w.line, 'wan'))] });
-      noded = new Set(spec.items.filter((n) => n.kind === 'building').map((n) => n.id));
+      noded = new Set([...spec.items.filter((n) => n.kind === 'building').map((n) => n.id), ...(spec.quiet || [])]);
       shade();
       coreMarks = [
         ...spec.items.map((n) => {
@@ -466,7 +475,7 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
           if (!svc) {
             el.type = 'button';
             el.setAttribute('aria-expanded', String(Boolean(n.open)));
-            el.setAttribute('aria-label', `${n.name}, ${n.what}. Press ${n.open ? 'to shut its card' : 'for its card and its services'}.`);
+            el.setAttribute('aria-label', `${n.name}, ${n.what}. Press ${n.open ? 'to shut its card' : n.plain ? 'for its card' : 'for its card and its services'}.`);
             el.addEventListener('click', (e) => { e.stopPropagation(); pick?.(n.kind, n.id); });
           } else el.title = n.what;
           el.innerHTML = `<span class="wm-core-mark" aria-hidden="true">${n.dot || ''}</span>` +
