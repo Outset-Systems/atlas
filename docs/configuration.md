@@ -31,7 +31,7 @@ restart.
 | Variable | Default | What it does | Secret | Settings screen |
 |---|---|---|---|---|
 | `ATLAS_BRAND` | `The Atlas` | The name shown on pages a visitor sees before signing in (the sign-in page). The map's own name comes from the theme, so the sign-in page does not reveal it. | no | no |
-| `ATLAS_THEME` | `plain` | Which theme file in `Web/themes/` supplies the words and emblems that describe your lab. `plain` names nothing. An unknown name falls back to `plain` and logs a warning. See [Theme](#theme). | no | no |
+| `ATLAS_THEME` | `plain` | Which theme file in `Web/themes/` supplies the words and emblems that describe your lab. `plain` names nothing; `console` is a dark operations look with a status band and a boot screen that names each loading step. An unknown name falls back to `plain` and logs a warning. See [Theme](#theme). | no | no |
 | `ATLAS_LOG_LEVEL` | `INFO` | Log level for the whole app (`DEBUG`, `INFO`, `WARNING`, `ERROR`), in any case. A level that does not exist is `INFO`, and the app says so at startup. | no | no |
 | `ATLAS_LOG_LEVELS` | (unset) | Per-layer log levels, comma separated, for example `atlas.data=DEBUG,atlas.auth=WARNING`. Layers: `atlas.web`, `atlas.api`, `atlas.auth`, `atlas.data`, `atlas.io`, `atlas.live`, `atlas.settings`, and any module under them. Bad entries are ignored and logged. | no | no |
 | `ATLAS_DEBUG` | (unset) | `1` turns on Flask debug mode for the development server (`python app.py`). Never set this in a container. | no | no |
@@ -535,6 +535,15 @@ carries them.
 theme only needs the keys it changes; everything else falls back to
 `plain.json`. To use your own theme with the container, mount the file
 read-only at `/app/themes/<name>.json` and set `ATLAS_THEME=<name>`.
+
+Two keys change the page rather than its words. `shell` is `classic` (the
+default) or `console`: the console shell adds a status band across the top
+(clock, live status, and counts of sites, buildings, places, uplinks,
+degraded places and answering sources) and replaces the title card with a
+boot screen that ticks off each loading step. `stylesheet` names a sheet in
+`Web/static/themes/` loaded after every other sheet; the shipped
+`console.json` sets both. An unknown shell or a sheet that is not there is
+ignored with a warning.
 
 ## App manifest links
 

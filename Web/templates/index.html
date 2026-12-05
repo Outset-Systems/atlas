@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-shell="{{ theme.shell }}">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -12,17 +12,41 @@
 <link rel="stylesheet" href="static/views.css?v={{ v }}">
 <link rel="stylesheet" href="static/topology.css?v={{ v }}">
 <link rel="stylesheet" href="static/topology-canvas.css?v={{ v }}">
-<link rel="preload" as="image" href="{{ map_image }}" fetchpriority="high">
+{% if theme.stylesheet %}<link rel="stylesheet" href="static/themes/{{ theme.stylesheet }}?v={{ v }}">
+{% endif %}<link rel="preload" as="image" href="{{ map_image }}" fetchpriority="high">
 </head>
 <body class="pre{{ ' world-first' if ground == 'world' else '' }}" data-editable="{{ '1' if editable else '0' }}" data-seeded="{{ '1' if seeded else '0' }}" data-demo="{{ '1' if demo else '0' }}" data-world-tiles="{{ '1' if world_tiles else '0' }}">
 
 <div id="veil">
+{% if theme.shell == 'console' %}
+  <div class="veil-inner cs-boot" role="status" aria-live="polite">
+    <svg class="cs-mark" viewBox="0 0 240 240" aria-hidden="true">
+      <circle class="cs-ring" cx="120" cy="120" r="96"/>
+      <circle class="cs-ring cs-ring-in" cx="120" cy="120" r="70"/>
+      <path class="cs-needle" d="M120 52 L131 120 L120 188 L109 120Z"/>
+      <path class="cs-needle cs-needle-x" d="M52 120 L120 110 L188 120 L120 130Z"/>
+      <circle class="cs-hub" cx="120" cy="120" r="5"/>
+      <g class="cs-orbit"><circle class="cs-moon" cx="120" cy="24" r="5"/><circle class="cs-moon-halo" cx="120" cy="24" r="11"/></g>
+    </svg>
+    <h1 class="veil-title cs-title">{{ theme.app_name|upper }}</h1>
+    <div class="cs-sub">{{ realm_title|upper }}</div>
+    <div class="cs-progress" aria-hidden="true"><div class="cs-progress-fill" id="cs-progress"></div></div>
+    <ol class="cs-steps" id="cs-steps">
+      <li data-step="survey"><span class="cs-tick"></span><span class="cs-step-name">Reading the survey</span><span class="cs-step-note"></span></li>
+      <li data-step="map"><span class="cs-tick"></span><span class="cs-step-name">Fetching the map</span><span class="cs-step-note"></span></li>
+      <li data-step="draw"><span class="cs-tick"></span><span class="cs-step-name">Drawing sites and buildings</span><span class="cs-step-note"></span></li>
+      <li data-step="sources"><span class="cs-tick"></span><span class="cs-step-name">Asking sources for live status</span><span class="cs-step-note"></span></li>
+      <li data-step="open"><span class="cs-tick"></span><span class="cs-step-name">Opening the map</span><span class="cs-step-note"></span></li>
+    </ol>
+  </div>
+{% else %}
   <div class="veil-inner">
     <h1 class="veil-title">{{ veil_title }}</h1>
     <svg class="veil-rule" viewBox="0 0 320 22" aria-hidden="true">
       <path d="M4,11 C60,2 110,20 160,11 S260,2 316,11 M140,11 l20,-7 l20,7 l-20,7 z"/>
     </svg>
   </div>
+{% endif %}
 </div>
 
 <div id="viewport">
@@ -149,6 +173,24 @@
 </div>
 
 <nav id="scenes-list" aria-label="Scenes">
+{% if theme.shell == 'console' %}
+  <div class="cs-band">
+    <button class="cs-brand" type="button" data-scene="atlas" title="Back to the whole map">
+      <svg class="cs-brand-mark" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="13"/><path d="M15 3 L18 15 L15 27 L12 15Z"/><path class="cs-needle-x" d="M3 15 L15 12.5 L27 15 L15 17.5Z"/></svg>
+      <span class="cs-brand-words"><span class="cs-brand-name">{{ theme.app_name|upper }}</span><span class="cs-brand-realm">{{ realm_title|upper }}</span></span>
+    </button>
+    <dl class="cs-stats" id="cs-stats" aria-label="Status">
+      <div class="cs-stat cs-clock"><dt>LOCAL</dt><dd id="cs-clock">--:--:--</dd></div>
+      <div class="cs-stat" id="cs-live" data-tone="quiet"><dt>STATUS</dt><dd id="cs-live-word">STARTING</dd></div>
+      <div class="cs-stat"><dt>SITES</dt><dd id="cs-sites">0</dd></div>
+      <div class="cs-stat cs-wide"><dt>BUILDINGS</dt><dd id="cs-buildings">0</dd></div>
+      <div class="cs-stat"><dt>PLACES</dt><dd id="cs-places">0</dd></div>
+      <div class="cs-stat cs-wide"><dt>UPLINKS</dt><dd id="cs-uplinks">0</dd></div>
+      <div class="cs-stat" id="cs-trouble" data-tone="up"><dt>DEGRADED</dt><dd id="cs-trouble-n">0</dd></div>
+      <div class="cs-stat cs-wide"><dt>SOURCES</dt><dd id="cs-sources">–</dd></div>
+    </dl>
+  </div>
+{% endif %}
   <button class="band-arrow" id="band-prev" aria-label="Earlier sections">‹</button>
   <div class="band-labels" id="band-labels">
   <span class="scene-home" id="scene-home">
