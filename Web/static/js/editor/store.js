@@ -169,6 +169,9 @@ export const Editor = {
   leases(text) { return post('discovery/leases', { leases: text }); },
   fileSurvey(text) { return text.trimStart().startsWith('<') ? this.scan(text) : this.leases(text); },
   connections() { return call('connections'); },
+
+  starters() { return call('starters'); },
+  startFrom(id) { return post(`starters/${encodeURIComponent(id)}`); },
   observe(key) { return post('discovery/connection', { key }); },
   review(key) { return post('connections/review', { key }); },
   async importPicks(key, picks, expect) {

@@ -649,6 +649,36 @@ class DatasetStore:
         return {"ok": True, "stamp": content_stamp(snapshot),
                 "revision": new_id, "changed": summary}
 
+    def _own(self):
+        return self._load()
+
+    def empty(self):
+        import starters
+        own = self._own()
+        return own is None or starters.is_empty(own)
+
+    def start_from(self, snapshot, actor="unknown", label="", origin=""):
+        return self._locked(self._start_locked, snapshot, actor, label, origin)
+
+    def _start_locked(self, snapshot, actor, label, origin):
+        import starters
+        before = self._own()
+        if before is not None and not starters.is_empty(before):
+            raise RejectedError(starters.ALREADY)
+        problems = validation.validate(snapshot, strict=True)
+        if problems:
+            raise RejectedError([f"the starting map does not validate: {p}" for p in problems[:5]])
+        if before is None:
+            from labdata import EMPTY_DATASET
+            before = _copy(EMPTY_DATASET)
+        summary = [f"started from {label or origin or 'a starting map'}"]
+        self._save(snapshot)
+        new_id = self._record(before, actor, summary,
+                              [{"op": "start", "from": str(origin or "")}], "")
+        log.info("dataset started from %s by %s", origin or label, actor)
+        return {"ok": True, "stamp": content_stamp(snapshot),
+                "revision": new_id, "changed": summary}
+
 
 class FileDatasetStore(DatasetStore):
 
@@ -683,6 +713,9 @@ class FileDatasetStore(DatasetStore):
             raise RejectedError(f"the dataset at {self.path} is unreadable")
         return schema.upgrade(data)
 
+    def _own(self):
+        return self._load() if os.path.exists(self.path) else None
+
     def _save(self, data):
         write_json_atomic(self.path, data, indent=2)
 
@@ -712,6 +745,12 @@ class DbDatasetStore(DatasetStore):
                 f"site {self.site!r} has not been seeded yet — import a dataset first "
                 f"(python cli.py import-json --site {self.site} ...)")
         return data
+
+    def _own(self):
+        try:
+            return self._load()
+        except RejectedError:
+            return None
 
     def _save(self, data):
         from store import load_labdata, session_scope

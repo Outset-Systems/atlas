@@ -48,6 +48,11 @@ sectionWatch.observe($('chronicle'));
 addEventListener('resize', measureWorld);
 const CARD_SHARE_PX = _cardPx('--card-w') + 2 * _cardPx('--card-edge');
 const narrowScreen = matchMedia('(max-width: 720px)');
+function railShare() {
+  if (!document.body.classList.contains('chrome-rail')) return 0;
+  const clear = parseFloat(getComputedStyle(document.body).getPropertyValue('--rail-clear')) || 0;
+  return Math.max(0, clear - _cardPx('--card-edge'));
+}
 
 function view() {
   const v = {
@@ -55,7 +60,7 @@ function view() {
     mapW: A.MAPW, mapH: A.MAPH,
     kMin: cam.min, kMax: cam.max,
     voidDepth, skyNorth,
-    cardSharePx: CARD_SHARE_PX, narrow: narrowScreen.matches,
+    cardSharePx: CARD_SHARE_PX + railShare(), narrow: narrowScreen.matches,
   };
   cam.max = v.kMax = model.zoomCeiling(v, CFG.FOCUS_ZOOM, CFG.ZOOM_HEADROOM, CFG.ZOOM_MAX);
   return v;

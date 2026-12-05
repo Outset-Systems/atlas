@@ -12,7 +12,7 @@ APP_KEY = "atlas"
 
 APP_NAME = _theme.T["app_name"]
 APP_BRAND = os.environ.get("ATLAS_BRAND", "").strip() or "The Atlas"
-APP_VERSION = "0.2.0-dev.69"
+APP_VERSION = "0.2.0-dev.70"
 ACCENT_COLOR = "#C9A554"
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -84,6 +84,13 @@ SITE_SLUG = os.environ.get("ATLAS_SITE", "default")
 
 FALLBACK = os.environ.get("ATLAS_FALLBACK", "empty").lower().strip()
 
+STARTERS_DIR = os.environ.get("ATLAS_STARTERS", "").strip()
+STARTER = os.environ.get("ATLAS_STARTER", "").strip().lower()
+
+
+def bundled_shown():
+    return FALLBACK == "bundled" and DATA_BACKEND == "file" and not os.path.exists(DATA_PATH)
+
 POSITIONS_PATH = os.environ.get("ATLAS_POSITIONS", os.path.join(DATA_DIR, "positions.json"))
 RACK_PATH = os.environ.get("ATLAS_RACK", os.path.join(DATA_DIR, "rack.json"))
 TOPOLOGY_LAYOUT_PATH = os.environ.get("ATLAS_TOPOLOGY_LAYOUT",
@@ -101,14 +108,17 @@ MAPS_DIR = os.environ.get("ATLAS_MAPS", os.path.join(DATA_DIR, "maps"))
 
 WORLD_TILES = os.environ.get("ATLAS_WORLD_TILES", "").strip()
 DEFAULT_WORLD_TILES = os.path.join(HERE, "default-world-tiles.pmtiles")
+LOADED_WORLD_TILES = os.path.join(DATA_DIR, "world-tiles.pmtiles")
 
 
 def world_tiles_path():
     if WORLD_TILES:
         return WORLD_TILES if os.path.isfile(WORLD_TILES) else ""
-    if (FALLBACK == "bundled" and DATA_BACKEND == "file" and not os.path.exists(DATA_PATH)
-            and os.path.isfile(DEFAULT_WORLD_TILES)):
-        return DEFAULT_WORLD_TILES
+    if bundled_shown():
+        import starters
+        return starters.tiles_path()
+    if DATA_BACKEND == "file" and os.path.isfile(LOADED_WORLD_TILES):
+        return LOADED_WORLD_TILES
     return ""
 
 ADDRESS_LOOKUP = os.environ.get("ATLAS_ADDRESS_LOOKUP", "").strip()
@@ -181,6 +191,19 @@ DEFAULT_STYLE = os.environ.get("ATLAS_DEFAULT_STYLE", "").strip()
 DEMO_TRUST = os.environ.get("ATLAS_DEMO_TRUST", "").strip()
 _DEMO_LINK = os.environ.get("ATLAS_DEMO_LINK", "").strip()
 DEMO_LINK = _DEMO_LINK if _DEMO_LINK.startswith("https://") and " " not in _DEMO_LINK else ""
+
+
+def _demo_maps(raw):
+    out = []
+    for part in str(raw or "").split(";"):
+        name, sep, href = part.partition("=")
+        name, href = " ".join(name.split())[:40], href.strip()
+        if sep and name and href.startswith("https://") and " " not in href and len(out) < 6:
+            out.append({"name": name, "href": href})
+    return out
+
+
+DEMO_MAPS = _demo_maps(os.environ.get("ATLAS_DEMO_MAPS", ""))
 
 
 LOGIN_MAX_USER = env_int("ATLAS_LOGIN_MAX_USER", 5, 1)
@@ -300,8 +323,17 @@ def client_config():
         "whois": whois_enabled(),
         "demoTrust": bool(DEMO_TRUST),
         "demoLink": DEMO_LINK,
+        "demoMaps": DEMO_MAPS,
+        "demoMap": _demo_map_name(),
     }
     return out
+
+
+def _demo_map_name():
+    if not bundled_shown():
+        return ""
+    import starters
+    return starters.shown_name()
 
 
 def writes_enabled():

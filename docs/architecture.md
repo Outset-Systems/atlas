@@ -364,9 +364,13 @@ flowchart TD
   racks, resources, the calendar, certificates, tripwires, the event history,
   the topology, accounts). `scene.js` provides `makeScene({ id, closeId, build,
   onClose })` so each module supplies only what it draws.
-- **Views** stand in the map's place under the band: overview, nodes and,
+- **The rail** (`rail.js`, `rail.css`, `rail-model.js`, since 2026-12-05)
+  is the scene band stood on end down the left edge: an icon per scene, its
+  name on hover or with the rail unfolded, and the map's layers in groups
+  under the scenes. A phone keeps the band across the top.
+- **Views** stand in the map's place beside the rail: overview, nodes and,
   since 2026-11-17, wiring (the view `topology`: `topology.js` and its
-  parts), where cables are drawn. The topology scene in the band is the
+  parts), where cables are drawn. The topology scene on the rail is the
   tier diagram `path.js`, which stayed beside it.
 - **Pure models** (`camera-model.js`, `region-model.js`, `world-model.js`,
   `card-model.js`, `calendar-model.js`, `ipam.js`, `path-model.js`,

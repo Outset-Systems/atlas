@@ -55,6 +55,8 @@ beside `ATLAS_DATA` and rarely need changing.
 | `ATLAS_DB_URL` | `sqlite:////data/atlas.db` | SQLAlchemy URL for the `db` backend and for `cli.py`'s dataset and importer commands, which work on this database only. A URL that carries a password is shown masked on the Settings screen. | treat as secret if it holds a password (no `_FILE` variant) | no |
 | `ATLAS_SITE` | `default` | Which site the `db` backend serves, and which site the `relay` signals source reads. | no | no |
 | `ATLAS_FALLBACK` | `empty` | What an instance with no dataset shows. `empty`: an empty map that invites you to start charting. `bundled`: the dataset baked into the image (the public image bundles an invented demo lab, plus a demo status feed that colours it while no source is configured and the instance is unseeded). The first save writes your own copy to `ATLAS_DATA` and silences the demo feed. | no | no |
+| `ATLAS_STARTERS` | (unset) | A folder of starting maps, read and never written: whole maps an **empty** Atlas can begin from, offered in guided setup. One folder per map, holding `starter.json` (`id`, `name`, `line`, `size`, `ground`), `lab-data*.json`, a `maps/` folder of its pictures, and optionally `world-tiles*.pmtiles`. The demo lab the public image bundles is always offered. A map that has anything charted is never offered one. | no | no |
+| `ATLAS_STARTER` | (unset) | With `ATLAS_FALLBACK=bundled`, the id of the starting map an instance with no dataset shows instead of the image's own. Nothing is written. An id that names no starting map shows the empty map and logs an error, never another map. | no | no |
 | `ATLAS_POSITIONS` | `<data dir>/positions.json` | Hand-placed marker positions, stored over the dataset. | no | no |
 | `ATLAS_RACK` | `<data dir>/rack.json` | Rack layout overlay. | no | no |
 | `ATLAS_TOPOLOGY_LAYOUT` | `<data dir>/topology-layout.json` | Where an admin put each card on the TOPOLOGY canvas, kept beside the dataset like marker positions. Not map data: no revision, no undo. Re-arrange empties it. | no | no |
@@ -411,6 +413,7 @@ Security Policy, which the app builds from these settings.
 | `ATLAS_DEFAULT_STYLE` | (unset) | A map style, by filename, that a browser wears until its viewer picks another. A public demo uses it. If the file is gone the map falls back to its own art. | no | no |
 | `ATLAS_DEMO_TRUST` | (unset) | Path to an **invented** trust map to show every visitor, for a public demo. The trust map is admin-only because a real one says where to aim a forged header, so never point this at one. | no | no |
 | `ATLAS_DEMO_LINK` | (unset) | On a look-only demo, where its "get Atlas" link goes. `https://` only. | no | no |
+| `ATLAS_DEMO_MAPS` | (unset) | On a look-only demo, links to other demos that show other starting maps: `Name=https://…` separated by `;`, six at most. One demo shows one map, so you say where the others are. `https://` only; an entry that is not is left out. | no | no |
 | `ATLAS_DEMO_FIGURES` | (unset) | `1` draws the bundled demo lab's **invented** charts in the Sky and the Depths and a CPU and RAM week on its cards, and never asks Prometheus or Loki. Only while the image's bundled dataset is shown (`ATLAS_FALLBACK=bundled`, no dataset of its own on disk). | no | no |
 | `ATLAS_WHOIS` | `1` | `1` lets a viewer ask public whois servers from the Chronicle, 20 questions a minute per client on each worker. `0` removes the pane and refuses the route. Set it to `0` on an Atlas strangers can reach. | no | yes (Realm) |
 
@@ -587,7 +590,7 @@ that proxy's login cannot be answered with a token.
 
 A region is a rectangle on one picture, so regions follow the art. The regions in your dataset
 belong to the map's own default image. When a viewer picks another style (under **ATLAS**, **MAP
-EDITOR**, MAP STYLE), the map shows that style's regions instead, or none.
+EDITOR**, BACKGROUND), the map shows that style's regions instead, or none.
 
 A style brings its regions in a file beside the image, written by you and never uploaded. For
 `island.webp`, that is `island.style.json`:
@@ -627,7 +630,7 @@ in percent of the region's own picture, for where a place sits once you zoom in:
 This changes the picture only, never your data. A place the file does not name stays where it is.
 
 You do not have to write the spots by hand. Choose the style, turn on **Drag places on the map**
-under MOVE PLACES in the map editor's panel (**ATLAS**, **MAP EDITOR**), and drag the places and the network names; open a region to place
+under PLACES in the map editor's panel (**ATLAS**, **MAP EDITOR**), and drag the places and the network names; open a region to place
 them on its own picture. **Save to map** writes the spots into the style's `.style.json` and leaves
 the rest of the file as it was. An admin can save; a read-only Atlas cannot (the button is drawn
 off there, and says so), so a shared or demo map keeps the layout it was given. A style built into the image cannot be saved this way: copy its

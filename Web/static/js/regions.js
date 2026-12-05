@@ -3,7 +3,7 @@ import { A, REDUCED, $, esc, canAdminWrite, DRAG_END } from './config.js';
 import { planFor, regionChanged, premiseBoxes, paintPremiseBoxes, useRegions, revealPlace, drawnPlansNow, planRooms } from './premises.js';
 import * as M from './region-model.js';
 import { regionKey, describe } from './keys-model.js';
-import { chosenStyle, refreshStyle, styleName } from './table.js';
+import { chosenStyle, ownLook, refreshStyle, styleName } from './table.js';
 
 const stage = $('stage');
 const framesEl = $('region-frames');
@@ -145,6 +145,7 @@ async function loadMaps() {
 function useMaps(maps) {
   MAPS_BY_NAME = Object.fromEntries(maps.map((m) => [m.name, m]));
   realmArt = maps.find((m) => m.default)?.name || null;
+  ownLook(maps.find((m) => m.default));
   styleRegions = new Map(maps.map((m) => [m.name, m.regions || []]));
   for (const art of [...styleRegions.values()].flat()) MAPS_BY_NAME[art.map] ??= art;
   if (!chosenStyle()) return false;

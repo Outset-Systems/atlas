@@ -80,6 +80,10 @@ export const themeText = (key, fallback = '') => CFG.THEME.text?.[key] || fallba
     if (given.whois === false) CFG.WHOIS = false;
     CFG.DEMO_TRUST = given.demoTrust === true;
     CFG.DEMO_LINK = typeof given.demoLink === 'string' && given.demoLink.startsWith('https://') ? given.demoLink : '';
+    CFG.DEMO_MAP = typeof given.demoMap === 'string' ? given.demoMap.slice(0, 60) : '';
+    CFG.DEMO_MAPS = (Array.isArray(given.demoMaps) ? given.demoMaps : [])
+      .filter((m) => m && typeof m.name === 'string' && m.name && typeof m.href === 'string' && m.href.startsWith('https://'))
+      .slice(0, 6).map((m) => ({ name: m.name.slice(0, 40), href: m.href }));
     CFG.DEFAULT_STYLE = given.defaultStyle || null;
     if (given.theme && typeof given.theme === 'object') Object.assign(CFG.THEME, given.theme);
   } catch {

@@ -47,30 +47,24 @@ function addHeaderButtons() {
 }
 
 function addSettingsEntry() {
-  const panel = document.querySelector('#map-editor-body [data-group="map"]');
-  if (!panel) return;
+  const doors = document.getElementById('med-doors');
+  if (!doors) return;
   const block = document.createElement('div');
-  block.className = 'sp-editor sp-sec';
-  block.dataset.sec = 'desk';
-  block.innerHTML = '<button class="sp-sub" type="button">EVERY RECORD <span class="sp-sub-plain">· everything on the map</span></button>';
-  const body = document.createElement('div');
-  body.className = 'sp-sec-body';
-  body.innerHTML =
-    '<div class="sp-hint">Add, change or remove anything on the map: places, networks, ' +
-    'prefixes, routes, racks, VMs and schedules: RECORDS, in the ATLAS menu ' +
-    '(or press E). Every change is recorded and can be undone.</div>';
+  block.className = 'med-door sp-editor';
+  block.innerHTML =
+    '<div class="sp-sub">RECORDS <span class="sp-sub-plain">· everything else on the map</span></div>' +
+    '<div class="sp-hint">Under RECORDS in the ATLAS menu, or press E. Every change is recorded and can be undone there.</div>';
   const first = document.createElement('button');
   first.className = 'sp-btn';
+  first.type = 'button';
   first.textContent = 'Guided setup';
   first.title = 'Name your atlas, add a network, and add its places';
   first.addEventListener('click', (e) => { e.stopPropagation(); openWizard(); });
   const row = document.createElement('div');
   row.className = 'sp-actions';
   row.append(first);
-  body.append(row);
-  block.append(body);
-  panel.append(block);
-  A.applySettingsFolds?.();
+  block.append(row);
+  doors.append(block);
 }
 
 function addMenuEntry() {
@@ -101,6 +95,19 @@ function offerFirstSurvey() {
     });
   }
   document.body.append(invite);
+  offerStartingMaps(invite);
+}
+
+async function offerStartingMaps(invite) {
+  let list;
+  try { list = await Editor.starters(); } catch { return; }
+  if (!list.empty || !(list.starters || []).some((s) => s.readable)) return;
+  const more = document.createElement('span');
+  more.className = 'fs-begin';
+  more.innerHTML = '<span class="fs-sub">or begin from</span>' +
+    '<button type="button" class="dsk-btn" data-begin="1">A map already drawn</button>';
+  more.querySelector('button').addEventListener('click', (e) => { e.stopPropagation(); openWizard(); });
+  invite.append(more);
 }
 
 function wireKeys() {

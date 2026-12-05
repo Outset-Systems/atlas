@@ -314,6 +314,7 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
     at: () => at,
     toAll, toSite,
     zoomBy(dir) { map.easeTo({ zoom: map.getZoom() + (dir > 0 ? 1 : -1), duration: REDUCED ? 0 : 300, essential: true }); },
+    shown(id, on) { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'); },
     turn(want = !turning) { if (!drawing) setTurning(want); return turning; },
     update(list, nextBounds) {
       const moved = JSON.stringify(nextBounds) !== JSON.stringify(bounds);

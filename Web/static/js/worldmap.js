@@ -8,6 +8,7 @@ import {
 } from './worldmap-model.js';
 import { serviceEntries } from './world-model.js';
 import { mountGround } from './worldmap-ground.js';
+import { HIDDEN_KEY, TILE_LAYERS, hiddenFrom } from './rail-model.js';
 
 const layer = $('world-map');
 try { localStorage.removeItem('atlas.world'); } catch {   }
@@ -190,6 +191,10 @@ function startGround() {
   }).then((g) => {
     if (!g) { groundFailed = true; paint(); return; }
     ground = g;
+    let stored = null;
+    try { stored = localStorage.getItem(HIDDEN_KEY); } catch {   }
+    const hidden = hiddenFrom(stored);
+    for (const id of TILE_LAYERS) if (hidden.has(id)) ground.shown(id, false);
     layer.classList.add('wm-live');
     paint();
   });
@@ -281,7 +286,7 @@ function paint() {
       'Give a site its latitude and longitude under MAP EDITOR, Premises, to put it where it is.</p>'
     : !sites.length && !missing
     ? '<p class="wm-note">No site is on the world yet. Add one, with its latitude and longitude, under MAP EDITOR, Premises. ' +
-      'Places with no site are not drawn here: to see them on a picture, set that under MAP EDITOR, Map style.</p>'
+      'Places with no site are not drawn here: to see them on a picture, set that under MAP EDITOR, The map.</p>'
     : missing
       ? `<p class="wm-note">${missing} ${missing === 1 ? 'site has' : 'sites have'} no coordinates yet, and ${missing === 1 ? 'is' : 'are'} not drawn here. ` +
         'Find them under Premises, in the ATLAS menu.</p>' : '');
@@ -404,8 +409,12 @@ const FOOT_SAY = 'Pick a building and draw its box on the street map. Then drag 
 const FOOT_MIN = 1, FOOT_MAX = 2000;
 const showFoot = () => ground?.draft(footBox ? footprintRing(footBox) : null);
 const footSec = foot.pick?.closest('.sp-sec');
-const footOut = () => document.body.classList.contains('editor-open') && Boolean(footSec) && !footSec.classList.contains('closed');
+const footKind = $('med-box-kind');
+const footTools = $('med-foot-tools');
+const footOut = () => document.body.classList.contains('editor-open') && Boolean(footSec) &&
+  !footSec.classList.contains('closed') && footKind?.value === 'building';
 footSec?.querySelector('.sp-sub')?.addEventListener('click', () => setTimeout(paintFoot, 0));
+addEventListener('atlas:box-kind', () => paintFoot());
 function footBuildings() {
   const { ix } = tree();
   return atSite ? (ix.children.get(atSite) || []).filter((p) => p.level === 'building') : [];
@@ -415,6 +424,7 @@ function paintFoot() {
   const may = canAdminWrite() && Boolean(A.editorReady?.());
   const list = !layer.hidden && ground ? footBuildings() : [];
   const ready = may && list.length > 0;
+  if (footTools) footTools.hidden = !ready;
   if (footFor !== atSite) { footFor = atSite; footBox = null; footOff?.(); footOff = null; ground?.draft(null); }
   const had = foot.pick.value;
   foot.pick.innerHTML = list.map((b) => `<option value="${esc(b.id)}">${esc(b.name || b.id)}</option>`).join('');
@@ -529,3 +539,5 @@ addEventListener('keydown', (e) => {
   paint();
   layer.querySelector(`[data-site="${CSS.escape(was)}"]`)?.focus({ preventScroll: true });
 }, true);
+
+addEventListener('atlas:world-layer', (e) => ground?.shown(e.detail.id, e.detail.on));

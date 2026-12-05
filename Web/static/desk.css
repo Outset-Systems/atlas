@@ -307,6 +307,12 @@ body.pre #first-survey { display: none; }
 #first-survey .fs-choices { display: flex; gap: 12px; margin-top: 6px; }
 body.world-open #first-survey { z-index: 930; }
 #first-survey.fs-link { cursor: pointer; text-decoration: none; }
+#first-survey.fs-maps { align-items: flex-end; text-align: right; }
+#first-survey .fs-map { color: inherit; text-decoration: underline; text-decoration-color: rgba(var(--gilt-rgb),0.6); text-underline-offset: 3px; }
+#first-survey .fs-map:is(:hover, :focus-visible) { color: var(--gilt); text-decoration-color: var(--gilt); }
+#first-survey .fs-out { margin-top: 4px; }
+#first-survey .fs-begin { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 8px; }
+@media (max-width: 640px) { #first-survey.fs-maps { align-items: center; text-align: center; } }
 @media (max-width: 640px) { #first-survey.fs-demo { right: 12px; left: 12px; top: auto; bottom: 44px; text-align: center; } }
 
 @media (max-width: 860px) {
@@ -462,3 +468,4 @@ body.world-open #first-survey { z-index: 930; }
 .dsk-review-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 
 .wiz-ground { margin: 14px 0 12px; }
+.wiz-holds { display: block; margin-top: 6px; font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; font-variant-numeric: tabular-nums; color: var(--text-dim); }

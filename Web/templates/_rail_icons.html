@@ -1,0 +1,25 @@
+{%- set RAIL_ICONS = {
+  'atlas': '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
+  'rack': '<rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01"/>',
+  'tribute': '<path d="M4 17a8 8 0 1 1 16 0"/><path d="M12 17l4-6"/>',
+  'path': '<circle cx="12" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M12 7v5M12 12l-6 5.5M12 12l6 5.5"/>',
+  'ledger': '<path d="M5 9h14M5 15h14M10 4L8 20M16 4l-2 16"/>',
+  'calendar': '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>',
+  'seals': '<path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/>',
+  'stones': '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17h.01"/>',
+  'annals': '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M9 9h6M9 13h6"/>',
+  'accounts': '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5c1.8.7 3 2.6 3 5.5"/>',
+  'trust': '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/>',
+  'threats': '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12l6-6"/>',
+  'network': '<rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-4h12v4"/>',
+  'terrain': '<path d="M3 19l6-10 4 6 2-3 6 7z"/>',
+  'display': '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',
+  'layers': '<path d="M12 4l9 5-9 5-9-5z"/><path d="M3 14l9 5 9-5"/>',
+  'unfold': '<path d="M7 6l6 6-6 6M13 6l6 6-6 6"/>',
+  'fold': '<path d="M17 6l-6 6 6 6M11 6l-6 6 6 6"/>',
+} -%}
+{%- macro rail_icon(name) -%}
+{%- if name in RAIL_ICONS -%}
+<svg class="rail-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">{{ RAIL_ICONS[name]|safe }}</svg>
+{%- endif -%}
+{%- endmacro -%}

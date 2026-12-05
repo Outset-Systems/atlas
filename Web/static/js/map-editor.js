@@ -1,7 +1,7 @@
 
 import { A, $, esc, canAdminWrite, themeText } from './config.js';
-import { setZoomMapShown, zoomMaps } from './regions.js';
-import { LEVELS, fromLocations, premiseIndex } from './premises-model.js';
+import { boxContext, setZoomMapShown, zoomMaps } from './regions.js';
+import { LEVELS, fromLocations, premiseIndex, premiseOfPlan } from './premises-model.js';
 import { GROUNDS, groundOf } from './worldmap-model.js';
 
 const drawer = $('map-drawer');
@@ -9,6 +9,14 @@ const zoomList = $('med-zoom');
 const WHY = 'Off here: it needs an admin, on an Atlas that takes changes.';
 
 export const mapEditorOpen = () => Boolean(drawer?.classList.contains('open'));
+
+export function openMapEditorAt(key) {
+  if (!toggleMapEditor(true)) return false;
+  const sec = drawer.querySelector(`.sp-sec[data-sec="${key}"]`);
+  if (sec?.classList.contains('closed')) sec.querySelector('.sp-sub')?.click();
+  sec?.scrollIntoView({ block: 'start' });
+  return Boolean(sec);
+}
 
 export function toggleMapEditor(open) {
   if (!drawer) return false;
@@ -21,6 +29,7 @@ export function toggleMapEditor(open) {
     drawZoomMaps();
     drawNames();
     drawPremises();
+    kindForHere();
   }
   drawer.classList.toggle('open', will);
   drawer.setAttribute('aria-hidden', String(!will));
@@ -31,7 +40,7 @@ export function toggleMapEditor(open) {
   return will;
 }
 
-const GROUND_SAY = 'For everyone who sees this map. The world is latitude and longitude and needs no picture: each site stands where its coordinates put it. A picture is one of the backgrounds below; one with zoom maps can be zoomed.';
+const GROUND_SAY = $('med-ground-say')?.textContent || '';
 function drawGround() {
   const pick = $('med-ground');
   const say = $('med-ground-say');
@@ -154,6 +163,51 @@ $('med-prem-edit')?.addEventListener('click', async () => {
 });
 addEventListener('atlas:data', () => { if (mapEditorOpen()) drawPremises(); });
 
+const kind = $('med-box-kind');
+const KIND_SAY = {
+  zoom: 'A part of the picture that opens into a detailed map of its own when you zoom in.',
+  room: "A room or a desk on a floor's plan. What stands inside the box is put in it.",
+  location: 'A name for where hardware stands. The machines inside the box are told it; the box itself is not kept.',
+};
+const onWorld = () => document.body.classList.contains('world-open');
+function planOwner() {
+  const level = boxContext().level;
+  return level ? premiseOfPlan(premiseIndex(A.DATA), level.id) : '';
+}
+function kindForHere() {
+  if (!kind) return;
+  kind.value = onWorld() ? 'building' : planOwner() ? 'room' : 'zoom';
+  paintBoxes(true);
+}
+export function paintBoxes(tell = false) {
+  if (!kind) return;
+  const k = kind.value;
+  let off = '';
+  if (k !== 'building' && onWorld()) off = "Drawn on a picture or a floor's plan. The street map is up now: open a site's plan, or set the map on a picture under The map.";
+  else if (k === 'room' && !planOwner()) off = "Open a floor's plan first: a room is a box on it.";
+  else if (k === 'zoom' && A.onOtherStyle?.()) off = "Off on this map style: its zoom maps are written in the style's own file.";
+  $('med-box-say').hidden = k === 'building';
+  $('med-box-say').textContent = off || KIND_SAY[k] || '';
+  $('med-box-draw').hidden = k === 'building' || Boolean(off);
+  $('med-box-move').hidden = !(k === 'zoom' || k === 'room') || Boolean(off);
+  const resize = $('med-resize');
+  if ($('med-box-move').hidden && resize?.checked) {
+    resize.checked = false;
+    resize.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  $('med-box-list').hidden = k !== 'zoom' || Boolean(off);
+  $('med-box-foot').hidden = k !== 'building';
+  if (tell) dispatchEvent(new CustomEvent('atlas:box-kind', { detail: { kind: k } }));
+}
+kind?.addEventListener('change', () => paintBoxes(true));
+for (const told of ['atlas:world', 'atlas:premise']) {
+  addEventListener(told, () => { if (mapEditorOpen()) kindForHere(); });
+}
+for (const told of ['atlas:zoom-maps', 'atlas:data']) {
+  addEventListener(told, () => { if (mapEditorOpen()) paintBoxes(true); });
+}
+paintBoxes();
+
 
 function paintWrites() {
   const save = $('sp-save');
@@ -199,11 +253,12 @@ async function drawNames() {
     const { Editor } = await import('./editor/index.js');
     await Editor.load();
     const zones = Array.isArray(Editor.data?.zones) ? Editor.data.zones : [];
+    $('med-title').value = String(Editor.data?.meta?.title || '');
     for (const [id, zone] of NAMED) {
       const z = zones.find((x) => x && x.id === zone);
       $(id).value = z ? String(z.name || '') : '';
       $(id).disabled = !z;
-      $(id).placeholder = z ? '' : `This map has no network with the id ${zone}`;
+      $(`${id}-wrap`).hidden = !z;
     }
   } catch {   }
 }
@@ -216,6 +271,9 @@ $('med-names-save')?.addEventListener('click', async () => {
     await Editor.load();
     const zones = Array.isArray(Editor.data?.zones) ? Editor.data.zones : [];
     const ops = [];
+    const title = $('med-title').value.trim().replace(/\s+/g, ' ');
+    if (!title) { say.textContent = 'A name cannot be blank.'; $('med-title').focus(); return; }
+    if (title !== String(Editor.data?.meta?.title || '')) ops.push({ op: 'upsert', section: 'meta', body: { title } });
     for (const [id, zone] of NAMED) {
       const z = zones.find((x) => x && x.id === zone);
       const name = $(id).value.trim().replace(/\s+/g, ' ');
@@ -224,7 +282,8 @@ $('med-names-save')?.addEventListener('click', async () => {
       if (name !== z.name) ops.push({ op: 'upsert', section: 'zones', id: zone, body: { name } });
     }
     if (!ops.length) { say.textContent = 'Nothing changed.'; return; }
-    await Editor.apply(ops, 'the names of the sky and the depths (MAP EDITOR)');
+    await Editor.apply(ops, 'the names of the map, the sky and the depths (MAP EDITOR)');
+    if (!A.styleLabel && ops.some((o) => o.section === 'meta')) document.title = title;
     say.textContent = NAMES_SAY;
     A.showToast?.('The names are saved.');
     drawNames();

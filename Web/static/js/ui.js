@@ -1,6 +1,7 @@
 
 import { A, CFG, $, esc, host, glassAttrs, svcKey, zoneById, canAdminWrite, ago, FALLBACK_HUE } from './config.js';
 import { say } from './words.js';
+import { movedCount } from './places.js';
 import { describe, zoomKey } from './keys-model.js';
 import { chronicleItems, buildChronicle, buildAbyss } from './chronicle.js';
 import { makeScene } from './scene.js';
@@ -282,7 +283,19 @@ A.closeAllScenes = closeAllScenes;
 if (canAdminWrite()) $('scene-accounts')?.removeAttribute('hidden');
 if (canAdminWrite() || CFG.DEMO_TRUST) $('scene-trust')?.removeAttribute('hidden');
 
-if (document.body.dataset.demo === '1' && !canAdminWrite() && CFG.DEMO_LINK) {
+if (document.body.dataset.demo === '1' && !canAdminWrite() && CFG.DEMO_MAPS?.length) {
+  const invite = document.createElement('div');
+  invite.id = 'first-survey';
+  invite.className = 'fs-demo fs-maps';
+  const others = CFG.DEMO_MAPS.map((m) => `<a class="fs-map" href="${esc(m.href)}">${esc(m.name)}</a>`).join(' · ');
+  invite.innerHTML = '<span class="fs-head">YOU ARE LOOKING AT THE DEMO</span>' +
+    (CFG.DEMO_MAP ? `<span class="fs-sub">this map is ${esc(CFG.DEMO_MAP)}</span>` : '') +
+    `<span class="fs-sub fs-others">see also ${others}</span>` +
+    (CFG.DEMO_LINK
+      ? `<a class="fs-sub fs-map fs-out" href="${esc(CFG.DEMO_LINK)}" target="_blank" rel="noopener">get Atlas for your own lab ›</a>`
+      : '');
+  document.body.append(invite);
+} else if (document.body.dataset.demo === '1' && !canAdminWrite() && CFG.DEMO_LINK) {
   const invite = document.createElement('a');
   invite.id = 'first-survey';
   invite.className = 'fs-demo fs-link';
@@ -442,6 +455,8 @@ function paintViewMenu() {
   if (!shown) return;
   const r = sceneHome.getBoundingClientRect();
   viewMenu.style.setProperty('--view-menu-x', `${Math.max(8, Math.round(r.left))}px`);
+  viewMenu.style.setProperty('--view-menu-y', `${Math.max(8, Math.round(r.top))}px`);
+  viewMenu.dataset.railName = sceneHome.querySelector('.scene-name')?.textContent.trim() || '';
 }
 const viewReveal = hoverReveal(sceneHome, viewMenu, {
   onChange: paintViewMenu,
@@ -541,6 +556,7 @@ $('band-prev').addEventListener('click', () => slideBand(-240));
 $('band-next').addEventListener('click', () => slideBand(240));
 labels.addEventListener('scroll', paintBandArrows, { passive: true });
 labels.addEventListener('wheel', (e) => {
+  if (document.body.classList.contains('chrome-rail')) return;
   if (!e.deltaY || labels.scrollWidth <= labels.clientWidth) return;
   e.preventDefault();
   labels.scrollLeft += e.deltaY;
@@ -589,7 +605,7 @@ var sourcesTimer = 0;
 
 const FOLD_KEY = 'atlas-sp-folds';
 const getFolds = () => { try { return JSON.parse(localStorage.getItem(FOLD_KEY) || '{}'); } catch { return {}; } };
-const FOLD_DEFAULT_OPEN = new Set(['account']);
+const FOLD_DEFAULT_OPEN = new Set(['account', 'table']);
 const FOLD_PANELS = ['settings-panel', 'map-editor-body'];
 if (A.PHONE) {
   const words = document.querySelector('#map-editor-body .sp-sec[data-sec="words"]');
@@ -603,7 +619,7 @@ function applyFolds() {
     const key = sec.dataset.sec;
     const closed = Object.hasOwn(folds, key)
       ? Boolean(folds[key])
-      : !(FOLD_DEFAULT_OPEN.has(key) || sec.closest('#map-editor-body'));
+      : !FOLD_DEFAULT_OPEN.has(key);
     sec.classList.toggle('closed', closed);
   }
 }
@@ -655,10 +671,45 @@ $('sp-copy').addEventListener('click', (e) => {
   A.showToast(n ? `${n} moved ${n === 1 ? 'place' : 'places'} copied to clipboard.`
                 : 'No places have been moved yet.');
 });
+let resetArmed = 0;
+const disarmReset = () => {
+  clearTimeout(resetArmed);
+  resetArmed = 0;
+  const b = $('sp-reset');
+  b.classList.remove('armed');
+  b.textContent = 'Reset';
+  b.title = '';
+};
 $('sp-reset').addEventListener('click', (e) => {
   e.stopPropagation();
+  const n = movedCount();
+  if (!n) { A.showToast('No places have been moved yet.'); return; }
+  if (!resetArmed) {
+    const b = $('sp-reset');
+    b.classList.add('armed');
+    b.textContent = `Discard ${n}?`;
+    b.title = `Press again to throw away ${n} unsaved ${n === 1 ? 'move' : 'moves'}. This cannot be undone.`;
+    resetArmed = setTimeout(disarmReset, 5000);
+    return;
+  }
+  disarmReset();
   A.resetPositions();
 });
+const MOVED_HEAD = $('sp-moved-head')?.textContent || '';
+function paintMoved() {
+  const n = movedCount();
+  const line = $('sp-moved');
+  const head = $('sp-moved-head');
+  if (line) {
+    line.hidden = !n;
+    line.textContent = n ? `${n} ${n === 1 ? 'move' : 'moves'} not saved yet.` : '';
+  }
+  if (head) head.textContent = n ? `· ${n} not saved` : MOVED_HEAD;
+  if (resetArmed) disarmReset();
+}
+addEventListener('atlas:moves', paintMoved);
+addEventListener('atlas:map-editor-state', paintMoved);
+paintMoved();
 
 function nameRegionHeads() {
   const sky = A.DATA.zones?.find(z => z.id === 'upper');

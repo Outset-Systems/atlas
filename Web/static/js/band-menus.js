@@ -55,6 +55,9 @@ function bandMenu(scene, menuId) {
     const r = button.getBoundingClientRect();
     const room = Math.max(8, innerWidth - menu.offsetWidth - 8);
     menu.style.setProperty('--view-menu-x', `${Math.min(room, Math.max(8, Math.round(r.left)))}px`);
+    const floor = Math.max(8, innerHeight - menu.offsetHeight - 8);
+    menu.style.setProperty('--view-menu-y', `${Math.min(floor, Math.max(8, Math.round(r.top)))}px`);
+    menu.dataset.railName = button.querySelector('.scene-name')?.textContent.trim() || '';
   }
   button.addEventListener('pointerenter', fill);
   button.addEventListener('focusin', fill);

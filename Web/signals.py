@@ -36,6 +36,10 @@ log = logging.getLogger("atlas.live.signals")
 
 
 def demo_feed_path():
+    if settings.STARTER:
+        import starters
+        path = starters.signals_path()
+        return path if path and os.path.isfile(path) else None
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "demo-signals.json")
     return path if os.path.isfile(path) else None
 

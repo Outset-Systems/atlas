@@ -511,7 +511,7 @@ function planDoor() {
   if (!planImages) {
     return '<div class="pm-plan"><button type="button" class="dsk-btn dsk-btn-sm" data-plan="ask">Give it a plan…</button></div>';
   }
-  if (!planImages.length) return '<div class="pm-plan"><span class="pm-head-note">Upload a picture first (MAP EDITOR › Every record › Map art).</span></div>';
+  if (!planImages.length) return '<div class="pm-plan"><span class="pm-head-note">Upload a picture first (MAP EDITOR › Pictures).</span></div>';
   return '<div class="pm-plan"><select class="dsk-input" id="pm-plan-pick" aria-label="The picture">' +
     planImages.map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join('') + '</select>' +
     '<button type="button" class="dsk-btn dsk-btn-sm dsk-btn-go" data-plan="save">Make it the plan</button>' +

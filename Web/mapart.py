@@ -71,10 +71,17 @@ def resolve(name):
     bundled = os.path.join(BUNDLED_DIR, safe)
     if os.path.isfile(bundled):
         return bundled, True
-    uploaded = os.path.join(settings.MAPS_DIR, safe)
-    if os.path.isfile(uploaded):
-        return uploaded, False
+    for directory in _unbundled_dirs():
+        found = os.path.join(directory, safe)
+        if os.path.isfile(found):
+            return found, False
     return None, False
+
+
+def _unbundled_dirs():
+    import starters
+    shown = starters.maps_dir()
+    return (shown, settings.MAPS_DIR) if shown else (settings.MAPS_DIR,)
 
 
 def url_of(name, bundled):
@@ -85,8 +92,9 @@ def read_upload(name):
     safe = safe_name(name)
     if not safe:
         return None, None
-    path = os.path.join(settings.MAPS_DIR, safe)
-    if not os.path.isfile(path):
+    path = next((p for p in (os.path.join(d, safe) for d in _unbundled_dirs())
+                 if os.path.isfile(p)), None)
+    if not path:
         return None, None
     try:
         with open(path, "rb") as handle:
@@ -182,7 +190,7 @@ def style(name):
     if not safe:
         return {}
     filename = _sidecar_name(safe)
-    for directory in (BUNDLED_DIR, settings.MAPS_DIR):
+    for directory in (BUNDLED_DIR, *_unbundled_dirs()):
         path = os.path.join(directory, filename)
         if not os.path.isfile(path):
             continue
@@ -265,8 +273,9 @@ def _region_art(directory):
 def available():
     out = []
     foreign = _theme.foreign_maps()
-    zoomed = _region_art(BUNDLED_DIR) | _region_art(settings.MAPS_DIR)
-    for directory, bundled in ((BUNDLED_DIR, True), (settings.MAPS_DIR, False)):
+    others = _unbundled_dirs()
+    zoomed = _region_art(BUNDLED_DIR).union(*(_region_art(d) for d in others))
+    for directory, bundled in ((BUNDLED_DIR, True), *((d, False) for d in others)):
         try:
             names = sorted(os.listdir(directory))
         except OSError:
