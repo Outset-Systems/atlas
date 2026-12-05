@@ -3,7 +3,7 @@ import './visit.js';
 import { A, REDUCED, $, esc } from './config.js';
 import './scheme.js';
 import { panFloor } from './camera-model.js';
-import './views.js';
+import { overviewLayered } from './views.js';
 import './table.js';
 import './camera.js';
 import './world.js';
@@ -59,11 +59,12 @@ async function loadData() {
   try {
     if (cat?.ok) for (const e of (await cat.json()).charts || []) if (e.available) A.CHARTS[e.key] = e;
   } catch (e) { console.warn('chart catalogue unreadable — watchings will frame Grafana', e); }
+  dispatchEvent(new CustomEvent('atlas:charts'));
 }
 
 A.refreshData = async function refreshData() {
   await loadData();
-  if (!A.VIEW || A.VIEW === 'map') drawWorld();
+  if (!A.VIEW || A.VIEW === 'map' || overviewLayered()) drawWorld();
   else {
     applyOverrides();
     worldStale = true;
@@ -80,7 +81,7 @@ function drawWorld() {
   A.paintRoutes?.();
 }
 addEventListener('atlas:view', (e) => {
-  if (e.detail?.view !== 'map' || !worldStale) return;
+  if ((e.detail?.view !== 'map' && !overviewLayered()) || !worldStale) return;
   drawWorld();
   A.repaintSignals?.();
   A.measureWorld?.();

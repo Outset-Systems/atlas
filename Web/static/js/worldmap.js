@@ -9,6 +9,7 @@ import {
 import { serviceEntries } from './world-model.js';
 import { mountGround } from './worldmap-ground.js';
 import { HIDDEN_KEY, TILE_LAYERS, hiddenFrom } from './rail-model.js';
+import { overviewLayered } from './views.js';
 
 const layer = $('world-map');
 try { localStorage.removeItem('atlas.world'); } catch {   }
@@ -225,7 +226,7 @@ function paint() {
   const home = real.length ? null : impliedSite(A.DATA, zone, stateOf);
   if (!home) inHome = false;
   const sites = home ? [home] : real;
-  const can = Boolean(A.DATA) && groundOf(A.DATA) === 'world' && A.VIEW === 'map' && !A.PHONE;
+  const can = Boolean(A.DATA) && groundOf(A.DATA) === 'world' && (A.VIEW === 'map' || overviewLayered()) && !A.PHONE;
   const cl = document.body.classList;
   if (cardHere && !A.cardOpen?.()) { cardHere = false; openItem = ''; }
   standHome(can && home ? home.name : '', inHome);

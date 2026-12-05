@@ -59,6 +59,9 @@ foot.addEventListener('click', (e) => {
   A.home?.(true);
 });
 
+const layered = (view) => view === 'overview' && !A.PHONE;
+export const overviewLayered = () => layered(A.VIEW);
+
 const BANDED = ['overview'];
 function frame(view) {
   if (!BANDED.includes(view)) return null;
@@ -154,24 +157,25 @@ A.setView = function setView(name, { remember = false } = {}) {
   if (next !== prev) {
     if (prev === 'map' && A.inRegion?.()) A.leaveToMap?.();
     if (prev) A.closeCard?.();
-    if (MOVERS[prev]) settle();
-    if (MOVERS[next]) lift(next);
+    if (MOVERS[prev] && !layered(prev)) settle();
+    if (MOVERS[next] && !layered(next)) lift(next);
     A.VIEW = next;
-    A.DECK = next !== 'map';
+    A.DECK = next !== 'map' && !layered(next);
     document.body.classList.toggle('deck', A.DECK);
+    document.body.classList.toggle('overview-up', layered(next));
     document.body.dataset.view = next;
     let shown = null;
     for (const el of document.querySelectorAll('main.atlas-view')) {
       el.hidden = el.dataset.view !== next;
       if (!el.hidden) shown = el;
     }
-    if (next === 'map') A.measureWorld?.();
+    if (next === 'map' || layered(next)) A.measureWorld?.();
     else if (BANDED.includes(next)) { holdMiddle = true; toMiddle(); }
     else if (shown) shown.scrollTop = 0;
     paintHome();
     dispatchEvent(new CustomEvent('atlas:view', { detail: { view: next, prev } }));
   }
-  if (atCharts && next === 'overview') { holdMiddle = false; holdCharts = true; A.toCharts({ smooth: false }); }
+  if (atCharts && next === 'overview' && !layered(next)) { holdMiddle = false; holdCharts = true; A.toCharts({ smooth: false }); }
   if (remember && !A.PHONE) writeStored(store, next);
 };
 
