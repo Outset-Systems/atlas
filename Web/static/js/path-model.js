@@ -24,17 +24,38 @@ export function tierOf(n) {
   return 2;
 }
 
-export function layout(nodes, narrow = false, needs = {}, air = 0) {
+export function layout(nodes, narrow = false, needs = {}, air = 0, { perRow = 0, groupOf = null } = {}) {
   const tiers = [[], [], [], []];
   for (const n of nodes) tiers[tierOf(n)].push(n);
   const TIER_Y = [8, 30, 55, 82];
   const pos = {};
   if (!narrow) {
-    tiers.forEach((tier, t) => {
-      tier.forEach((n, i) => {
-        pos[n.id] = { x: (100 * (i + 1)) / (tier.length + 1), y: TIER_Y[t] };
-      });
+    // a tier wider than the page wraps onto more rows, its machines kept together by place
+    const lines = tiers.map((tier) => {
+      if (!perRow || tier.length <= perRow) return [tier];
+      const sorted = groupOf ? tier.slice().sort((a, b) => String(groupOf(a.id)).localeCompare(String(groupOf(b.id)))) : tier;
+      const out = [];
+      for (let i = 0; i < sorted.length; i += perRow) out.push(sorted.slice(i, i + perRow));
+      return out;
     });
+    const total = lines.reduce((n, l) => n + l.filter((x) => x.length).length, 0);
+    if (total <= 4) {
+      tiers.forEach((tier, t) => {
+        tier.forEach((n, i) => {
+          pos[n.id] = { x: (100 * (i + 1)) / (tier.length + 1), y: TIER_Y[t] };
+        });
+      });
+      return { tiers, pos };
+    }
+    let row = 0;
+    for (const l of lines) {
+      for (const line of l) {
+        if (!line.length) continue;
+        const y = 8 + (row * 82) / Math.max(total - 1, 1);
+        line.forEach((n, i) => { pos[n.id] = { x: (100 * (i + 1)) / (line.length + 1), y }; });
+        row += 1;
+      }
+    }
     return { tiers, pos };
   }
   const held = tiers.filter((tier) => tier.length);

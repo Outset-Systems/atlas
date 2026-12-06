@@ -3,6 +3,7 @@ import { A, CFG, $, esc, zoneById, nodeById, FALLBACK_HUE, getJSON } from './con
 import { say } from './words.js';
 import { makeScene } from './scene.js';
 import { drawLevelLine, levelFor } from './scene-places.js';
+import { sceneShell, nodeDetail } from './scene-shell.js';
 import {
   INTENT_SAYS, INTENT_WORD, certLabel, certTone, namesCount, namesNote, usersTitle, usesLabel,
 } from './names-model.js';
@@ -290,4 +291,6 @@ A.closeLedger = close;
 A.buildLedgerScene = function buildLedgerScene() {
   if (!scene.mount()) return;
   listEl = $('ldg-list');
+  sceneShell($('ledger'), { rows: '.ldg-host[data-id], .ldg-cell.lit[data-id]', describe: (r) => nodeDetail(r.dataset.id),
+    allLabel: 'Every network', hint: 'Pick an address to see what holds it.' });
 };

@@ -3,6 +3,7 @@ import { A, $, esc, zoneById, FALLBACK_HUE } from './config.js';
 import { makeScene } from './scene.js';
 import { folds } from './fold.js';
 import { opensAtFirst } from './fold-model.js';
+import { sceneShell, nodeDetail } from './scene-shell.js';
 
 let listEl, headEl;
 const F = folds('accounts');
@@ -24,10 +25,10 @@ function hosts() {
   return (A.DATA.nodes || []).filter((n) => n.kind !== 'network');
 }
 
-function accountHTML(a) {
+function accountHTML(a, node) {
   const s = sudoOf(a);
   const groups = (a.groups || []).filter(Boolean);
-  return `<div class="acc-row ${s.cls}">
+  return `<div class="acc-row ${s.cls}" data-key="${esc(`${node.id}|${a.name || ''}`)}" tabindex="0">
     <span class="acc-name">${esc(a.name || '—')}
       <i class="acc-src">${esc(SOURCE_WORD[a.source] || a.source || 'local')}</i></span>
     <span class="acc-mid">
@@ -90,7 +91,7 @@ function build() {
         <span class="ldg-zcount">${rows.length} account${rows.length === 1 ? '' : 's'}${
           n ? ` · <b class="acc-flag">${n} silent</b>` : ''}</span>
       </div>
-      ${rows.map(accountHTML).join('')}
+      ${rows.map((a) => accountHTML(a, node)).join('')}
     </div>`;
   }).join('') || `<div class="ldg-note">no accounts charted — add them in the map editor,
     on each place's own form. Chart the posture, never a credential.</div>`;
@@ -101,9 +102,31 @@ const { open, close } = scene;
 A.openAccounts = open;
 A.closeAccounts = close;
 
+function describeAccount(row) {
+  const [id, ...rest] = row.dataset.key.split('|');
+  const name = rest.join('|');
+  const node = (A.DATA.nodes || []).find((n) => n.id === id);
+  const a = node?.accounts?.find((x) => (x.name || '') === name);
+  if (!a) return null;
+  const s = sudoOf(a);
+  const tone = { 'acc-nopass': 'down', 'acc-sudo': 'degraded', 'acc-plain': 'healthy' }[s.cls] || '';
+  const d = nodeDetail(id) || { actions: [] };
+  return {
+    ...d,
+    kicker: `ACCOUNT · ON ${node.name.toUpperCase()}`,
+    name: a.name || '—', state: tone, stateWord: s.word,
+    role: `${SOURCE_WORD[a.source] || a.source || 'local'} account`, lore: a.note || '',
+    facts: [['Host', node.name], ['Elevates', s.word], ['Source', SOURCE_WORD[a.source] || a.source || 'local'],
+      ['Groups', (a.groups || []).filter(Boolean).join(', ') || 'none']],
+    lists: [{ title: `Others on ${node.name}`, items: node.accounts.filter((x) => x !== a).map((x) => ({ name: x.name || '—', sub: sudoOf(x).word })) }],
+    actions: d.actions.filter((x) => !x.main),
+  };
+}
+
 A.buildAccountsScene = function buildAccountsScene() {
   if (!scene.mount()) return;
   listEl = $('acc-list');
   headEl = $('acc-head');
   F.wire(listEl);
+  sceneShell($('accounts'), { rows: '.acc-row[data-key]', describe: describeAccount, allLabel: 'Every place', hint: 'Pick an account to see what it may do.' });
 };

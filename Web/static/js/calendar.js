@@ -4,9 +4,10 @@ import { say } from './words.js';
 import { makeScene } from './scene.js';
 import {
   DAY_MIN, layoutDay, layoutForge, nextTurning, fmtClock, dayName,
-  every, clockPhrase, isSilent, nextParts, foldDay, weekOf, tally, ritesWithin,
+  every, clockPhrase, isSilent, nextParts, foldDay, weekOf, tally, ritesWithin, laneOf, riteNode,
 } from './calendar-model.js';
 import { drawLevelLine, levelFor } from './scene-places.js';
+import { sceneShell, nodeDetail } from './scene-shell.js';
 
 const pct = (min) => `${(min / DAY_MIN * 100).toFixed(3)}%`;
 
@@ -88,7 +89,7 @@ function rowHTML(lane, { nowMin, today }) {
   const said = [lane.when, lane.note].filter(Boolean).join(' — ')
     || `${lane.name}${where ? ` · ${where}` : ''}`;
 
-  return `<div class="cal-row ${v.cls} tone-${lane.tone}${lane.from === 'when' ? ' read' : ''}" title="${esc(said)}">
+  return `<div data-key="${esc(lane.key)}" tabindex="0" class="cal-row ${v.cls} tone-${lane.tone}${lane.from === 'when' ? ' read' : ''}" title="${esc(said)}">
     <span class="cal-mark" title="${esc(r.verdict || 'unwatched')}">${v.mark}</span>
     <span class="cal-name"><b>${esc(lane.name)}</b><i>${esc(where)}</i></span>
     <div class="cal-track">${track}${idle}${today
@@ -185,7 +186,8 @@ export function calendarPointerHTML(node, rites, { now = new Date() } = {}) {
 }
 
 
-let listEl, headEl, RITES = null, SHOWN = [], offset = 0;
+let listEl, headEl, RITES = null, SHOWN = [], offset = 0, shell = null;
+let mode = 'week';
 const opened = new Set();
 
 function verdictHTML(t) {
@@ -219,6 +221,104 @@ function weekHTML(day) {
   }).join('')}</nav>`;
 }
 
+function weekLabel(day) {
+  const since = (day.getUTCDay() + 6) % 7;
+  const a = new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate() - since));
+  const z = new Date(a.getTime() + 6 * 86400000);
+  return `${a.toISOString().slice(0, 10)} – ${z.toISOString().slice(5, 10)}`;
+}
+
+const HOUR_MARKS = [0, 3, 6, 9, 12, 15, 18, 21];
+function weekGridHTML(day, ctx) {
+  const sinceMonday = (day.getUTCDay() + 6) % 7;
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const cols = [];
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate() - sinceMonday + i));
+    const iso = d.toISOString().slice(0, 10);
+    const view = layoutDay(SHOWN, { dow: d.getUTCDay() });
+    let inner = '';
+    const runs = [];
+    for (const lane of view.lanes) {
+      const v = VERDICT[lane.rite.verdict] || VERDICT.unwatched;
+      if (lane.hourly && lane.today.length) {
+        const a = lane.today[0].start, z = lane.today[lane.today.length - 1].end;
+        inner += `<button type="button" class="cal-wblk hourly tone-${esc(lane.tone)} ${v.cls}" data-key="${esc(lane.key)}" ` +
+          `style="top:${pct(a)};height:${pct(z - a)}" title="${esc(`${lane.name} · hourly ${fmtClock(a)}–${fmtClock(z)}Z`)}"></button>`;
+        continue;
+      }
+      for (const b of lane.today) runs.push({ lane, b, v });
+    }
+    // lay runs that would overlap side by side
+    const SPAN = 50;
+    runs.sort((x, y) => x.b.start - y.b.start);
+    const ends = [];
+    let cluster = [];
+    const flush = () => { const n = Math.max(...cluster.map((r) => r.col)) + 1; for (const r of cluster) r.of = n; cluster = []; ends.length = 0; };
+    for (const r of runs) {
+      const top = Math.min(r.b.start, DAY_MIN - SPAN);
+      if (cluster.length && ends.every((e) => e <= top)) flush();
+      let col = ends.findIndex((e) => e <= top);
+      if (col < 0) col = ends.length;
+      ends[col] = top + SPAN;
+      Object.assign(r, { top, col });
+      cluster.push(r);
+    }
+    if (cluster.length) flush();
+    for (const { lane, b, v, top, col, of } of runs) {
+      inner += `<button type="button" class="cal-wblk tone-${esc(lane.tone)} ${v.cls}${b.hit ? ' hit' : ''}" data-key="${esc(lane.key)}" ` +
+        `style="top:${pct(top)};left:calc(10px + ${(col / of).toFixed(4)} * (100% - 13px));width:calc(${(1 / of).toFixed(4)} * (100% - 13px) - 2px)" ` +
+        `title="${esc(`${lane.name} · ${fmtClock(b.start)}Z${lane.host ? ` · ${lane.host}` : ''}`)}">` +
+        `<span>${esc(lane.name)}</span></button>`;
+    }
+    const today = iso === todayIso;
+    cols.push(`<div class="cal-wcol${today ? ' today' : ''}">
+      <div class="cal-wcol-head"><b>${esc(dayName(d.getUTCDay()).toUpperCase())}</b><span>${d.getUTCDate()}</span></div>
+      <div class="cal-wcol-body">${inner}${today ? `<i class="cal-wnow" style="top:${pct(ctx.nowMin)}" title="now · ${fmtClock(ctx.nowMin)}Z"></i>` : ''}</div>
+    </div>`);
+  }
+  const gutter = `<div class="cal-wgutter"><div class="cal-wcol-head"></div><div class="cal-wcol-body">${
+    HOUR_MARKS.map((h) => `<span style="top:${pct(h * 60)}">${String(h).padStart(2, '0')}</span>`).join('')}</div></div>`;
+  const lines = HOUR_MARKS.map((h) => `<i class="cal-wline" style="top:${pct(h * 60)}"></i>`).join('');
+  const steady = layoutDay(SHOWN, { dow: day.getUTCDay() }).lanes.filter((l) => l.every);
+  return `<div class="cal-wgrid">${gutter}<div class="cal-wdays">${lines}${cols.join('')}</div></div>
+    <div class="cal-wlegend"><span>UTC</span><span><i class="cal-wkey"></i> a run</span><span><i class="cal-wkey hourly"></i> hourly</span>` +
+    `<span><i class="cal-wkey now"></i> now ${esc(fmtClock(ctx.nowMin))}Z</span>` +
+    (steady.length ? `<span>${steady.length} run all day: ${esc(steady.map((l) => l.name).join(', '))}</span>` : '') + `</div>`;
+}
+
+function lanesNow() {
+  return (SHOWN || []).map((r, i) => laneOf(r, i));
+}
+
+const VERDICT_STATE = { kept: 'healthy', late: 'degraded', missed: 'down', failed: 'down', awaited: '', unwatched: '' };
+function describeRite(key) {
+  const lanes = lanesNow();
+  const lane = lanes.find((l) => l.key === key);
+  if (!lane) return null;
+  const r = lane.rite;
+  const node = riteNode(r, A.DATA?.nodes);
+  const d = node ? nodeDetail(node.id) : null;
+  const last = r.last;
+  const next = lane.blocks.length ? nextTurning([lane], new Date()) : null;
+  const nextSaid = next ? (({ clock, day, wait }) => `${clock}Z${day ? ` ${day}` : ''} · in ${wait}`)(nextParts(next, new Date())) : '';
+  const same = lanes.filter((l) => l !== lane && ((lane.host && l.host === lane.host) || (lane.asks && l.asks === lane.asks)));
+  return {
+    kicker: [lane.host, lane.model, lane.cadence].filter(Boolean).join(' · ').toUpperCase(),
+    name: lane.name,
+    state: VERDICT_STATE[r.verdict] || '',
+    stateWord: `${(VERDICT[r.verdict] || VERDICT.unwatched).mark} ${r.verdict || 'not watched'}`,
+    role: clockPhrase(lane),
+    lore: lane.note || '',
+    facts: [['Runs', lane.when || clockPhrase(lane)], ['Days', lane.daysLabel || 'every day'],
+      ['Last run', last ? `${told(r)}${last.duration_s != null ? ` · took ${last.duration_s}s` : ''}` : told(r)],
+      ['Next', nextSaid], ['Model', lane.model], ['Shares', lane.asks ? `${nodeById(lane.asks)?.name || lane.asks}, one at a time` : '']],
+    lists: [{ title: lane.asks ? 'Asks the same model' : 'On the same host',
+      items: same.slice(0, 8).map((l) => ({ name: l.name, sub: clockPhrase(l), run: () => shell?.pick(l.key) })) }],
+    actions: d ? d.actions.filter((a) => !a.main) : [],
+  };
+}
+
 const drawnDate = () => {
   const d = new Date();
   d.setUTCDate(d.getUTCDate() + offset);
@@ -242,14 +342,20 @@ function paint() {
     headEl.innerHTML = `<span class="cal-verdict">${verdictHTML(tally(SHOWN))}</span>
       <span class="cal-count">${view.drawn.length} of ${view.lanes.length} ${say('rites')} fall on this day${meetings}</span>
       <span class="cal-step">
+        <span class="rel-viewtoggle cal-mode" role="group" aria-label="How much to show">
+          <button type="button" class="rel-seg${mode === 'day' ? ' is-on' : ''}" data-mode="day" aria-pressed="${mode === 'day'}">Day</button>
+          <button type="button" class="rel-seg${mode === 'week' ? ' is-on' : ''}" data-mode="week" aria-pressed="${mode === 'week'}">Week</button>
+        </span>
         <button class="cal-arrow" id="cal-prev" title="The day before" aria-label="The day before">‹</button>
-        <b id="cal-when">${esc(`${dayName(day.getUTCDay()).toUpperCase()} ${day.toISOString().slice(0, 10)}`)}</b>
+        <b id="cal-when">${esc(mode === 'week' ? weekLabel(day) : `${dayName(day.getUTCDay()).toUpperCase()} ${day.toISOString().slice(0, 10)}`)}</b>
         <button class="cal-arrow" id="cal-next" title="The day after" aria-label="The day after">›</button>
-        <button class="cal-today" id="cal-today" ${today ? 'disabled' : ''}>TODAY</button>
+        <button class="cal-today" id="cal-today" ${today ? 'disabled' : ''}>${mode === 'week' ? 'THIS WEEK' : 'TODAY'}</button>
       </span>
-      ${weekHTML(day)}`;
-    $('cal-prev').onclick = () => { offset -= 1; paint(); };
-    $('cal-next').onclick = () => { offset += 1; paint(); };
+      ${mode === 'day' ? weekHTML(day) : ''}`;
+    const step = mode === 'week' ? 7 : 1;
+    $('cal-prev').onclick = () => { offset -= step; paint(); };
+    $('cal-next').onclick = () => { offset += step; paint(); };
+    headEl.querySelectorAll('[data-mode]').forEach((b) => { b.onclick = () => { mode = b.dataset.mode; paint(); }; });
     $('cal-today').onclick = () => { offset = 0; paint(); };
     headEl.querySelectorAll('.cal-wday').forEach((b) => {
       b.onclick = () => {
@@ -261,7 +367,10 @@ function paint() {
     });
   }
 
-  listEl.innerHTML = view.groups.length
+  listEl.classList.toggle('cal-weekview', mode === 'week');
+  listEl.innerHTML = view.groups.length && mode === 'week'
+    ? weekGridHTML(day, ctx)
+    : view.groups.length
     ? rulerHTML(today ? 'UTC · the hairline is now' : `UTC · ${dayName(day.getUTCDay()).toUpperCase()} — not today`)
       + view.groups.map((g) => groupHTML(g, ctx)).join('')
     : level.on && (RITES || []).length
@@ -321,4 +430,16 @@ A.buildCalendarScene = function buildCalendarScene() {
     paint();
     listEl.querySelector(`.cal-fold[data-fold="${CSS.escape(key)}"]`)?.focus();
   });
+  shell = sceneShell($('calendar'), { rows: '.cal-row[data-key], .cal-wblk[data-key]', describe: (r) => describeRite(r.dataset.key),
+    byKey: describeRite, hint: 'Pick a job to see when it runs and how it did.',
+    filter: () => {
+      const lanes = lanesNow();
+      if (!lanes.length) return [];
+      return [{ head: `Jobs · ${lanes.length}`, items: lanes.map((l) => {
+        const v = VERDICT[l.rite.verdict] || VERDICT.unwatched;
+        return { name: l.name, sub: [l.host, clockPhrase(l)].filter(Boolean).join(' · '), count: v.mark,
+          dot: { kept: 'var(--sem-up)', late: 'var(--sem-warn)', missed: 'var(--sem-down)', failed: 'var(--sem-down)' }[l.rite.verdict],
+          on: shell?.current() === l.key, pick: () => shell?.pick(l.key) };
+      }) }];
+    } });
 };

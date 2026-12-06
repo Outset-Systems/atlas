@@ -3,6 +3,7 @@ import { A, $, esc, themeText, canAdminWrite } from './config.js';
 
 const mayWrite = () => canAdminWrite() && document.body.dataset.editable === '1';
 import { makeScene } from './scene.js';
+import { sceneShell, nodeDetail } from './scene-shell.js';
 import { folds, keepFocus } from './fold.js';
 import { opensAtFirst, tripsLoud } from './fold-model.js';
 import {
@@ -12,6 +13,8 @@ import {
 let root, listEl, headEl;
 let setupOpen = false;
 let setupData = null;
+let shown = [];
+let only = '';
 
 const word = {
   speaking: () => themeText('tw_lit', 'TRIPPED'),
@@ -58,7 +61,7 @@ function rowHTML(t) {
       ${x.ack ? `<span class="gs-meta">seen by ${esc(x.ack.by || 'someone')}</span>` : ''}
     </div>`).join('');
 
-  return `<div class="gs-row ${cls}">
+  return `<div class="gs-row ${cls}" data-key="${esc(t.id)}" tabindex="0">
     <div class="gs-voice" aria-hidden="true"><span class="gs-dot"></span></div>
     <div class="gs-body">
       <div class="gs-line1">
@@ -274,7 +277,9 @@ function wire() {
 function paint() {
   if (!listEl) return;
   const ov = A.tripwires || null;
-  const rows = roster({ overview: ov, charted: A.DATA?.stones || [], live: A.signalsFeed?.stones || {} });
+  const every = roster({ overview: ov, charted: A.DATA?.stones || [], live: A.signalsFeed?.stones || {} });
+  shown = every;
+  const rows = every.filter((t) => !only || (only === 'speaking' ? t.voice === 'speaking' : byFamily([t])[only].length > 0));
   const sources = ov?.sources || legacySources(A.signalsSources);
   if (headEl) headEl.innerHTML = headHTML(rows, sources, ov?.counts);
   const fam = byFamily(rows);
@@ -316,10 +321,39 @@ A.refreshStonesScene = function refreshStonesScene() {
   refresh();
 };
 
+function describeStone(row) {
+  const t = shown.find((x) => String(x.id) === row.dataset.key);
+  if (!t) return null;
+  const host = t.host ? (A.DATA.nodes || []).find((n) => n.id === t.host || n.name === t.host) : null;
+  const d = host ? nodeDetail(host.id) : null;
+  const trips = Array.isArray(t.trips) ? t.trips : [];
+  const exp = expiryNote(t);
+  return {
+    kicker: `${plural().toUpperCase()} · ${String(t.mimics || t.placement || t.kind || '').toUpperCase()}`,
+    name: t.name || t.id,
+    state: { speaking: 'down', stirred: 'degraded', silent: 'healthy' }[t.voice] || '',
+    stateWord: word[t.voice] ? word[t.voice]() : t.voice,
+    role: t.mimics || '',
+    facts: [['Guards', t.host || 'unplaced'], ['Network', t.zone || ''],
+      ['Planted', typeof t.planted === 'string' ? t.planted : t.planted === false ? 'not planted' : ''],
+      ['Expiry', exp ? exp.text : ''], ['To acknowledge', (t.unacked | 0) ? String(t.unacked | 0) : '']],
+    lists: [{ title: 'Latest trips', items: trips.slice(0, 6).map((x) => ({ name: tripLine(x), sub: x.ack ? `seen by ${x.ack.by || 'someone'}` : '',
+      dot: x.ack ? 'var(--text-dim)' : 'var(--sem-down)' })) }],
+    actions: d ? d.actions.filter((a) => !a.main) : [],
+  };
+}
+
 A.buildStonesScene = function buildStonesScene() {
   root = scene.mount();
   if (!root) return;
   listEl = $('gs-list');
   headEl = $('gs-head');
   F.wire(listEl);
+  sceneShell(root, { rows: '.gs-row[data-key]', describe: describeStone, hint: 'Pick a tripwire to see what it guards and who touched it.',
+    filter: () => {
+      const fam = byFamily(shown);
+      const item = (k, name, n) => ({ name, count: String(n), on: only === k, pick: () => { only = k; paint(); } });
+      return [{ items: [item('', 'Every one', shown.length), item('speaking', 'Tripped', shown.filter((t) => t.voice === 'speaking').length),
+        ...['honeypot', 'token'].filter((k) => fam[k]?.length).map((k) => item(k, FAMILY[k][0].toLowerCase().replace(/^./, (c) => c.toUpperCase()), fam[k].length))] }];
+    } });
 };

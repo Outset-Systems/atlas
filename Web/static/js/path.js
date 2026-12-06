@@ -4,7 +4,8 @@ import { say } from './words.js';
 import { chainPairs, edgePath, edgesOf, layout, servicesCrossing } from './path-model.js';
 import { PHONE_MEDIA } from './views-model.js';
 import { awayFrom, locationByKey, locationOfRack, placesFor, rackById } from './locations-model.js';
-import { drawLevelLine, drawPlacePicker, drawRackPicker, levelFor, markPlace, placeName, whereLine, whereNow } from './scene-places.js';
+import { drawLevelLine, drawPlacePicker, drawRackPicker, levelFor, markPlace, offerFor, placeName, whereLine, whereNow } from './scene-places.js';
+import { sceneShell, nodeDetail } from './scene-shell.js';
 
 const SVGNS = 'http://www.w3.org/2000/svg';
 let root, svg, nodesEl, legendEl;
@@ -201,12 +202,15 @@ function place() {
     root.style.setProperty('--pth-track', track);
     ({ needs, words } = needsOf());
   }
+  const where = whereNow();
   const { tiers, pos, rows = 1, cols = 1 } = layout(nodes, narrow,
-    needs, narrow && width ? (100 * NAME_AIR) / width : 0);
+    needs, narrow && width ? (100 * NAME_AIR) / width : 0,
+    { perRow: width ? Math.max(4, Math.floor(width / 128)) : 0, groupOf: (id) => where.ofNode.get(id) || '~' });
   root.style.setProperty('--pth-rows', String(rows));
   root.style.setProperty('--pth-tiers', String(cols));
 
-  root.style.setProperty('--pth-cols', String(Math.max(...tiers.map((t2) => t2.length), 1)));
+  const widest = Math.max(...tiers.map((t2) => t2.length), 1);
+  root.style.setProperty('--pth-cols', String(narrow || !width ? widest : Math.min(widest, Math.max(4, Math.floor(width / 128)))));
 
   for (const p of svg.querySelectorAll('path')) {
     const a = pos[p.dataset.a], b = pos[p.dataset.b];
@@ -309,6 +313,25 @@ A.buildPathScene = function buildPathScene() {
     new ResizeObserver(() => { if (nodesEl.clientWidth !== placedWidth) again(); }).observe(nodesEl);
   }
   document.fonts?.addEventListener?.('loadingdone', again);
+  sceneShell(root, { rows: '.pth-node[data-id]', describe: (r) => nodeDetail(r.dataset.id), hint: 'Pick a machine to see where it sits on the network.',
+    filter: () => {
+      const where = whereNow();
+      const offer = offerFor('path');
+      if (offer.length < 2) return [];
+      const count = (loc) => (A.DATA.nodes || []).filter((n) => where.ofNode.get(n.id) === loc.key).length;
+      const groups = [{ items: [{ name: 'The whole network', on: !scenePlace, count: String((A.DATA.nodes || []).length), pick: () => setScenePlace('') }] }];
+      const bySite = new Map();
+      for (const o of offer) {
+        const site = (o.loc.path && o.loc.path[0]) || '';
+        if (!bySite.has(site)) bySite.set(site, []);
+        bySite.get(site).push(o);
+      }
+      for (const [site, list] of bySite) {
+        groups.push({ head: site, items: list.map((o) => ({ name: placeName(o.loc), count: String(count(o.loc)), indent: true,
+          sub: o.racks.length ? o.racks.map((r) => r.name).join(' · ') : '', on: scenePlace === o.loc.key, pick: () => setScenePlace(o.loc.key) })) });
+      }
+      return groups;
+    } });
   if (typeof MutationObserver === 'function') {
     new MutationObserver(again).observe(document.documentElement, { attributes: true, attributeFilter: ['data-scheme'] });
   }

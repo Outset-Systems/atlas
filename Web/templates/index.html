@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="static/desk.css?v={{ v }}">
 <link rel="stylesheet" href="static/views.css?v={{ v }}">
 <link rel="stylesheet" href="static/rail.css?v={{ v }}">
+<link rel="stylesheet" href="static/scenes.css?v={{ v }}">
 <link rel="stylesheet" href="static/topology.css?v={{ v }}">
 <link rel="stylesheet" href="static/topology-canvas.css?v={{ v }}">
 {% if theme.stylesheet %}<link rel="stylesheet" href="static/themes/{{ theme.stylesheet }}?v={{ v }}">
@@ -530,21 +531,15 @@
 <div id="reliquary" aria-hidden="true">
   <div class="rel-panel" role="dialog" aria-label="Hardware — the racks and what stands outside them">
     <div class="rel-head">
-      <span class="rel-title" id="rel-title">HARDWARE</span>
+      <div class="rel-heading">
+        <span class="rel-crumb" id="rel-crumb"></span>
+        <span class="rel-title" id="rel-title">HARDWARE</span>
+      </div>
+      <span class="rel-count" id="rel-count"></span>
       <span class="trb-where" id="rel-where"></span>
       <span class="rel-sub">every machine, where it stands</span>
-      <span class="rel-tools">
-        <button class="rel-tool" id="rel-resources" data-scene="tribute" title="Processors, memory and disks: what each host has and how it is shared out">Resources</button>
-        <span class="rel-viewtoggle" id="rel-view" role="group" aria-label="View the rack in 2D or 3D">
-          <button class="rel-seg is-on" id="rel-2d" aria-pressed="true">2D</button>
-          <button class="rel-seg" id="rel-3d-btn" aria-pressed="false">3D</button>
-        </span>
-        <button class="rel-tool" id="rel-records" title="Add, remove or re-describe the rack, in the records" hidden>Records</button>
-        <button class="rel-tool" id="rel-loc" title="Say where the machine shown, or this rack, stands">⌖ Location</button>
-        <button class="rel-tool" id="rel-add" title="Put a device in this rack">+ Add</button>
-        <button class="rel-tool" id="rel-edit" title="Drag vessels to new slots, or take one out">⇅ Rearrange</button>
-        <button class="rel-tool" id="rel-save" hidden>Save</button>
-        <button class="rel-tool" id="rel-reset" hidden>Reset</button>
+      <span class="rel-head-tools">
+        <button class="rel-tool" id="rel-resources" data-scene="tribute" title="Processors, memory and disks: what each host has and how it is shared out">Resources ›</button>
       </span>
       <button class="rel-close" id="rel-close" title="Close (Esc)">×</button>
     </div>
@@ -552,35 +547,62 @@
       <span class="rel-viewtoggle rel-places" id="rel-places" role="group" aria-label="Choose a location" hidden></span>
       <span class="rel-viewtoggle rel-racks" id="rel-racks" role="group" aria-label="Choose a rack" hidden></span>
     </div>
-    <div class="rel-addbox" id="rel-addbox" hidden>
-      <span class="rel-add-head">Add to <b id="rel-add-to"></b></span>
-      <label class="rel-add-field"><span>On the map</span><select id="rel-add-what" class="dir-input"></select></label>
-      <label class="rel-add-field"><span>Device</span><select id="rel-add-type" class="dir-input"></select></label>
-      <label class="rel-add-field rel-add-seat"><span>Where</span><select id="rel-add-seat" class="dir-input"></select></label>
-      <label class="rel-add-field" id="rel-add-name-wrap" hidden><span>Its name</span>
-        <input id="rel-add-name" class="dir-input" type="text" maxlength="60" autocomplete="off" spellcheck="false" placeholder="Patch panel"></label>
-      <label class="rel-add-field rel-add-size"><span>Height</span>
-        <select id="rel-add-size" class="dir-input"><option value="1">1U</option><option value="2">2U</option><option value="3">3U</option><option value="4">4U</option><option value="6">6U</option><option value="8">8U</option></select></label>
-      <button class="rel-tool on" id="rel-add-go" type="button">Add</button>
-      <button class="rel-tool" id="rel-add-cancel" type="button">Cancel</button>
-      <span class="rel-add-msg" id="rel-add-msg" role="status"></span>
-    </div>
-    <div class="rel-why" id="rel-why" hidden></div>
     <div class="rel-body">
+      <nav class="rel-tree" id="rel-tree" aria-label="Places and racks"></nav>
       <div class="rel-rack">
-        <div class="rel-power" aria-hidden="true"><span>{{ theme.text.relay_power }}</span></div>
-        <div id="rel-elevation" role="list"></div>
-        <div id="rel-3d" hidden>
-          <span class="rel-viewtoggle rel-cams" role="group" aria-label="Turn the rack">
-            <button class="rel-seg rel-cam is-on" data-view="corner" aria-pressed="true">Corner</button>
-            <button class="rel-seg rel-cam" data-view="front" aria-pressed="false">Front</button>
-            <button class="rel-seg rel-cam" data-view="side" aria-pressed="false">Side</button>
-            <button class="rel-seg rel-cam" data-view="rear" aria-pressed="false">Rear</button>
+        <div class="rel-rackbar rel-tools" role="toolbar" aria-label="Rack tools">
+          <span class="rel-viewtoggle" id="rel-view" role="group" aria-label="View the rack in 2D or 3D">
+            <button class="rel-seg is-on" id="rel-2d" aria-pressed="true">2D</button>
+            <button class="rel-seg" id="rel-3d-btn" aria-pressed="false">3D</button>
           </span>
+          <span class="rel-viewtoggle" id="rel-density" role="group" aria-label="How tall to draw each U" hidden>
+            <button class="rel-seg is-on" data-density="fit" aria-pressed="true" title="Squeeze every U into view">Fit</button>
+            <button class="rel-seg" data-density="faceplates" aria-pressed="false" title="Full-size faceplates; scroll the rack">Faceplates</button>
+          </span>
+          <span class="rel-bar-gap"></span>
+          <button class="rel-tool" id="rel-records" title="Add, remove or re-describe the rack, in the records" hidden>Records</button>
+          <button class="rel-tool" id="rel-loc" title="Say where the machine shown, or this rack, stands">⌖ Location</button>
+          <button class="rel-tool" id="rel-add" title="Put a device in this rack">+ Add</button>
+          <button class="rel-tool" id="rel-edit" title="Drag vessels to new slots, or take one out">⇅ Rearrange</button>
+          <button class="rel-tool" id="rel-save" hidden>Save</button>
+          <button class="rel-tool" id="rel-reset" hidden>Reset</button>
+        </div>
+        <div class="rel-addbox" id="rel-addbox" hidden>
+          <span class="rel-add-head">Add to <b id="rel-add-to"></b></span>
+          <label class="rel-add-field"><span>On the map</span><select id="rel-add-what" class="dir-input"></select></label>
+          <label class="rel-add-field"><span>Device</span><select id="rel-add-type" class="dir-input"></select></label>
+          <label class="rel-add-field rel-add-seat"><span>Where</span><select id="rel-add-seat" class="dir-input"></select></label>
+          <label class="rel-add-field" id="rel-add-name-wrap" hidden><span>Its name</span>
+            <input id="rel-add-name" class="dir-input" type="text" maxlength="60" autocomplete="off" spellcheck="false" placeholder="Patch panel"></label>
+          <label class="rel-add-field rel-add-size"><span>Height</span>
+            <select id="rel-add-size" class="dir-input"><option value="1">1U</option><option value="2">2U</option><option value="3">3U</option><option value="4">4U</option><option value="6">6U</option><option value="8">8U</option></select></label>
+          <button class="rel-tool on" id="rel-add-go" type="button">Add</button>
+          <button class="rel-tool" id="rel-add-cancel" type="button">Cancel</button>
+          <span class="rel-add-msg" id="rel-add-msg" role="status"></span>
+        </div>
+        <div class="rel-why" id="rel-why" hidden></div>
+        <div class="rel-stats" id="rel-stats"></div>
+        <div class="rel-stage">
+          <div class="rel-overview" id="rel-overview" aria-hidden="true" hidden></div>
+          <div class="rel-scroll" id="rel-scroll">
+            <div class="rel-frame">
+              <div class="rel-power" aria-hidden="true"><span>{{ theme.text.relay_power }}</span></div>
+              <div id="rel-elevation" role="list"></div>
+              <div class="rel-ruler" id="rel-ruler" aria-hidden="true"></div>
+            </div>
+          </div>
+          <div id="rel-3d" hidden>
+            <span class="rel-viewtoggle rel-cams" role="group" aria-label="Turn the rack">
+              <button class="rel-seg rel-cam is-on" data-view="corner" aria-pressed="true">Corner</button>
+              <button class="rel-seg rel-cam" data-view="front" aria-pressed="false">Front</button>
+              <button class="rel-seg rel-cam" data-view="side" aria-pressed="false">Side</button>
+              <button class="rel-seg rel-cam" data-view="rear" aria-pressed="false">Rear</button>
+            </span>
+          </div>
         </div>
         <div id="rel-3d-legend" class="rel-legend" hidden></div>
       </div>
-      <aside id="rel-detail" class="rel-detail"></aside>
+      <aside id="rel-detail" class="rel-detail" aria-label="The machine shown"></aside>
     </div>
   </div>
 </div>
