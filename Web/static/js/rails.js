@@ -88,4 +88,49 @@ if (ON) {
   };
   tick();
   setInterval(tick, 1000);
+
+  // The status band can fold into the index. Then only the Outset mark is
+  // left, on top of the left rail, and it opens the index.
+  const root = document.documentElement;
+  const stats = $('cs-stats');
+  const band = stats?.parentElement;
+  const slot = $('cs-drawer-band');
+  const fold = $('cs-fold');
+  const markBtn = $('cs-mark');
+  const drawer = $('index-drawer');
+  let store = null;
+  try { store = localStorage; } catch { /* private mode: the fold lasts the visit */ }
+
+  // a phone keeps its band of tabs, so the fold only shows on a wider screen
+  const wide = matchMedia('(min-width: 721px)');
+  let want = false;
+  const apply = () => {
+    const on = want && wide.matches;
+    root.dataset.band = on ? 'folded' : 'open';
+    if (stats && slot && band) (on ? slot : band).appendChild(stats);
+    if (fold) {
+      fold.setAttribute('aria-pressed', String(on));
+      const say = on ? 'Put the status band back across the top' : 'Fold the status band into the index';
+      fold.title = say;
+      fold.setAttribute('aria-label', say);
+    }
+  };
+  const setFolded = (on) => {
+    want = on;
+    try { store?.setItem('atlas.band', on ? 'folded' : 'open'); } catch { /* full or blocked */ }
+    apply();
+  };
+  want = store?.getItem('atlas.band') === 'folded';
+  apply();
+  wide.addEventListener('change', apply);
+
+  fold?.addEventListener('click', () => setFolded(!want));
+  markBtn?.addEventListener('click', () => A.toggleDrawer?.());
+  if (drawer && markBtn) {
+    new MutationObserver(() => {
+      const open = drawer.classList.contains('open');
+      markBtn.setAttribute('aria-expanded', String(open));
+      markBtn.classList.toggle('active', open);
+    }).observe(drawer, { attributes: true, attributeFilter: ['class'] });
+  }
 }

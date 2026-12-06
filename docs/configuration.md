@@ -541,7 +541,10 @@ default) or `rails`: the rails shell moves the scene tabs to a rounded rail
 on the right and gathers the map tools into a rounded rail on the left, adds
 a status band across the top (clock, live status, and counts of sites,
 buildings, places, uplinks, degraded places and answering sources) and
-replaces the title card with a loading screen that ticks off each step. That
+replaces the title card with a loading screen that ticks off each step.
+Settings sits in the index, and a button there folds the status band into
+the index, leaving only the Outset mark on top of the left rail (a phone
+keeps its band). That
 screen shows the map's own title once the map is charted, and the Outset
 Systems mark only while the setup wizard runs; the sign-in page shows the
 same mark. `stylesheet` names a sheet in `Web/static/themes/` loaded after

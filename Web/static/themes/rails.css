@@ -62,6 +62,33 @@
 #cs-live dd::before { content: '● '; }
 .cs-clock dt { display: none; }
 
+/* Settings lives in the index, beside the fold toggle */
+:root[data-shell="rails"] #menu-tools { display: none; }
+.cs-drawer-tools { display: inline-flex; align-items: center; gap: 4px; }
+#index-drawer .cs-drawer-tools .chrome { position: static; width: 30px; height: 30px; background: transparent; border-color: transparent; backdrop-filter: none; }
+#index-drawer .cs-drawer-tools .chrome .ci-glyph { width: 16px; height: 16px; }
+#index-drawer .cs-drawer-tools .chrome:hover,
+#index-drawer .cs-drawer-tools .chrome.active,
+#index-drawer .cs-fold[aria-pressed="true"] { color: var(--gilt-bright); }
+#index-drawer .cs-fold[aria-pressed="true"] .ci-glyph { transform: rotate(180deg); }
+.cs-fold { display: none; }
+
+/* The folded band, inside the index */
+.cs-drawer-band:empty { display: none; }
+.cs-drawer-band { padding: 12px 20px; border-bottom: 1px solid var(--ink-line); }
+.cs-drawer-band .cs-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 9px 16px; overflow: visible; }
+.cs-drawer-band .cs-stat { justify-content: flex-end; }
+.cs-drawer-band .cs-stat + .cs-stat::before { content: none; }
+.cs-drawer-band .cs-stat.cs-wide, .cs-drawer-band .cs-clock dt { display: flex; }
+.cs-drawer-band .cs-clock { grid-column: 1 / -1; }
+
+/* The Outset mark on top of the left rail, only while the band is folded */
+.cs-mark { display: none; }
+.cs-mark .cs-brand-mark { width: 22px; height: 22px; }
+.cs-mark .cs-ring { fill: none; stroke: var(--parchment-dim); stroke-width: 2.4; stroke-dasharray: 290 50 20 0; }
+.cs-mark .cs-dot { fill: var(--gilt); }
+.cs-mark.active { border-color: var(--gilt); }
+
 /* Rails, from a laptop up. A phone keeps the band of tabs it has today. */
 @media (min-width: 721px) {
   :root[data-shell="rails"] #scenes-list { backdrop-filter: none; -webkit-backdrop-filter: none; min-height: 44px; }
@@ -111,6 +138,20 @@
     background: var(--chrome-glass); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
   }
   :root[data-shell="rails"] .zoom-stack .chrome { backdrop-filter: none; }
+
+  /* folding the band: the crown empties and the rails rise to the top */
+  :root[data-shell="rails"] .cs-fold { display: inline-flex; align-items: center; justify-content: center; }
+  :root[data-shell="rails"][data-band="folded"] { --crown-b: 10px; }
+  :root[data-shell="rails"][data-band="folded"] #scenes-list { background: none; border-color: transparent; box-shadow: none; pointer-events: none; }
+  :root[data-shell="rails"][data-band="folded"] #scenes-list .cs-band,
+  :root[data-shell="rails"][data-band="folded"] #scenes-list .band-tail { display: none; }
+  :root[data-shell="rails"][data-band="folded"] .band-labels { pointer-events: auto; }
+  :root[data-shell="rails"][data-band="folded"] #index-drawer { top: 18px; }
+  :root[data-shell="rails"][data-band="folded"] .cs-mark { display: inline-flex; align-items: center; justify-content: center; }
+
+  /* the index opens beside the right rail, not under it */
+  :root[data-shell="rails"] #index-drawer { right: calc(18px + var(--rail-w) + 10px); }
+  :root[data-shell="rails"] body.drawer-open:not(.phone) #card:not(.card-left) { right: calc(18px + var(--rail-w) + 10px + 320px + 12px); }
 
   /* panels that sat under the band now clear the rails */
   :root[data-shell="rails"] body:not(.phone) #card:not(.card-left) { right: calc(18px + var(--rail-w) + 12px); }

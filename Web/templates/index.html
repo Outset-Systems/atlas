@@ -163,6 +163,7 @@
 </nav>
 
 <div class="zoom-stack">
+  {% if theme.shell == 'rails' %}<button class="chrome cs-mark" id="cs-mark" type="button" title="Open the index (the status band is folded into it)" aria-label="Open the index" aria-controls="index-drawer" aria-expanded="false"><svg class="cs-brand-mark" viewBox="0 0 24 24" aria-hidden="true"><circle class="cs-ring" cx="11" cy="13" r="7.5" pathLength="360"/><circle class="cs-dot" cx="18.5" cy="5.5" r="3"/></svg></button>{% endif %}
   <button class="chrome" id="btn-zoom-in" title="Closer" aria-label="Closer"><svg class="ci-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5.5v13M5.5 12h13"/></svg></button>
   <button class="chrome" id="btn-zoom-out" title="Further" aria-label="Further"><svg class="ci-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 12h13"/></svg></button>
   <button class="chrome ci-net" id="btn-net" title="Show the network layer (N)" aria-label="Network layer">
@@ -239,7 +240,12 @@
 <aside id="index-drawer" aria-hidden="true">
   <div class="drawer-head">
     <span class="drawer-title">THE INDEX</span>
+    {% if theme.shell == 'rails' %}<span class="cs-drawer-tools">
+      <button class="chrome cs-fold" id="cs-fold" type="button" aria-pressed="false" title="Fold the status band into the index" aria-label="Fold the status band into the index"><svg class="ci-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 5.5h15"/><path d="M8 11l4 4 4-4"/><path d="M4.5 19h15"/></svg></button>
+      <button class="chrome ci-gear cs-drawer-gear" data-scene="settings" type="button" title="Settings" aria-label="Settings"><svg class="ci-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5.6"/><circle cx="12" cy="12" r="2.1"/><path stroke-width="3" stroke-linecap="butt" d="M12 3.2v3.2M12 17.6v3.2M3.2 12h3.2M17.6 12h3.2M5.78 5.78l2.26 2.26M15.96 15.96l2.26 2.26M18.22 5.78l-2.26 2.26M8.04 15.96l-2.26 2.26"/></svg></button>
+    </span>{% endif %}
   </div>
+  {% if theme.shell == 'rails' %}<div class="cs-drawer-band" id="cs-drawer-band"></div>{% endif %}
   <div class="drawer-tabs">
     <button class="dtab active" data-tab="places">PLACES</button>
     <button class="dtab" data-tab="services">SERVICES</button>
