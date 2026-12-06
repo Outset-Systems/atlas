@@ -175,3 +175,5 @@ body.chrome-rail .rail-fold .rail-ico { transform: scaleX(-1); }
 :root[data-band="folded"] body.chrome-rail.rail-bar .band-tail:is(:hover, :has(:focus-visible)) .idx-search-wrap {
   width: 220px; padding: 0 4px 0 10px; border-left-width: 0; border-right-width: 1px; opacity: 1; transition-delay: 0s;
 }
+/* the map tools sit on the left here, clear of the index, so they stay while it is open */
+body.chrome-rail.drawer-open:not(.editor-open) :is(.zoom-stack, .floor-stack) { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity 150ms; }
