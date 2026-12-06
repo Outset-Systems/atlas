@@ -1476,6 +1476,10 @@
                 "premise": {
                   "type": "string",
                   "description": "The room it stands in. Everything in the rack is there. Replaces Location, which is still read when this is blank. Names an entry in `premises`."
+                },
+                "units": {
+                  "type": "integer",
+                  "description": "How tall the rack is, in U: 12, 24 and 42 are common. Blank fits the drawing to the highest thing in it."
                 }
               }
             },

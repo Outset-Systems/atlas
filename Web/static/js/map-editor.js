@@ -1,5 +1,5 @@
 
-import { A, $, esc, canAdminWrite, themeText } from './config.js';
+import { A, $, esc, canAdminWrite, getJSON, sendJSON, themeText } from './config.js';
 import { boxContext, setZoomMapShown, zoomMaps } from './regions.js';
 import { LEVELS, fromLocations, premiseIndex, premiseOfPlan } from './premises-model.js';
 import { GROUNDS, groundOf } from './worldmap-model.js';
@@ -26,6 +26,7 @@ export function toggleMapEditor(open) {
   if (will) {
     A.buildCartographer?.();
     drawGround();
+    drawSaved();
     drawZoomMaps();
     drawNames();
     drawPremises();
@@ -71,7 +72,76 @@ $('med-ground')?.addEventListener('change', async () => {
     drawGround();
   }
 });
-addEventListener('atlas:data', () => { if (mapEditorOpen()) drawGround(); });
+addEventListener('atlas:data', () => { if (mapEditorOpen()) { drawGround(); drawSaved(); } });
+
+const SAVED_SAY = 'A saved map is this whole setup: every site, building, place, network and route. '
+  + 'Opening one replaces the map on screen; the change log can undo it.';
+let savedRows = null, savedArmed = '';
+const savedWhen = (iso) => {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+};
+function paintSaved(msg = '') {
+  const list = $('med-saved-list'), say = $('med-saved-say');
+  if (!list || !say) return;
+  const rows = savedRows || [];
+  list.innerHTML = rows.length ? rows.map((m) => {
+    const what = [`${m.places} ${m.places === 1 ? 'place' : 'places'}`, m.sites ? `${m.sites} ${m.sites === 1 ? 'site' : 'sites'}` : '',
+      savedWhen(m.saved_at) ? `saved ${savedWhen(m.saved_at)}` : ''].filter(Boolean).join(' · ');
+    const arm = (act) => savedArmed === `${act}:${m.id}`;
+    return `<div class="med-saved-row" role="listitem">
+        <span class="med-saved-name">${esc(m.name)}<span class="med-saved-what">${esc(what)}</span></span>
+        <button type="button" class="sp-btn med-saved-btn" data-saved-open="${esc(m.id)}">${arm('open') ? 'Press again to open' : 'Open'}</button>
+        <button type="button" class="sp-btn sp-btn-warn med-saved-btn" data-saved-delete="${esc(m.id)}" aria-label="Delete the saved map ${esc(m.name)}">${arm('delete') ? 'Press again' : 'Delete'}</button>
+      </div>`;
+  }).join('') : '<div class="sp-hint">No map is saved yet.</div>';
+  say.textContent = msg || SAVED_SAY;
+}
+async function drawSaved() {
+  const box = $('med-saved');
+  if (!box) return;
+  const can = canAdminWrite() && Boolean(A.editorReady?.());
+  box.hidden = !can;
+  if (!can) return;
+  try { savedRows = (await getJSON('api/v2/admin/saved-maps')).maps || []; paintSaved(); }
+  catch (err) { savedRows = []; paintSaved(`The saved maps could not be read: ${err.message || err}`); }
+}
+$('med-saved-save')?.addEventListener('click', async (e) => {
+  const input = $('med-saved-name');
+  const name = (input?.value || '').trim();
+  if (!name) { paintSaved('Give the saved map a name first.'); input?.focus(); return; }
+  const res = await sendJSON('api/v2/admin/saved-maps', { name }, { button: e.currentTarget });
+  if (!res.ok) { paintSaved(`Not saved: ${(res.body.problems || [res.body.error]).filter(Boolean).join(' ') || res.status}`); return; }
+  if (input) input.value = '';
+  savedArmed = '';
+  await drawSaved();
+  paintSaved(res.body.replaced ? `Saved over “${res.body.name}”.` : `Saved as “${res.body.name}”.`);
+});
+$('med-saved-name')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('med-saved-save')?.click(); } });
+$('med-saved-list')?.addEventListener('click', async (e) => {
+  const open = e.target.closest('[data-saved-open]')?.dataset.savedOpen;
+  const del = e.target.closest('[data-saved-delete]')?.dataset.savedDelete;
+  const key = open ? `open:${open}` : del ? `delete:${del}` : '';
+  if (!key) return;
+  const row = (savedRows || []).find((m) => m.id === (open || del));
+  if (savedArmed !== key) {
+    savedArmed = key;
+    paintSaved(open ? `Press again to open “${row?.name || open}” in place of the map on screen.` : `Press again to delete “${row?.name || del}”. It cannot be undone.`);
+    return;
+  }
+  savedArmed = '';
+  if (open) {
+    const res = await sendJSON(`api/v2/admin/saved-maps/${encodeURIComponent(open)}/open`, {});
+    if (!res.ok) { paintSaved(`Not opened: ${(res.body.problems || [res.body.error]).filter(Boolean).join(' ') || res.status}`); return; }
+    paintSaved(`Opening “${res.body.name}”…`);
+    location.reload();
+    return;
+  }
+  const res = await sendJSON(`api/v2/admin/saved-maps/${encodeURIComponent(del)}`, undefined, { method: 'DELETE' });
+  if (!res.ok) { paintSaved(`Not deleted: ${(res.body.problems || [res.body.error]).filter(Boolean).join(' ') || res.status}`); return; }
+  await drawSaved();
+  paintSaved(`Deleted “${row?.name || del}”.`);
+});
 
 
 function drawZoomMaps() {

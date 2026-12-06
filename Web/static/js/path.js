@@ -18,6 +18,7 @@ let drawn = [];
 let placedWidth = -1;
 const NAME_EDGE = 2;
 const NAME_AIR = 6;
+const TIER_CELL = 156;
 const NAME_TRACKS = ['0.12em', '0.10em', '0.08em'];
 
 let tracedEdge = null;
@@ -203,14 +204,15 @@ function place() {
     ({ needs, words } = needsOf());
   }
   const where = whereNow();
-  const { tiers, pos, rows = 1, cols = 1 } = layout(nodes, narrow,
+  const { tiers, pos, rows = 1, cols = 1, lines = 0 } = layout(nodes, narrow,
     needs, narrow && width ? (100 * NAME_AIR) / width : 0,
-    { perRow: width ? Math.max(4, Math.floor(width / 128)) : 0, groupOf: (id) => where.ofNode.get(id) || '~' });
+    { perRow: width ? Math.max(4, Math.floor(width / TIER_CELL)) : 0, groupOf: (id) => where.ofNode.get(id) || '~' });
   root.style.setProperty('--pth-rows', String(rows));
+  root.style.setProperty('--pth-lines', String(lines));
   root.style.setProperty('--pth-tiers', String(cols));
 
   const widest = Math.max(...tiers.map((t2) => t2.length), 1);
-  root.style.setProperty('--pth-cols', String(narrow || !width ? widest : Math.min(widest, Math.max(4, Math.floor(width / 128)))));
+  root.style.setProperty('--pth-cols', String(narrow || !width ? widest : Math.min(widest, Math.max(4, Math.floor(width / TIER_CELL)))));
 
   for (const p of svg.querySelectorAll('path')) {
     const a = pos[p.dataset.a], b = pos[p.dataset.b];

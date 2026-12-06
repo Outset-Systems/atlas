@@ -544,7 +544,7 @@ whole volume. The files that matter:
 |---|---|
 | `lab-data.json` | The dataset: your places, services, networks, racks. |
 | `positions.json`, `rack.json` | Hand-placed marker positions and rack layout. |
-| `revisions/` | Snapshots of the dataset after every change. |
+| `revisions/` | Snapshots of the dataset after every change. Its `saved-maps/` folder holds the maps saved by name in the map editor: back it up if you keep saved maps. |
 | `events.json`, `heartbeats.json`, `maintenance.json`, `observed.json`, `relayed.json` | Event history, job heartbeats, maintenance windows, discovery results, the last Hyper-V snapshot a relay sent. |
 | `tripwires.json`, `api-tokens.json`, `token-reads.jsonl`, `beats/` | When each tripwire sender was last heard, API tokens and what each one read, job drop files. |
 | `alerts.json`, `alerts-state.json`, `alert-deliveries.jsonl` | Alert rules and destinations (secrets by name only), the alerts' own bookkeeping, and the log of sends. |

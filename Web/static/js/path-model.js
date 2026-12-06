@@ -30,7 +30,6 @@ export function layout(nodes, narrow = false, needs = {}, air = 0, { perRow = 0,
   const TIER_Y = [8, 30, 55, 82];
   const pos = {};
   if (!narrow) {
-    // a tier wider than the page wraps onto more rows, its machines kept together by place
     const lines = tiers.map((tier) => {
       if (!perRow || tier.length <= perRow) return [tier];
       const sorted = groupOf ? tier.slice().sort((a, b) => String(groupOf(a.id)).localeCompare(String(groupOf(b.id)))) : tier;
@@ -56,7 +55,7 @@ export function layout(nodes, narrow = false, needs = {}, air = 0, { perRow = 0,
         row += 1;
       }
     }
-    return { tiers, pos };
+    return { tiers, pos, lines: total };
   }
   const held = tiers.filter((tier) => tier.length);
   const cols = Math.max(held.length, 1);

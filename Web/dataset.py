@@ -3,6 +3,7 @@ import hashlib
 import json
 import logging
 import os
+import re
 
 import provenance
 import schema
@@ -28,6 +29,15 @@ def site_lock(site, revisions_dir=None):
     path = site_lock_path(site, revisions_dir)
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     return exclusive(path)
+
+
+KEEP_SAVED_MAPS = 24
+_SAVED_ID = re.compile(r"[a-z0-9][a-z0-9-]{0,47}")
+
+
+def _saved_slug(name):
+    slug = re.sub(r"[^a-z0-9]+", "-", str(name or "").lower()).strip("-")[:48].strip("-")
+    return slug if _SAVED_ID.fullmatch(slug or "") else ""
 
 
 class ConflictError(Exception):
@@ -678,6 +688,91 @@ class DatasetStore:
         log.info("dataset started from %s by %s", origin or label, actor)
         return {"ok": True, "stamp": content_stamp(snapshot),
                 "revision": new_id, "changed": summary}
+
+
+    def _saved_dir(self):
+        return os.path.join(self.revisions_dir, "saved-maps")
+
+    def _saved_path(self, saved_id):
+        if not _SAVED_ID.fullmatch(str(saved_id or "")):
+            raise RejectedError("no such saved map")
+        return os.path.join(self._saved_dir(), f"{saved_id}.json")
+
+    def saved_maps(self):
+        out = []
+        try:
+            names = sorted(os.listdir(self._saved_dir()))
+        except OSError:
+            return out
+        for fname in names:
+            if not fname.endswith(".json") or not _SAVED_ID.fullmatch(fname[:-5]):
+                continue
+            doc = read_json(os.path.join(self._saved_dir(), fname))
+            data = doc.get("data") if isinstance(doc, dict) else None
+            if not isinstance(data, dict):
+                continue
+            premises = [p for p in data.get("premises") or [] if isinstance(p, dict)]
+            out.append({"id": fname[:-5], "name": str(doc.get("name") or fname[:-5]),
+                        "saved_at": doc.get("saved_at"), "by": doc.get("by"),
+                        "places": len(data.get("nodes") or []),
+                        "sites": sum(1 for p in premises if p.get("level") == "site")})
+        out.sort(key=lambda m: str(m.get("saved_at") or ""), reverse=True)
+        return out
+
+    def save_as(self, name, actor="unknown"):
+        return self._locked(self._save_as_locked, name, actor)
+
+    def _save_as_locked(self, name, actor):
+        name = " ".join(str(name or "").split())[:80]
+        saved_id = _saved_slug(name)
+        if not name or not saved_id:
+            raise RejectedError("a saved map needs a name with a letter or a digit in it")
+        own = self._own()
+        if own is None:
+            raise RejectedError("this Atlas has no map of its own to save yet")
+        path = self._saved_path(saved_id)
+        existing = os.path.exists(path)
+        if not existing and len(self.saved_maps()) >= KEEP_SAVED_MAPS:
+            raise RejectedError(f"{KEEP_SAVED_MAPS} saved maps are kept: delete one first")
+        os.makedirs(self._saved_dir(), exist_ok=True)
+        write_json_atomic(path, {"name": name, "saved_at": iso_utc(), "by": actor, "data": own},
+                          indent=None, keep_backup=False)
+        log.info("the map saved as %r by %s", name, actor)
+        return {"ok": True, "id": saved_id, "name": name, "replaced": existing}
+
+    def open_saved(self, saved_id, actor="unknown", expect=None):
+        return self._locked(self._open_saved_locked, saved_id, actor, expect)
+
+    def _open_saved_locked(self, saved_id, actor, expect=None):
+        doc = read_json(self._saved_path(saved_id))
+        if not isinstance(doc, dict) or not isinstance(doc.get("data"), dict):
+            raise RejectedError("no such saved map")
+        before = self._load()
+        if expect and expect != content_stamp(before):
+            raise ConflictError("the map has changed since you opened this list: look again, "
+                                "then open the saved map")
+        snapshot = schema.upgrade(doc["data"])
+        problems = validation.validate(snapshot, strict=True)
+        if problems:
+            raise RejectedError([f"that saved map no longer validates: {p}" for p in problems[:5]])
+        name = str(doc.get("name") or saved_id)
+        summary = [f"opened the saved map {name}"]
+        self._save(snapshot)
+        new_id = self._record(before, actor, summary, [{"op": "open-saved", "from": str(saved_id)}], "")
+        log.info("the saved map %r opened by %s", name, actor)
+        return {"ok": True, "stamp": content_stamp(snapshot), "revision": new_id,
+                "changed": summary, "name": name}
+
+    def delete_saved(self, saved_id, actor="unknown"):
+        return self._locked(self._delete_saved_locked, saved_id, actor)
+
+    def _delete_saved_locked(self, saved_id, actor):
+        path = self._saved_path(saved_id)
+        if not os.path.exists(path):
+            raise RejectedError("no such saved map")
+        os.remove(path)
+        log.info("the saved map %s deleted by %s", saved_id, actor)
+        return {"ok": True, "id": str(saved_id)}
 
 
 class FileDatasetStore(DatasetStore):

@@ -1493,6 +1493,16 @@ body.editor-right .mbx-say { left: calc(50% - 169px); }
 
 .med-names { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
 .med-names[hidden] { display: none; }
+.med-saved { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
+.med-saved[hidden] { display: none; }
+.med-saved .sp-hint { margin-top: 0; }
+.med-saved .sp-actions { margin-top: 2px; }
+.med-saved .rel-add-field { flex: none; }   
+.med-saved-list { display: flex; flex-direction: column; gap: 6px; }
+.med-saved-row { display: flex; align-items: center; gap: 8px; }
+.med-saved-name { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; font-size: 0.95rem; color: var(--text); overflow: hidden; text-overflow: ellipsis; }
+.med-saved-what { font-size: 0.78rem; color: var(--text-dim); }
+.med-saved-btn { flex: none; width: auto; padding: 5px 10px; font-size: 0.6rem; }
 .med-names .sp-hint { margin-top: 0; }
 .med-names .sp-hint:empty { display: none; }   
 .med-names .sp-actions { margin-top: 2px; }

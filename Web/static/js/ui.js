@@ -328,7 +328,9 @@ document.querySelectorAll('[data-scene]').forEach(btn => {
                      settings: A.openSettings };
     const deselect = btn.classList.contains('active');
     if (btn.dataset.scene === 'atlas') {
-      const toTop = Boolean(ev?.target?.closest?.('.cs-brand-mark')) || ev?.detail === 'top';
+      const onMark = Boolean(ev?.target?.closest?.('.cs-brand-mark'));
+      const toTop = onMark || ev?.detail === 'top';
+      const thenOverview = () => { if (onMark && !A.PHONE) A.setView('overview', { remember: true }); };
       if (A.sceneOpen && !toTop) {
         closeAllScenes();
         setSceneActive('atlas');
@@ -342,9 +344,10 @@ document.querySelectorAll('[data-scene]').forEach(btn => {
       mapEditor(false);
       if (A.PHONE) { A.deckTop?.(); return; }
       if (A.VIEW !== 'map') A.setView('map', { remember: true });
-      if (!dispatchEvent(new CustomEvent('atlas:top', { cancelable: true }))) return;
-      if (A.inRegion?.()) { A.leaveToMap(); return; }
+      if (!dispatchEvent(new CustomEvent('atlas:top', { cancelable: true }))) { thenOverview(); return; }
+      if (A.inRegion?.()) { A.leaveToMap(); thenOverview(); return; }
       A.home(true);
+      thenOverview();
       return;
     }
     if (deselect && btn.dataset.place) {

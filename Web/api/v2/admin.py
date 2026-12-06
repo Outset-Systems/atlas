@@ -355,6 +355,47 @@ def revert(revision_id):
     return jsonify(result)
 
 
+@admin_bp.route("/saved-maps")
+def saved_maps():
+    return jsonify({"maps": atlas().store.saved_maps(), "kept": ds.KEEP_SAVED_MAPS})
+
+
+@admin_bp.route("/saved-maps", methods=["POST"])
+@write_required
+def save_map():
+    try:
+        return jsonify(atlas().store.save_as(_body().get("name"), actor=actor()))
+    except _STORE_REFUSALS as e:
+        return _store_refusal(e)
+    except OSError as e:
+        return jsonify({"error": f"could not save the map: {e}"}), 500
+
+
+@admin_bp.route("/saved-maps/<saved_id>/open", methods=["POST"])
+@write_required
+def open_saved_map(saved_id):
+    ctx = atlas()
+    try:
+        result = ctx.store.open_saved(saved_id, actor=actor(), expect=_body().get("expect"))
+    except _STORE_REFUSALS as e:
+        return _store_refusal(e)
+    except OSError as e:
+        return jsonify({"error": f"could not open the saved map: {e}"}), 500
+    ctx.invalidate()
+    return jsonify(result)
+
+
+@admin_bp.route("/saved-maps/<saved_id>", methods=["DELETE"])
+@write_required
+def delete_saved_map(saved_id):
+    try:
+        return jsonify(atlas().store.delete_saved(saved_id, actor=actor()))
+    except _STORE_REFUSALS as e:
+        return _store_refusal(e)
+    except OSError as e:
+        return jsonify({"error": f"could not delete the saved map: {e}"}), 500
+
+
 def _map_to_carry_from(ctx):
     try:
         data, _ = ctx.store.read()

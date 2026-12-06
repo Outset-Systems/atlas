@@ -1,7 +1,3 @@
-// One shell for the list scenes: what to show (left), the scene itself (centre), and the
-// thing picked (right, with its actions pinned at the bottom). The scenes keep drawing their
-// own centre; the shell reads the blocks they draw to offer a filter, and asks each scene to
-// describe a row when it is picked. On a phone the filter is a dropdown and the pick a sheet.
 import { A, esc, glassAttrs, nodeById, zoneById } from './config.js';
 import { whereNow, placeName } from './scene-places.js';
 
@@ -11,7 +7,6 @@ const phone = () => matchMedia(PHONE_Q).matches;
 export const STATE_WORD = { healthy: '✓ up', degraded: '! degraded', down: '✕ down', maintenance: '· maintenance', slumbering: '· asleep' };
 export const stateOf = (id) => A.signalsFeed?.nodes?.[id]?.state || '';
 
-// Where a machine stands, in words, and the rack it is in (if any).
 export function whereOf(id) {
   const w = whereNow();
   const key = w.ofNode.get(id);
@@ -29,9 +24,11 @@ export function showRack(id) {
   if (loc) dispatchEvent(new CustomEvent('atlas:scene-place', { detail: { scene: 'rack', place: loc.key, rack: rack ? rack.id : null } }));
 }
 
-const findOnMap = (id) => { A.closeAllScenes?.(); A.focusNode?.(id); };
+const findOnMap = (id) => {
+  A.closeAllScenes?.();
+  if (dispatchEvent(new CustomEvent('atlas:find-node', { cancelable: true, detail: { id } }))) A.focusNode?.(id);
+};
 
-// The usual description of a machine on the map; a scene adds its own facts and actions.
 export function nodeDetail(id, more = {}) {
   const n = nodeById(id);
   if (!n) return null;
@@ -90,8 +87,6 @@ function detailHTML(d) {
     (acts.length ? `<div class="rel-actions${acts.length === 1 ? ' one' : ''}">${acts.join('')}</div>` : '');
 }
 
-// Turn a scene's panel into the three columns. `rows` is what can be picked; `describe(row)`
-// says what it is (or null). `filter()` may give its own list; otherwise the blocks are the list.
 export function sceneShell(root, { rows, describe, byKey = null, filter = null, hint = 'Pick a row to see it here.', allLabel = 'All', key = (r) => r.dataset.key || r.dataset.id || '' }) {
   const panel = root?.querySelector('.ldg-panel, .trb-panel, .pth-panel');
   const head = panel?.querySelector('.ldg-head, .trb-head');

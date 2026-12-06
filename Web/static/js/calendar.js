@@ -249,8 +249,7 @@ function weekGridHTML(day, ctx) {
       }
       for (const b of lane.today) runs.push({ lane, b, v });
     }
-    // lay runs that would overlap side by side
-    const SPAN = 50;
+    const SPAN = 30;
     runs.sort((x, y) => x.b.start - y.b.start);
     const ends = [];
     let cluster = [];
@@ -376,6 +375,13 @@ function paint() {
     : level.on && (RITES || []).length
       ? `<div class="ldg-note">Nothing scheduled runs in ${esc(level.name)}.</div>`
       : `<div class="ldg-note">${say('no rites charted — add them in the map editor.')}</div>`;
+  if (mode === 'week') {
+    const sc = listEl.closest('.scn-center');
+    const first = [...listEl.querySelectorAll('.cal-wblk')].sort((a, z) => a.offsetTop - z.offsetTop)[0];
+    if (sc && first && sc.scrollTop === 0) {
+      sc.scrollTop = Math.max(0, first.getBoundingClientRect().top - sc.getBoundingClientRect().top - 110);
+    }
+  }
 }
 
 async function build() {

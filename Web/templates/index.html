@@ -293,6 +293,16 @@
             </div>
             <div class="sp-hint" id="med-names-say" role="status"></div>
           </div>
+          <div class="med-saved" id="med-saved" hidden>
+            <div class="sp-row med-gap"><span id="med-saved-label">Saved maps</span></div>
+            <div class="med-saved-list" id="med-saved-list" role="list" aria-labelledby="med-saved-label"></div>
+            <label class="rel-add-field"><span>Save this map as</span>
+              <input id="med-saved-name" class="dir-input" type="text" maxlength="80" autocomplete="off" spellcheck="false" placeholder="a name for this whole setup"></label>
+            <div class="sp-actions">
+              <button class="sp-btn" id="med-saved-save" type="button">Save a copy of this map</button>
+            </div>
+            <div class="sp-hint" id="med-saved-say" role="status"></div>
+          </div>
           <div class="sp-row med-gap"><span id="med-ground-label">The map stands on</span></div>
           <div class="sp-scheme" id="med-ground" role="radiogroup" aria-labelledby="med-ground-label">
             <label class="sp-scheme-opt"><input type="radio" name="med-ground" value="world"> <span>3D map</span></label>
