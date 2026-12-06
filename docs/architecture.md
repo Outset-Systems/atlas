@@ -426,8 +426,8 @@ wording of a few labels, per-place logos, which zones start folded) lives in
 chosen theme merged over `plain.json`, so a theme lists only the keys it
 changes and a key added to `plain.json` can never leave another theme with a
 gap. Templates read `theme.T`; the browser gets `theme.client()` as
-`CFG.THEME`. The public build ships `plain` and `rails`; `rails` is the
-only theme that sets `shell` and `stylesheet` (see
+`CFG.THEME`. The public build ships `plain`, whose `shell` is `rails` with the
+`rails.css` sheet, and `classic`, which keeps the earlier layout (see
 [configuration](configuration.md#theme)).
 
 ## Checks

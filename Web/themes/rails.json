@@ -1,5 +1,3 @@
 {
-  "_about": "Atlas's own Kaepora look and rail, plus a status band across the top that folds into the index, and a loading screen that names each step. Words and maps fall back to plain.",
-  "shell": "rails",
-  "stylesheet": "rails.css"
+  "_about": "The rails layout is now the default in plain.json; this name stays so ATLAS_THEME=rails keeps working."
 }

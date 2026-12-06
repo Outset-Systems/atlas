@@ -51,8 +51,8 @@ def _settle(t):
     # anything else would reach a <link href> or a data attribute, so drop it
     if t.get("shell") not in SHELLS:
         if t.get("shell"):
-            log.warning("theme shell %r is not one of %s; using classic", t.get("shell"), SHELLS)
-        t["shell"] = "classic"
+            log.warning("theme shell %r is not one of %s; using rails", t.get("shell"), SHELLS)
+        t["shell"] = "rails"
     sheet = str(t.get("stylesheet") or "")
     if sheet and not (STYLESHEET_RE.match(sheet)
                       and os.path.isfile(os.path.join(HERE, "static", "themes", sheet))):

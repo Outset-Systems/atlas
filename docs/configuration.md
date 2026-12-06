@@ -31,7 +31,7 @@ restart.
 | Variable | Default | What it does | Secret | Settings screen |
 |---|---|---|---|---|
 | `ATLAS_BRAND` | `The Atlas` | The name shown on pages a visitor sees before signing in (the sign-in page). The map's own name comes from the theme, so the sign-in page does not reveal it. | no | no |
-| `ATLAS_THEME` | `plain` | Which theme file in `Web/themes/` supplies the words and emblems that describe your lab. `plain` names nothing; `rails` keeps the same look and rail, and adds a status band across the top that can fold into the index, and a loading screen that names each step. An unknown name falls back to `plain` and logs a warning. See [Theme](#theme). | no | no |
+| `ATLAS_THEME` | `plain` | Which theme file in `Web/themes/` supplies the words and emblems that describe your lab. `plain` names nothing and draws the status band and side rails; `classic` keeps the earlier layout with the scene tabs in a band across the top. An unknown name falls back to `plain` and logs a warning. See [Theme](#theme). | no | no |
 | `ATLAS_LOG_LEVEL` | `INFO` | Log level for the whole app (`DEBUG`, `INFO`, `WARNING`, `ERROR`), in any case. A level that does not exist is `INFO`, and the app says so at startup. | no | no |
 | `ATLAS_LOG_LEVELS` | (unset) | Per-layer log levels, comma separated, for example `atlas.data=DEBUG,atlas.auth=WARNING`. Layers: `atlas.web`, `atlas.api`, `atlas.auth`, `atlas.data`, `atlas.io`, `atlas.live`, `atlas.settings`, and any module under them. Bad entries are ignored and logged. | no | no |
 | `ATLAS_DEBUG` | (unset) | `1` turns on Flask debug mode for the development server (`python app.py`). Never set this in a container. | no | no |
@@ -555,22 +555,25 @@ theme only needs the keys it changes; everything else falls back to
 `plain.json`. To use your own theme with the container, mount the file
 read-only at `/app/themes/<name>.json` and set `ATLAS_THEME=<name>`.
 
-Two keys change the page rather than its words. `shell` is `classic` (the
-default) or `rails`. The rails shell puts the rail of scenes and layers on
-the right, under a status band, and the map tools on the left. The band runs
-across the top (the map's name, the clock, live status, and counts of sites,
-buildings, places, uplinks, degraded places and answering sources). The search and the index button sit at the band's right-hand end, and the
-map tools step aside while the index is open. A button beside Settings in
-the index folds the band into the index, leaving only the Outset Systems
-mark on top of the map tools and the index button capping the rail (hover it
-for the search); the browser remembers the fold. The map itself stops at its
-edges: the charts above and the network below are in Overview.
-A phone keeps its band of tabs and shows no status band. The shell also
-replaces the title card with a loading screen that ticks off each step. That
-screen shows the map's own title once the map is charted, and the Outset
-Systems mark only while the setup wizard runs; the sign-in page shows the
-same mark. `stylesheet` names a sheet in `Web/static/themes/` loaded after
-every other sheet; the shipped `rails.json` sets both. An unknown shell or a
+Two keys change the page rather than its words. `shell` is `rails` (the
+default, set in `plain.json`) or `classic`. From a laptop up, the rails shell
+puts the rail of scenes and layers on the right, under a status band, and the
+map tools on the left. The band runs across the top: the map's name (or the
+site you have zoomed into), the clock, live status, and counts of sites,
+buildings, places, uplinks, degraded places and answering sources. The
+search and the index button sit at its right-hand end. While the index is
+open it takes the rail's place. A button beside Settings in the index folds
+the band into the index, leaving the Outset Systems mark on top of the map
+tools and the index button capping the rail (hover it for the search); the
+browser remembers the fold. The map stops at its edges: the charts above and
+the network below are in Overview. A phone keeps its band of tabs and shows
+no status band. The shell also replaces the title card with a loading screen
+that ticks off each step. It shows the map's own title once the map is
+charted, and the Outset Systems mark only while the setup wizard runs; the
+sign-in page shows the same mark. `classic` keeps the band of scene tabs,
+the title card and panning into the sky and the depths. `stylesheet` names a
+sheet in `Web/static/themes/` loaded after every other sheet; `plain.json`
+names `rails.css` and `classic.json` names none. An unknown shell or a
 sheet that is not there is ignored with a warning.
 
 ## App manifest links

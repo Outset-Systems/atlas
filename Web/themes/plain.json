@@ -1,8 +1,8 @@
 {
   "_about": "The neutral theme, and the default. Every word or picture that would name one particular lab lives in a theme file; this one names none. Another theme only needs the keys it changes: the rest fall back to these.",
   "app_name": "Atlas",
-  "shell": "classic",
-  "stylesheet": "",
+  "shell": "rails",
+  "stylesheet": "rails.css",
   "map_art": "plain.webp",
   "veil_sigil": "",
   "maps": ["plain.webp"],
