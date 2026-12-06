@@ -115,7 +115,12 @@ if (ON) {
   want = store?.getItem('atlas.band') === 'folded';
   apply();
 
-  fold?.addEventListener('click', () => setFolded(!want));
+  // the index's tools close it once used; folding keeps it open, since the
+  // band's counts are now in it
+  fold?.addEventListener('click', () => {
+    setFolded(!want);
+    A.toggleDrawer?.(true);
+  });
   markBtn?.addEventListener('click', () => A.toggleDrawer?.());
   if (drawer && markBtn) {
     new MutationObserver(() => {
