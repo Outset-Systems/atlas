@@ -1,0 +1,5 @@
+{
+  "_about": "Atlas's own Kaepora look with the scene tabs moved to rounded side rails: map tools on the left, scenes on the right, a status band across the top, and a loading screen that names each step. Words and maps fall back to plain.",
+  "shell": "rails",
+  "stylesheet": "rails.css"
+}

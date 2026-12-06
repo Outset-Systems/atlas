@@ -31,7 +31,7 @@ restart.
 | Variable | Default | What it does | Secret | Settings screen |
 |---|---|---|---|---|
 | `ATLAS_BRAND` | `The Atlas` | The name shown on pages a visitor sees before signing in (the sign-in page). The map's own name comes from the theme, so the sign-in page does not reveal it. | no | no |
-| `ATLAS_THEME` | `plain` | Which theme file in `Web/themes/` supplies the words and emblems that describe your lab. `plain` names nothing; `console` is a dark operations look with a status band and a boot screen that names each loading step. An unknown name falls back to `plain` and logs a warning. See [Theme](#theme). | no | no |
+| `ATLAS_THEME` | `plain` | Which theme file in `Web/themes/` supplies the words and emblems that describe your lab. `plain` names nothing; `rails` keeps the same look but moves the scene tabs to a rounded rail on the right and the map tools to one on the left, adds a status band, and shows a loading screen that names each step. An unknown name falls back to `plain` and logs a warning. See [Theme](#theme). | no | no |
 | `ATLAS_LOG_LEVEL` | `INFO` | Log level for the whole app (`DEBUG`, `INFO`, `WARNING`, `ERROR`), in any case. A level that does not exist is `INFO`, and the app says so at startup. | no | no |
 | `ATLAS_LOG_LEVELS` | (unset) | Per-layer log levels, comma separated, for example `atlas.data=DEBUG,atlas.auth=WARNING`. Layers: `atlas.web`, `atlas.api`, `atlas.auth`, `atlas.data`, `atlas.io`, `atlas.live`, `atlas.settings`, and any module under them. Bad entries are ignored and logged. | no | no |
 | `ATLAS_DEBUG` | (unset) | `1` turns on Flask debug mode for the development server (`python app.py`). Never set this in a container. | no | no |
@@ -537,13 +537,16 @@ theme only needs the keys it changes; everything else falls back to
 read-only at `/app/themes/<name>.json` and set `ATLAS_THEME=<name>`.
 
 Two keys change the page rather than its words. `shell` is `classic` (the
-default) or `console`: the console shell adds a status band across the top
-(clock, live status, and counts of sites, buildings, places, uplinks,
-degraded places and answering sources) and replaces the title card with a
-boot screen that ticks off each loading step. `stylesheet` names a sheet in
-`Web/static/themes/` loaded after every other sheet; the shipped
-`console.json` sets both. An unknown shell or a sheet that is not there is
-ignored with a warning.
+default) or `rails`: the rails shell moves the scene tabs to a rounded rail
+on the right and gathers the map tools into a rounded rail on the left, adds
+a status band across the top (clock, live status, and counts of sites,
+buildings, places, uplinks, degraded places and answering sources) and
+replaces the title card with a loading screen that ticks off each step. That
+screen shows the map's own title once the map is charted, and the Outset
+Systems mark only while the setup wizard runs; the sign-in page shows the
+same mark. `stylesheet` names a sheet in `Web/static/themes/` loaded after
+every other sheet; the shipped `rails.json` sets both. An unknown shell or a
+sheet that is not there is ignored with a warning.
 
 ## App manifest links
 

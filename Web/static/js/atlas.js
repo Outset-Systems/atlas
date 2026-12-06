@@ -2,7 +2,7 @@
 import './visit.js';
 import { A, REDUCED, $, esc } from './config.js';
 import './scheme.js';
-import './console.js';
+import './rails.js';
 import { panFloor } from './camera-model.js';
 import './views.js';
 import './table.js';
@@ -95,7 +95,7 @@ A.sizeWorld = function sizeWorld(src, w, h) {
   A.cam.min = panFloor(innerWidth, w, A.cam.min);
 };
 
-const CONSOLE = document.documentElement.dataset.shell === 'console';
+const RAILS = document.documentElement.dataset.shell === 'rails';
 const bootStep = (step, note) => dispatchEvent(new CustomEvent('atlas:boot', { detail: { step, note } }));
 
 async function boot() {
@@ -148,8 +148,8 @@ async function boot() {
     if (!REDUCED) requestAnimationFrame(() => setTimeout(() => A.home(true), 60));
     setTimeout(() => document.body.classList.remove('pre'), REDUCED ? 300 : 1600);
   };
-  // the console's boot screen shows real steps, so it need not linger once they are done
-  setTimeout(lift, REDUCED ? 250 : CONSOLE ? 1200 : 2900);
+  // the rails boot screen shows real steps, so it need not linger once they are done
+  setTimeout(lift, REDUCED ? 250 : RAILS ? 1200 : 2900);
   veil.addEventListener('click', lift, { once: true });
 }
 

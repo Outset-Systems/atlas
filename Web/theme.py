@@ -10,7 +10,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 THEMES_DIR = os.path.join(HERE, "themes")
 DEFAULT = "plain"
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
-SHELLS = ("classic", "console")
+SHELLS = ("classic", "rails")
 STYLESHEET_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}\.css$")
 
 

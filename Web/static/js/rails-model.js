@@ -1,4 +1,4 @@
-// The console shell's status band, as plain data: what the map holds and how
+// The rails shell's status band, as plain data: what the map holds and how
 // the watch sees it. No DOM here, so it can be checked without a browser.
 
 const TROUBLE = new Set(['down', 'degraded']);

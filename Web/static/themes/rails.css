@@ -1,0 +1,150 @@
+/* The rails theme (ATLAS_THEME=rails). Atlas's own Kaepora look, with the
+   scene tabs moved to a rounded rail on the right, the map tools gathered
+   into a rounded rail on the left, a status band across the top and a
+   loading screen that names each step. Loaded after every other sheet, only
+   when the theme names it. Colours are Kaepora's tokens from atlas.css. */
+
+:root[data-shell="rails"] { --rail-w: 58px; }
+
+/* Loading screen: the classic veil, with the steps under the title */
+.cs-boot { display: flex; flex-direction: column; align-items: center; padding: 24px; }
+/* The veil is always dark, so it keeps dark-ground colours in every scheme,
+   and the rails veil lifts sooner, so the title and rule arrive sooner too. */
+:root[data-shell="rails"] #veil {
+  --text-dim: #a89984; --ink-soft: #7c6f64; --ink-line: #3c3836; --parchment-dim: #ebdbb2; --sem-up: #b8bb26; --gilt: #d79921; --gilt-rgb: 215, 153, 33;
+}
+.cs-boot .cs-title { color: #EFE7D3; animation-delay: 0.05s; animation-duration: 0.6s; }
+.cs-boot .veil-rule { display: block; width: min(320px, 70vw); height: 22px; margin: 22px auto 0; }
+.cs-boot .veil-rule path { animation-delay: 0.2s; animation-duration: 1s; }
+.cs-outset { width: min(150px, 36vw); height: auto; margin-bottom: 26px; }
+.cs-outset .cs-ring, .cs-brand-mark .cs-ring {
+  fill: none; stroke: var(--parchment-dim); stroke-width: 2.4; stroke-dasharray: 290 50 20 0;
+}
+.cs-outset .cs-dot, .cs-brand-mark .cs-dot { fill: var(--gilt); }
+.cs-orbit { transform-origin: 11px 13px; animation: cs-orbit 3.2s linear infinite; }
+@keyframes cs-orbit { to { transform: rotate(360deg); } }
+.cs-sub { margin-top: 14px; font: 600 0.72rem/1.2 'Cinzel', serif; letter-spacing: 0.32em; color: var(--text-dim); text-align: center; }
+.cs-progress { width: min(440px, 84vw); height: 2px; margin-top: 40px; background: var(--ink-line); border-radius: 2px; overflow: hidden; }
+.cs-progress-fill { width: 0; height: 100%; background: var(--gilt); transition: width 300ms var(--glide); }
+.cs-steps { width: min(440px, 84vw); margin: 16px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 9px; font: 400 0.82rem/1.25 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; text-align: left; }
+.cs-steps li { display: flex; align-items: baseline; gap: 10px; color: var(--ink-soft); }
+.cs-tick { width: 16px; flex: none; text-align: center; font-family: 'Alegreya Sans', sans-serif; }
+.cs-tick::before { content: '·'; }
+.cs-step-name { flex: 1; }
+.cs-step-note { white-space: nowrap; }
+.cs-steps li[data-state="done"] { color: var(--text-dim); }
+.cs-steps li[data-state="done"] .cs-tick::before { content: '✓'; color: var(--sem-up); }
+.cs-steps li[data-state="now"] { color: var(--parchment-dim); }
+.cs-steps li[data-state="now"] .cs-tick::before { content: '›'; color: var(--gilt); }
+.cs-steps li[data-state="slow"] { color: var(--parchment-dim); }
+.cs-steps li[data-state="slow"] .cs-tick::before { content: '…'; color: var(--sem-warn); }
+.cs-steps li[data-state="slow"] .cs-step-note { color: var(--sem-warn); }
+:root[data-shell="rails"] #veil { transition: opacity 0.6s ease, visibility 0s linear 0.6s; }
+
+/* Status band: the crown keeps its glass and edge, and gains the band */
+.cs-band { display: flex; align-items: center; gap: 18px; min-width: 0; flex: 0 1 auto; padding: 0 6px 0 4px; }
+.cs-brand { display: flex; align-items: center; gap: 10px; padding: 0; border: 0; background: none; cursor: pointer; text-align: left; flex: none; color: inherit; }
+.cs-brand-mark { width: 24px; height: 24px; }
+.cs-brand-words { display: flex; flex-direction: column; gap: 4px; }
+.cs-brand-name { font: 700 0.95rem/1 'Cinzel', serif; letter-spacing: 0.32em; color: var(--gilt); }
+.cs-brand-realm { font: 600 0.56rem/1 'Cinzel', serif; letter-spacing: 0.14em; color: var(--text-dim); max-width: 22ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-brand:is(:hover, .active) .cs-brand-name { color: var(--gilt-bright); }
+.cs-brand:focus-visible { outline: 2px solid var(--gilt); outline-offset: 4px; }
+.cs-stats { display: flex; align-items: center; gap: 14px; margin: 0; min-width: 0; overflow: hidden; font: 400 0.78rem/1 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cs-stat { display: flex; flex-direction: row-reverse; gap: 5px; }
+.cs-stat dt { color: var(--text-dim); text-transform: lowercase; }
+.cs-stat dd { margin: 0; color: var(--parchment-dim); font-weight: 600; }
+.cs-stat + .cs-stat::before { content: '·'; color: var(--ink-soft); margin-right: 9px; order: 3; }
+.cs-stat[data-tone="up"] dd { color: var(--sem-up); }
+.cs-stat[data-tone="warn"] dd { color: var(--sem-warn); }
+.cs-stat[data-tone="down"] dd { color: var(--sem-down); }
+.cs-stat[data-tone="quiet"] dd { color: var(--text-dim); }
+#cs-live dd::before { content: '● '; }
+.cs-clock dt { display: none; }
+
+/* Rails, from a laptop up. A phone keeps the band of tabs it has today. */
+@media (min-width: 721px) {
+  :root[data-shell="rails"] #scenes-list { backdrop-filter: none; -webkit-backdrop-filter: none; min-height: 44px; }
+  :root[data-shell="rails"] .band-arrow { display: none; }
+  :root[data-shell="rails"] .band-labels {
+    position: fixed; right: 18px; top: var(--crown-clear); flex: none;
+    flex-direction: column; gap: 8px; overflow: visible; padding: 8px 7px;
+    border: 1px solid rgba(var(--gilt-rgb), 0.18); border-radius: 30px;
+    background: var(--chrome-glass); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  }
+  :root[data-shell="rails"] .band-tail { margin-left: auto; }
+  :root[data-shell="rails"] .scene-home { display: contents; }
+  :root[data-shell="rails"] .scene-more { display: none; }
+  :root[data-shell="rails"] .band-labels .scene {
+    position: relative; width: 42px; height: 42px; padding: 0; border-radius: 50%;
+    border: 1px solid rgba(var(--gilt-rgb), 0.35); background: var(--chrome-glass);
+    font-size: 0; letter-spacing: 0; color: var(--gilt);
+    display: flex; align-items: center; justify-content: center;
+  }
+  :root[data-shell="rails"] .band-labels .scene::before {
+    content: ''; width: 20px; height: 20px; background: currentColor;
+    -webkit-mask: no-repeat center / contain; mask: no-repeat center / contain;
+  }
+  :root[data-shell="rails"] .band-labels .scene:hover { border-color: var(--gilt); box-shadow: 0 0 12px rgba(var(--gilt-rgb), var(--hover-glow-a)); }
+  :root[data-shell="rails"] .band-labels .scene.active { background: var(--gilt); color: var(--on-gilt); border-color: var(--gilt); }
+  /* the word appears beside the rail on hover and focus */
+  :root[data-shell="rails"] .band-labels .scene::after {
+    content: attr(title); position: absolute; right: 54px; top: 50%; transform: translateY(-50%);
+    font: 700 0.62rem/1 'Cinzel', serif; letter-spacing: 0.12em; text-transform: uppercase; white-space: nowrap;
+    color: var(--parchment-dim); background: var(--bar-glass-firm); padding: 6px 9px; border-radius: 4px;
+    opacity: 0; pointer-events: none; transition: opacity 150ms;
+  }
+  :root[data-shell="rails"] .band-labels .scene:is(:hover, :focus-visible)::after { opacity: 1; }
+  /* a scene with news (a lit tripwire) keeps its red dot, as a badge; its word stays in the title */
+  :root[data-shell="rails"] .band-labels .scene[data-mark]::after {
+    content: ''; right: 1px; top: 1px; transform: none; width: 9px; height: 9px; padding: 0; margin: 0;
+    border-radius: 50%; background: var(--sem-down); opacity: 1;
+  }
+
+  /* the view menu opens beside the rail, not off its edge */
+  :root[data-shell="rails"] .view-menu { left: auto; right: calc(18px + var(--rail-w) + 10px); }
+
+  /* left rail: the map tools, in the same rounded glass */
+  :root[data-shell="rails"] .zoom-stack {
+    left: 18px; gap: 8px; padding: 8px 7px;
+    border: 1px solid rgba(var(--gilt-rgb), 0.18); border-radius: 30px;
+    background: var(--chrome-glass); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  }
+  :root[data-shell="rails"] .zoom-stack .chrome { backdrop-filter: none; }
+
+  /* panels that sat under the band now clear the rails */
+  :root[data-shell="rails"] body:not(.phone) #card:not(.card-left) { right: calc(18px + var(--rail-w) + 12px); }
+}
+@media (max-width: 1100px) {
+  .cs-stat.cs-wide { display: none; }
+}
+@media (max-width: 720px) {
+  :root[data-shell="rails"] #scenes-list { flex-wrap: wrap; row-gap: 2px; }
+  :root[data-shell="rails"] { --crown-b: 92px; }
+  .cs-band { flex: 1 0 100%; height: 40px; gap: 12px; }
+  .cs-brand-realm, .cs-clock { display: none; }
+  .cs-stats { gap: 10px; }
+  :root[data-shell="rails"] .band-labels { flex: 1 1 0; }
+}
+@media (max-width: 420px) {
+  .cs-stat:not(#cs-live, #cs-trouble) { display: none; }
+}
+/* nothing peeks over the loading screen */
+:root[data-shell="rails"] body.pre :is(.zoom-stack, .chrome) { opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) {
+  .cs-orbit { animation: none; }
+  .cs-progress-fill { transition: none; }
+}
+
+/* Scene icons for the right rail */
+:root[data-shell="rails"] .scene[data-scene="atlas"]::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3Z'/%3E%3Cpath d='M9 3v15M15 6v15'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3Z'/%3E%3Cpath d='M9 3v15M15 6v15'/%3E%3C/svg%3E"); }
+:root[data-shell="rails"] .scene[data-scene="rack"]::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='3' width='16' height='18' rx='2'/%3E%3Cpath d='M4 9h16M4 15h16M8 6h.01M8 12h.01M8 18h.01'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='3' width='16' height='18' rx='2'/%3E%3Cpath d='M4 9h16M4 15h16M8 6h.01M8 12h.01M8 18h.01'/%3E%3C/svg%3E"); }
+:root[data-shell="rails"] .scene[data-scene="tribute"]::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='5' width='14' height='14' rx='2'/%3E%3Cpath d='M9 1v4M15 1v4M9 19v4M15 19v4M1 9h4M1 15h4M19 9h4M19 15h4'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='5' width='14' height='14' rx='2'/%3E%3Cpath d='M9 1v4M15 1v4M9 19v4M15 19v4M1 9h4M1 15h4M19 9h4M19 15h4'/%3E%3C/svg%3E"); }
+:root[data-shell="rails"] .scene[data-scene="path"]::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='3' width='6' height='5' rx='1'/%3E%3Crect x='3' y='16' width='6' height='5' rx='1'/%3E%3Crect x='15' y='16' width='6' height='5' rx='1'/%3E%3Cpath d='M12 8v4M6 16v-4h12v4'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='3' width='6' height='5' rx='1'/%3E%3Crect x='3' y='16' width='6' height='5' rx='1'/%3E%3Crect x='15' y='16' width='6' height='5' rx='1'/%3E%3Cpath d='M12 8v4M6 16v-4h12v4'/%3E%3C/svg%3E"); }
+:root[data-shell="rails"] .scene[data-scene="ledger"]::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7h16M4 12h16M4 17h10'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7h16M4 12h16M4 17h10'/%3E%3C/svg%3E"); }
+:root[data-shell="rails"] .scene[data-scene="calendar"]::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='2'/%3E%3Cpath d='M3 10h18M8 3v4M16 3v4'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='2'/%3E%3Cpath d='M3 10h18M8 3v4M16 3v4'/%3E%3C/svg%3E"); }
+:root[data-shell="rails"] .scene[data-scene="seals"]::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='9' r='6'/%3E%3Cpath d='M9 14.5 7 22l5-3 5 3-2-7.5'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='9' r='6'/%3E%3Cpath d='M9 14.5 7 22l5-3 5 3-2-7.5'/%3E%3C/svg%3E"); }
+:root[data-shell="rails"] .scene[data-scene="stones"]::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3 2 20h20Z'/%3E%3Cpath d='M12 10v4M12 17h.01'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3 2 20h20Z'/%3E%3Cpath d='M12 10v4M12 17h.01'/%3E%3C/svg%3E"); }
+:root[data-shell="rails"] .scene[data-scene="annals"]::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E"); }
+:root[data-shell="rails"] .scene[data-scene="accounts"]::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='8' r='4'/%3E%3Cpath d='M2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 9M22 21a7 7 0 0 0-4-6.3'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='8' r='4'/%3E%3Cpath d='M2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 9M22 21a7 7 0 0 0-4-6.3'/%3E%3C/svg%3E"); }
+:root[data-shell="rails"] .scene[data-scene="trust"]::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6Z'/%3E%3Cpath d='m9 12 2 2 4-4'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6Z'/%3E%3Cpath d='m9 12 2 2 4-4'/%3E%3C/svg%3E"); }

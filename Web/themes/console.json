@@ -1,5 +1,0 @@
-{
-  "_about": "A dark operations console: near-black grid ground, gold mark, monospaced labels, a status band across the top and a boot screen that names each loading step. Words and maps fall back to plain.",
-  "shell": "console",
-  "stylesheet": "console.css"
-}

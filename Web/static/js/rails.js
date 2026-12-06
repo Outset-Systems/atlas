@@ -1,10 +1,10 @@
-// The console shell (ATLAS_THEME=console): a boot screen that names each
+// The rails shell (ATLAS_THEME=rails): a boot screen that names each
 // loading step, and a status band across the top. Does nothing in the
 // classic shell.
 import { A, $ } from './config.js';
-import { BOOT_STEPS, bootProgress, clock, surveyCounts, watchState } from './console-model.js';
+import { BOOT_STEPS, bootProgress, clock, surveyCounts, watchState } from './rails-model.js';
 
-const ON = document.documentElement.dataset.shell === 'console';
+const ON = document.documentElement.dataset.shell === 'rails';
 const done = new Set();
 
 function mark(step, note, state = 'done') {
@@ -48,6 +48,14 @@ function paintWatch() {
 }
 
 if (ON) {
+  // the rail shows scenes as icons: their words become the tooltip and the name
+  for (const b of document.querySelectorAll('#band-labels .scene')) {
+    const word = b.textContent.trim();
+    if (!word) continue;
+    if (!b.title) b.title = word.charAt(0) + word.slice(1).toLowerCase();
+    if (!b.hasAttribute('aria-label')) b.setAttribute('aria-label', b.title);
+  }
+
   mark('survey', null, 'now');
 
   addEventListener('atlas:boot', (e) => {

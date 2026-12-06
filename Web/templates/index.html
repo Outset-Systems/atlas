@@ -18,18 +18,23 @@
 <body class="pre{{ ' world-first' if ground == 'world' else '' }}" data-editable="{{ '1' if editable else '0' }}" data-seeded="{{ '1' if seeded else '0' }}" data-demo="{{ '1' if demo else '0' }}" data-world-tiles="{{ '1' if world_tiles else '0' }}">
 
 <div id="veil">
-{% if theme.shell == 'console' %}
+{% if theme.shell == 'rails' %}
   <div class="veil-inner cs-boot" role="status" aria-live="polite">
-    <svg class="cs-mark" viewBox="0 0 240 240" aria-hidden="true">
-      <circle class="cs-ring" cx="120" cy="120" r="96"/>
-      <circle class="cs-ring cs-ring-in" cx="120" cy="120" r="70"/>
-      <path class="cs-needle" d="M120 52 L131 120 L120 188 L109 120Z"/>
-      <path class="cs-needle cs-needle-x" d="M52 120 L120 110 L188 120 L120 130Z"/>
-      <circle class="cs-hub" cx="120" cy="120" r="5"/>
-      <g class="cs-orbit"><circle class="cs-moon" cx="120" cy="24" r="5"/><circle class="cs-moon-halo" cx="120" cy="24" r="11"/></g>
+  {% if not seeded and not demo %}
+    {# an uncharted Atlas opens the setup wizard: the Outset screen, not a map's #}
+    <svg class="cs-outset" viewBox="-3 -1 28 28" role="img" aria-label="Outset Systems">
+      <circle class="cs-ring" cx="11" cy="13" r="7.5" pathLength="360"/>
+      <g class="cs-orbit"><circle class="cs-dot" cx="18.5" cy="5.5" r="2.6"/></g>
     </svg>
     <h1 class="veil-title cs-title">{{ theme.app_name|upper }}</h1>
-    <div class="cs-sub">{{ realm_title|upper }}</div>
+    <div class="cs-sub">BY OUTSET SYSTEMS</div>
+  {% else %}
+    {# a charted map opens on its own name, as the classic veil does #}
+    <h1 class="veil-title cs-title">{{ veil_title }}</h1>
+    <svg class="veil-rule" viewBox="0 0 320 22" aria-hidden="true">
+      <path d="M4,11 C60,2 110,20 160,11 S260,2 316,11 M140,11 l20,-7 l20,7 l-20,7 z"/>
+    </svg>
+  {% endif %}
     <div class="cs-progress" aria-hidden="true"><div class="cs-progress-fill" id="cs-progress"></div></div>
     <ol class="cs-steps" id="cs-steps">
       <li data-step="survey"><span class="cs-tick"></span><span class="cs-step-name">Reading the survey</span><span class="cs-step-note"></span></li>
@@ -173,10 +178,10 @@
 </div>
 
 <nav id="scenes-list" aria-label="Scenes">
-{% if theme.shell == 'console' %}
+{% if theme.shell == 'rails' %}
   <div class="cs-band">
     <button class="cs-brand" type="button" data-scene="atlas" title="Back to the whole map">
-      <svg class="cs-brand-mark" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="13"/><path d="M15 3 L18 15 L15 27 L12 15Z"/><path class="cs-needle-x" d="M3 15 L15 12.5 L27 15 L15 17.5Z"/></svg>
+      <svg class="cs-brand-mark" viewBox="0 0 24 24" aria-hidden="true"><circle class="cs-ring" cx="11" cy="13" r="7.5" pathLength="360"/><circle class="cs-dot" cx="18.5" cy="5.5" r="3"/></svg>
       <span class="cs-brand-words"><span class="cs-brand-name">{{ theme.app_name|upper }}</span><span class="cs-brand-realm">{{ realm_title|upper }}</span></span>
     </button>
     <dl class="cs-stats" id="cs-stats" aria-label="Status">

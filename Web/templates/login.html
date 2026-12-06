@@ -36,6 +36,12 @@
     font-family:'IM Fell English', serif; font-style:italic;
     color:var(--text-dim); font-size:0.95rem; margin-top:8px;
   }
+  .outset { display:block; width:84px; height:84px; margin:0 auto 18px; }
+  .outset .ring { fill:none; stroke:#EFE7D3; stroke-width:2.4; stroke-dasharray:290 50 20 0; }
+  .outset .dot { fill:var(--gilt); }
+  .outset .orbit { transform-origin:11px 13px; animation:orbit 3.2s linear infinite; }
+  @keyframes orbit { to { transform:rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .outset .orbit { animation:none; } }
   .card {
     background:var(--surface); border:1px solid var(--ink-line);
     border-radius:4px; padding:32px 28px;
@@ -95,6 +101,12 @@
 <body>
 <div class="wrap">
   <div class="mast">
+    {% if theme.shell == 'rails' %}
+    <svg class="outset" viewBox="-3 -1 28 28" role="img" aria-label="Outset Systems">
+      <circle class="ring" cx="11" cy="13" r="7.5" pathLength="360"/>
+      <g class="orbit"><circle class="dot" cx="18.5" cy="5.5" r="2.6"/></g>
+    </svg>
+    {% endif %}
     <h1>{{ app_brand }}</h1>
     <div class="lore">None may read the map unnamed.</div>
   </div>
