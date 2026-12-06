@@ -161,3 +161,17 @@ body.chrome-rail :is(#ledger, #calendar, #seals, #renewals, #stones, #tribute, #
 body.chrome-rail.deck .atlas-view:not([hidden]) { padding-left: var(--tools-clear); padding-right: calc(var(--rail-clear) + 8px); }
 /* the rail grows leftward from the right edge, so its fold arrows turn round */
 body.chrome-rail .rail-fold .rail-ico { transform: scaleX(-1); }
+
+/* Folded: the index button caps the top of the rail, with no search button.
+   Hovering it opens the search beside it; clicking it opens the index. */
+:root[data-band="folded"] body.chrome-rail { --rail-top: 61px; }
+:root[data-band="folded"] body.chrome-rail #scenes-list .band-tail {
+  top: 18px; right: 18px; height: 44px; min-width: var(--rail-w); box-sizing: border-box;
+  justify-content: flex-end; padding: 0 6px; border-radius: 8px 8px 0 0; border-bottom-color: transparent;
+}
+:root[data-band="folded"] body.chrome-rail #scenes-list::before { border-top-left-radius: 0; border-top-right-radius: 0; }
+:root[data-band="folded"] body.chrome-rail #scenes-list .band-tail .ci-search { display: none; }
+:root[data-band="folded"] body.chrome-rail #scenes-list .band-tail .ci-menu { width: 44px; height: 38px; }
+:root[data-band="folded"] body.chrome-rail.rail-bar .band-tail:is(:hover, :has(:focus-visible)) .idx-search-wrap {
+  width: 220px; padding: 0 4px 0 10px; border-left-width: 0; border-right-width: 1px; opacity: 1; transition-delay: 0s;
+}

@@ -562,7 +562,9 @@ across the top (the map's name, the clock, live status, and counts of sites,
 buildings, places, uplinks, degraded places and answering sources). The search and the index button sit at the band's right-hand end, and the
 map tools step aside while the index is open. A button beside Settings in
 the index folds the band into the index, leaving only the Outset Systems
-mark on top of the map tools; the browser remembers the fold.
+mark on top of the map tools and the index button capping the rail (hover it
+for the search); the browser remembers the fold. The map itself stops at its
+edges: the charts above and the network below are in Overview.
 A phone keeps its band of tabs and shows no status band. The shell also
 replaces the title card with a loading screen that ticks off each step. That
 screen shows the map's own title once the map is charted, and the Outset
