@@ -65,6 +65,7 @@ beside `ATLAS_DATA` and rarely need changing.
 | `ATLAS_EVENTS` | `<data dir>/events.json` | The event history (faults, recoveries, acknowledgements). | no | no |
 | `ATLAS_REPORTS` | `<data dir>/reports` | Directory of generated reports the app serves. `/report/security` reads `security-report.md` there (admins only). | no | no |
 | `ATLAS_MAINTENANCE` | `<data dir>/maintenance.json` | Planned maintenance windows. | no | no |
+| `ATLAS_RENEWALS_FILE` | `<data dir>/renewals.json` | RENEWALS: what is paid for (subscriptions, licences, domains, contracts), what it costs and the day it renews. Written from the RENEWALS scene by an admin, by hand or from a CSV. Not map data: never in an export, a revision or a token's read. Back it up with the data folder. | no | no |
 | `ATLAS_MAPS` | `<data dir>/maps` | Uploaded map images. Images bundled in the image win over uploads with the same name. A `<image>.style.json` beside an image can name that map style and give it zoom regions, see below. | no | no |
 | `ATLAS_WORLD_TILES` | (unset) | Path to one PMTiles file, cut round your sites, that the world map draws streets and buildings from. The world map is the ground a map stands on unless it is set to a picture (map editor, Map style). Atlas serves the file itself, so no outside map service is asked, and only to viewers who are given the sites' coordinates (admins, or everyone on an Atlas with no sign-in). Unset, the world map stands on plain ground with only your own buildings. | no | no |
 | `ATLAS_ADDRESS_LOOKUP` | (unset) | URL of a Nominatim-style search service, for example your own Nominatim's `/search`. When set, an admin who saves a site with an address and no coordinates has them filled in. **The address is sent to that service**, so choose one whose terms you accept (the public OpenStreetMap Nominatim allows one request a second and asks for attribution). Unset, nothing is sent and coordinates are typed by hand. Typed coordinates are never overwritten; clear both to look a site up again. |
@@ -513,6 +514,21 @@ lists certificates near lapsing, places nobody has reviewed in a number of
 days, and, if chosen, the monitors the map has not charted. Devices a survey
 saw but the map has not charted are not in it yet: no feed the poll builds
 carries them.
+
+The digest also says how many renewals are inside their notice window, as a
+count and no name: what is paid for is an admin's to read in RENEWALS.
+
+A touched [tripwire](#tripwires) can send too: Settings › Alerts › Tripwires,
+off until an admin picks a destination. It sends at once, one message for the
+trips a poll finds. Tripwires are for admins only and a destination is not an
+admin, so the message says that a tripwire was touched and when, and never
+which one, where it sits or what touched it. Acknowledge it in the ANNALS.
+
+A renewal coming due can send too: Settings › Alerts › Renewals, off until
+an admin picks a destination. When a renewal comes inside its notice window
+(or past its date, still costing money) since the last poll, one message gives
+how many, never which, from whom or what it costs. What is already due when it
+is switched on is not sent; the digest's count covers that.
 
 | Variable | Default | What it does | Secret | Settings screen |
 |---|---|---|---|---|

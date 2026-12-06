@@ -16,14 +16,23 @@ export const onRail = () => body.classList.contains('chrome-rail');
 
 const idxTools = $('idx-tools');
 if (onRail() && idxTools) {
-  for (const id of ['btn-search', 'btn-menu-settings']) { const b = $(id); if (b) idxTools.append(b); }
-  idxTools.addEventListener('click', () => A.toggleDrawer?.(false), true);
+  const gear = $('btn-menu-settings');
+  if (gear) idxTools.append(gear);
+  idxTools.addEventListener('click', (e) => { if (!e.target.closest?.('.rail-group')) A.toggleDrawer?.(false); }, true);
+}
+
+const searchWrap = $('idx-search-wrap');
+if (onRail() && searchWrap && $('btn-menu')) {
+  $('btn-menu').before(searchWrap);
+  body.classList.add('rail-bar');
 }
 
 const nav = $('scenes-list');
 const foldBtn = $('rail-fold');
 const flagEl = $('rail-flag');
-const groupBtns = [...document.querySelectorAll('#rail-groups .rail-group')];
+const groupBtns = [...document.querySelectorAll('.rail-group')];
+const onTheRail = (btn) => Boolean(btn.closest('#rail-groups'));
+const IN_INDEX = 'display';
 
 function paintFold() {
   const open = unfolded(read(FOLD_KEY));
@@ -44,7 +53,7 @@ function turnFold() {
 const shown = (el) => !el.hidden;
 function paintFit() {
   const scenes = [...document.querySelectorAll('#band-labels .scene')].filter(shown).length;
-  const groups = groupBtns.filter((b) => b.dataset.group !== 'layers' && b.dataset.offered === '1').length;
+  const groups = groupBtns.filter((b) => onTheRail(b) && b.dataset.group !== 'layers' && b.dataset.offered === '1').length;
   const how = fit({ height: innerHeight, scenes, groups });
   body.classList.toggle('rail-fit-layers', how !== 'full' && groups > 1);
   const layers = groupBtns.find((b) => b.dataset.group === 'layers');
@@ -129,7 +138,9 @@ function menuFor(gid) {
   menu.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { e.stopPropagation(); closeMenus(true); }
   });
-  body.append(menu);
+  const index = gid === IN_INDEX ? $('index-drawer') : null;
+  if (index) menu.classList.add('rail-menu-index');
+  (index || body).append(menu);
   menus.set(gid, menu);
   return menu;
 }
@@ -137,7 +148,7 @@ function fillMenu(gid) {
   const offered = groupsFor(where());
   const menu = menuFor(gid);
   menu.innerHTML = gid === 'layers'
-    ? offered.map((g) => `<div class="band-menu-head">${g.id.toUpperCase()}</div>${rows(g)}`).join('')
+    ? offered.filter((g) => g.id !== IN_INDEX).map((g) => `<div class="band-menu-head">${g.id.toUpperCase()}</div>${rows(g)}`).join('')
     : rows(offered.find((g) => g.id === gid) || { layers: [] });
 }
 let openGid = '';
@@ -173,7 +184,7 @@ function paintLayers() {
     btn.hidden = !g;
     if (!g) { if (openGid === gid) closeMenus(); continue; }
     const n = countOn(g, onIds(g));
-    total += n;
+    if (onTheRail(btn)) total += n;
     btn.querySelector('.rail-count').textContent = n ? String(n) : '';
     btn.classList.toggle('lit', g.plain && n > 0);
     if (g.plain) {
@@ -186,6 +197,7 @@ function paintLayers() {
   }
   const layers = groupBtns.find((b) => b.dataset.group === 'layers');
   if (layers) layers.querySelector('.rail-count').textContent = total ? String(total) : '';
+  if (openGid === IN_INDEX && !body.classList.contains('drawer-open')) closeMenus();
   if (openGid) fillMenu(openGid);
   paintFit();
 }
@@ -213,7 +225,7 @@ if (onRail() && nav) {
   }
   addEventListener('pointerdown', (e) => {
     if (!openGid) return;
-    if (e.target.closest?.('.rail-menu, #rail-groups')) return;
+    if (e.target.closest?.('.rail-menu, #rail-groups, #idx-tools .rail-group')) return;
     closeMenus();
   }, true);
   for (const btn of nav.querySelectorAll('.scene')) btn.addEventListener('pointerenter', () => closeMenus());

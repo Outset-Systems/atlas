@@ -9,6 +9,7 @@ export const SCENES = [
   { id: 'seals', gate: null, line: 'certificates and the days they have left' },
   { id: 'stones', gate: null, line: 'the decoys, and which have been touched' },
   { id: 'annals', gate: null, line: 'what changed, and when' },
+  { id: 'renewals', gate: 'admin', line: 'what is paid for, and when it renews' },
   { id: 'accounts', gate: 'admin', line: 'who holds a key to each place' },
   { id: 'trust', gate: 'admin-or-demo-trust', line: 'who may speak for a client' },
 ];

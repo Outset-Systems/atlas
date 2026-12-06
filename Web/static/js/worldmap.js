@@ -3,8 +3,8 @@ import { A, $, esc, canAdminWrite } from './config.js';
 import { headlineOf, lineage, premiseIndex, premiseOf, showsByCollection, under } from './premises-model.js';
 import { openPremise, premiseScope, standAt, standHome, standIn } from './premises.js';
 import {
-  HOME_SITE, boxFromCorners, coreGroups, degreeLabel, fitSites, footprintFields, footprintOf, footprintRing, groundOf, impliedSite,
-  SITE_VIEW, labelSides, siteBlocks, siteBounds, siteCore, siteLinks, sitesWithout, spotsInBox, treeFitted, wanSpot, worldApplies, worldSites,
+  HOME_SITE, blockHead, boxFromCorners, coreGroups, degreeLabel, fitSites, footprintFields, footprintOf, footprintRing, groundOf, impliedSite,
+  SITE_VIEW, labelSides, realBlocks, siteBlocks, siteBounds, siteCore, siteLinks, sitesWithout, spotsInBox, spotsInShape, treeFitted, wanSpot, worldApplies, worldSites,
 } from './worldmap-model.js';
 import { serviceEntries } from './world-model.js';
 import { mountGround } from './worldmap-ground.js';
@@ -41,6 +41,16 @@ let cardHere = false;
 function showCard(n) { cardHere = true; A.openCard?.(n); }
 let openBuildings = new Set(), openItem = '';
 let inside = '', boxed = '', converting = false;
+const found = new Map();
+function blocksOf(ix, s) {
+  const blocks = siteBlocks(ix, s);
+  const mine = new Map();
+  for (const f of blocks) {
+    const hit = found.get(f.properties.id);
+    if (hit && hit.key === JSON.stringify(f.properties.pick || null)) mine.set(f.properties.id, hit.shape);
+  }
+  return realBlocks(blocks, mine);
+}
 const siteOfBuilding = (id) => (id ? lineage(tree().ix, id)[0] || '' : '');
 function shutCard() { if (cardHere) { cardHere = false; A.closeCard?.(); } openItem = ''; }
 function arrive(site) {
@@ -94,10 +104,7 @@ function siteTree(s, sites, state = { open: openBuildings, item: openItem }, sid
   const split = coreGroups(ix, where, core.items, s.id);
   const services = state.item ? serviceEntries(A.DATA?.nodes || [], state.item)
     .map((e, i) => ({ key: `${e.host.id}:${i}`, name: e.link?.label || e.link?.url || 'service', desc: e.link?.desc || '' })) : [];
-  const heads = Object.fromEntries(siteBlocks(ix, s).map((f) => {
-    const r = f.geometry.coordinates[0];
-    return [f.properties.id, [(r[0][0] + r[2][0]) / 2, (r[0][1] + r[2][1]) / 2]];
-  }));
+  const heads = Object.fromEntries(blocksOf(ix, s).map((f) => [f.properties.id, blockHead(f)]));
   const { lay, frame } = treeFitted(s, split, { open: state.open, item: state.item, services, heads }, innerWidth, innerHeight, side, view);
   return { core, split, services, lay, frame };
 }
@@ -129,12 +136,12 @@ function coreSpec(sites) {
   const nodes = new Map((A.DATA?.nodes || []).filter((n) => n && n.id).map((n) => [n.id, n]));
   if (inside) {
     const { ix, where } = tree();
-    const blocks = siteBlocks(ix, s);
+    const blocks = blocksOf(ix, s);
     const box = blocks.find((f) => f.properties.id === inside);
     if (box) {
       const core = siteCore(ix, where, A.DATA?.nodes, A.DATA?.routes, s.id, sites);
       const held = core.items.filter((n) => under(ix, where.get(n.id), inside));
-      const spots = spotsInBox(box.geometry.coordinates[0], held.length);
+      const spots = box.shape ? spotsInShape(box.shape, held.length) : spotsInBox(box.geometry.coordinates[0], held.length);
       const at = new Map(held.map((n, i) => [n.id, spots[i]]));
       return {
         items: held.map((n) => {
@@ -231,6 +238,16 @@ function startGround() {
         atSite = site; layer.classList.toggle('wm-at-site', Boolean(site)); standAt(site); paint(); },
       turn: (on) => dressColumn(on),
       turned: (bearing) => { facing = bearing; if (atSite && unfolded === atSite) paint(); },
+      real: (hits) => {
+        let changed = false;
+        for (const h of hits) {
+          const had = found.get(h.id);
+          if (h.shape) {
+            if (had?.key !== h.key || had.shape.id !== h.shape.id) { found.set(h.id, { key: h.key, shape: h.shape }); changed = true; }
+          } else if (had) { found.delete(h.id); changed = true; }
+        }
+        if (changed) { boxed = ''; paint(); }
+      },
     },
   }).then((g) => {
     if (!g) { groundFailed = true; paint(); return; }
@@ -370,7 +387,7 @@ function paint() {
       if (s.trouble) what.push(`${s.trouble} in trouble`);
       return { ...s, what: what.join(' · '), say: `${s.name}: ${what.join(', ')}. Press to go down to it.`,
         dot: s.worst ? `<span class="svc-health ${DOT[s.worst]}" aria-hidden="true"></span>` : '',
-        direct: Boolean(s.implied), blocks: s.implied ? [] : siteBlocks(ix, s), frame: siteFrame(s, sites) };
+        direct: Boolean(s.implied), blocks: s.implied ? [] : blocksOf(ix, s), frame: siteFrame(s, sites) };
     }), siteBounds(sites));
     if (inside && ground.at() !== siteOfBuilding(inside)) {
       if (sites.some((x) => x.id === siteOfBuilding(inside))) { ground.toSite(siteOfBuilding(inside)); return; }
@@ -473,7 +490,7 @@ const foot = { pick: $('med-foot-pick'), draw: $('med-foot-draw'), turn: $('med-
   wide: $('med-foot-w'), deep: $('med-foot-d'),
   save: $('med-foot-save'), clear: $('med-foot-clear'), say: $('med-foot-say') };
 let footBox = null, footOff = null, footFor = '', footDrag = null;
-const FOOT_SAY = 'Pick a building and draw its box on the street map. Then drag the box to move it, set its width and depth, and turn it to lie along the real one.';
+const FOOT_SAY = 'Pick a building and draw its box on the street map. Then drag the box to move it, set its width and depth, and turn it to lie along the real one. A box whose middle is on a building the street map knows lights that building in its place.';
 const FOOT_MIN = 1, FOOT_MAX = 2000;
 const showFoot = () => ground?.draft(footBox ? footprintRing(footBox) : null);
 const footSec = foot.pick?.closest('.sp-sec');

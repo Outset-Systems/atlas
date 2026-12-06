@@ -152,7 +152,7 @@
   box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
 }
 :root[data-scheme="light"] #settings-panel { color: var(--text); }
-:root[data-scheme="light"] :is(#annals, #ledger, #calendar, #seals, #stones, #tribute, #reliquary,
+:root[data-scheme="light"] :is(#annals, #ledger, #calendar, #seals, #renewals, #stones, #tribute, #reliquary,
                                #accounts, #trust, #settings) {
   background: rgba(13, 11, 7, 0.82);
   -webkit-backdrop-filter: blur(6px);
@@ -1717,7 +1717,7 @@ body.editor-open .rl-locator { left: calc(24px + var(--editor-clear)); }
 }
 body.drawer-open #card:not(.card-left) { right: 360px; }
 body.drawer-open #reliquary, body.drawer-open #tribute, body.drawer-open #ledger,
-body.drawer-open #calendar, body.drawer-open #seals,
+body.drawer-open #calendar, body.drawer-open #seals, body.drawer-open #renewals,
 body.drawer-open #stones, body.drawer-open #annals, body.drawer-open #accounts,
 body.drawer-open #trust,
 body.drawer-open #settings { padding-right: calc(var(--drawer-clear) + 3vw); }
@@ -2238,13 +2238,13 @@ body.constellation .card-split .cs-on { display: inline; }
   font-family: 'Alegreya Sans', sans-serif; font-size: 0.92rem;
 }
 
-#ledger, #calendar, #seals, #stones, #tribute, #reliquary, #accounts, #trust, #settings {
+#ledger, #calendar, #seals, #renewals, #stones, #tribute, #reliquary, #accounts, #trust, #settings {
   position: fixed; inset: 0; z-index: 985;
   display: flex; align-items: center; justify-content: center;
   padding: calc(var(--crown-clear) + 1vh) 3vw 4vh; background: rgba(6,5,3,0.7);
   opacity: 0; pointer-events: none; transition: opacity 200ms ease;
 }
-#ledger.open, #calendar.open, #seals.open, #stones.open, #tribute.open, #reliquary.open, #accounts.open, #trust.open, #settings.open { opacity: 1; pointer-events: auto; }
+#ledger.open, #calendar.open, #seals.open, #renewals.open, #stones.open, #tribute.open, #reliquary.open, #accounts.open, #trust.open, #settings.open { opacity: 1; pointer-events: auto; }
 .ldg-panel {
   display: flex; flex-direction: column;
   width: min(880px, 96vw); max-height: calc(100vh - var(--crown-clear) - 6vh);
@@ -2254,7 +2254,7 @@ body.constellation .card-split .cs-on { display: inline; }
   transform: translateY(10px); transition: transform 200ms var(--glide);
   overflow: hidden;
 }
-#ledger.open .ldg-panel, #calendar.open .ldg-panel, #seals.open .ldg-panel,
+#ledger.open .ldg-panel, #calendar.open .ldg-panel, #seals.open .ldg-panel, #renewals.open .ldg-panel,
 #stones.open .ldg-panel, #accounts.open .ldg-panel, #trust.open .ldg-panel,
 #settings.open .ldg-panel { transform: translateY(0); }
 #settings .ldg-panel { width: min(600px, 96vw); }
@@ -2300,10 +2300,10 @@ body.constellation .card-split .cs-on { display: inline; }
 .ldg-zcount { font-family: 'JetBrains Mono', monospace; font-size: 0.6rem; color: var(--ink-soft); letter-spacing: 0.06em; }
 
 .fold-bar { flex-basis: 100%; display: flex; justify-content: flex-end; gap: 8px; margin-bottom: -12px; }
-:is(#accounts, #seals) .ldg-list { flex-direction: column; flex-wrap: nowrap; gap: 14px; }
-:is(#accounts, #seals) .ldg-folded { align-self: stretch; }
-:is(#accounts, #seals) .ldg-zhead { flex-direction: row; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
-:is(#accounts, #seals) .ldg-zcount { margin-left: auto; }
+:is(#accounts, #seals, #renewals) .ldg-list { flex-direction: column; flex-wrap: nowrap; gap: 14px; }
+:is(#accounts, #seals, #renewals) .ldg-folded { align-self: stretch; }
+:is(#accounts, #seals, #renewals) .ldg-zhead { flex-direction: row; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
+:is(#accounts, #seals, #renewals) .ldg-zcount { margin-left: auto; }
 #accounts .fold-bar { margin-bottom: -4px; }
 :is(.gs-family-head, .con-token)[role="button"] { cursor: pointer; }
 :is(.gs-family-head, .con-token)[role="button"]:focus-visible { outline: 1px solid var(--gilt); outline-offset: 3px; }
@@ -3419,6 +3419,16 @@ body.constellation .mk.active .mk-dot { opacity: 0.35; }
 .seal.s-lapsed { border-left-color: var(--sem-down); }
 .seal.s-lapsed  .seal-days { color: var(--sem-down); }
 .seal.s-unknown .seal-days { color: var(--text-dim); }
+.rn-bar { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 22px 0; }
+.rn-bar .sp-btn { flex: none; text-decoration: none; }
+.rn-msg:empty { display: none; }
+.rn-msg { padding: 8px 22px 0; }
+.rn-new-slot:empty { display: none; }
+.rn-acts { display: flex; gap: 8px; margin-top: 6px; }
+.rn-acts .sp-btn { flex: none; }
+#renewals .rn-form { margin: 8px 0 16px; }
+#renewals a.seal-note { color: var(--text-dim); }
+#renewals a.seal-note:hover { color: var(--gilt); }
 
 @media (max-width: 720px) {
   .seal { grid-template-columns: 1fr auto; }

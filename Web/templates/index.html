@@ -166,6 +166,7 @@
   <button class="scene" data-scene="seals">{{ rail_icon('seals') }}<span class="scene-name" data-say>SEALS</span></button>
   <button class="scene" data-scene="stones">{{ rail_icon('stones') }}<span class="scene-name" data-say>{{ theme.text.stones|upper }}</span></button>
   <button class="scene" data-scene="annals">{{ rail_icon('annals') }}<span class="scene-name" data-say>ANNALS</span></button>
+  <button class="scene" data-scene="renewals" id="scene-renewals" hidden>{{ rail_icon('renewals') }}<span class="scene-name">RENEWALS</span></button>
   <button class="scene" data-scene="accounts" id="scene-accounts" hidden>{{ rail_icon('accounts') }}<span class="scene-name">ACCOUNTS</span></button>
   <button class="scene" data-scene="trust" id="scene-trust" hidden>{{ rail_icon('trust') }}<span class="scene-name">THE TRUST</span></button>
   </div>
@@ -174,7 +175,6 @@
     <button class="rail-group" type="button" data-group="threats" aria-haspopup="menu" aria-expanded="false">{{ rail_icon('threats') }}<span class="scene-name">THREATS</span><span class="rail-count" aria-hidden="true"></span></button>
     <button class="rail-group" type="button" data-group="network" aria-haspopup="menu" aria-expanded="false">{{ rail_icon('network') }}<span class="scene-name">NETWORK</span><span class="rail-count" aria-hidden="true"></span></button>
     <button class="rail-group" type="button" data-group="terrain" aria-haspopup="menu" aria-expanded="false">{{ rail_icon('terrain') }}<span class="scene-name">TERRAIN</span><span class="rail-count" aria-hidden="true"></span></button>
-    <button class="rail-group" type="button" data-group="display" aria-haspopup="menu" aria-expanded="false">{{ rail_icon('display') }}<span class="scene-name">DISPLAY</span><span class="rail-count" aria-hidden="true"></span></button>
     <button class="rail-group" type="button" data-group="layers" aria-haspopup="menu" aria-expanded="false" hidden>{{ rail_icon('layers') }}<span class="scene-name">LAYERS</span><span class="rail-count" aria-hidden="true"></span></button>
   </div>
   <button class="rail-fold rail-only" id="rail-fold" type="button" aria-expanded="false" aria-keyshortcuts="[">{{ rail_icon('unfold') }}{{ rail_icon('fold') }}<span class="scene-name">FOLD</span></button>
@@ -203,7 +203,7 @@
 <aside id="index-drawer" aria-hidden="true">
   <div class="drawer-head">
     <span class="drawer-title">THE INDEX</span>
-    <span class="idx-tools" id="idx-tools"></span>
+    <span class="idx-tools" id="idx-tools"><button class="rail-group" type="button" data-group="display" title="Display" aria-haspopup="menu" aria-expanded="false">{{ rail_icon('display') }}<span class="scene-name">DISPLAY</span><span class="rail-count" aria-hidden="true"></span></button></span>
   </div>
   <div class="drawer-tabs">
     <button class="dtab active" data-tab="places">PLACES</button>
@@ -629,6 +629,21 @@
     </div>
     <div class="rt-head" id="sl-head"></div>
     <div class="ldg-list" id="sl-list"></div>
+  </div>
+</div>
+
+
+<div id="renewals" aria-hidden="true">
+  <div class="ldg-panel" role="dialog" aria-label="Renewals">
+    <div class="ldg-head">
+      <span class="ldg-title">RENEWALS</span>
+      <span class="ldg-sub">what is paid for, and the day it renews</span>
+      <button class="ldg-close" id="rn-close" title="Close (Esc)">&times;</button>
+    </div>
+    <div class="rt-head" id="rn-head"></div>
+    <div class="rn-bar" id="rn-bar"></div>
+    <div class="rn-msg" id="rn-msg" aria-live="polite"></div>
+    <div class="ldg-list" id="rn-list"></div>
   </div>
 </div>
 

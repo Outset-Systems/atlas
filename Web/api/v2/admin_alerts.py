@@ -103,7 +103,12 @@ def alerts_save():
         return jsonify({"error": "expected {doc, expect}: expect is the stamp "
                                  "the alerts were read with"}), 400
     raw_dests = body["doc"].get("destinations")
-    doc = alerts.normalize(body["doc"])
+    posted = body["doc"]
+    missing = [k for k in alerts.SWITCHES if k not in posted]
+    if missing:
+        stored = alerts.read()[0]
+        posted = {**posted, **{k: stored[k] for k in missing}}
+    doc = alerts.normalize(posted)
     data = _data()
     problems = alerts.validate(doc, data)
     if problems:

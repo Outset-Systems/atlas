@@ -6,6 +6,7 @@ import { describe, zoomKey } from './keys-model.js';
 import { chronicleItems, buildChronicle, buildAbyss } from './chronicle.js';
 import { makeScene } from './scene.js';
 import { sceneChanged } from './scheme.js';
+import { openRenewals, closeRenewals } from './renewals.js';
 
 const drawer = $('index-drawer');
 const toast = $('toast');
@@ -131,6 +132,7 @@ const ROLLUP_MS = 4000;
 const mouse = (e) => e.pointerType === 'mouse';
 const working = (panel) => {
   const el = document.activeElement;
+  if (el && el.id === 'idx-search' && panel.id === 'index-drawer') return true;
   return !!el && panel.contains(el) && (el.matches('input, textarea, select') || el.matches(':focus-visible'));
 };
 function idleRollup(panel, parts, { isUp, rollUp, after = ROLLUP_MS }) {
@@ -167,7 +169,8 @@ function idleRollup(panel, parts, { isUp, rollUp, after = ROLLUP_MS }) {
     if (panel.contains(e.relatedTarget) || inside || !isUp()) return;
     if (panel.classList.contains('idle') || timer) { panel.classList.add('idle'); later(); }
   });
-  return { wake, leave };
+  const rest = () => { if (!inside && isUp()) leave(); };
+  return { wake, leave, rest };
 }
 
 let drawerIdle = null;
@@ -181,7 +184,7 @@ A.toggleDrawer = function toggleDrawer(open) {
 };
 
 $('btn-menu').addEventListener('click', () => A.toggleDrawer());
-drawerIdle = idleRollup(drawer, [drawer, $('btn-menu')], {
+drawerIdle = idleRollup(drawer, [drawer, $('btn-menu'), $('idx-search-wrap')].filter(Boolean), {
   isUp: () => drawer.classList.contains('open'),
   rollUp: () => A.toggleDrawer(false),
 });
@@ -256,6 +259,11 @@ $('idx-seek')?.addEventListener('click', () => {
     '_blank', 'noopener');
 });
 idxSearch.addEventListener('input', applyIndexSearch);
+const searchOutside = () => !drawer.contains(idxSearch);
+const openForSearch = () => { if (searchOutside() && !drawer.classList.contains('open')) A.toggleDrawer(true); };
+idxSearch.addEventListener('focus', openForSearch);
+idxSearch.addEventListener('input', openForSearch);
+idxSearch.addEventListener('blur', () => { if (searchOutside()) drawerIdle?.rest(); });
 idxSearch.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { e.stopPropagation(); if (idxSearch.value) { idxSearch.value = ''; applyIndexSearch(); } else idxSearch.blur(); }
 });
@@ -275,12 +283,13 @@ A.setSceneActive = setSceneActive;
 function closeAllScenes() {
   A.closeReliquary?.(); A.closeTribute?.(); A.closeLedger?.(); A.closePath?.();
   A.closeCalendar?.(); A.closeSeals?.(); A.closeStones?.(); A.closeAnnals?.();
-  A.closeAccounts?.(); A.closeTrust?.(); A.closeSettings?.();
+  closeRenewals(); A.closeAccounts?.(); A.closeTrust?.(); A.closeSettings?.();
   if (A.sceneOpen) setSceneActive('atlas');
 }
 A.closeAllScenes = closeAllScenes;
 
 if (canAdminWrite()) $('scene-accounts')?.removeAttribute('hidden');
+if (canAdminWrite()) $('scene-renewals')?.removeAttribute('hidden');
 if (canAdminWrite() || CFG.DEMO_TRUST) $('scene-trust')?.removeAttribute('hidden');
 
 if (document.body.dataset.demo === '1' && !canAdminWrite() && CFG.DEMO_MAPS?.length) {
@@ -312,7 +321,7 @@ document.querySelectorAll('[data-scene]').forEach(btn => {
     const scenes = { rack: A.openReliquary, tribute: A.openTribute, ledger: A.openLedger,
                      path: A.openPath, calendar: A.openCalendar,
                      seals: A.openSeals, stones: A.openStones, annals: A.openAnnals,
-                     accounts: A.openAccounts, trust: A.openTrust,
+                     renewals: openRenewals, accounts: A.openAccounts, trust: A.openTrust,
                      settings: A.openSettings };
     const deselect = btn.classList.contains('active');
     if (btn.dataset.scene === 'atlas') {

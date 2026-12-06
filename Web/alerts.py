@@ -44,6 +44,9 @@ STATE_WORDS = {"down": "is down", "degraded": "is degraded", "healthy": "is back
 DIGEST_DEFAULTS = {"enabled": False, "hour": 8, "destination": None, "cert_days": 30,
                    "review_days": 90, "drift": False, "uncharted": False}
 
+TRIPWIRE_DEFAULTS = {"enabled": False, "destination": None}
+SWITCHES = ("tripwires", "renewals")
+
 UNCHARTED_REFUSED = ("the digest cannot list uncharted devices yet: no feed the poll "
                      "already builds carries them")
 
@@ -65,6 +68,8 @@ def _shape(raw):
     return {
         "rules": rules,
         "digest": {**DIGEST_DEFAULTS, **{k: v for k, v in digest.items() if k in DIGEST_DEFAULTS}},
+        **{key: {**TRIPWIRE_DEFAULTS, **{k: v for k, v in raw[key].items() if k in TRIPWIRE_DEFAULTS}}
+           if isinstance(raw.get(key), dict) else dict(TRIPWIRE_DEFAULTS) for key in SWITCHES},
         "destinations": [d for d in dests if isinstance(d, dict)] if isinstance(dests, list) else [],
     }
 
@@ -278,6 +283,15 @@ def validate(doc, data):
         problems.append("digest: drift must be true or false")
     if digest.get("uncharted") is not False:
         problems.append("digest: " + UNCHARTED_REFUSED)
+    for key in SWITCHES:
+        part = doc.get(key, TRIPWIRE_DEFAULTS)
+        if not isinstance(part, dict) or not isinstance(part.get("enabled"), bool):
+            problems.append(f"{key}: enabled must be true or false")
+        elif part["enabled"] and not (isinstance(part.get("destination"), str)
+                                      and part["destination"] in dest_ids):
+            problems.append(f"{key}: it sends to a destination that does not exist")
+        elif part.get("destination") is not None and not isinstance(part.get("destination"), str):
+            problems.append(f"{key}: the destination is a destination's id, or nothing")
     return problems
 
 
@@ -318,6 +332,8 @@ def _state_shape(raw):
                    and not isinstance(v.get("count"), bool) and v["count"] > 0},
         "digest_day": raw.get("digest_day") if isinstance(raw.get("digest_day"), str) else None,
         "last_tick": raw.get("last_tick") if isinstance(raw.get("last_tick"), str) else None,
+        "renewals_seen": [k for k in raw["renewals_seen"] if isinstance(k, str)]
+        if isinstance(raw.get("renewals_seen"), list) else None,
     }
 
 
@@ -538,10 +554,55 @@ def compose_digest(digest, view, feed, hidden, now):
         elif names:
             sections.append(f"Monitors the map has not charted: {len(names)} (see Atlas)")
 
+    try:
+        import renewals
+        due = renewals.attention_count(now)
+    except Exception:
+        log.warning("alerts: could not count the renewals", exc_info=True)
+        due = 0
+    if due:
+        sections.append(f"Renewals inside their notice window: {due} (see Atlas)")
+
     if not sections:
         return None
     return {"title": "Atlas daily digest", "body": "\n".join(sections),
             "priority": "default", "link": _link(), "tags": ["digest"]}
+
+
+def compose_tripwire(trips):
+    n = len(trips)
+    first = min((str(e.get("at")) for e in trips if isinstance(e.get("at"), str)), default="")
+    what = "A tripwire was touched" if n == 1 else f"{n} tripwires were touched"
+    lines = [what + (f" at {_when(first)}." if first else "."),
+             "Nothing legitimate touches a tripwire. Sign in to Atlas as an admin to see which."]
+    return {"title": what, "body": "\n".join(lines), "priority": "high",
+            "link": _link(), "tags": ["tripwire"]}
+
+
+def compose_renewals(n):
+    what = "A renewal needs a look" if n == 1 else f"{n} renewals need a look"
+    lines = [(("It is" if n == 1 else "They are") + " inside the notice window, or past the date, "
+              "since Atlas last looked."),
+             "Sign in to Atlas as an admin and open RENEWALS to see which."]
+    return {"title": what, "body": "\n".join(lines), "priority": "default",
+            "link": _link(), "tags": ["renewal"]}
+
+
+def _renewals_due(state, part, now):
+    if part.get("enabled") is not True:
+        state["renewals_seen"] = None
+        return None
+    try:
+        import renewals
+        due = renewals.due_keys(now)
+    except Exception:
+        log.warning("alerts: could not read the renewals", exc_info=True)
+        return None
+    seen = state.get("renewals_seen")
+    state["renewals_seen"] = sorted(due)
+    if seen is None:
+        return None
+    return len(set(due) - set(seen))
 
 
 def _texts(message):
@@ -892,6 +953,37 @@ def _tick_locked(run, doc, feed, data, now, ctx):
             run.failed(m["rule"]["id"], dests[dest_id], m["events"], "the message could not be put together")
             continue
         run.deliver(m["rule"]["id"], dests[dest_id], message, m["events"])
+
+    trips = doc.get("tripwires") if isinstance(doc.get("tripwires"), dict) else {}
+    if trips.get("enabled") is True and isinstance(trips.get("destination"), str) \
+            and trips["destination"] in dests:
+        touched = [e for e in fresh if e.get("kind") == "tripwire" and not e.get("ack")]
+        if touched:
+            dest = dests[trips["destination"]]
+            ids = [e["id"] for e in touched]
+            try:
+                message = compose_tripwire(touched)
+            except Exception as e:
+                log.warning("alerts: could not compose a tripwire message: %s", type(e).__name__, exc_info=True)
+                run.failed("tripwire", dest, ids, "the message could not be put together")
+                message = None
+            if message:
+                run.deliver("tripwire", dest, message, ids)
+
+    part = doc.get("renewals") if isinstance(doc.get("renewals"), dict) else {}
+    if not (isinstance(part.get("destination"), str) and part["destination"] in dests):
+        part = {**part, "enabled": False}
+    n = _renewals_due(state, part, now)
+    if n:
+        dest = dests[part["destination"]]
+        try:
+            message = compose_renewals(n)
+        except Exception as e:
+            log.warning("alerts: could not compose a renewals message: %s", type(e).__name__, exc_info=True)
+            run.failed("renewal", dest, [], "the message could not be put together")
+            message = None
+        if message:
+            run.deliver("renewal", dest, message, [])
 
     digest = doc["digest"]
     if digest.get("enabled") and isinstance(digest.get("destination"), str) \

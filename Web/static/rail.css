@@ -87,7 +87,7 @@ body.chrome-rail .rail-fold {
 body.chrome-rail .rail-fold .rail-ico + .rail-ico { display: none; }
 body.chrome-rail.rail-open .rail-fold .rail-ico:first-child { display: none; }
 body.chrome-rail.rail-open .rail-fold .rail-ico + .rail-ico { display: block; }
-body.chrome-rail.rail-fit-layers .rail-group:not([data-group="layers"]) { display: none; }
+body.chrome-rail.rail-fit-layers #rail-groups .rail-group:not([data-group="layers"]) { display: none; }
 
 body.chrome-rail .rail-flag {
   position: fixed; left: var(--rail-clear); top: var(--flag-y, 0px); z-index: 989;
@@ -124,6 +124,21 @@ body.chrome-rail #scenes-list .band-tail {
 body.chrome-rail.scene-open #scenes-list .band-tail { background: var(--bar-glass-firm); border-color: rgba(var(--gilt-rgb), 0.42); }
 @media (max-width: 1100px) { body.chrome-rail #scenes-list .ci-search { display: flex; } }
 
+body.chrome-rail.rail-bar #scenes-list .band-tail { display: flex; align-items: center; }
+body.chrome-rail.rail-bar #scenes-list .band-tail .ci-search { margin-right: 0; opacity: 0.5; transition: opacity 200ms, color 200ms; }
+body.chrome-rail.rail-bar #scenes-list .band-tail .ci-search:is(:hover, :focus-visible) { opacity: 1; }
+body.chrome-rail.rail-bar .band-tail .idx-search-wrap {
+  flex: none; width: 220px; box-sizing: border-box; height: 30px;
+  margin: 0 6px; padding: 0 4px 0 10px; gap: 4px;
+  background: transparent; border: 0; border-radius: 0;
+  border-left: 1px solid rgba(var(--gilt-rgb), 0.18); border-right: 1px solid rgba(var(--gilt-rgb), 0.18);
+  transition: border-color 200ms;
+}
+body.chrome-rail.rail-bar .band-tail .idx-search-wrap:focus-within { border-color: rgba(var(--gilt-rgb), 0.5); }
+body.chrome-rail.rail-bar .band-tail .idx-search-glyph { display: none; }   
+body.chrome-rail.rail-bar .band-tail #idx-search { min-width: 0; font-size: 0.9rem; }
+@media (max-width: 760px) { body.chrome-rail.rail-bar .band-tail .idx-search-wrap { width: 132px; } }
+
 body.chrome-rail .zoom-stack,
 body.chrome-rail .floor-stack { left: calc(var(--rail-clear) + 6px); }
 body.chrome-rail .zoom-stack #btn-net { display: none; }
@@ -131,7 +146,7 @@ body.chrome-rail .rl-crumbs,
 body.chrome-rail .premise-sheet { left: calc(var(--rail-clear) + 58px); }
 body.chrome-rail #map-drawer { left: var(--rail-clear); }
 body.chrome-rail #card.card-left { right: calc(100vw - (var(--card-w) + var(--rail-clear))); }
-body.chrome-rail :is(#ledger, #calendar, #seals, #stones, #tribute, #reliquary, #accounts, #trust, #settings, #annals) {
+body.chrome-rail :is(#ledger, #calendar, #seals, #renewals, #stones, #tribute, #reliquary, #accounts, #trust, #settings, #annals) {
   padding-left: calc(var(--rail-clear) + 1vw);
 }
 body.chrome-rail.deck .atlas-view:not([hidden]) { padding-left: calc(var(--rail-clear) + 8px); }
@@ -146,6 +161,14 @@ body.chrome-rail .idx-tools .chrome {
 body.chrome-rail .idx-tools .chrome .ci-glyph { width: 16px; height: 16px; }
 body.chrome-rail .idx-tools .chrome:hover { color: var(--gilt); border-color: transparent; box-shadow: 0 0 14px rgba(var(--gilt-rgb), var(--hover-glow-a)); }
 body.chrome-rail .idx-tools .ci-gear.active { color: var(--gilt-bright); }
+body.chrome-rail .idx-tools .rail-group { width: 30px; height: 30px; padding: 0; justify-content: center; border-radius: 50%; }
+body.chrome-rail .idx-tools .rail-group .rail-ico { width: 17px; height: 17px; }
+body.chrome-rail.rail-open .idx-tools .rail-group .scene-name {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); flex: none;
+}
+body.chrome-rail .idx-tools .rail-count { display: none; }
+body.chrome-rail #index-drawer .rail-menu-index { position: absolute; left: auto; right: 12px; top: 58px; transform: translateY(-6px); }
+body.chrome-rail #index-drawer .rail-menu-index.open { transform: none; }
 
 body.chrome-rail .zoom-stack { left: auto; right: var(--tools-right); top: var(--tools-top); }
 body.chrome-rail .floor-stack { left: auto; right: var(--tools-right); top: calc(var(--tools-top) + 104px); }

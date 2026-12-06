@@ -19,6 +19,7 @@ import './ledger.js';
 import './path.js';
 import './calendar.js';
 import './seals.js';
+import { buildRenewalsScene } from './renewals.js';
 import './stones.js';
 import './annals.js';
 import './accounts-scene.js';
@@ -122,6 +123,7 @@ async function boot() {
   A.buildSealsScene();
   A.buildStonesScene();
   A.buildAnnalsScene();
+  buildRenewalsScene();
   A.buildAccountsScene();
   A.buildTrustScene();
   A.startSignals();
