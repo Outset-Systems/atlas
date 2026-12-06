@@ -80,11 +80,11 @@ function styleFor(tilesUrl) {
     { id: 'links', type: 'line', source: 'links', layout: { 'line-cap': 'round' },
       paint: { 'line-color': gilt, 'line-width': 1.6, 'line-opacity': 0.75, 'line-dasharray': [2, 2] } },
     { id: 'core-stem', type: 'line', source: 'core', filter: ['==', ['get', 'kind'], 'stem'], layout: { 'line-cap': 'round' },
-      paint: { 'line-color': token('--text-dim', '#9A8F78'), 'line-width': 2, 'line-opacity': 0.9, 'line-dasharray': [0, 2.5] } },
+      paint: { 'line-color': ['coalesce', ['get', 'hue'], token('--text-dim', '#9A8F78')], 'line-width': 2, 'line-opacity': 0.9, 'line-dasharray': [0, 2.5] } },
     { id: 'core-inner', type: 'line', source: 'core', filter: ['==', ['get', 'kind'], 'inner'], layout: { 'line-cap': 'round' },
       paint: { 'line-color': token('--text-dim', '#9A8F78'), 'line-width': 1, 'line-opacity': 0.35 } },
     { id: 'core-wan', type: 'line', source: 'core', filter: ['==', ['get', 'kind'], 'wan'], layout: { 'line-cap': 'round' },
-      paint: { 'line-color': gilt, 'line-width': 2, 'line-opacity': 0.85, 'line-dasharray': [2, 1.5] } },
+      paint: { 'line-color': ['coalesce', ['get', 'hue'], gilt], 'line-width': 2, 'line-opacity': 0.85, 'line-dasharray': [2, 1.5] } },
   );
   if (tilesUrl) {
     const dim = token('--text-dim', '#9A8F78');
@@ -106,6 +106,8 @@ function styleFor(tilesUrl) {
   }
   return style;
 }
+
+const STATES = new Set(['healthy', 'degraded', 'down', 'maintenance']);
 
 const realFilter = (ids) => ['in', ['id'], ['literal', ids]];
 
@@ -246,7 +248,7 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
   let siteName = null, fromAbove = false;
   function nameSite(s) {
     siteName?.remove(); siteName = null;
-    if (!s || s.direct) return;
+    if (!s || s.direct || on.named?.()) return;
     const el = document.createElement('button');
     el.type = 'button'; el.className = 'wm-over';
     el.textContent = s.name;
@@ -548,10 +550,12 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
           if (map.isMoving()) map.once('moveend', later); else requestAnimationFrame(later);
         }
       }
-      const line = (coords, kind) => ({ type: 'Feature', properties: { kind }, geometry: { type: 'LineString', coordinates: coords } });
+      const line = (coords, kind, more = {}) => ({ type: 'Feature', properties: { kind, ...more }, geometry: { type: 'LineString', coordinates: coords } });
+      const tone = { down: token('--sem-down', '#C06B62'), degraded: token('--sem-warn', '#C49A52'), healthy: token('--sem-up', '#7A9B6E') };
       map.getSource('core')?.setData({ type: 'FeatureCollection',
-        features: [...(spec.stems || []).map((l) => line(l, 'stem')), ...spec.inner.map((l) => line(l, 'inner')),
-          ...spec.wan.map((w) => line(w.line, 'wan'))] });
+        features: [...(spec.stems || []).map((l) => line(l.line || l, 'stem', /^#[0-9a-f]{3,8}$/i.test(l.hue || '') ? { hue: l.hue } : {})),
+          ...spec.inner.map((l) => line(l, 'inner')),
+          ...spec.wan.map((w) => line(w.line, 'wan', tone[w.state] ? { hue: tone[w.state] } : {}))] });
       noded = new Set([...spec.items.filter((n) => n.kind === 'building').map((n) => n.id), ...(spec.quiet || [])]);
       shade();
       coreMarks = [
@@ -569,7 +573,7 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
           }
           const svc = n.kind === 'service';
           const el = document.createElement(svc ? 'span' : 'button');
-          el.className = `wm-core wm-core-${n.kind}${n.open ? ' wm-core-open' : ''}`;
+          el.className = `wm-core wm-core-${n.kind}${n.open ? ' wm-core-open' : ''}${STATES.has(n.state) ? ` wm-is-${n.state}` : ''}`;
           if (!svc) {
             el.type = 'button';
             el.setAttribute('aria-expanded', String(Boolean(n.open)));
@@ -582,7 +586,7 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
         }),
         ...spec.wan.map((w) => {
           const el = document.createElement('span');
-          el.className = 'wm-wan'; el.textContent = w.label;
+          el.className = `wm-wan${STATES.has(w.state) ? ` wm-is-${w.state}` : ''}`; el.textContent = w.label;
           el.style.visibility = 'hidden';
           const mk = new m.Marker({ element: el, anchor: 'center' }).setLngLat(w.at).addTo(map);
           mk.wanLine = w.line;

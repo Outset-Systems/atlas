@@ -1,6 +1,6 @@
 
 import { A, REDUCED, $, esc, canAdminWrite, DRAG_END } from './config.js';
-import { planFor, regionChanged, premiseBoxes, paintPremiseBoxes, useRegions, revealPlace, drawnPlansNow, planRooms } from './premises.js';
+import { planFor, regionChanged, premiseBoxes, paintPremiseBoxes, useRegions, revealPlace, drawnPlansNow, planRooms, walkedByPremises } from './premises.js';
 import * as M from './region-model.js';
 import { regionKey, describe } from './keys-model.js';
 import { chosenStyle, ownLook, refreshStyle, styleName } from './table.js';
@@ -214,7 +214,7 @@ A.paintFolds = paintFolds;
 function buildFrames() {
   framesEl.innerHTML = '';
   for (const r of M.childrenOf(regions(), level?.id ?? null)) {
-    if (r.standalone !== true) framesEl.appendChild(frameEl(r));
+    if (r.standalone !== true && !walkedByPremises()) framesEl.appendChild(frameEl(r));
   }
   for (const el of premiseBoxes(level?.id ?? null)) framesEl.appendChild(el);
   paintFolds();
@@ -290,7 +290,7 @@ function onMainMove(userMove) {
   if (!userMove || !zoomingIn) return;
   settleTimer = setTimeout(() => {
     if (busy || document.body.classList.contains('scene-open') || A.editMode) return;
-    const pick = M.autoCandidate(regions().filter((r) => r.standalone !== true), here, viewOfMain(),
+    const pick = M.autoCandidate(regions().filter((r) => r.standalone !== true && !walkedByPremises()), here, viewOfMain(),
       (id) => !disarmed.has(id));
     if (pick) enter(pick.id, { auto: true });
   }, SETTLE_MS);

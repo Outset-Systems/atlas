@@ -10,6 +10,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 THEMES_DIR = os.path.join(HERE, "themes")
 DEFAULT = "plain"
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
+SHELLS = ("classic", "rails")
+STYLESHEET_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}\.css$")
 
 
 def _read(name):
@@ -44,7 +46,22 @@ def load(name=None):
         return DEFAULT, plain
 
 
+def _settle(t):
+    if t.get("shell") not in SHELLS:
+        if t.get("shell"):
+            log.warning("theme shell %r is not one of %s; using rails", t.get("shell"), SHELLS)
+        t["shell"] = "rails"
+    sheet = str(t.get("stylesheet") or "")
+    if sheet and not (STYLESHEET_RE.match(sheet)
+                      and os.path.isfile(os.path.join(HERE, "static", "themes", sheet))):
+        log.warning("theme stylesheet %r is not a sheet in static/themes; ignoring it", sheet)
+        sheet = ""
+    t["stylesheet"] = sheet
+    return t
+
+
 NAME, T = load()
+T = _settle(T)
 
 
 def foreign_maps():
@@ -84,4 +101,5 @@ def client():
         "gatewayNodes": [str(n) for n in T.get("gateway_nodes") or []],
         "standardWords": dict(T.get("standard_words") or {}),
         "tripwire": "eye" if T.get("tripwire_icon") == "eye" else "bird",
+        "shell": T["shell"],
     }

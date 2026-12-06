@@ -17,7 +17,7 @@ let voidDepth = CFG.VOID_DEPTH, skyNorth = CFG.SKY_NORTH;
 function measureWorld() {
   const abyss = $('abyss'), sky = $('chronicle');
   if (!A.MAPH) return;
-  if (A.levelPlaces) {
+  if (A.levelPlaces || CFG.THEME.shell === 'rails') {
     voidDepth = 0; skyNorth = 0;
     if (A.apply) { A.clampCam(); A.apply(false); }
     return;
@@ -268,8 +268,12 @@ addEventListener('keydown', (e) => {
     case 'pan-down': cam.y -= pan; clampCam(); apply(false); break;
     case 'home': A.closeCard?.(); home(true); break;
     case 'drawer': A.toggleDrawer?.(); break;
-    case 'descend': A.descend?.(); break;
-    case 'ascend': A.ascend?.(); break;
+    case 'descend':
+    case 'ascend':
+      if (CFG.THEME.shell === 'rails') A.setView?.('overview', { remember: true });
+      else if (action === 'descend') A.descend?.();
+      else A.ascend?.();
+      break;
     case 'net': A.toggleNet?.(); break;
     case 'decoys': A.toggleDecoys?.(); break;
   }

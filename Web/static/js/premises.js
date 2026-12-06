@@ -4,7 +4,7 @@ import {
   boxesOn, crumbLabel, crumbs, descend, hashWithPremise, hiddenAt, leaveTo, lineage, ownHolders,
   planSpots, premiseFromHash, premiseIndex, premiseOf, premiseOfPlan, schematic, under,
   floorStack, floorStep, boxFor, boxStop, castAt, manySites, showsByCollection, levelOf, drawnPlans, DRAWN,
-  menuRows, unfoldTo,
+  menuRows,
 } from './premises-model.js';
 import { floorKey, describe } from './keys-model.js';
 
@@ -89,6 +89,12 @@ export function siteOf(id) {
   const { ix, where } = tree();
   const top = ix.byId.get(lineage(ix, where.get(id))[0]);
   return top ? { id: top.id, name: top.name || top.id } : null;
+}
+export function siteOfPremise(pid) {
+  const { ix } = tree();
+  if (!pid || !ix?.byId.has(pid)) return null;
+  const top = ix.byId.get(lineage(ix, pid)[0]);
+  return top?.level === 'site' ? { id: top.id, name: top.name || top.id } : null;
 }
 export function revealPlace(id) {
   const { ix, where, via } = tree();
@@ -277,12 +283,7 @@ export function paintPremiseBoxes(container) {
 const LEVEL_WORD = { site: 'Site', building: 'Building', floor: 'Floor', room: 'Room', desk: 'Desk' };
 
 const unfolded = new Set();
-let unfoldedFor = null;
-function treeRows(ix, at) {
-  if (unfoldedFor !== at) {
-    unfoldedFor = at;
-    for (const id of unfoldTo(ix, at)) unfolded.add(id);
-  }
+function treeRows(ix) {
   return menuRows(ix, unfolded);
 }
 const foldWord = (row) => `${row.open ? 'Fold' : 'Unfold'} ${row.p.name || row.p.id}`;
@@ -306,7 +307,7 @@ function paintBar() {
     const site = lineage(ix, stoodIn)[0] || '';
     const sep = '<span class="rl-sep" aria-hidden="true">›</span>';
     const floors = (ix.children.get(stoodIn) || []).filter((p) => p.level === 'floor');
-    bar.innerHTML = (site ? `<button type="button" class="rl-crumb" data-premise="${esc(site)}">${esc(ix.byId.get(site)?.name || site)}</button>${sep}` : '') +
+    bar.innerHTML = (site && !siteInBand() ? `<button type="button" class="rl-crumb" data-premise="${esc(site)}">${esc(ix.byId.get(site)?.name || site)}</button>${sep}` : '') +
       `<button type="button" class="rl-crumb rl-here pm-fold" data-fold-stood aria-current="location" aria-expanded="${stoodSheet}" ` +
       `title="${stoodSheet ? 'Hide this, and see only the map' : 'Show what stands here'}">${esc(b?.name || stoodIn)}</button>` +
       (floors.length ? sep + floors.map((f) => `<button type="button" class="rl-crumb pm-floor" data-premise="${esc(f.id)}" ` +
@@ -328,7 +329,7 @@ function paintBar() {
           skipped || ` title="${shut ? 'Show what stands here' : 'Hide this, and see only the map'}"`}>${esc(crumbLabel(c))}</button>`)
       : `<button type="button" class="rl-crumb" data-premise="${esc(c.id)}"${skipped}>${esc(crumbLabel(c))}</button>`);
   }).join('');
-  const rows = treeRows(ix, at).filter((r) => r.shown).map((r) => {
+  const rows = treeRows(ix).filter((r) => r.shown).map((r) => {
     const { p, depth } = r;
     const twist = r.folds
       ? `<button type="button" class="pm-twist" data-fold-premise="${esc(p.id)}" aria-expanded="${r.open}" ` +
@@ -390,13 +391,13 @@ function paintTree() {
     el.append(twist, name(r.p.id, r.p.name || r.p.id, LEVEL_WORD[r.p.level] || ''));
     return el;
   };
-  menu.append(name('', 'Every premise', ''), ...treeRows(ix, at).map(line));
+  menu.append(name('', 'Every premise', ''), ...treeRows(ix).map(line));
   syncTree();
 }
 function syncTree() {
   const menu = $('view-premises-head')?.parentElement;
   if (!menu) return;
-  const rows = new Map(treeRows(tree().ix, premiseScope()).map((r) => [r.p.id, r]));
+  const rows = new Map(treeRows(tree().ix).map((r) => [r.p.id, r]));
   for (const el of menu.querySelectorAll('.vm-prem')) {
     const r = rows.get(el.dataset.row);
     el.hidden = !r || !r.shown;
@@ -416,11 +417,28 @@ function syncTree() {
     toggleFold(twist.dataset.fold);
     syncTree();
   });
+  menu?.addEventListener('click', (e) => {
+    const el = e.target.closest?.('.vm-prem');
+    if (!el || !e.target.closest('[data-premise]')) return;
+    const r = treeRows(tree().ix).find((x) => x.p.id === el.dataset.row);
+    if (!r || !r.folds || r.open) return;
+    e.stopPropagation();
+    toggleFold(r.p.id);
+    syncTree();
+  }, true);
+  if (menu) {
+    let up = false;
+    new MutationObserver(() => {
+      const now = menu.classList.contains('open') || menu.classList.contains('peek');
+      if (up && !now && unfolded.size) { unfolded.clear(); syncTree(); }
+      up = now;
+    }).observe(menu, { attributes: true, attributeFilter: ['class'] });
+  }
   menu?.addEventListener('keydown', (e) => {
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
     const el = e.target.closest?.('.vm-prem');
     if (!el) return;
-    const rows = treeRows(tree().ix, premiseScope());
+    const rows = treeRows(tree().ix);
     const i = rows.findIndex((r) => r.p.id === el.dataset.row);
     const r = rows[i];
     if (!r) return;
@@ -492,6 +510,20 @@ export function premisePlan(id) {
   const region = p && typeof p.region === 'string' ? p.region : '';
   if (region && (A.DATA?.regions || []).some((r) => r && r.id === region)) return region;
   return tree().drawn.some((r) => r.premise === id) ? DRAWN + id : '';
+}
+
+export function stoodNow() {
+  return stoodIn || stoodAt || '';
+}
+
+export function siteInBand() {
+  const root = document.documentElement;
+  return root.dataset.shell === 'rails' && root.dataset.band !== 'folded' &&
+    document.body.classList.contains('chrome-rail') && Boolean($('cs-band'));
+}
+
+export function walkedByPremises() {
+  return Boolean(tree().ix?.size);
 }
 
 export function drawnPlansNow() { return tree().drawn; }

@@ -1244,6 +1244,7 @@ body.editing-map.on-style .zone-label { pointer-events: auto; cursor: grab; }
 body.editing-map.on-style .zone-label.dragging { cursor: grabbing; }
 .zoom-stack { position: fixed; left: 24px; right: auto; top: var(--crown-clear); bottom: auto; z-index: 963; display: flex; flex-direction: column; gap: 10px; transition: opacity 250ms, transform 220ms var(--glide); }
 .zoom-stack .chrome { position: static; }
+.tool-groups { display: none; }
 body.in-sky .zoom-stack, body.depths .zoom-stack { opacity: 0; pointer-events: none; }
 
 .mk-eye {
@@ -4342,6 +4343,11 @@ body.pre:is(.world-first, .world-open) .world-map { visibility: visible; z-index
 .wm-core-building .wm-core-name { font: 600 12px/1.3 'Cinzel', serif; letter-spacing: 0.14em; text-transform: uppercase; }
 .wm-core-open .wm-core-mark { border-color: var(--gilt-bright); box-shadow: 0 0 12px rgba(var(--gilt-rgb), 0.5); }
 .wm-core-open .wm-core-text { border-color: rgba(var(--gilt-rgb), 0.7); }
+.wm-core.wm-is-healthy .wm-core-mark { border-color: var(--sem-up); background: radial-gradient(circle, var(--sem-up) 0 2.5px, var(--abyss) 3.5px); }
+.wm-core:is(.wm-is-degraded, .wm-is-maintenance) .wm-core-mark { border-color: var(--sem-warn); background: radial-gradient(circle, var(--sem-warn) 0 2.5px, var(--abyss) 3.5px); }
+.wm-core.wm-is-down .wm-core-mark { border-color: var(--sem-down); background: radial-gradient(circle, var(--sem-down) 0 2.5px, var(--abyss) 3.5px); box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.35), 0 0 12px var(--sem-down); }
+.wm-core.wm-is-down .wm-core-text { border-color: var(--sem-down); }
+.wm-core:is(.wm-is-healthy, .wm-is-degraded, .wm-is-maintenance, .wm-is-down) .wm-core-mark .svc-health { display: none; }   
 .wm-core-service { cursor: default; }
 .wm-core-service .wm-core-mark { width: 11px; height: 11px; border-color: var(--text-dim); background: var(--abyss); }
 .wm-core-service .wm-core-text { padding: 2px 8px; }
@@ -4352,6 +4358,15 @@ body.pre:is(.world-first, .world-open) .world-map { visibility: visible; z-index
   background: var(--crumb-glass); border: 1px dashed rgba(var(--gilt-rgb), 0.55);
   font: 400 11px 'JetBrains Mono', monospace; letter-spacing: 0.04em; color: var(--gilt);
 }
+.wm-wan:is(.wm-is-healthy, .wm-is-degraded, .wm-is-maintenance, .wm-is-down)::before {
+  content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; vertical-align: 1px;
+  background: var(--sem-up); box-shadow: 0 0 6px var(--sem-up);
+}
+.wm-wan.wm-is-healthy { border-color: var(--sem-up); }
+.wm-wan:is(.wm-is-degraded, .wm-is-maintenance) { border-color: var(--sem-warn); color: var(--sem-warn); }
+.wm-wan:is(.wm-is-degraded, .wm-is-maintenance)::before { background: var(--sem-warn); box-shadow: 0 0 6px var(--sem-warn); }
+.wm-wan.wm-is-down { border-color: var(--sem-down); color: var(--sem-down); }
+.wm-wan.wm-is-down::before { background: var(--sem-down); box-shadow: 0 0 8px var(--sem-down); }
 .wm-fan {
   position: absolute; z-index: 3; display: flex; flex-direction: column; gap: 2px; min-width: 210px; max-width: 300px;
   padding: 8px; border-radius: 8px; background: var(--crumb-glass); border: 1px solid rgba(var(--gilt-rgb), 0.35);

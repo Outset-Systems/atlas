@@ -21,6 +21,31 @@ if (onRail() && idxTools) {
   idxTools.addEventListener('click', (e) => { if (!e.target.closest?.('.rail-group')) A.toggleDrawer?.(false); }, true);
 }
 
+const sceneHome = $('scene-home');
+const column = document.querySelector('.zoom-stack');
+const brand = document.querySelector('.cs-band .cs-brand');
+const band = $('cs-band');
+const compass = sceneHome?.querySelector('.scene[data-scene="atlas"]');
+if (compass) compass.title = 'Atlas: the whole map, and the views over it';
+const bandUp = () => Boolean(brand && band && document.documentElement.dataset.band !== 'folded');
+const railIsBar = () => Boolean(brand && band && body.classList.contains('overview-up') && !body.classList.contains('scene-open'));
+const labels = $('band-labels');
+let seat = '';
+function placeHome() {
+  if (!onRail() || !sceneHome || !column) return;
+  const want = railIsBar() ? 'rail' : bandUp() ? 'band' : 'column';
+  if (want === seat) return;
+  seat = want;
+  if (want === 'band') band.prepend(sceneHome);
+  else if (want === 'rail' && labels) labels.prepend(sceneHome);
+  else column.prepend(sceneHome);
+  if (brand && band) { if (want === 'column') band.prepend(brand); else sceneHome.prepend(brand); }
+  sceneHome.classList.toggle('home-brand', want !== 'column' && Boolean(brand));
+  body.classList.toggle('atlas-in-tools', want === 'column');
+}
+placeHome();
+const homeInTools = () => Boolean(sceneHome?.closest('.zoom-stack'));
+
 const searchWrap = $('idx-search-wrap');
 if (onRail() && searchWrap && $('btn-menu')) {
   $('btn-menu').before(searchWrap);
@@ -32,6 +57,7 @@ const foldBtn = $('rail-fold');
 const flagEl = $('rail-flag');
 const groupBtns = [...document.querySelectorAll('.rail-group')];
 const onTheRail = (btn) => Boolean(btn.closest('#rail-groups'));
+const inTools = (btn) => Boolean(btn.closest('#tool-groups'));
 const IN_INDEX = 'display';
 
 function paintFold() {
@@ -73,6 +99,8 @@ function showFlag(btn) {
   const r = btn.getBoundingClientRect();
   const y = Math.round(r.top + r.height / 2 - flagEl.offsetHeight / 2);
   flagEl.style.setProperty('--flag-y', `${Math.max(8, Math.min(innerHeight - flagEl.offsetHeight - 8, y))}px`);
+  flagEl.style.setProperty('--flag-x', `${Math.max(8, Math.min(innerWidth - flagEl.offsetWidth - 8, Math.round(r.left)))}px`);
+  flagEl.style.setProperty('--flag-under', `${Math.round(r.bottom + 8)}px`);
 }
 const mouse = (e) => e.pointerType === 'mouse' || e.pointerType === 'pen';
 function bindFlag(btn) {
@@ -167,6 +195,12 @@ function openMenu(btn) {
   const menu = menus.get(gid);
   const r = btn.getBoundingClientRect();
   menu.style.setProperty('--view-menu-y', `${Math.max(8, Math.min(innerHeight - menu.offsetHeight - 8, Math.round(r.top)))}px`);
+  menu.style.left = menu.style.right = '';
+  if (inTools(btn)) {
+    const leftHalf = r.left + r.width / 2 < innerWidth / 2;
+    menu.style.left = leftHalf ? `${Math.round(r.right + 10)}px` : 'auto';
+    menu.style.right = leftHalf ? 'auto' : `${Math.round(innerWidth - r.left + 10)}px`;
+  }
   menu.classList.add('open');
   btn.setAttribute('aria-expanded', 'true');
   openGid = gid;
@@ -197,6 +231,8 @@ function paintLayers() {
   }
   const layers = groupBtns.find((b) => b.dataset.group === 'layers');
   if (layers) layers.querySelector('.rail-count').textContent = total ? String(total) : '';
+  const extra = (groupBtns.filter((b) => inTools(b) && !b.hidden).length + (homeInTools() ? 1 : 0)) * 52;
+  body.style.setProperty('--tools-extra', `${extra}px`);
   if (openGid === IN_INDEX && !body.classList.contains('drawer-open')) closeMenus();
   if (openGid) fillMenu(openGid);
   paintFit();
@@ -225,19 +261,31 @@ if (onRail() && nav) {
   }
   addEventListener('pointerdown', (e) => {
     if (!openGid) return;
-    if (e.target.closest?.('.rail-menu, #rail-groups, #idx-tools .rail-group')) return;
+    if (e.target.closest?.('.rail-menu, #rail-groups, #tool-groups, #idx-tools .rail-group')) return;
     closeMenus();
   }, true);
   for (const btn of nav.querySelectorAll('.scene')) btn.addEventListener('pointerenter', () => closeMenus());
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && openGid) closeMenus(true); });
   addEventListener('resize', () => { paintFit(); closeMenus(); hideFlag(); });
 
+  let inOverview = false, netByOverview = false;
+  function overviewNet() {
+    const now = body.classList.contains('overview-up');
+    if (now === inOverview) return;
+    if (now && (body.classList.contains('pre') || body.classList.contains('world-first') || !A.DATA)) return;
+    inOverview = now;
+    if (now) { if (!isOn('net')) { netByOverview = true; act('net'); } }
+    else if (netByOverview) { netByOverview = false; if (isOn('net')) act('net'); }
+  }
   let queued = false;
-  const queue = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; paintLayers(); }); };
+  const queue = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; placeHome(); overviewNet(); paintLayers(); }); };
   new MutationObserver(queue).observe(body, { attributes: true, attributeFilter: ['class', 'data-world-tiles'] });
   new MutationObserver(queue).observe(document.documentElement, { attributes: true, attributeFilter: ['data-scheme-pick'] });
+  new MutationObserver(() => { placeHome(); queue(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-band'] });
   const net = $('btn-net');
   if (net) new MutationObserver(queue).observe(net, { attributes: true, attributeFilter: ['class'] });
   addEventListener('atlas:world', queue);
+  addEventListener('atlas:view', queue);
   paintLayers();
+  queue();
 }

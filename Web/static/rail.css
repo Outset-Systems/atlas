@@ -185,11 +185,39 @@ body.chrome-rail #index-drawer .rail-menu-index { position: absolute; left: auto
 body.chrome-rail #index-drawer .rail-menu-index.open { transform: none; }
 
 body.chrome-rail .zoom-stack { left: auto; right: var(--tools-right); top: var(--tools-top); }
-body.chrome-rail .floor-stack { left: auto; right: var(--tools-right); top: calc(var(--tools-top) + 104px); }
+body.chrome-rail .tool-groups { display: contents; }
+body.chrome-rail .zoom-stack .scene-home { display: contents; }
+body.chrome-rail .zoom-stack .scene {
+  position: relative; flex: none; width: 42px; height: 42px; padding: 0; border-radius: 50%;
+  justify-content: center; letter-spacing: 0;
+  background: var(--chrome-glass); border: 1px solid rgba(var(--gilt-rgb), 0.35); color: var(--gilt);
+}
+body.chrome-rail .zoom-stack .scene:is(:hover, :focus-visible, .active) { color: var(--gilt-bright); border-color: var(--gilt); }
+body.chrome-rail.rail-open .zoom-stack .scene .scene-name {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); flex: none;
+}
+body.chrome-rail .zoom-stack .scene-more { display: none; }
+body.chrome-rail .cs-band .scene-home { display: flex; flex: none; flex-direction: row; align-items: center; }
+body.chrome-rail .scene-home.home-brand > :is(.scene, .scene-more) { display: none; }
+body.chrome-rail .zoom-stack .rail-group {
+  position: relative; flex: none; width: 42px; height: 42px; padding: 0; border-radius: 50%;
+  justify-content: center; letter-spacing: 0;
+  background: var(--chrome-glass); border: 1px solid rgba(var(--gilt-rgb), 0.35); color: var(--gilt);
+}
+body.chrome-rail .zoom-stack .rail-group .rail-ico { width: 18px; height: 18px; }
+body.chrome-rail.rail-open .zoom-stack .rail-group .scene-name {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); flex: none;
+}
+body.chrome-rail.rail-open .zoom-stack .rail-count { position: absolute; padding: 0; }
+body.chrome-rail .zoom-stack .rail-group:is(:hover, :focus-visible) { color: var(--gilt-bright); border-color: var(--gilt); }
+body.chrome-rail .zoom-stack .rail-group:is(.lit, [aria-expanded="true"]) { background: var(--scene-active-bg); border-color: var(--gilt); color: var(--gilt-bright); }
+body.chrome-rail .zoom-stack .rail-count { top: -3px; right: -3px; }
+body.chrome-rail .floor-stack { left: auto; right: var(--tools-right); top: calc(var(--tools-top) + 104px + var(--tools-extra, 0px)); }
 body.chrome-rail.editor-open :is(.zoom-stack, .floor-stack, .premise-bar) { transform: none; }
 body.chrome-rail.editor-right.editor-open :is(.zoom-stack, .floor-stack, .premise-bar),
 body.chrome-rail.drawer-open :is(.zoom-stack, .floor-stack, .premise-bar) { transform: translateX(calc(-1 * var(--drawer-clear))); }
 body.chrome-rail :is(.zoom-stack, .floor-stack, .premise-bar) { transition: opacity 250ms, transform 220ms var(--glide); }
+body.chrome-rail.drawer-open:not(.editor-open) :is(.zoom-stack, .floor-stack) { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 150ms, visibility 0s linear 150ms; }
 
 body.chrome-rail .premise-bar,
 body.chrome-rail.editor-open .premise-bar,
@@ -201,9 +229,9 @@ body.chrome-rail.region-open:not(.premise-plan-open) .premise-bar {
 body.chrome-rail #region-lens .rl-crumbs { left: calc(var(--rail-clear) + 6px); }
 body.chrome-rail .premise-sheet { left: calc(var(--rail-clear) + 6px); right: calc(var(--tools-right) + 58px); }
 
-body.chrome-rail #card:not(.card-left) { --card-clear: 282px; }
-body.chrome-rail.has-floors #card:not(.card-left) { --card-clear: calc(282px + var(--floors-h, 0px) + 10px); }
-body.chrome-rail.world-open #card:not(.card-left) { --card-clear: 386px; }
+body.chrome-rail #card:not(.card-left) { --card-clear: calc(282px + var(--tools-extra, 0px)); }
+body.chrome-rail.has-floors #card:not(.card-left) { --card-clear: calc(282px + var(--tools-extra, 0px) + var(--floors-h, 0px) + 10px); }
+body.chrome-rail.world-open #card:not(.card-left) { --card-clear: calc(386px + var(--tools-extra, 0px)); }
 body.chrome-rail #card.card-left,
 body.chrome-rail.has-floors #card.card-left,
 body.chrome-rail.world-open #card.card-left { --card-clear: 174px; }

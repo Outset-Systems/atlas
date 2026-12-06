@@ -1,7 +1,7 @@
 
 import { A, $, esc, canAdminWrite } from './config.js';
 import { headlineOf, lineage, premiseIndex, premiseOf, showsByCollection, under } from './premises-model.js';
-import { openPremise, premiseScope, sheetFor, standAt, standHome, standIn } from './premises.js';
+import { openPremise, premiseScope, sheetFor, siteInBand, standAt, standHome, standIn } from './premises.js';
 import {
   HOME_SITE, blockHead, boxFromCorners, coreGroups, degreeLabel, fitSites, footprintFields, footprintOf, footprintRing, groundOf, impliedSite,
   SITE_VIEW, labelSides, realBlocks, siteBlocks, siteBounds, siteCore, siteLinks, sitesWithout, spotsInBox, spotsInShape, treeFitted, wanSpot, worldApplies, worldSites,
@@ -123,9 +123,12 @@ function waysOut(sites, core, split, lay) {
     if (seenWan.has(k)) continue;
     seenWan.add(k);
     const drawn = wanSpot(lay, lay.at[from], w.site ? spot.get(w.site) : null, wans.map((x) => x.at));
-    wans.push({ line: drawn.line, at: drawn.at, label: `WAN · ${w.name}` });
+    wans.push({ line: drawn.line, at: drawn.at, label: `WAN · ${w.name}`, state: stateOf(w.from) || '' });
   }
   return wans;
+}
+function netHues() {
+  return new Map((A.DATA?.zones || []).filter((z) => z && z.id).map((z) => [z.id, z.net_hue || z.hue || '']));
 }
 function coreSpec(sites) {
   if (!ground || !atSite || unfolded !== atSite) return null;
@@ -151,6 +154,7 @@ function coreSpec(sites) {
         items: held.map((n) => {
           const st = stateOf(n.id);
           return { key: `n:${n.id}`, kind: 'item', id: n.id, name: n.name, at: at.get(n.id), open: openItem === n.id, plain: true,
+            state: st || '',
             what: String(n.device || nodes.get(n.id)?.role || '').replace(/-/g, ' '),
             dot: st && DOT[st] ? `<span class="svc-health ${DOT[st]}"></span>` : '' };
         }),
@@ -170,6 +174,7 @@ function coreSpec(sites) {
   };
   const svc = new Map(services.map((x) => [x.key, x]));
   const wans = waysOut(sites, core, split, lay);
+  const hues = netHues();
   return {
     items: lay.nodes.map((n) => {
       if (n.kind === 'building') {
@@ -183,10 +188,14 @@ function coreSpec(sites) {
       const st = stateOf(n.id);
       const it = core.items.find((x) => x.id === n.id);
       return { key: n.key, kind: 'item', id: n.id, name: n.name, at: lay.at[n.key], open: openItem === n.id,
+        state: st || '',
         what: String(it?.device || nodes.get(n.id)?.role || '').replace(/-/g, ' '),
         dot: st && DOT[st] ? `<span class="svc-health ${DOT[st]}"></span>` : '' };
     }),
-    stems: lay.stems.map(([a, b]) => [lay.at[a], lay.at[b]]).filter((l) => l[0] && l[1]),
+    stems: lay.stems.map(([a, b]) => {
+      const owner = b.startsWith('n:') ? b.slice(2) : a.startsWith('n:') ? a.slice(2) : '';
+      return { line: [lay.at[a], lay.at[b]], hue: owner ? hues.get(nodes.get(owner)?.zone) || '' : '' };
+    }).filter((l) => l.line[0] && l.line[1]),
     inner: core.inner.map(([a, b]) => [lay.at[`n:${a}`], lay.at[`n:${b}`]]).filter((l) => l[0] && l[1]),
     wan: wans,
     frame,
@@ -238,6 +247,7 @@ function startGround() {
         if (inside !== id) enterBuilding(id);
       },
       site: (id) => { shutCard(); openPremise(id, { exact: true }); },
+      named: siteInBand,
       again: (site) => { if (site === atSite) { foldSite(); } },
       stop: (site) => {
         if (site !== atSite) {
@@ -639,3 +649,10 @@ addEventListener('keydown', (e) => {
 }, true);
 
 addEventListener('atlas:world-layer', (e) => ground?.shown(e.detail.id, e.detail.on));
+
+addEventListener('atlas:site-2d', (e) => {
+  const id = String(e.detail?.id || '');
+  if (!id || !tree().ix.byId.has(id)) return;
+  shutCard();
+  openPremise(id, { exact: true });
+});

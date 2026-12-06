@@ -128,7 +128,7 @@ try {
   if (LIST_TABS.includes(saved)) lastListTab = saved;
 } catch {   }
 
-const ROLLUP_MS = 4000;
+const ROLLUP_MS = 2500;
 const mouse = (e) => e.pointerType === 'mouse';
 const working = (panel) => {
   const el = document.activeElement;
@@ -153,15 +153,16 @@ function idleRollup(panel, parts, { isUp, rollUp, after = ROLLUP_MS }) {
       rollUp();
     }, after);
   };
+  let fresh = false;
   const leave = () => {
     inside = false;
     if (!isUp()) return;
     clearTimeout(fade);
-    fade = setTimeout(() => { if (!inside && isUp()) panel.classList.add('idle'); }, Math.min(160, after / 4));
+    if (!fresh) fade = setTimeout(() => { if (!inside && isUp()) panel.classList.add('idle'); }, Math.min(160, after / 4));
     later();
   };
   for (const el of parts) {
-    el.addEventListener('pointerenter', (e) => { if (mouse(e)) { inside = true; wake(); } });
+    el.addEventListener('pointerenter', (e) => { if (mouse(e)) { inside = true; if (el === panel) fresh = false; wake(); } });
     el.addEventListener('pointerleave', (e) => { if (mouse(e)) leave(); });
   }
   panel.addEventListener('focusin', () => { if (working(panel)) wake(); });
@@ -170,7 +171,8 @@ function idleRollup(panel, parts, { isUp, rollUp, after = ROLLUP_MS }) {
     if (panel.classList.contains('idle') || timer) { panel.classList.add('idle'); later(); }
   });
   const rest = () => { if (!inside && isUp()) leave(); };
-  return { wake, leave, rest };
+  const opened = () => { fresh = true; wake(); if (!inside) later(); };
+  return { wake, leave, rest, opened };
 }
 
 let drawerIdle = null;
@@ -178,6 +180,7 @@ A.toggleDrawer = function toggleDrawer(open) {
   const willOpen = open ?? !drawer.classList.contains('open');
   if (willOpen && listsStale) buildLists();
   if (!willOpen) drawerIdle?.wake();
+  else if (!drawer.classList.contains('open')) drawerIdle?.opened();
   drawer.classList.toggle('open', willOpen);
   drawer.setAttribute('aria-hidden', String(!willOpen));
   document.body.classList.toggle('drawer-open', willOpen);
@@ -462,9 +465,19 @@ function paintViewMenu() {
   const shown = viewMenu.classList.contains('peek') || viewMenu.classList.contains('open');
   viewMore.setAttribute('aria-expanded', String(shown));
   if (!shown) return;
-  const r = sceneHome.getBoundingClientRect();
+  const r = (sceneHome.closest('.zoom-stack') && sceneHome.querySelector('[data-scene="atlas"]') || sceneHome).getBoundingClientRect();
   viewMenu.style.setProperty('--view-menu-x', `${Math.max(8, Math.round(r.left))}px`);
   viewMenu.style.setProperty('--view-menu-y', `${Math.max(8, Math.round(r.top))}px`);
+  viewMenu.style.left = viewMenu.style.right = '';
+  if (sceneHome.closest('.zoom-stack')) {
+    const leftHalf = r.left + r.width / 2 < innerWidth / 2;
+    viewMenu.style.left = leftHalf ? `${Math.round(r.right + 10)}px` : 'auto';
+    viewMenu.style.right = leftHalf ? 'auto' : `${Math.round(innerWidth - r.left + 10)}px`;
+  } else if (sceneHome.closest('.cs-band') || (document.documentElement.dataset.shell === 'rails' && sceneHome.closest('#band-labels'))) {
+    viewMenu.style.left = `${Math.max(8, Math.round(r.left))}px`;
+    viewMenu.style.right = 'auto';
+    viewMenu.style.setProperty('--view-menu-y', `${Math.round(r.bottom + 8)}px`);
+  }
   viewMenu.dataset.railName = sceneHome.querySelector('.scene-name')?.textContent.trim() || '';
 }
 const viewReveal = hoverReveal(sceneHome, viewMenu, {
