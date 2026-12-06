@@ -4340,15 +4340,6 @@ body.pre:is(.world-first, .world-open) .world-map { visibility: visible; z-index
   background: var(--crumb-glass); border: 1px dashed rgba(var(--gilt-rgb), 0.55);
   font: 400 11px 'JetBrains Mono', monospace; letter-spacing: 0.04em; color: var(--gilt);
 }
-.wm-wan:is(.wm-is-healthy, .wm-is-degraded, .wm-is-maintenance, .wm-is-down)::before {
-  content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; vertical-align: 1px;
-  background: var(--sem-up); box-shadow: 0 0 6px var(--sem-up);
-}
-.wm-wan.wm-is-healthy { border-color: var(--sem-up); }
-.wm-wan:is(.wm-is-degraded, .wm-is-maintenance) { border-color: var(--sem-warn); color: var(--sem-warn); }
-.wm-wan:is(.wm-is-degraded, .wm-is-maintenance)::before { background: var(--sem-warn); box-shadow: 0 0 6px var(--sem-warn); }
-.wm-wan.wm-is-down { border-color: var(--sem-down); color: var(--sem-down); }
-.wm-wan.wm-is-down::before { background: var(--sem-down); box-shadow: 0 0 8px var(--sem-down); }
 .wm-fan {
   position: absolute; z-index: 3; display: flex; flex-direction: column; gap: 2px; min-width: 210px; max-width: 300px;
   padding: 8px; border-radius: 8px; background: var(--crumb-glass); border: 1px solid rgba(var(--gilt-rgb), 0.35);

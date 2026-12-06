@@ -614,7 +614,7 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
         }),
         ...spec.wan.map((w) => {
           const el = document.createElement('span');
-          el.className = `wm-wan${STATES.has(w.state) ? ` wm-is-${w.state}` : ''}`; el.textContent = w.label;
+          el.className = 'wm-wan'; el.textContent = w.label;
           el.style.visibility = 'hidden';
           const mk = new m.Marker({ element: el, anchor: 'center' }).setLngLat(w.at).addTo(map);
           mk.wanLine = w.line;
