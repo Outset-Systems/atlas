@@ -181,3 +181,6 @@ body.chrome-rail.drawer-open:not(.editor-open) :is(.zoom-stack, .floor-stack) { 
 body.chrome-rail.drawer-open #scenes-list { visibility: hidden; }
 body.chrome-rail.drawer-open #scenes-list .band-tail { visibility: visible; }
 body.chrome-rail.drawer-open #index-drawer { right: 18px; }
+/* folded, with the index open: the search runs the index's full width above it */
+:root[data-band="folded"] body.chrome-rail.drawer-open #scenes-list .band-tail { width: 320px; }
+:root[data-band="folded"] body.chrome-rail.rail-bar.drawer-open #scenes-list .band-tail .idx-search-wrap { flex: 1 1 auto; width: auto; }
