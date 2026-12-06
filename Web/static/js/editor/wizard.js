@@ -992,14 +992,6 @@ STEP_DRAW.finish = async function stepFinish() {
     }
   } catch { tokenState.textContent = 'could not be read'; }
 
-  const hardening = $('scene-hardening');
-  if (hardening && !hardening.hidden) {
-    card('Hardening',
-      'Audit a host against a baseline: run the read-only collector on it and bring its file here.',
-      '○ opens its own scene',
-      button('Open Hardening', '', () => { close(); hardening.click(); }));
-  }
-
   const noted = plan(mem.picked).noted;
   if (noted.length) {
     bodyEl.append(el('div', 'wiz-noted',
