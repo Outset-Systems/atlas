@@ -4,7 +4,7 @@ import { makeScene } from './scene.js';
 import { locationByKey, looseAt, rackable, racksAt } from './locations-model.js';
 import { setLocation } from './location-set.js';
 import { DEVICE_GROUPS, SEATS, addBody, addName, typeById } from './hardware-catalog.js';
-import { drawLevelLine, drawPlacePicker, levelFor, markPlace, placeName, whereNow } from './scene-places.js';
+import { drawLevelLine, drawPlacePicker, levelFor, markPlace, offerFor, placeName, whereNow } from './scene-places.js';
 import {
   UH, KIND_HUE, ledColor, uLabel, setRackTheme,
   buildDevices as modelBuildDevices, buildRear, fits as modelFits, faceplate as modelFaceplate,
@@ -15,9 +15,15 @@ setRackTheme(CFG.THEME);
 const OVR_KEY = 'atlas-rack-overrides';
 const RACK_KEY = 'atlas-rack-current';
 
-let root, elevEl, detailEl, titleEl, rackEl;
+let root, elevEl, detailEl, titleEl, rackEl, treeEl;
 let editing = false;
 let devices = [], rackU = 12;
+let uh = UH;
+let density = 'fit';
+const DENSITY_KEY = 'atlas-rack-density';
+try { density = localStorage.getItem(DENSITY_KEY) === 'faceplates' ? 'faceplates' : 'fit'; } catch {   }
+const TALL = 12;
+const UH_MAX = 56;
 let racks = [], allRacks = [], rackId = null;
 let place = '';
 let where = null, loc = null, level = null;
@@ -42,7 +48,8 @@ function buildDevices() {
     try { saved = localStorage.getItem(RACK_KEY); } catch {   }
     rackId = racks.some((r) => r.id === saved) ? saved : racks[0].id;
   }
-  const built = modelBuildDevices(inRack(A.DATA.rack, allRacks, rackId), nodeById, readOvr());
+  const built = modelBuildDevices(inRack(A.DATA.rack, allRacks, rackId), nodeById, readOvr(),
+    allRacks.find((r) => r.id === rackId)?.units || 0);
   devices = built.devices;
   rackU = built.rackU;
 }
@@ -65,7 +72,12 @@ function pickRack(id) {
 
 function renderRackNav() {
   const here = racks.find((r) => r.id === rackId);
-  if (titleEl) titleEl.textContent = here ? rackTitle(here) : !loc && level.on ? level.name : placeName(loc);
+  if (titleEl) titleEl.textContent = here ? here.name : !loc && level.on ? level.name : loc ? placeName(loc) : 'Hardware';
+  const crumb = $('rel-crumb');
+  if (crumb) {
+    const at = here ? whereNow().list.find((l) => l.racks.some((r) => r.id === here.id)) : loc;
+    crumb.textContent = ['Hardware', at && at.path?.[0], at ? placeName(at) : ''].filter(Boolean).join(' › ');
+  }
   drawPlacePicker($('rel-places'), 'rack', place, (key) => setPlace(key));
   if (editing || view3d) $('rel-where')?.replaceChildren(); else drawLevelLine($('rel-where'), 'rack', render);
   for (const id of ['rel-view', 'rel-edit', 'rel-add']) $(id)?.toggleAttribute('hidden', !here || (id !== 'rel-view' && view3d));
@@ -92,31 +104,38 @@ function render() {
   shown = null;
   buildDevices();
   renderRackNav();
+  renderTree();
   const shelved = renderShelf();
   root.classList.toggle('no-rack', rackId === null);
   if (rackId === null) {
     elevEl.innerHTML = '';
-    rackEl.querySelector('.rel-rear:not(.rel-shelf)')?.remove();
+    renderStats(null);
     if (shelved.length) showDetail(shelved[0]);
     else detailEl.innerHTML = '<p class="rel-detail-lore">No hardware is charted here.</p>';
     return;
   }
-  elevEl.style.height = (rackU * UH) + 'px';
+  uh = uhFor();
+  root.style.setProperty('--uh', uh + 'px');
+  root.classList.toggle('rack-tall', rackU > TALL);
+  root.classList.toggle('rack-faceplates', rackU > TALL && density === 'faceplates');
+  elevEl.style.height = (rackU * uh) + 'px';
   elevEl.innerHTML = '';
   const occ = new Set();
   devices.forEach((d) => { for (let u = d.top - d.size + 1; u <= d.top; u++) occ.add(u); });
   for (let u = rackU; u >= 1; u--) {
     const niche = document.createElement('div');
     niche.className = 'rel-niche' + (occ.has(u) ? ' filled' : '');
-    niche.style.top = ((rackU - u) * UH) + 'px';
-    niche.innerHTML = `<span class="rel-niche-u">${u}</span>`;
+    niche.style.top = ((rackU - u) * uh) + 'px';
+    niche.style.height = uh + 'px';
+    niche.innerHTML = `<span class="rel-niche-u">${u}</span>` +
+      (occ.has(u) ? '' : `<button type="button" class="rel-free" data-u="${u}" title="U${u} is free: put a device here">+ U${u} free</button>`);
     elevEl.appendChild(niche);
   }
   for (const d of devices) {
     const el = document.createElement('div');
     el.className = `rel-dev rel-${d.kind}`;
-    el.style.top = ((rackU - d.top) * UH) + 'px';
-    el.style.height = (d.size * UH) + 'px';
+    el.style.top = ((rackU - d.top) * uh) + 'px';
+    el.style.height = (d.size * uh) + 'px';
     el.style.setProperty('--u-hue', KIND_HUE[d.kind] || FALLBACK_HUE);
     el.dataset.key = d.key;
     el.title = `${d.name} · ${uLabel(d.top, d.size)}`;
@@ -141,7 +160,16 @@ function render() {
   } else {
     detailEl.innerHTML = '<p class="rel-detail-lore">This rack is empty.</p>';
   }
-  renderRear();
+  renderRuler();
+  renderOverview();
+  renderStats(occ);
+  for (const b of elevEl.querySelectorAll('.rel-free')) {
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (editing || $('rel-add')?.disabled) return;
+      openAddBox(true);
+    });
+  }
 }
 
 let shown = null;
@@ -150,10 +178,14 @@ function select(d, el) {
   for (const f of elevEl.querySelectorAll('.rel-dev')) f.classList.remove('active');
   el.classList.add('active');
   showDetail(d);
+  if (!$('rel-overview')?.hidden) renderOverview();
 }
+
+const STATE_WORD = { healthy: '✓ up', degraded: '! degraded', down: '✕ down', maintenance: '· maintenance', slumbering: '· asleep' };
 
 function showDetail(d) {
   shown = d;
+  for (const b of treeEl?.querySelectorAll('[data-rear]') || []) b.classList.toggle('is-on', b.dataset.rear === d.key);
   const n = d.node, hue = KIND_HUE[d.kind] || FALLBACK_HUE;
   detailEl.style.setProperty('--rel-hue', hue);
   const role = n ? n.role : (d.desc || 'reserved');
@@ -161,19 +193,25 @@ function showDetail(d) {
   const hw = n ? (n.hw || '') : '';
   const lore = n ? n.lore : '';
   const desc = n ? (d.desc || '') : '';
+  const state = n ? (A.signalsFeed?.nodes?.[n.id]?.state || '') : '';
+  const here = racks.find((r) => r.id === rackId);
   const seat = d.loose ? `not in a rack · ${d.where}`
-    : d.rear ? (d.slot?.side === 'inside' ? 'inside the rack' : 'rear of rack') : `${uLabel(d.top, d.size)} · ${d.size}U`;
-  const data = [`<span>${esc(seat)}</span>`];
-  if (ip) data.push(`<span>${esc(ip)}</span>`);
-  if (desc && desc !== hw) data.push(`<span class="rel-detail-desc">${esc(desc)}</span>`);
-  if (hw) data.push(`<span>${esc(hw)}</span>`);
-  const links = (n?.links || []).filter((l) => l?.url).map((l) =>
+    : d.rear ? (d.slot?.side === 'inside' ? 'inside the rack' : 'behind the rack') : `${uLabel(d.top, d.size)} · ${d.size}U`;
+  const rows = [['Seat', seat]];
+  if (ip) rows.push(['Address', ip]);
+  if (hw) rows.push(['Hardware', hw]);
+  if (desc && desc !== hw) rows.push(['Note', desc]);
+  const kicker = d.loose ? d.where : [here ? here.name : '', d.rear ? 'behind' : uLabel(d.top, d.size)].filter(Boolean).join(' · ');
+  const services = (n?.links || []).filter((l) => l?.url);
+  const links = services.slice(1).map((l) =>
     `<a class="card-link" href="${esc(l.url)}" target="_blank" rel="noopener"` +
     `${glassAttrs(l.label, `a service of ${n.name}`, l.open_in)}>` +
     `<span class="ldot" style="background:${esc(l.hue)}"></span>${esc(l.label.toUpperCase())} ›</a>`).join('');
+  const mini = !d.loose && !d.rear && d.size
+    ? `<div class="rel-mini rel-${esc(d.kind)}" aria-hidden="true">${faceplate(d)}<span class="rel-dev-u">${esc(uLabel(d.top, d.size))}</span></div>` : '';
 
   const ports = n ? (A.DATA.interfaces || []).filter((i) => i.device === n.id) : [];
-  const faceplate = ports.length
+  const portsBlock = ports.length
     ? `<div class="rel-ports"><div class="rel-ports-head">the faceplate · ` +
       `${ports.length} port${ports.length === 1 ? '' : 's'} charted</div>` +
       `<div class="ldg-ports">` + ports.map((i, idx) => {
@@ -183,19 +221,29 @@ function showDetail(d) {
           `title="what hangs on port ${esc(i.name)}?">${esc(i.name)}</button>`;
       }).join('') + `</div><div class="rel-port-detail" hidden></div></div>`
     : (n && ['gateway', 'switch', 'patch'].includes(d.kind)
-        ? `<div class="rel-ports"><div class="ldg-note">no ports charted for this ` +
-          `vessel yet — chart its <code>interfaces[]</code> in the map editor (PORTS) and ` +
-          `the faceplate appears here, each port answering what hangs on it.</div></div>`
+        ? `<div class="rel-ports"><div class="ldg-note">No ports charted yet. Chart its ` +
+          `<code>interfaces[]</code> in the map editor (PORTS) and the faceplate shows what plugs in where.</div></div>`
         : '');
+  const first = services[0];
+  const actions = [
+    first ? `<a class="rel-act rel-act-main" href="${esc(first.url)}" target="_blank" rel="noopener"` +
+      `${glassAttrs(first.label, `a service of ${n.name}`, first.open_in)}>Open ${esc(first.label)} ↗</a>` : '',
+    n ? `<button type="button" class="rel-act rel-map-btn" data-node="${esc(n.id)}">Find on the map</button>` : '',
+    mayWrite() ? `<button type="button" class="rel-act rel-act-loc">⌖ Location</button>` : '',
+  ].filter(Boolean);
 
   detailEl.innerHTML =
-    `<div class="rel-detail-epi">${esc(d.loose ? d.where : d.rear ? 'rear' : uLabel(d.top, d.size))} · ${esc((role.split('·')[0] || '').trim())}</div>` +
-    `<h3 class="rel-detail-name">${esc(d.name)}</h3>` +
+    `<div class="rel-detail-scroll">` + mini +
+    `<div class="rel-detail-epi">${esc(kicker)}</div>` +
+    `<div class="rel-detail-namerow"><h3 class="rel-detail-name">${esc(d.name)}</h3>` +
+    (state ? `<span class="rel-state" data-state="${esc(state)}">${esc(STATE_WORD[state] || state)}</span>` : '') + `</div>` +
+    (role ? `<div class="rel-detail-role">${esc((role.split('·')[0] || '').trim())}</div>` : '') +
     (lore ? `<p class="rel-detail-lore">${esc(lore)}</p>` : '') +
-    `<div class="rel-detail-data">${data.join('')}</div>` +
-    (links ? `<div class="rel-detail-links">${links}</div>` : '') +
-    faceplate +
-    (n ? `<button class="rel-map-btn" data-node="${esc(n.id)}">✦ Find on the map ›</button>` : '');
+    `<dl class="rel-facts">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` +
+    (links ? `<div class="rel-detail-sub">More services</div><div class="rel-detail-links">${links}</div>` : '') +
+    portsBlock + `</div>` +
+    (actions.length ? `<div class="rel-actions${actions.length === 1 ? ' one' : ''}">${actions.join('')}</div>` : '');
+  detailEl.querySelector('.rel-act-loc')?.addEventListener('click', (e) => { e.stopPropagation(); locate(); });
   const mb = detailEl.querySelector('.rel-map-btn');
   if (mb) mb.addEventListener('click', () => { close(); A.focusNode(mb.dataset.node); });
 
@@ -232,33 +280,155 @@ function showDetail(d) {
   }
 }
 
-function renderRear() {
-  const rear = rearHereBuilt();
-  let rearEl = rackEl.querySelector('.rel-rear:not(.rel-shelf)');
-  if (rearEl) rearEl.remove();
-  if (!rear.length) return;
-  rearEl = document.createElement('div');
-  rearEl.className = 'rel-rear';
-  const seat = (r, idx) => `<span class="rel-rear-seat"><button class="rel-rear-item" data-rear="${idx}">` +
-    `<span class="rel-rear-name">${esc(r.name)}</span>` +
-    `<span class="rel-rear-desc">${esc(r.desc || '')}</span></button></span>`;
-  const half = (label, inside) => {
-    const seats = rear.map((r, idx) => ((r.slot?.side === 'inside') === inside ? seat(r, idx) : '')).join('');
-    return seats ? `<span class="rel-rear-label">${label}</span>${seats}` : '';
+function uhFor() {
+  if (rackU > TALL && density === 'faceplates') return UH;
+  if (matchMedia('(max-width: 900px)').matches) return UH;
+  const room = ($('rel-scroll')?.clientHeight || 0) - 16;
+  if (room <= 0) return UH;
+  return Math.max(14, Math.min(UH_MAX, Math.floor(room / rackU)));
+}
+
+function setDensity(next) {
+  density = next === 'faceplates' ? 'faceplates' : 'fit';
+  try { localStorage.setItem(DENSITY_KEY, density); } catch {   }
+  render();
+}
+
+function paintDensity() {
+  const box = $('rel-density');
+  if (!box) return;
+  box.hidden = rackId === null || rackU <= TALL || view3d;
+  for (const b of box.querySelectorAll('[data-density]')) {
+    const on = b.dataset.density === density;
+    b.classList.toggle('is-on', on);
+    b.setAttribute('aria-pressed', String(on));
+  }
+}
+
+const MARKS = [12, 24, 42];
+function renderRuler() {
+  const el = $('rel-ruler');
+  if (!el) return;
+  el.style.height = (rackU * uh) + 'px';
+  let html = '';
+  for (let u = 0; u <= rackU; u++) {
+    const y = (rackU - u) * uh;
+    const mark = MARKS.includes(u) || u === rackU;
+    const cls = mark ? ' mark' : u % 6 === 0 ? ' mid' : '';
+    html += `<span class="rel-tick${cls}" style="top:${y}px"></span>`;
+    if (mark && u > 0) html += `<span class="rel-tick-label${u === rackU ? ' top' : ''}" style="top:${y}px">${u}U</span>`;
+  }
+  el.innerHTML = html;
+}
+
+function renderOverview() {
+  const el = $('rel-overview');
+  if (!el) return;
+  const on = rackU > TALL && density === 'faceplates' && !view3d;
+  el.hidden = !on;
+  if (!on) { el.innerHTML = ''; return; }
+  const pct = (u) => ((rackU - u) / rackU) * 100;
+  el.innerHTML = devices.map((d) => {
+    const st = d.node ? (A.signalsFeed?.nodes?.[d.node.id]?.state || '') : '';
+    return `<span class="rel-ov-dev${st && st !== 'healthy' ? ` st-${esc(st)}` : ''}${shown && shown.key === d.key ? ' on' : ''}" ` +
+      `style="top:${pct(d.top)}%;height:${(d.size / rackU) * 100}%;--u-hue:${KIND_HUE[d.kind] || FALLBACK_HUE}"></span>`;
+  }).join('') + '<span class="rel-ov-window"></span>';
+  el.onpointerdown = (e) => {
+    const box = el.getBoundingClientRect(), sc = $('rel-scroll');
+    const jump = (ev) => {
+      const f = Math.max(0, Math.min(1, (ev.clientY - box.top) / box.height));
+      sc.scrollTop = f * sc.scrollHeight - sc.clientHeight / 2;
+    };
+    jump(e);
+    el.setPointerCapture(e.pointerId);
+    el.onpointermove = jump;
+    el.onpointerup = () => { el.onpointermove = null; };
   };
-  rearEl.innerHTML = half('rear of rack', false) + half('inside the rack', true);
-  rackEl.insertBefore(rearEl, rackEl.querySelector('.rel-shelf'));
-  if (mayWrite()) rearEl.querySelectorAll('.rel-rear-seat').forEach((el) => el.appendChild(removeButton(rear[Number(el.querySelector('[data-rear]').dataset.rear)])));
-  for (const b of rearEl.querySelectorAll('.rel-rear-item')) {
-    b.addEventListener('click', () => {
-      const r = rear[Number(b.dataset.rear)];
+  requestAnimationFrame(paintWindow);
+}
+
+function paintWindow() {
+  const el = $('rel-overview'), sc = $('rel-scroll');
+  const win = el?.querySelector('.rel-ov-window');
+  if (!win || el.hidden || !sc.scrollHeight) return;
+  win.style.top = (sc.scrollTop / sc.scrollHeight) * 100 + '%';
+  win.style.height = Math.min(100, (sc.clientHeight / sc.scrollHeight) * 100) + '%';
+}
+
+function renderStats(occ) {
+  const el = $('rel-stats');
+  paintDensity();
+  if (!el) return;
+  if (!occ) { el.textContent = ''; return; }
+  const used = occ.size;
+  const behind = rearHereBuilt().length;
+  el.textContent = [`${rackU}U`, `${used} used`, `${rackU - used} free`, behind ? `${behind} behind` : ''].filter(Boolean).join(' · ');
+}
+
+function chooseRack(key, id) {
+  openAddBox(false);
+  setEditing(false);
+  if (view3d) backTo2d();
+  place = key || '';
+  markPlace('rack', place);
+  if (id) {
+    rackId = id;
+    try { localStorage.setItem(RACK_KEY, id); } catch {   }
+  }
+  render();
+}
+
+function renderTree() {
+  if (!treeEl) return;
+  const offer = offerFor('rack', place);
+  const bySite = new Map();
+  for (const o of offer) {
+    const site = (o.loc.path && o.loc.path[0]) || '';
+    if (!bySite.has(site)) bySite.set(site, []);
+    bySite.get(site).push(o);
+  }
+  const rear = rearHereBuilt();
+  const total = offer.reduce((n, o) => n + o.racks.length, 0);
+  const row = (attrs, on, name, sub, count) =>
+    `<button type="button" class="rel-tree-item${on ? ' is-on' : ''}" ${attrs} aria-pressed="${on}">` +
+    `<span class="rel-tree-name">${esc(name)}${sub ? `<span class="rel-tree-sub">${esc(sub)}</span>` : ''}</span>` +
+    (count ? `<span class="rel-tree-count">${esc(count)}</span>` : '') + `</button>`;
+  let html = row('data-place=""', place === '', 'All hardware', '', `${total} rack${total === 1 ? '' : 's'}`);
+  for (const [site, list] of bySite) {
+    if (site) html += `<div class="rel-tree-site">${esc(site)}</div>`;
+    for (const o of list) {
+      const loose = o.loc.loose.length;
+      if (!o.racks.length) {
+        html += row(`data-place="${esc(o.loc.key)}"`, place === o.loc.key, placeName(o.loc), '', loose ? `${loose} loose` : '');
+        continue;
+      }
+      for (const r of o.racks) {
+        const on = r.id === rackId && (place === o.loc.key || (!place && racks.length === 1));
+        const fitted = whereNow().fitted.get(r.id) || 0;
+        html += row(`data-place="${esc(o.loc.key)}" data-rack="${esc(r.id)}"`, on, r.name, placeName(o.loc), `${fitted} in it`);
+        if (r.id === rackId && rear.length) {
+          html += `<div class="rel-tree-rear"><span class="rel-tree-rear-label">Behind</span>` +
+            rear.map((x) => `<button type="button" class="rel-tree-leaf" data-rear="${esc(x.key)}">${esc(x.name)}</button>`).join('') + `</div>`;
+        }
+      }
+    }
+  }
+  treeEl.innerHTML = html;
+  treeEl.onclick = (e) => {
+    const leaf = e.target.closest('[data-rear]');
+    if (leaf) {
+      e.stopPropagation();
+      const r = rear.find((x) => x.key === leaf.dataset.rear);
       if (!r) return;
       if (view3d) A.armory3d.select(r.key);
-      else showDetail(r);
-    });
-    b.addEventListener('pointerenter', () => { if (view3d) A.armory3d.hover(rear[Number(b.dataset.rear)]?.key); });
-    b.addEventListener('pointerleave', () => { if (view3d) A.armory3d.hover(null); });
-  }
+      else { for (const f of elevEl.querySelectorAll('.rel-dev')) f.classList.remove('active'); showDetail(r); }
+      return;
+    }
+    const b = e.target.closest('[data-place]');
+    if (!b) return;
+    e.stopPropagation();
+    chooseRack(b.dataset.place, b.dataset.rack || null);
+  };
 }
 
 function renderShelf() {
@@ -486,13 +656,13 @@ function attachDrag(el, d) {
     e.preventDefault(); e.stopPropagation();
     el.setPointerCapture(e.pointerId);
     el.classList.add('grabbing');
-    const startY = e.clientY, origPx = (rackU - d.top) * UH, maxPx = (rackU - d.size) * UH;
+    const startY = e.clientY, origPx = (rackU - d.top) * uh, maxPx = (rackU - d.size) * uh;
     let curTop = d.top;
     const move = (ev) => {
       let px = Math.max(0, Math.min(maxPx, origPx + (ev.clientY - startY)));
       el.style.top = px + 'px';
       el.dataset.dragged = '1';
-      curTop = Math.max(d.size, Math.min(rackU, rackU - Math.round(px / UH)));
+      curTop = Math.max(d.size, Math.min(rackU, rackU - Math.round(px / uh)));
       el.classList.toggle('blocked', !fits(d, curTop));
     };
     const up = () => {
@@ -575,6 +745,7 @@ function setSeg(on3d) {
 
 function backTo2d() {
   view3d = false;
+  root?.classList.remove('view3d');
   A.armory3d?.exit();
   if (rel3dEl) rel3dEl.hidden = true;
   if (legendEl) legendEl.hidden = true;
@@ -593,6 +764,8 @@ async function goto3d() {
   setEditing(false);
   if (!devices.length) buildDevices();
   view3d = true;
+  root.classList.add('view3d');
+  paintDensity();
   if (elevEl) elevEl.hidden = true;
   for (const id of ['rel-edit', 'rel-add']) $(id)?.setAttribute('hidden', '');
   openAddBox(false);
@@ -635,7 +808,13 @@ A.buildReliquary = function buildReliquary() {
   titleEl = $('rel-title');
   elevEl = $('rel-elevation');
   detailEl = $('rel-detail');
-  rackEl = elevEl.parentElement;
+  rackEl = root.querySelector('.rel-rack');
+  treeEl = $('rel-tree');
+  for (const b of root.querySelectorAll('#rel-density [data-density]')) {
+    b.addEventListener('click', (e) => { e.stopPropagation(); setDensity(b.dataset.density); });
+  }
+  $('rel-scroll')?.addEventListener('scroll', paintWindow, { passive: true });
+  window.addEventListener('resize', () => { if (root.classList.contains('open') && !view3d && !editing && !(rackU > TALL && density === 'faceplates')) render(); });
   $('rel-edit')?.addEventListener('click', (e) => { e.stopPropagation(); setEditing(!editing); });
   $('rel-save')?.addEventListener('click', (e) => { e.stopPropagation(); saveLayout(); });
   $('rel-reset')?.addEventListener('click', (e) => { e.stopPropagation(); resetLayout(); });

@@ -117,6 +117,14 @@ def _rack_clean(data, submitted):
         return slot.get("rack") if slot.get("rack") in racks else (racks[0] if racks else "")
 
     heights = {}
+    for r in data.get("racks") or []:
+        if isinstance(r, dict) and r.get("id"):
+            try:
+                units = int(r.get("units") or 0)
+            except (TypeError, ValueError):
+                units = 0
+            if 1 <= units <= 60:
+                heights[r["id"]] = units
     for s in rack:
         heights[home(s)] = max(heights.get(home(s), 1), top_u(s))
     slots = {slot_key(s): s for s in rack}

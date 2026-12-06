@@ -57,10 +57,15 @@ export function rackDepthMm(devices, rear = []) {
   return Math.max(500, deepest + 60 + (rear.length ? 130 : 0));
 }
 
+export const unitsOf = (r) => {
+  const n = Math.round(Number(r && r.units));
+  return Number.isFinite(n) && n >= 1 && n <= 60 ? n : 0;
+};
+
 export function rackList(racks, fallbackLocation = '') {
   const list = (racks || []).filter((r) => r && r.id);
   if (!list.length) return [{ id: '', name: 'Rack A', location: fallbackLocation }];
-  return list.map((r) => ({ id: r.id, name: r.name || r.id, location: r.location || fallbackLocation }));
+  return list.map((r) => ({ id: r.id, name: r.name || r.id, location: r.location || fallbackLocation, units: unitsOf(r) }));
 }
 export const rackTitle = (r) => (r.location ? `${r.location} — ${r.name}` : r.name);
 export function inRack(entries, list, id) {
@@ -68,9 +73,9 @@ export function inRack(entries, list, id) {
   return (entries || []).filter((e) => (known.has(e.rack) ? e.rack : list[0].id) === id);
 }
 
-export function buildDevices(rack, nodeById, overrides = {}) {
+export function buildDevices(rack, nodeById, overrides = {}, units = 0) {
   rack = rack || [];
-  const rackU = Math.max(1, ...rack.map(topU));
+  const rackU = Math.max(1, units || 0, ...rack.map(topU));
   const devices = rack.filter((s) => !isEmpty(s)).map((slot) => {
     const size = slot.size || 1;
     let top = topU(slot);

@@ -528,6 +528,9 @@ SECTIONS = {
             f("premise", "ref", ref="premises", label="Premise",
               help="The room it stands in. Everything in the rack is there. Replaces "
                    "Location, which is still read when this is blank."),
+            f("units", "int", label="Height (U)", min=1, max=60,
+              help="How tall the rack is, in U: 12, 24 and 42 are common. "
+                   "Blank fits the drawing to the highest thing in it."),
         ]),
 
     "rack": section(
@@ -924,7 +927,7 @@ HIDING = {
                  "ranges": {"note": "words"}},
     "interfaces": {"name": "words", "vlan": "safe", "speed": "safe", "peer": "words",
                    "note": "words"},
-    "racks": {"id": "safe", "name": "safe", "location": "words", "premise": "safe"},
+    "racks": {"id": "safe", "name": "safe", "location": "words", "premise": "safe", "units": "safe"},
     "rack": {"rack": "safe", "u": "safe", "name": "words", "desc": "words"},
     "rack_rear": {"rack": "safe", "name": "words", "desc": "words", "side": "safe"},
     "vms": {"dynamic": "safe"},
