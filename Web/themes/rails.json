@@ -1,0 +1,3 @@
+{
+  "_about": "The rails layout is now the default in plain.json; this name stays so ATLAS_THEME=rails keeps working."
+}

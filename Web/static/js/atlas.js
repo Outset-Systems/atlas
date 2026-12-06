@@ -37,6 +37,7 @@ import './map-box.js';
 import './map-resize.js';
 import './band-menus.js';
 import './rail.js';
+import './rails.js';
 import './nodes.js';
 import './overview.js';
 import './topology.js';
@@ -98,10 +99,14 @@ A.sizeWorld = function sizeWorld(src, w, h) {
   A.cam.min = panFloor(innerWidth, w, A.cam.min);
 };
 
+const RAILS = document.documentElement.dataset.shell === 'rails';
+const bootStep = (step, note) => dispatchEvent(new CustomEvent('atlas:boot', { detail: { step, note } }));
+
 async function boot() {
   document.body.classList.add('pre');
 
   await loadData();
+  bootStep('survey');
 
   await new Promise((ok) => {
     if (mapBase.complete && mapBase.naturalWidth) return ok();
@@ -109,6 +114,7 @@ async function boot() {
     mapBase.addEventListener('error', ok, { once: true });
   });
   A.sizeWorld(null, mapBase.naturalWidth || 2048, mapBase.naturalHeight || 2048);
+  bootStep('map', mapBase.naturalWidth ? `${mapBase.naturalWidth}×${mapBase.naturalHeight}` : 'none');
 
   A.buildWorld();
   A.buildUI();
@@ -126,6 +132,7 @@ async function boot() {
   buildRenewalsScene();
   A.buildAccountsScene();
   A.buildTrustScene();
+  bootStep('draw');
   A.startSignals();
 
   if (REDUCED) {
@@ -140,11 +147,14 @@ async function boot() {
 
   const veil = $('veil');
   const lift = () => {
+    if (veil.classList.contains('lifted')) return;
+    bootStep('open');
     veil.classList.add('lifted');
     if (!REDUCED) requestAnimationFrame(() => setTimeout(() => A.home(true), 60));
     setTimeout(() => document.body.classList.remove('pre'), REDUCED ? 300 : 1600);
   };
-  setTimeout(lift, REDUCED ? 250 : 2900);
+  // the rails boot screen shows real steps, so it need not linger once they are done
+  setTimeout(lift, REDUCED ? 250 : RAILS ? 1200 : 2900);
   veil.addEventListener('click', lift, { once: true });
 }
 
