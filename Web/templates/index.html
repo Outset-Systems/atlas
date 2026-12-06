@@ -182,7 +182,7 @@
   <div class="cs-band">
     <button class="cs-brand" type="button" data-scene="atlas" title="Back to the whole map">
       <svg class="cs-brand-mark" viewBox="0 0 24 24" aria-hidden="true"><circle class="cs-ring" cx="11" cy="13" r="7.5" pathLength="360"/><circle class="cs-dot" cx="18.5" cy="5.5" r="3"/></svg>
-      <span class="cs-brand-words"><span class="cs-brand-name">{{ theme.app_name|upper }}</span><span class="cs-brand-realm">{{ realm_title|upper }}</span></span>
+      <span class="cs-brand-words">{% if demo %}<span class="cs-brand-name">{{ theme.app_name|upper }} DEMO</span><span class="cs-brand-realm">{{ veil_title }}</span>{% elif seeded %}<span class="cs-brand-name">{{ veil_title }}</span>{% else %}<span class="cs-brand-name">{{ theme.app_name|upper }}</span><span class="cs-brand-realm">SETUP</span>{% endif %}</span>
     </button>
     <dl class="cs-stats" id="cs-stats" aria-label="Status">
       <div class="cs-stat cs-clock"><dt>LOCAL</dt><dd id="cs-clock">--:--:--</dd></div>

@@ -46,7 +46,7 @@
 .cs-brand { display: flex; align-items: center; gap: 10px; padding: 0; border: 0; background: none; cursor: pointer; text-align: left; flex: none; color: inherit; }
 .cs-brand-mark { width: 24px; height: 24px; }
 .cs-brand-words { display: flex; flex-direction: column; gap: 4px; }
-.cs-brand-name { font: 700 0.95rem/1 'Cinzel', serif; letter-spacing: 0.32em; color: var(--gilt); }
+.cs-brand-name { font: 700 0.95rem/1.1 'Cinzel', serif; letter-spacing: 0.32em; color: var(--gilt); max-width: 26ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cs-brand-realm { font: 600 0.56rem/1 'Cinzel', serif; letter-spacing: 0.14em; color: var(--text-dim); max-width: 22ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cs-brand:is(:hover, .active) .cs-brand-name { color: var(--gilt-bright); }
 .cs-brand:focus-visible { outline: 2px solid var(--gilt); outline-offset: 4px; }
