@@ -197,7 +197,10 @@ function showDetail(d) {
     faceplate +
     (n ? `<button class="rel-map-btn" data-node="${esc(n.id)}">✦ Find on the map ›</button>` : '');
   const mb = detailEl.querySelector('.rel-map-btn');
-  if (mb) mb.addEventListener('click', () => { close(); A.focusNode(mb.dataset.node); });
+  if (mb) mb.addEventListener('click', () => {
+    close();
+    if (dispatchEvent(new CustomEvent('atlas:find-node', { cancelable: true, detail: { id: mb.dataset.node } }))) A.focusNode(mb.dataset.node);
+  });
 
   const detailBox = detailEl.querySelector('.rel-port-detail');
   for (const pb of detailEl.querySelectorAll('.rel-port')) {

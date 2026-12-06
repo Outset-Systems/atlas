@@ -3,7 +3,7 @@ import { A, $, CFG, esc, themeText, HEALTH_DOT, getJSON, glassAttrs, postJSON } 
 import * as M from './overview-model.js';
 import { obsidianHref } from './card-model.js';
 import { swipeStep } from './views-model.js';
-import { chartData, depthsNatives } from './chronicle.js';
+import { chartData, depthsNatives, skyNatives } from './chronicle.js';
 import { overviewLayered } from './views.js';
 
 const POLL_MS = 30000;
@@ -151,6 +151,20 @@ function critList(c, b) {
       </li>`));
 }
 
+function latestHTML(b) {
+  if (!b) return '';
+  const rows = M.latestCritical(b.critical, t);
+  return `<section class="ov-last" aria-label="${esc(t('ov_last_title'))}">
+      <h3 class="ov-tile-title">${esc(t('ov_last_title'))}</h3>
+      ${rows.length ? `<ul class="ov-last-list">${rows.map((x) => `
+        <li class="ov-last-row${x.tone ? ` ov-w-${x.tone}` : ''}" data-key="${esc(x.key)}" title="${esc(x.when)}">
+          ${dot(x.state)}${x.kind === 'node' && x.place ? place(x.place)
+    : `<span class="${x.kind === 'tripwire' ? 'ov-mono ov-cert-name' : 'ov-w-name'}">${esc(x.name)}</span>`}
+          <span class="ov-quiet ov-last-when">${esc(x.kind === 'tripwire' || x.kind === 'node' ? x.went : `${x.kindWord} · ${x.went}`)}</span>
+          <span class="ov-mono ov-w-word">${esc(x.word)}</span></li>`).join('')}</ul>`
+    : line(t('ov_last_none'), 'ov-calm')}</section>`;
+}
+
 
 function stateBarHTML(counts) {
   const bar = M.stateBar(counts, t);
@@ -182,6 +196,30 @@ async function readDepths() {
     DEPTHS.at = Date.now();
   } finally { DEPTHS.reading = false; }
   if (shown() && layered()) draw();
+}
+const SKY = { items: [], reading: false };
+async function readSky() {
+  if (SKY.reading) return;
+  const want = skyNatives(3);
+  if (!want.length) { if (SKY.items.length) { SKY.items = []; draw(); } return; }
+  SKY.reading = true;
+  try {
+    SKY.items = await Promise.all(want.map(async (w) => {
+      try { return { ...w, fig: M.depthsFigure(await chartData(w.key, w.range)) }; }
+      catch { return { ...w, fig: { kind: 'failed' } }; }
+    }));
+  } finally { SKY.reading = false; }
+  if (shown() && layered()) draw();
+}
+function skyHTML() {
+  if (!SKY.items.length) return '';
+  const name = themeText('sky', 'the sky');
+  return `<section class="ov-panel ov-panel-depths ov-panel-sky" aria-label="${esc(t('ov_sky', { name }))}">
+      <div class="ov-depths-head"><h3 class="ov-tile-title">${esc(t('ov_sky', { name }))}</h3>
+        <span class="ov-quiet">${esc(t('ov_sky_sub'))}</span>
+        <button type="button" class="ov-go ov-depths-go" data-sky="">${esc(t('ov_sky_go', { name }))}</button></div>
+      <div class="ov-depths">${SKY.items.map((d) => `<button type="button" class="ov-depth" data-sky="${esc(d.key)}">
+        <span class="ov-depth-name">${esc(d.title)}</span>${figureHTML(d.fig)}</button>`).join('')}</div></section>`;
 }
 function figureHTML(fig) {
   if (fig.kind === 'line') {
@@ -224,7 +262,8 @@ function layerHTML({ b, msg, stamp, say, tone, counts, rows, doors, calm }) {
       ${b ? criticalBlock(b) : ''}
       ${calm.length ? `<p class="ov-calmline"><b>${esc(t('ov_quiet_lead'))}</b> ${esc(calm.join(' · '))}.</p>` : ''}
     </div>
-    <aside class="ov-panel ov-panel-right" data-col aria-label="${esc(t('ov_doors'))}">${doors}</aside>
+    <aside class="ov-panel ov-panel-right" data-col aria-label="${esc(t('ov_doors'))}">${doors}${latestHTML(b)}</aside>
+    ${skyHTML()}
     ${depthsHTML()}
   </div>`;
 }
@@ -514,6 +553,7 @@ function onClick(e) {
   if (p) { openCard(p.dataset.open); return; }
   if (e.target.closest('[data-close]')) { closeLayer(); return; }
   const depth = e.target.closest('[data-depth]');
+  if (e.target.closest('[data-sky]')) { dispatchEvent(new CustomEvent('atlas:band', { detail: { which: 'up' } })); return; }
   if (depth) { if (layered()) dispatchEvent(new CustomEvent('atlas:band', { detail: { which: 'down' } })); else toDepths(); return; }
   const go = e.target.closest('[data-go]')?.dataset.go;
   if (go === 'annals') openAnnals();
@@ -535,7 +575,7 @@ function tick() {
   if (!shown()) { stop(); return; }
   if (document.hidden) return;
   read();
-  if (layered() && (ticks++ % 2 === 1 || !DEPTHS.items.length)) readDepths();
+  if (layered() && (ticks++ % 2 === 1 || !DEPTHS.items.length)) { readDepths(); readSky(); }
 }
 
 function stop() {
@@ -559,7 +599,7 @@ function show() {
   }
   draw();
   read();
-  if (layered()) readDepths();
+  if (layered()) { readDepths(); readSky(); }
   clearInterval(timer);
   timer = setInterval(tick, POLL_MS);
 }
@@ -569,6 +609,6 @@ addEventListener('atlas:view', (e) => {
   else if (e.detail?.prev === 'overview') stop();
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && shown() && timer) read(); });
-addEventListener('atlas:charts', () => { if (layered() && shown()) readDepths(); });
+addEventListener('atlas:charts', () => { if (layered() && shown()) { readDepths(); readSky(); } });
 addEventListener('atlas:card-opening', () => { if (layered() && shown()) closeLayer(); });
 if (A.VIEW === 'overview' || document.body.dataset.view === 'overview') show();

@@ -82,6 +82,9 @@ export const OVERVIEW_TEXT = {
 
   ov_face_list: 'Watch list',
   ov_close: 'Close the overview',
+  ov_sky: 'Live from {name}',
+  ov_sky_sub: 'press one for its charts',
+  ov_sky_go: '↑ {name}',
   ov_depths: 'Live from the Depths',
   ov_depths_sub: 'press one to go down to it',
   ov_depths_go: 'The Depths ↓',
@@ -105,6 +108,8 @@ export const OVERVIEW_TEXT = {
 
   ov_face_critical: 'Critical',
   ov_face_critical_n: 'Critical {n}',
+  ov_last_title: 'Last critical events',
+  ov_last_none: 'No critical event on record.',
   ov_crit_title: 'Critical · last {n} days',
   ov_crit_windows: 'How far back',
   ov_crit_days: '{n} days',
@@ -551,6 +556,20 @@ export function criticalTile(c, days = 30, t = plainT, now = Date.now()) {
   if (trips) lines.push(t(trips === 1 ? 'ov_crit_trips_one' : 'ov_crit_trips', { n: trips }));
   if (!still && !trips) lines.push(t('ov_crit_open_none'));
   return { rows, lines, empty: '', note, count };
+}
+
+export function latestCritical(c, t = plainT, now = Date.now(), limit = 9) {
+  if (!c || typeof c !== 'object') return [];
+  return list(c.latest)
+    .filter((e) => e && e.kind && !Number.isNaN(Date.parse(e.at)))
+    .sort((a, z) => Date.parse(z.at) - Date.parse(a.at))
+    .slice(0, limit)
+    .map((e) => ({
+      key: `last:${e.id ?? `${e.kind}:${e.target}:${e.at}`}`, ...standing(e, t),
+      name: e.name || e.target, kind: e.kind, kindWord: t(`ov_crit_kind_${e.kind}`) || e.kind,
+      place: e.place && e.place.id ? e.place : null, when: utcPhrase(e.at),
+      went: t(e.kind === 'tripwire' ? 'ov_crit_tripped' : 'ov_crit_went', { when: agoPhrase(e.at, now) }),
+    }));
 }
 
 export function criticalCount(c, days = 30, now = Date.now()) {

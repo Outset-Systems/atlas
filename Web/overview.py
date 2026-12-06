@@ -27,6 +27,7 @@ SOURCE_CONSOLES = {"kuma": "ATLAS_KUMA_URL", "prometheus": "ATLAS_PROM_URL",
 
 CRITICAL_DAYS = 30
 CRITICAL_SENT = 200
+CRITICAL_LATEST = 9
 
 STATES = ("healthy", "degraded", "down", "slumbering", "maintenance")
 _FAULTS = ("down", "degraded")
@@ -145,15 +146,15 @@ def critical(data, admin, now):
             limit=events.KEEP, visible={n["id"] for n in _places(data)},
             visible_services=_monitors(data),
             visible_rites=heartbeats.keys_of(data.get("rites")))
-    grave = [e for e in rows if e.get("gravity") == "grave" and str(e.get("at") or "") >= edge]
+    grave_all = [e for e in rows if e.get("gravity") == "grave"]
+    grave = [e for e in grave_all if str(e.get("at") or "") >= edge]
     by_target = {}
     for ev in every:
         by_target.setdefault((ev.get("kind"), ev.get("target")), []).append(ev)
     places = {n["id"]: n for n in _places(data)}
     served = _service_places(data)
     known = store.get("state") or {}
-    items = []
-    for ev in grave[:CRITICAL_SENT]:
+    def row(ev):
         kind, target = ev.get("kind"), ev.get("target")
         if kind == "tripwire":
             how = {"status": "acknowledged" if ev.get("ack") else "open",
@@ -168,12 +169,15 @@ def critical(data, admin, now):
             where = _ref(places[target])
         elif kind == "service":
             where = served.get(target)
-        items.append({"id": ev.get("id"), "at": ev.get("at"), "kind": kind, "target": target,
-                      "name": ev.get("name") or target, "to": ev.get("to"),
-                      "place": where, **how})
+        return {"id": ev.get("id"), "at": ev.get("at"), "kind": kind, "target": target,
+                "name": ev.get("name") or target, "to": ev.get("to"),
+                "place": where, **how}
+    items = [row(ev) for ev in grave[:CRITICAL_SENT]]
     oldest = next((e.get("at") for e in every if e.get("at")), None)
     since = oldest if len(every) >= events.KEEP and oldest and oldest > edge else None
-    return {"days": CRITICAL_DAYS, "count": len(grave), "since": since, "items": items}
+    return {"days": CRITICAL_DAYS, "count": len(grave), "since": since, "items": items,
+            "latest": [row(ev) for ev in sorted(
+                grave_all, key=lambda e: str(e.get("at") or ""), reverse=True)[:CRITICAL_LATEST]]}
 
 
 def _monitors(data):

@@ -128,7 +128,8 @@ function waysOut(sites, core, split, lay) {
   const hueOf = (id) => hues.get(zoneOf.get(id)) || '';
   const spot = new Map(sites.map((x) => [x.id, [x.lon, x.lat]]));
   const groupOf = new Map((split.groups || []).flatMap((g) => g.items.map((n) => [n.id, g])));
-  const fromKey = (id) => (lay.at[`n:${id}`] ? `n:${id}` : groupOf.has(id) && lay.at[`b:${groupOf.get(id).id}`] ? `b:${groupOf.get(id).id}` : 'site');
+  const anyBuilding = Object.keys(lay.at).find((k) => k.startsWith('b:'));
+  const fromKey = (id) => (lay.at[`n:${id}`] ? `n:${id}` : groupOf.has(id) && lay.at[`b:${groupOf.get(id).id}`] ? `b:${groupOf.get(id).id}` : anyBuilding || 'site');
   const wans = [], seenWan = new Set();
   for (const w of core.wan) {
     const from = fromKey(w.from);
@@ -283,7 +284,8 @@ function startGround() {
           arrive(site);
           if (keep) { inside = keep; openBuildings = new Set([keep]); }
         }
-        atSite = site; layer.classList.toggle('wm-at-site', Boolean(site)); standAt(site); paint(); },
+        atSite = site; layer.classList.toggle('wm-at-site', Boolean(site)); standAt(site); paint();
+        if (site && wanted) { const id = wanted; wanted = ''; if (openItem !== id) pressTree('item', id); } },
       turn: (on) => dressColumn(on),
       turned: (bearing) => { facing = bearing; if (atSite && unfolded === atSite) paint(); },
       real: (hits) => {
@@ -516,6 +518,24 @@ addEventListener('atlas:scene-place', (e) => {
   const site = lineage(ix, key.slice(1))[0];
   if (!site || ix.byId.get(site)?.level !== 'site' || site === ground.at()) return;
   fanned = ''; inHome = false;
+  ground.toSite(site);
+});
+let wanted = '';
+addEventListener('atlas:find-node', (e) => {
+  const id = String(e.detail?.id || '');
+  if (!id || !ground || groundFailed || A.PHONE || groundOf(A.DATA) !== 'world') return;
+  const { ix, where } = tree();
+  const site = lineage(ix, where.get(id))[0];
+  if (!site || ix.byId.get(site)?.level !== 'site') return;
+  e.preventDefault();
+  if (A.VIEW !== 'map') A.setView?.('map', { remember: true });
+  if (premiseScope()) openPremise('', { exact: true });
+  shutCard();
+  fanned = ''; inHome = false; inside = ''; boxed = '';
+  if (ground.at() === site && atSite === site) { pressTree('item', id); return; }
+  wanted = id;
+  atSite = '';
+  paint();
   ground.toSite(site);
 });
 addEventListener('atlas:watch', () => paint());

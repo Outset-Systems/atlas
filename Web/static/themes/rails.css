@@ -42,7 +42,7 @@
 .cs-stats { display: flex; align-items: center; gap: 14px; margin: 0; min-width: 0; overflow: hidden; font: 400 0.78rem/1 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .cs-stat { display: flex; flex-direction: row-reverse; gap: 5px; }
 .cs-stat dt { color: var(--text-dim); text-transform: lowercase; }
-.cs-stat dd { margin: 0; color: var(--parchment-dim); font-weight: 600; }
+.cs-stat dd { margin: 0; color: var(--text); font-weight: 600; }
 .cs-stat + .cs-stat::before { content: '·'; color: var(--ink-soft); margin-right: 9px; order: 3; }
 .cs-stat[data-tone="up"] dd { color: var(--sem-up); }
 .cs-stat[data-tone="warn"] dd { color: var(--sem-warn); }
@@ -316,4 +316,9 @@ body.chrome-rail.overview-up :is(#ledger, #calendar, #seals, #renewals, #stones,
 
 :root[data-shell="rails"] body.pre :is(.ov-panel, .ov-band-sheet, #scenes-list, #first-survey) { opacity: 0; pointer-events: none; }
 
-:root[data-band="folded"] body.chrome-rail.overview-up { --tools-top: 98px; }
+:root:is([data-band], :not([data-band])) body.chrome-rail.overview-up { --tools-top: 98px; }
+
+:root:not([data-sides="swapped"]) body.chrome-rail.editor-open:not(.editor-right) #map-drawer { left: 18px; }
+:root:not([data-sides="swapped"]) body.chrome-rail.editor-open:not(.editor-right) :is(.zoom-stack, .floor-stack, .premise-bar, #first-survey.fs-demo) { transform: translateX(330px); }
+:root[data-sides="swapped"] body.chrome-rail.editor-open.editor-right #map-drawer { left: auto; right: 18px; }
+:root[data-sides="swapped"] body.chrome-rail.editor-open.editor-right :is(.zoom-stack, .floor-stack, .premise-bar, #first-survey.fs-demo) { transform: translateX(-330px); }

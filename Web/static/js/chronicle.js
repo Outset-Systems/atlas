@@ -31,6 +31,10 @@ export function depthsNatives(limit = 3) {
   return abyssItems().map((c) => ({ c, key: chartFor(c) })).filter((x) => x.key).slice(0, limit)
     .map(({ c, key }) => ({ key, title: c.title || key, range: chartRange(c) }));
 }
+export function skyNatives(limit = 3) {
+  return chronicleItems().map((c) => ({ c, key: chartFor(c) })).filter((x) => x.key).slice(0, limit)
+    .map(({ c, key }) => ({ key, title: c.title || key, range: chartRange(c) }));
+}
 const rangeLabel = (r) => {
   const m = /^(?:now-)?(\d+)([hdy])$/.exec(String(r || ''));
   if (!m) return String(r || '');

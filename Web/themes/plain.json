@@ -14,8 +14,8 @@
   "text": {
     "rack_location": "Home lab",
     "map_alt": "Map of the lab",
-    "sky": "the sky",
-    "sky_sub": "the sky above the map",
+    "sky": "resources",
+    "sky_sub": "what the machines are doing, as charts",
     "chronicle_foot": "— live from the watch · click any watching to open it —",
     "relay_power": "fed by the core switch",
     "tribute_sub": "The hypervisor divides its memory and its processors among its guests",

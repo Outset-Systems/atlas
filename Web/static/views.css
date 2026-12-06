@@ -907,11 +907,22 @@ body.phone :is(.nv-head, .tp-head) .view-close { display: none; }
 .ov-band-edge { display: none; }
 body.chrome-rail.overview-up:not(.ov-band-up):not(.scene-open):not(.pre) .ov-band-edge {
   display: block; position: fixed; z-index: 989; left: 50%; transform: translateX(-50%);
-  min-width: 180px; height: 16px; padding: 0 18px; box-sizing: border-box;
-  font: 700 0.5rem/16px 'Cinzel', serif; letter-spacing: 0.24em; text-transform: uppercase; white-space: nowrap;
-  color: var(--text-dim); background: var(--bar-glass); border: 1px solid rgba(var(--gilt-rgb), 0.18); cursor: pointer;
+  min-width: 240px; height: 18px; padding: 0 22px; box-sizing: border-box;
+  font: 700 0.58rem/17px 'Cinzel', serif; letter-spacing: 0.24em; text-transform: uppercase; white-space: nowrap;
+  color: var(--gilt); background: var(--bar-glass-firm); border: 1px solid rgba(var(--gilt-rgb), 0.45); cursor: pointer;
   transition: color 200ms, border-color 200ms, background-color 200ms;
 }
 .ov-band-edge-up { top: 0; border-top: 0 !important; border-radius: 0 0 10px 10px; }
 .ov-band-edge-down { bottom: 0; border-bottom: 0 !important; border-radius: 10px 10px 0 0; }
 .ov-band-edge:is(:hover, :focus-visible) { color: var(--gilt-bright); border-color: var(--gilt); background: var(--bar-glass-firm); }
+
+body.overview-up .ov-panel-sky { bottom: auto; top: var(--tools-top, 98px); }
+body.overview-up .ov-panel-sky .ov-tile-title { color: var(--gilt); text-transform: uppercase; }
+:root[data-scheme="light"] body.overview-up .ov-panel-sky .ov-tile-title { color: var(--gilt); }
+
+.ov-last { flex: 0 1 auto; min-height: 0; overflow: hidden; padding-top: 10px; margin-top: 10px; border-top: 1px solid var(--ink-line); display: flex; flex-direction: column; gap: 6px; }
+.ov-last-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; min-height: 0; overflow: hidden; }
+.ov-last-row { display: flex; align-items: baseline; gap: 8px; min-width: 0; font-size: 0.86rem; }
+.ov-last-row > :nth-child(2) { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ov-last-when { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.78rem; }
+.ov-last-row .ov-w-word { flex: none; font-size: 0.74rem; }

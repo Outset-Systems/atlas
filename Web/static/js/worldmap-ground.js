@@ -227,6 +227,7 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
     frameKey = '';
     hideCore();
     host.classList.remove('wm-at-site');
+    for (const mk of marks.values()) mk.getElement().classList.remove('wm-here');
     siteName?.remove(); siteName = null;
     for (const l of labels) l.remove();
     labels = [];
@@ -246,6 +247,7 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
     if (!s) return;
     at = id;
     host.classList.add('wm-at-site');
+    for (const [sid, mk] of marks) mk.getElement().classList.toggle('wm-here', sid === id);
     frameKey = s.frame ? JSON.stringify(s.frame) : '';
     stopZoom = s.frame?.zoom || SITE_ZOOM;
     move({ center: s.frame?.center || [s.lon, s.lat], zoom: stopZoom, pitch: SITE_PITCH, bearing: SITE_BEARING });
@@ -256,6 +258,7 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
   let siteName = null, fromAbove = false;
   function nameSite(s) {
     siteName?.remove(); siteName = null;
+    if (s) return;
     if (!s || s.direct || on.named?.()) return;
     const el = document.createElement('button');
     el.type = 'button'; el.className = 'wm-over';
@@ -471,7 +474,7 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
           marks.set(s.id, mk);
         }
         const el = mk.getElement();
-        el.className = `wm-site wm-pin${s.worst ? ` wm-${s.worst}` : ''}`;
+        el.className = `wm-site wm-pin${s.worst ? ` wm-${s.worst}` : ''}${s.id === at ? ' wm-here' : ''}`;
         el.title = s.address || s.name;
         if (s.watch) el.dataset.watch = s.watch; else delete el.dataset.watch;
         el.setAttribute('aria-label', s.say);

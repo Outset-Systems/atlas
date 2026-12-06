@@ -276,7 +276,8 @@ nothing and asks no source anything new.
   `after`, or `down`, or `unknown` when it is no longer watched). A fault
   that another place's fault explains is not listed. `since` is set only when
   the kept history starts inside the 30 days, so the list cannot speak for
-  the time before it.
+  the time before it. `latest` is the newest nine such events however old,
+  in the same shape, for a list that is not cut to the 30 days.
 - `maintenance`: repair windows open now (`now: true`) or opening within seven
   days, with this occurrence's `starts` and `ends` and the places in each. A
   window that names only places you may not see is left out, and so is one

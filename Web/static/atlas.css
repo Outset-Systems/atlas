@@ -92,13 +92,13 @@
 }
 
 :root[data-scheme-pick="light"] :is(#scenes-list, .scene-home, .chrome, .rl-crumbs, .rl-locator, .rl-hint,
-                                    #view-menu, .band-menu, .view-strip, .scene-more, #index-drawer, #map-drawer),
+                                    #view-menu, .band-menu, .view-strip, .scene-more, #index-drawer, #map-drawer, .zoom-stack, .cs-band, .ov-band-edge),
 :root[data-scheme-pick="auto"] body.in-sky:not(.deck, .phone) :is(#scenes-list, .scene-home, .chrome, .rl-crumbs, .rl-locator, .rl-hint,
-                                    #view-menu, .band-menu, .view-strip, .scene-more, #index-drawer, #map-drawer),
+                                    #view-menu, .band-menu, .view-strip, .scene-more, #index-drawer, #map-drawer, .zoom-stack, .cs-band, .ov-band-edge),
 :root[data-scheme-pick="auto"][data-scheme="light"] body:not(.in-sky, .depths) :is(#scenes-list, .scene-home, .chrome, .rl-crumbs, .rl-locator, .rl-hint,
-                                    #view-menu, .band-menu, .view-strip, .scene-more, #index-drawer, #map-drawer),
+                                    #view-menu, .band-menu, .view-strip, .scene-more, #index-drawer, #map-drawer, .zoom-stack, .cs-band, .ov-band-edge),
 :root[data-scheme-pick="auto"][data-scheme="light"] body:is(.deck, .phone) :is(#scenes-list, .scene-home, .chrome, .rl-crumbs, .rl-locator, .rl-hint,
-                                    #view-menu, .band-menu, .view-strip, .scene-more, #index-drawer, #map-drawer) {
+                                    #view-menu, .band-menu, .view-strip, .scene-more, #index-drawer, #map-drawer, .zoom-stack, .cs-band, .ov-band-edge) {
   --hue-on-ground: 40%;   
   --abyss: #d6dae0;
   --surface: #c5cad2;
@@ -4280,6 +4280,7 @@ body.pre:is(.world-first, .world-open) .world-map { visibility: visible; z-index
 .wm-live .wm-flat { pointer-events: none; }
 .wm-live .wm-flat :is(.wm-ground, .wm-site, .wm-links) { display: none; }
 .wm-at-site .wm-pin .wm-text { display: none; }
+.wm-at-site .wm-pin.wm-here { display: none; }
 .wm-live .wm-flat :is(button, .wm-note) { pointer-events: auto; }
 .wm-site.wm-pin { margin: 0; }   
 .wm-block {
