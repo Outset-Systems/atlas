@@ -64,12 +64,18 @@ The full guide, including TLS behind Caddy or nginx, backups and upgrades, is
 
 ### Set up in minutes
 
-- **Guided setup.** A new Atlas opens on four steps: name it, choose how to
-  start, check the networks it found, then the devices. Start from a UniFi
-  controller (read-only, with a View Only key), the output of an nmap sweep
-  you ran yourself, your router's DHCP leases (ISC, dnsmasq, Kea, Windows
-  Server), a CSV device list, or by hand. Atlas works out your networks from
-  what you bring, and you review every row before anything is written.
+- **Guided setup.** A new Atlas opens on six steps: name it and choose its
+  ground, tick what you run, connect each source, review what they found,
+  add an alert sender, and finish on the map with its editor open. Proxmox,
+  Portainer, Komodo, NetBox, UniFi and Uptime Kuma are connected in place
+  with a read-only key and a real Test; Prometheus, Loki, a decoy feed and
+  the built-in checks are switched on beside them. What needs `.env` (the
+  relay for Hyper-V, tripwires, single sign-on) says so, and what is not
+  built yet (VMware, Aruba, Intune, a VPS, a wiki) is shown dimmed. The
+  output of an nmap sweep you ran yourself, your router's DHCP leases (ISC,
+  dnsmasq, Kea, Windows Server) or a CSV device list can be pasted instead.
+  A machine two sources know is one row, and you review every row before
+  anything is written.
 - **Suggestions, not guesses.** A device from a sweep or a lease file arrives
   with a suggested type from its maker or its name, marked for you to check.
 - **Edit in the browser.** There is a form for every field and an undo for

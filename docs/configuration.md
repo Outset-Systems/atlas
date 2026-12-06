@@ -393,9 +393,9 @@ what lands is what it says at that moment, and an import of more than 500 change
 
 Two more places read a connection, both with the settings saved here and nothing typed again:
 
-- **Guided setup** offers "Read your UniFi controller" as a way to start. It adds the
-  networks, the gear, the machines on a cable and their ports in one import. Wi-Fi clients are
-  counted and left out; add the ones you want from the review above.
+- **Guided setup** connects UniFi in its third step, with the same fields and Test as here, and
+  its Review adds the networks, the gear, the machines on a cable and their ports in one import.
+  Wi-Fi clients are counted and left out; add the ones you want from the review above.
 - **The Survey** shows a "Read UniFi Network" button. It files everything connected now beside
   your scans and lease files, with the MAC and name a ping sweep cannot see. Nothing is charted
   until you choose it there. A device that is switched off is not seen.

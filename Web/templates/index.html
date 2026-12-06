@@ -779,14 +779,18 @@
 </div>
 
 <div id="wizard" aria-hidden="true">
-  <div class="wiz-panel" role="dialog" aria-label="The first survey — set up this Atlas">
-    <div class="dsk-head">
-      <span class="dsk-title">GUIDED SETUP</span>
-      <span class="dsk-sub">charting a lab from nothing</span>
-      <button class="ldg-close" id="wiz-close" title="Close (Esc)">×</button>
+  <div class="wiz-panel" role="dialog" aria-modal="true" aria-label="Guided setup" tabindex="-1">
+    <div class="dsk-head wiz-head">
+      <span class="dsk-title">{{ theme.app_name|upper }} <span class="wiz-crumb">/ SETUP</span></span>
+      <span class="wiz-count" id="wiz-count"></span>
+      <button class="wiz-later-btn" id="wiz-later" type="button">Leave setup · finish later</button>
+      <button class="ldg-close" id="wiz-close" title="Close (Esc)" aria-label="Close setup">×</button>
     </div>
-    <div class="wiz-steps" id="wiz-steps"></div>
-    <div class="wiz-body" id="wiz-body"></div>
+    <div class="wiz-frame">
+      <nav class="wiz-steps" id="wiz-steps" aria-label="Setup steps"></nav>
+      <div class="wiz-body" id="wiz-body"></div>
+      <aside class="wiz-side" id="wiz-side" hidden></aside>
+    </div>
   </div>
 </div>
 

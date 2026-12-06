@@ -490,7 +490,7 @@ flowchart TD
   goes in a model; the module beside it draws.
 - **The editor** (`editor/`) is inert unless the server rendered the page as
   editable. Every form submit is one atomic ops write, then the map redraws
-  from the server's answer. `wizard.js` is the first-run setup.
+  from the server's answer. `wizard.js` is guided setup, six steps drawn in the scenes' full-size frame; what it knows with no DOM (the catalogue of sources, the one Review list) is `wizard-model.js`.
 - **Vendored libraries** live in `static/js/vendor/` (Chart.js, three.js and
   OrbitControls, MapLibre GL JS with PMTiles, and a calendar component), with
   their licences. Nothing is loaded from a CDN.
