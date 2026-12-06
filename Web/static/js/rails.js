@@ -2,6 +2,7 @@
 // loading step, and a status band across the top that folds into the
 // index. Does nothing in the classic shell.
 import { A, $ } from './config.js';
+import { siteOfPremise } from './premises.js';
 import { BOOT_STEPS, bootProgress, clock, surveyCounts, watchState } from './rails-model.js';
 
 const ON = document.documentElement.dataset.shell === 'rails';
@@ -80,6 +81,34 @@ if (ON) {
   };
   tick();
   setInterval(tick, 1000);
+
+  // Zoomed into a site, the band is named for that site; the map's own name
+  // drops to the line under it, and comes back when you leave.
+  const brandName = document.querySelector('.cs-brand-name');
+  const brandRealm = document.querySelector('.cs-brand-realm');
+  const words = document.querySelector('.cs-brand-words');
+  const ownName = brandName?.textContent || '';
+  const ownRealm = brandRealm?.textContent ?? null;
+  let realmEl = brandRealm;
+  addEventListener('atlas:premise', (e) => {
+    if (!brandName || !words) return;
+    const pid = e.detail?.id || e.detail?.stood || '';
+    const site = siteOfPremise(pid);
+    if (site) {
+      brandName.textContent = site.name.toUpperCase();
+      if (!realmEl) {
+        realmEl = document.createElement('span');
+        realmEl.className = 'cs-brand-realm';
+        words.append(realmEl);
+      }
+      realmEl.textContent = ownName;
+      realmEl.hidden = false;
+    } else {
+      brandName.textContent = ownName;
+      if (realmEl && ownRealm == null) realmEl.hidden = true;
+      else if (realmEl) realmEl.textContent = ownRealm;
+    }
+  });
 
   // The status band can fold into the index. Then only the Outset mark is
   // left, on top of the map tools, and it opens the index.
