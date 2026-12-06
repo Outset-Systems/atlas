@@ -109,7 +109,12 @@
       "id": "fh-main",
       "name": "Main building",
       "level": "building",
-      "parent": "fernhill"
+      "parent": "fernhill",
+      "foot_lat": 64.146073,
+      "foot_lon": -21.941936,
+      "foot_w": 68.2,
+      "foot_d": 10.2,
+      "foot_turn": 0
     },
     {
       "id": "fh-ground",
