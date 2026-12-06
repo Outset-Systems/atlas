@@ -28,8 +28,12 @@ sign-in), bound to `127.0.0.1` only, with its data in a named Docker volume.
   `http://localhost` works (in Chrome and Firefox). Anything else needs TLS in
   front, see [Put it behind a reverse proxy](#put-it-behind-a-reverse-proxy).
 
-The app needs no outbound internet access to run. The optional real-world map
-survey asks OpenStreetMap services for map data when you use it.
+The app needs no outbound internet access to run. Three optional features
+reach out, and only when you use them: the real-world map survey asks
+OpenStreetMap services for map data, an address lookup asks the service you
+name in `ATLAS_ADDRESS_LOOKUP`, and whois asks public whois servers. The world
+map asks no outside map service: it draws streets only from a tile file you
+give it (`ATLAS_WORLD_TILES`), and plain ground without one.
 
 ## Start it
 
@@ -77,6 +81,8 @@ does not.
 | `ATLAS_MFA_REQUIRED` | (empty) | `admins` or `all` makes those users enroll TOTP at sign-in. |
 | `ATLAS_FALLBACK` | `empty` | `bundled` opens on the invented demo lab instead of a blank map. |
 | `ATLAS_BRAND` | `The Atlas` | The name on the sign-in page. |
+| `ATLAS_THEME` | `plain` | The theme. `classic` keeps the earlier layout. |
+| `ATLAS_AUTH_MODE` | `accounts` | How people sign in. Leave it unless you front the Atlas with a signing proxy. |
 | `ATLAS_TRUSTED_PROXIES` | (empty) | Address(es) of your reverse proxy, see below. |
 | `ATLAS_INSECURE_COOKIES` | (empty) | `1` for testing over plain http from another machine. |
 
@@ -97,11 +103,12 @@ sign-in page that loops. For anything lasting, use a
 1. Open <http://localhost:5006>. You get the sign-in page.
 2. Sign in as `admin` (or your `ATLAS_ADMIN_USER`) with the password from
    `.env`.
-3. Open **Settings** (the gear button). Your account section has a
-   "Change password" form; the Users section adds more people.
+3. Open the menu (☰, top right) and press **Settings** (the gear in its
+   head). Your account section has a "Change password" form; the Users
+   section adds more people.
 4. The map starts empty and offers a guided first setup: name your lab, choose
-   how to start (a scan file, your router's leases, a CSV device list, or by
-   hand), confirm the networks, then the devices. After that, every change to
+   how to start (your UniFi controller, a scan file, your router's leases, a
+   CSV device list, or by hand), confirm the networks, then the devices. After that, every change to
    the map is recorded and the last 50 can be undone. Moved markers and
    rearranged racks are saved apart, with no undo.
 5. To add a place later: **ATLAS → RECORDS**
@@ -169,8 +176,8 @@ The log charts come from Loki. Neither ships in the Atlas image, and the map
 works without them.
 
 > **Status: not yet run on a clean machine.** The metric names, labels and
-> screen names were checked against the Atlas's code as of v1.116.0, and the
-> image versions exist in their registries. The setup steps have not been run
+> screen names were checked against the Atlas's code, and the image versions
+> exist in their registries. The setup steps have not been run
 > from start to finish. If one does not work as written, please open an issue.
 
 ### What runs where
@@ -539,7 +546,11 @@ whole volume. The files that matter:
 | `positions.json`, `rack.json` | Hand-placed marker positions and rack layout. |
 | `revisions/` | Snapshots of the dataset after every change. |
 | `events.json`, `heartbeats.json`, `maintenance.json`, `observed.json`, `relayed.json` | Event history, job heartbeats, maintenance windows, discovery results, the last Hyper-V snapshot a relay sent. |
-| `tripwires.json`, `api-tokens.json`, `beats/` | When each tripwire sender was last heard, API tokens, job drop files. |
+| `tripwires.json`, `api-tokens.json`, `token-reads.jsonl`, `beats/` | When each tripwire sender was last heard, API tokens and what each one read, job drop files. |
+| `alerts.json`, `alerts-state.json`, `alert-deliveries.jsonl` | Alert rules and destinations (secrets by name only), the alerts' own bookkeeping, and the log of sends. |
+| `renewals.json` | What is paid for and when it renews. |
+| `topology-layout.json`, `favourite-opens.json` | Where cards were put on the wiring canvas, and how often each favourite was opened. |
+| `checks.json`, `shadow.json` | The last answers of the Atlas's own checks, and their comparison with Kuma. Rebuilt as the checks run. |
 | `maps/`, `reports/` | Uploaded map images and generated reports. |
 | `accounts.db` | Users, password hashes, encrypted TOTP secrets, sign-in audit. |
 | `auth-config.json`, `integrations.json` | Settings saved from the Settings screen (secrets encrypted). |

@@ -6,7 +6,6 @@ export const DECK_KEY = 'atlas.view';
 export const VIEWS = ['map', 'overview', 'nodes', 'topology'];
 export const ADMIN_VIEWS = Object.freeze([]);
 export const ALIASES = Object.freeze({ charts: 'overview', alerts: 'nodes' });
-export const PHONE_VIEWS = VIEWS.filter((v) => v !== 'map');
 
 export const isView = (v) => VIEWS.includes(v);
 

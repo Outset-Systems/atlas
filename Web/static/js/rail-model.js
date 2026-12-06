@@ -13,12 +13,6 @@ export const SCENES = [
   { id: 'trust', gate: 'admin-or-demo-trust', line: 'who may speak for a client' },
 ];
 
-export function scenesFor({ admin = false, demoTrust = false } = {}) {
-  return SCENES.filter((s) => s.gate === null
-    || (s.gate === 'admin' && admin)
-    || (s.gate === 'admin-or-demo-trust' && (admin || demoTrust))).map((s) => s.id);
-}
-
 export const GROUPS = [
   { id: 'threats', line: 'tripwires drawn where they stand', layers: [
     { id: 'watch', on: 'picture', kind: 'switch', name: 'The tripwire watch' },

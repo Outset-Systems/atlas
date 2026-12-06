@@ -2,12 +2,12 @@
 
 ## Supported versions
 
-The Atlas is at its first public release. Only the latest release gets
-security fixes.
+The Atlas is in development (0.2). Only the latest release gets security
+fixes.
 
 | Version | Supported |
 |---|---|
-| 0.1.x (latest) | yes |
+| the latest 0.2 release | yes |
 | anything older | no |
 
 Fixes ship as a new patch release and a new image tag on
@@ -64,8 +64,9 @@ attacker, so the main question is who can see it. In **standalone** mode
 anyone who can reach the port can see and (with `ATLAS_ALLOW_INSECURE=1`)
 change everything; it is meant for loopback or a trusted network only. In
 **accounts** mode only signed-in users see the map; sign-in is throttled per
-user and per client address, sessions expire, TOTP can be required, and
-directory sign-in uses LDAPS only. The sign-in page reveals neither the map's
+user and per client address, sessions expire, TOTP can be required,
+directory sign-in uses LDAPS only, and single sign-on uses OpenID Connect
+with PKCE. The sign-in page reveals neither the map's
 name nor, through its Content Security Policy, the services the map links
 to. In **hub** mode the Atlas trusts a reverse proxy that signs each request
 with a shared secret; whoever the hub lets through can see the map, and
@@ -77,6 +78,16 @@ plus `Sec-Fetch-Site`), which blocks cross-site request forgery. Secrets
 saved in the app (TOTP secrets, integration keys) are encrypted with a master
 key kept in `/data/secrets/`, so a backup of `/data` is as sensitive as the
 running instance.
+
+Three things reach past the people who sign in. An **API token** lets a
+script or an AI agent read the map: it is off until an admin turns it on, is
+read-only, sees less than a signed-in viewer, can be bound to the local
+network, and every read is logged ([api.md](api.md)). **Alerts** send a
+short message to an address an admin typed, only to hosts the operator
+listed in `ATLAS_ALERT_HOSTS`, and say only what a viewer with no groups may
+see. The **tripwires webhook** and the relay ingest sit outside the sign-in
+gate, so their own key or token is the whole boundary. Tripwires, renewals
+and the sites' coordinates are shown to admins only.
 
 ## Hardening log
 

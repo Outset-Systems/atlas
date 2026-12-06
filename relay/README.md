@@ -24,6 +24,9 @@ checkout, or point `ATLAS_WEB_DIR` (or `server.web_dir`) at that directory.
 
 ## Setup
 
+The server takes relay pushes only on the `db` backend with `ATLAS_INGEST_ENABLED=1`
+(`docs/configuration.md`), and shows its signals once `relay` is in `ATLAS_SIGNALS_SOURCES`.
+
 On the server, mint a token for the site — it is shown once and only its hash is stored:
 
 ```bash

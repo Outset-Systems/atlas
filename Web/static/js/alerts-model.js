@@ -278,16 +278,6 @@ export function services(data) {
   return out;
 }
 
-export function targetOptions(data, kind) {
-  const d = data || {};
-  const where = kind === 'service' ? services(d)
-    : kind === 'place' ? d.nodes : kind === 'collection' ? d.collections : kind === 'network' ? d.zones : null;
-  return list(where)
-    .filter((x) => x && typeof x.id === 'string')
-    .map((x) => [x.id, String(x.name || x.id)])
-    .sort((a, b) => a[1].localeCompare(b[1]));
-}
-
 export function targetPhrase(target, data, t = plainT) {
   const kind = target?.kind;
   const id = target?.id;

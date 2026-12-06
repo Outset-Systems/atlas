@@ -760,5 +760,3 @@ A.buildUI = function buildUI() {
   buildAbyss();
   nameRegionHeads();
 };
-
-export { hoverReveal };

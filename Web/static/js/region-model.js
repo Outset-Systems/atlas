@@ -83,10 +83,6 @@ export function toChild(r, p) {
   return { x: ((p.x - r.x) / r.w) * 100, y: ((p.y - r.y) / r.h) * 100 };
 }
 
-export function toParent(r, p) {
-  return { x: r.x + (p.x / 100) * r.w, y: r.y + (p.y / 100) * r.h };
-}
-
 const inside = (p) => p.x >= 0 && p.x <= 100 && p.y >= 0 && p.y <= 100;
 
 export function placeOn(regions, regionId, node, _depth = 0) {
@@ -279,11 +275,6 @@ export function autoCandidate(regions, parentId, view, armed = () => true) {
   return best;
 }
 
-export function fitContain(mapW, mapH, vw, vh, pad = 24) {
-  const k = Math.min((vw - 2 * pad) / mapW, (vh - 2 * pad) / mapH);
-  return { k, x: (vw - mapW * k) / 2, y: (vh - mapH * k) / 2 };
-}
-
 export function fitRect(r, mapW, mapH, vw, vh, pad = 24) {
   const rw = (r.w / 100) * mapW;
   const rh = (r.h / 100) * mapH;
@@ -291,14 +282,6 @@ export function fitRect(r, mapW, mapH, vw, vh, pad = 24) {
   const cx = ((r.x + r.w / 2) / 100) * mapW;
   const cy = ((r.y + r.h / 2) / 100) * mapH;
   return { k, x: vw / 2 - cx * k, y: vh / 2 - cy * k };
-}
-
-export function clampLens(cam, mapW, mapH, vw, vh) {
-  const sw = mapW * cam.k;
-  const sh = mapH * cam.k;
-  const x = sw <= vw ? (vw - sw) / 2 : Math.min(0, Math.max(vw - sw, cam.x));
-  const y = sh <= vh ? (vh - sh) / 2 : Math.min(0, Math.max(vh - sh, cam.y));
-  return { k: cam.k, x, y };
 }
 
 export function zoomAround(cam, sx, sy, factor, kMin, kMax) {
@@ -372,10 +355,6 @@ export function dragRect(rect, handle, dx, dy, min = 2) {
   return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 }
 
-export function rectFromView(cam, mapW, mapH, vw, vh, digits = 1) {
-  return clampRect(viewRect(cam, mapW, mapH, vw, vh), digits);
-}
-
 
 const HASH_KEY = 'region';
 const hashParts = (hash) => String(hash ?? '').replace(/^#/, '').split('&').filter(Boolean);
@@ -403,19 +382,4 @@ export function hashWithRegion(hash, id) {
   }
   if (!placed && mine) out.push(mine);
   return out.join('&');
-}
-
-
-export function pinchStep(cam, a0, b0, a1, b1, kMin, kMax) {
-  const d0 = Math.hypot(b0.x - a0.x, b0.y - a0.y);
-  const d1 = Math.hypot(b1.x - a1.x, b1.y - a1.y);
-  const factor = d0 > 0 && d1 > 0 ? d1 / d0 : 1;
-  const want = cam.k * factor;
-  const k = Math.max(kMin, Math.min(kMax, want));
-  const atFloor = factor < 1 && want < kMin * 1.0001;
-  const m0 = { x: (a0.x + b0.x) / 2, y: (a0.y + b0.y) / 2 };
-  const m1 = { x: (a1.x + b1.x) / 2, y: (a1.y + b1.y) / 2 };
-  const mx = (m0.x - cam.x) / cam.k;
-  const my = (m0.y - cam.y) / cam.k;
-  return { cam: { k, x: m1.x - mx * k, y: m1.y - my * k }, atFloor, factor };
 }

@@ -89,8 +89,11 @@ node tools/check-links.mjs Web/static/js  # every named import is an export
 python docs/env-coverage.py               # every env var read is documented
 ```
 
-CI runs these, and boots the app on the demo lab, on every push and pull
-request (`.github/workflows/tests.yml`).
+On every push and pull request CI runs the first, second and last of these,
+checks that every script parses (`node --check`), and boots the app
+read-only on the demo lab to see that it serves the map
+(`.github/workflows/tests.yml`). Run `check-links` yourself after moving an
+export.
 
 This repository is a generated release tree. The full test suite and the
 source's commentary are kept in the maintainers' own repository, because both
@@ -109,7 +112,7 @@ What the repository does consistently:
   that owns it, such as `crypto_at_rest.py` or `ldap_backend.py`), and every
   new variable gets a row in `docs/configuration.md`. CI fails otherwise.
 - Each module logs to `logging.getLogger("atlas.<layer>.<module>")`; the
-  layers are `web`, `api`, `auth`, `data`, `io` and `live`.
+  layers are `web`, `api`, `auth`, `data`, `io`, `live` and `settings`.
 - Routes reach shared objects through `context.atlas()`, never module
   globals.
 - Anything that talks to an outside service fails quietly: a timeout or bad

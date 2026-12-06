@@ -1,6 +1,4 @@
 
-export const CAPACITY_FIELDS = ['ram_gb', 'ram_reserve_gb', 'cpu_cores', 'cpu_threads'];
-
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v
   : (typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) : null));
 const sum = (list, pick) => list.reduce((s, x) => s + (num(pick(x)) || 0), 0);

@@ -39,11 +39,6 @@ export function homeTarget(v, focusX) {
   return clampCam({ x, y: (v.vh - v.mapH * k) / 2, k }, v);
 }
 
-export function sameView(cam, target, px = 2) {
-  return Math.abs(cam.x - target.x) <= px && Math.abs(cam.y - target.y) <= px &&
-    Math.abs(cam.k / target.k - 1) <= 0.005;
-}
-
 export function glideTarget(nx, ny, k, anchorX, v) {
   const kk = clampK(k, v);
   const ax = anchorX === undefined ? v.vw / 2 : anchorX;

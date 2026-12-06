@@ -403,13 +403,6 @@ body.world-open #first-survey { z-index: 930; }
 .mk.s-down.s-caused .mk-ring { animation: none; opacity: 0.45; }
 .mk.s-down.s-caused .mk-core { animation: none; box-shadow: 0 0 6px var(--sem-down); opacity: 0.7; }
 
-.card-caused {
-  display: block; margin-top: 6px;
-  font-family: 'Alegreya Sans', sans-serif; font-size: 0.86rem;
-  color: var(--card-ink-soft); font-style: italic;
-}
-.card-caused strong { font-style: normal; }
-
 .ann-row.ann-consequence { border-left-color: var(--ink-soft); }
 .ann-row.ann-consequence .ann-what { color: var(--text-dim); }
 .ann-behind { font-style: italic; color: var(--ink-soft); }

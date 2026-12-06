@@ -46,7 +46,8 @@ jobs:
           for path in ("/", "/api/v2/health", "/api/v2/lab-data", "/api/v2/overview", "/api/v2/openapi.json"):
               assert c.get(path).status_code == 200, path
           assert c.get("/api/v2/lab-data").get_json()["nodes"], "the demo lab is empty"
-          assert c.post("/api/v2/admin/apply", json={"ops": []}).status_code >= 400, "a write was accepted"
+          r = c.post("/api/v2/admin/ops", json={"ops": []}, headers={"X-Atlas-Write": "1", "Origin": "http://localhost"})
+          assert r.status_code == 403 and r.get_json()["error"] == "admins only", "a read-only Atlas did not refuse a write"
           EOF
       - name: Every environment variable is documented
         run: python docs/env-coverage.py

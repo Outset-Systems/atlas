@@ -549,8 +549,6 @@ body.phone .nv-count { margin-left: 0; flex-basis: 100%; }
 .ov-quiet { color: var(--text-dim); font-family: 'Alegreya Sans', sans-serif; font-size: 0.95rem; }
 .ov-mono { font-family: 'JetBrains Mono', monospace; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
 .ov-what { font-family: 'Alegreya Sans', sans-serif; font-weight: 500; font-size: 1.02rem; color: var(--text); }
-.ov-down { color: var(--sem-down); }
-.ov-warn { color: var(--sem-warn); }
 
 .ov-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .ov-row {
@@ -762,7 +760,6 @@ body.phone .ov-notes { margin-left: auto; min-height: 30px; padding: 4px 10px; }
 .al-fieldset legend { padding: 0; margin-bottom: 5px; }
 .al-form .dsk-input.al-wide { min-width: min(420px, 100%); }
 .al-form .dsk-input.al-num { min-width: 0; width: 7em; }
-.al-target { max-width: 320px; }
 .al-states { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 6px 0; }
 .al-toggle { align-self: center; color: var(--text); }
 .al-off-choice { color: var(--text-dim); cursor: default; }

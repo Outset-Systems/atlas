@@ -150,12 +150,6 @@ export function premiseOf(data, index = premiseIndex(data)) {
   return out;
 }
 
-export function placesIn(index, where, nodes, scope) {
-  const list = (Array.isArray(nodes) ? nodes : []).filter((n) => n && typeof n.id === 'string');
-  if (!scope) return list;
-  return list.filter((n) => under(index, where.get(n.id), scope));
-}
-
 export function ownHolders(where) {
   return new Set(where.values());
 }
@@ -544,5 +538,3 @@ export function menuRows(index, open = new Set()) {
   walk(index.tops, 0, true);
   return out;
 }
-
-export const unfoldTo = (index, id) => lineage(index, id).slice(0, -1);

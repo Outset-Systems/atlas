@@ -31,7 +31,7 @@ restart.
 | Variable | Default | What it does | Secret | Settings screen |
 |---|---|---|---|---|
 | `ATLAS_BRAND` | `The Atlas` | The name shown on pages a visitor sees before signing in (the sign-in page). The map's own name comes from the theme, so the sign-in page does not reveal it. | no | no |
-| `ATLAS_THEME` | `plain` | Which theme file in `Web/themes/` supplies the words and emblems that describe your lab. `plain` names nothing and draws the status band and side rails; `classic` keeps the earlier layout with the scene tabs in a band across the top. An unknown name falls back to `plain` and logs a warning. See [Theme](#theme). | no | no |
+| `ATLAS_THEME` | `plain` | Which theme file in `Web/themes/` supplies the words and emblems that describe your lab. `plain` names nothing and draws the status band and side rails; `classic` keeps the earlier layout, with no status band. An unknown name falls back to `plain` and logs a warning. See [Theme](#theme). | no | no |
 | `ATLAS_LOG_LEVEL` | `INFO` | Log level for the whole app (`DEBUG`, `INFO`, `WARNING`, `ERROR`), in any case. A level that does not exist is `INFO`, and the app says so at startup. | no | no |
 | `ATLAS_LOG_LEVELS` | (unset) | Per-layer log levels, comma separated, for example `atlas.data=DEBUG,atlas.auth=WARNING`. Layers: `atlas.web`, `atlas.api`, `atlas.auth`, `atlas.data`, `atlas.io`, `atlas.live`, `atlas.settings`, and any module under them. Bad entries are ignored and logged. | no | no |
 | `ATLAS_DEBUG` | (unset) | `1` turns on Flask debug mode for the development server (`python app.py`). Never set this in a container. | no | no |
@@ -68,7 +68,7 @@ beside `ATLAS_DATA` and rarely need changing.
 | `ATLAS_RENEWALS_FILE` | `<data dir>/renewals.json` | RENEWALS: what is paid for (subscriptions, licences, domains, contracts), what it costs and the day it renews. Written from the RENEWALS scene by an admin, by hand or from a CSV. Not map data: never in an export, a revision or a token's read. Back it up with the data folder. | no | no |
 | `ATLAS_MAPS` | `<data dir>/maps` | Uploaded map images. Images bundled in the image win over uploads with the same name. A `<image>.style.json` beside an image can name that map style and give it zoom regions, see below. | no | no |
 | `ATLAS_WORLD_TILES` | (unset) | Path to one PMTiles file, cut round your sites, that the world map draws streets and buildings from. The world map is the ground a map stands on unless it is set to a picture (map editor, Map style). Atlas serves the file itself, so no outside map service is asked, and only to viewers who are given the sites' coordinates (admins, or everyone on an Atlas with no sign-in). Unset, the world map stands on plain ground with only your own buildings. | no | no |
-| `ATLAS_ADDRESS_LOOKUP` | (unset) | URL of a Nominatim-style search service, for example your own Nominatim's `/search`. When set, an admin who saves a site with an address and no coordinates has them filled in. **The address is sent to that service**, so choose one whose terms you accept (the public OpenStreetMap Nominatim allows one request a second and asks for attribution). Unset, nothing is sent and coordinates are typed by hand. Typed coordinates are never overwritten; clear both to look a site up again. |
+| `ATLAS_ADDRESS_LOOKUP` | (unset) | URL of a Nominatim-style search service, for example your own Nominatim's `/search`. When set, an admin who saves a site with an address and no coordinates has them filled in. **The address is sent to that service**, so choose one whose terms you accept (the public OpenStreetMap Nominatim allows one request a second and asks for attribution). Unset, nothing is sent and coordinates are typed by hand. Typed coordinates are never overwritten; clear both to look a site up again. | no | no |
 | `ATLAS_ACCOUNTS_DB` | `<data dir>/accounts.db` | The SQLite accounts store (`accounts` and `hybrid` modes): users, password hashes, encrypted TOTP secrets, the sign-in audit log. | no | no |
 | `ATLAS_AUTH_CONFIG` | `<data dir>/auth-config.json` | Where Directory settings saved on the Settings screen are stored. | no | no |
 | `ATLAS_INTEGRATIONS` | `<data dir>/integrations.json` | Where Sources and Realm settings saved on the Settings screen are stored. Secrets in it are encrypted with the master key. | no | no |
@@ -347,7 +347,7 @@ can stop returning data until Atlas catches up. Nothing it does changes your dev
   or the name matches. Those rows cannot be ticked. A tick only adds: an import never
   changes or removes what is already charted. The one exception is a cable the same
   connection wrote, below.
-- **Cables** (UniFi, 2026-11-17) are offered for each wire the controller states: a device's
+- **Cables** (UniFi) are offered for each wire the controller states: a device's
   uplink, an LLDP neighbour, a wired client's switch port. Only between two places the map
   already has, so they come at the review after the places land. Each says only what the
   controller states (ports, speed, PoE draw, untagged VLAN; fibre for an SFP port, wireless
@@ -372,7 +372,7 @@ can stop returning data until Atlas catches up. Nothing it does changes your dev
   Its link opens the stack in Portainer or Komodo, because neither says where a stack answers.
 - **Ignore** hides a row from later reviews. Ignored rows stay listed at the foot of the review,
   where you can bring them back. The list is the same one The Survey uses.
-- **Hyper-V is read by the relay** (2026-11-27), not by Atlas: WinRM is not something to open
+- **Hyper-V is read by the relay**, not by Atlas: WinRM is not something to open
   to a hosted Atlas, and the Windows account should not leave your network. The relay's
   `[hyperv]` task (`relay/README.md`) pushes a snapshot to `/api/v2/ingest/hyperv`, Atlas keeps
   the last one, and Review lists it with how old it is. So this connection has no URL and no
@@ -557,21 +557,25 @@ read-only at `/app/themes/<name>.json` and set `ATLAS_THEME=<name>`.
 
 Two keys change the page rather than its words. `shell` is `rails` (the
 default, set in `plain.json`) or `classic`. From a laptop up, the rails shell
-puts the rail of scenes and layers on the right, under a status band, and the
-map tools on the left. The band runs across the top: the map's name (or the
+puts the rail of scenes on the right, under a status band, and the map tools
+(the Atlas button, zoom and the map's layers) on the left. The band runs
+across the top: the map's name (or the
 site you have zoomed into), the clock, live status, and counts of sites,
 buildings, places, uplinks, degraded places and answering sources. The
 search and the index button sit at its right-hand end. While the index is
-open it takes the rail's place. A button beside Settings in the index folds
-the band into the index, leaving the Outset Systems mark on top of the map
-tools and the index button capping the rail (hover it for the search); the
-browser remembers the fold. The map stops at its edges: the charts above and
+open it takes the rail's place. Two buttons beside Settings in the index's
+head change the layout, and the browser remembers both. One folds the band
+into the index, leaving the index button capping the rail (hover it for the
+search). The other swaps the side bars, so the scenes stand on the left and
+the map tools on the right. The map stops at its edges: the charts above and
 the network below are in Overview. A phone keeps its band of tabs and shows
 no status band. The shell also replaces the title card with a loading screen
 that ticks off each step. It shows the map's own title once the map is
 charted, and the Outset Systems mark only while the setup wizard runs; the
-sign-in page shows the same mark. `classic` keeps the band of scene tabs,
-the title card and panning into the sky and the depths. `stylesheet` names a
+sign-in page shows the same mark. `classic` has no status band and no
+loading steps: the rail of scenes stands at the left edge (a band of tabs on
+a phone), and it keeps the title card and panning into the sky and the
+depths. `ATLAS_THEME=rails` is an older name for the default and still works. `stylesheet` names a
 sheet in `Web/static/themes/` loaded after every other sheet; `plain.json`
 names `rails.css` and `classic.json` names none. An unknown shell or a
 sheet that is not there is ignored with a warning.

@@ -6,7 +6,11 @@ ask the map what is here before acting on it.
 
 This page covers what an API token can read. The machine-readable version is
 [`openapi.json`](openapi.json) (OpenAPI 3.1), and a running Atlas serves the
-same document at `/api/v2/openapi.json`.
+same document at `/api/v2/openapi.json`. That document holds the token's
+paths and nothing else. The routes the page itself uses are listed further
+down, from [Alerts](#alerts-admins-only-never-a-token) to
+[Every other route](#every-other-route), so an operator knows they exist;
+they are not a contract.
 
 ## Turn it on, then get a token
 
@@ -52,7 +56,8 @@ one.
   - **Who acknowledged an event.** An event says that it was acknowledged and
     when, not by whom or in what words. This holds for every viewer who is not
     an admin.
-- **It opens eight doors**, listed below. Every other path ignores the token
+- **It opens nine doors**, listed below: eight read paths and the MCP
+  endpoint. Every other path ignores the token
   and answers as it would to a stranger.
 - **It is limited to 120 requests a minute.** Past that the answer is 429 with
   `Retry-After: 60`. The limit is one budget for the token, however many
@@ -105,7 +110,7 @@ Atlas checks who is asking in every mode that has sign-in: `accounts`, and
 | `GET /api/v2/rites` | Every scheduled job and whether it ran |
 | `GET /api/v2/events` | The history of state changes, newest first |
 | `GET /api/v2/places/roster` | Every place, one row each: live state, network, addresses, review, repairs, nearest certificate, collections |
-| `GET /api/v2/overview` | The realm at a glance: places by state, what is down and what depends on it, unacknowledged events, repairs this week, lapsing certificates, review, changes, sources, favourites |
+| `GET /api/v2/overview` | The realm at a glance: places by state, what is down and what depends on it, unacknowledged events, what went down in the last 30 days, repairs this week, lapsing certificates, review, changes, sources, favourites |
 | `GET /api/v2/maps` | The pictures the map can be drawn on |
 | `GET /api/v2/openapi.json` | The reference for this list |
 | `POST /api/v2/mcp` | The MCP endpoint, for AI tools |
@@ -215,17 +220,33 @@ other. Each row holds:
 
 Beside the rows: `zones`, `collections` (named lists of places; a collection
 is not an access group), `premises` (every premise: `id`, `name`, `level`,
-`parent`) and `stamp`, the map's version. `?premise=<id>` keeps the places in
-that premise or under it, `?device=<word>` one kind of device and
-`?shows=site` or `?shows=floor` one level. A collection carries its own
+`parent`) and `stamp`, the map's version. A collection carries its own
 `shows` when it sets one for its places.
 
-The map's `premises` section (2026-11-22) is where things physically stand:
-`site`, `building`, `floor`, `room`, `desk`, each with a `parent` of a broader
-level. A premise named after a place a reader may not see is not sent to
-them, and a site's `lat` and `lon` are sent to admins only. Before 2026-11-14
-the two `collections` keys were called `sets`; a map file that still has a
-`sets` section is read as collections and saved back under the new name.
+With no query the answer is every row. Any of these parameters asks the
+server to filter, sort and page instead, and the answer then also carries
+`total` (how many rows matched), `offset` and `limit`:
+
+- `text`: words to look for in a row.
+- `state`, `zone`, `kind`, `collection`: keep rows with that value.
+- `premise=<id>` keeps the places in that premise or under it,
+  `device=<word>` one kind of device, and `shows=site` or `shows=floor` one
+  level.
+- `unchecked=1`: only places waiting to be checked. `stale_days=<n>`: only
+  places with no review in that many days.
+- `sort`: `name` (the default), `state`, `zone`, `kind`, `addresses`,
+  `services`, `confirmed_by`, `reviewed`, `maintenance`, `cert` or
+  `collections`. `dir`: `asc` (the default) or `desc`.
+- `limit`: 1 to 2000 rows. `offset`: where the page starts, 0 by default.
+
+A parameter the server cannot use answers 400 with one sentence.
+
+The map's `premises` section is where things physically stand: `site`,
+`building`, `floor`, `room`, `desk`, each with a `parent` of a broader level.
+A premise named after a place a reader may not see is not sent to them, and a
+site's `lat` and `lon` are sent to admins only. A map file that still has a
+`sets` section is read as collections and saved back as `collections`; the
+query parameter `set` is read as `collection`.
 
 ### The realm at a glance: `/api/v2/overview`
 
@@ -248,6 +269,14 @@ nothing and asks no source anything new.
   same as nothing being affected.
 - `unacked`: how many events nobody has acknowledged, of any gravity, and the
   newest eight.
+- `critical`: what went down on its own account in the last 30 days (`days`),
+  newest first: `count`, and up to 200 `items`, each with `at`, `kind`,
+  `target`, `name`, `to`, the `place` it is on, and how it stands now
+  (`status`: `cleared`, with `cleared_at` and the state it went to in
+  `after`, or `down`, or `unknown` when it is no longer watched). A fault
+  that another place's fault explains is not listed. `since` is set only when
+  the kept history starts inside the 30 days, so the list cannot speak for
+  the time before it.
 - `maintenance`: repair windows open now (`now: true`) or opening within seven
   days, with this occurrence's `starts` and `ends` and the places in each. A
   window that names only places you may not see is left out, and so is one
@@ -264,8 +293,10 @@ nothing and asks no source anything new.
   for admins: a token gets an empty `items`.
 - `favourites`: the services marked as a favourite on the map
   (`links[].favourite`), as `internal` and `external` lists of `{label, url,
-  open_in, place}`, in the map's order. Only services the reader may see, and
-  an address charted on two places is listed once.
+  open_in, place, opens}`, the most opened first and otherwise in the map's
+  order. `opens` counts how often the page opened it, for everyone on this
+  Atlas together. Only services the reader may see, and an address charted on
+  two places is listed once.
 
 `generated_at` says when it was made. `admin` is always false for a token, and
 the map's drift from its sources, which an admin also sees here, is not sent.
@@ -326,7 +357,7 @@ drift, uncharted}`; `uncharted` must be false for now. The optional `tripwires`
 is `{enabled, destination}`: where a touched tripwire is sent. `renewals` is the same
 shape, for a renewal come inside its notice window. A save that leaves either out
 keeps what is stored. A destination is `{id,
-name, kind: ntfy|gotify|webhook, url, secret}`; its URL may carry no user name,
+name, kind: ntfy|gotify|webhook|discord, url, secret}`; its URL may carry no user name,
 password or query string, and its host and port must be in
 `ATLAS_ALERT_HOSTS`.
 
@@ -357,18 +388,18 @@ Atlas's own checks answer through `/api/v2/signals`; the first two routes here a
 | `POST /api/v2/admin/checks/run` | `{"key": ...}` and nothing else (400 otherwise): ask that check now and store the answer where a round would, so one failed ask is one failure of its retries. Admins only, with the write rules of every admin POST. Answers the GET's shape plus `asked: true`; `asked: false, stored: true` with the stored answer when another worker holds the store; 429 with `Retry-After` when the check was asked less than 20 seconds ago or `ATLAS_CHECKS_PER_MINUTE` checks were asked in the last minute; 409 with `why` when a Kuma monitor watches it (`kuma`, and the `monitor`) and "Check beside Kuma" is off, when it is unmanaged, or when the checks source is off; 404 as above. |
 | `POST /api/v2/admin/diagnose` | Where does it break? `{"id": "<place id>"}` and nothing else (400 otherwise: the body names a place, never an address). Asks one place's chain from the Atlas host, in order, and stops at the first step that fails: each thing on its path from the head of the network down to it, nearest the head first (`hop`); its charted DNS name, when its own check or one of its services names one (`dns`); the place itself, by its own check asked as `checks/run` asks it (and stored the same way), else a tcp connection to its address on a port the map charts for it (`place`); and, only when `ATLAS_DIAGNOSE_OUTSIDE` names an outside address, that address (`internet`). Each step asked costs one check of the `ATLAS_CHECKS_PER_MINUTE` budget; only the place's own check is stored. Admins only, with the write rules of every admin POST. Answers `{id, name, asked: true, steps, broke_at, path}`: each step is `{step, thing, name, asks, state, why, ms, error}`, `state` is `up`, `down` or `skipped`, `why` says why a step was skipped (`stub`, `no-address`, `no-port` (no check of its own, and no service Atlas asks at its address to lend a port), `off` (its check is `off`), `hidden` (its `thing` and `name` are null), `planned`, `unmanaged`, `kuma` (a Kuma monitor watches it and "Check beside Kuma" is off), `not-asked` (its address may not be asked, or it gave no answer at all), `busy` (another worker asked its check a moment ago), `stopped` (an earlier step failed), `late` (the steps before it took the chain past 45 seconds)), `error` says in fixed words why a step was down; `broke_at` is the index of the step that failed, or null; `path` is `{things, links}`, head first, null in place of anything that names a place the viewer may not see, and empty for a place nothing reaches. 429 with `Retry-After` and `why`: `soon` when the place, or its own check, was asked less than 20 seconds ago, `spent` when the minute's budget cannot cover every step (nothing is asked). The steps are weighed and counted against the budget together, before the first is asked. A hop asked less than 20 seconds ago is not asked again: its last answer stands. 409 with `why`: `unmanaged`, `planned`, or `off` (the checks source is off). 404 `{"error": "no such place"}` for an id that is no place the viewer may see. |
 
-## TOPOLOGY's layout: the page's, never a token
+## WIRING's layout: the page's, never a token
 
-Where an admin put each card on the TOPOLOGY canvas (2026-11-17), kept in its own file (`ATLAS_TOPOLOGY_LAYOUT`) beside the marker positions. It is not map data: a write makes no revision and has no undo. Neither route is a token's door.
+Where an admin put each card on the WIRING canvas (the view the code calls `topology`), kept in its own file (`ATLAS_TOPOLOGY_LAYOUT`) beside the marker positions. It is not map data: a write makes no revision and has no undo. Neither route is a token's door.
 
 | Route | What it does |
 |---|---|
 | `GET /api/v2/topology/layout` | `{v: 1, cards: {<id>: {x, y}}, stamp}` for any signed-in viewer: the cards of the places and stubs on that viewer's own map only, so a place hidden from them, and a stub whose every cable reaches one, is left out. `x` and `y` are the card's top-left corner in the canvas's units (a card is 176 by 64). `stamp` is a short hash of the file. A thing with no card here is laid out by the canvas itself. |
 | `POST /api/v2/topology/layout` | `{cards, expect, replace}`. `cards` maps an id to `{x, y}` (finite numbers within 1,000,000, kept to a tenth) or to `null` (forget that card, so it is laid out again); `replace: true` makes `cards` the whole layout, so `{"cards": {}, "replace": true}` throws it away. `expect` is the `stamp` you read: a layout changed since answers 409 `{error, stamp}` with the stamp on file now, and nothing is saved. An id that is no place or stub on the map is not kept. Answers `{ok, saved, total, stamp}`. A body of another shape is a 400 with one sentence. Admins only, with the write rules of every admin POST (`X-Atlas-Write`, same origin, `ATLAS_READONLY` refuses it). |
 
-## TOPOLOGY's connections sheet: the page's, never a token
+## WIRING's connections sheet: the page's, never a token
 
-The TOPOLOGY view's Connections CSV button (2026-11-17). Any signed-in viewer may ask, and gets the rows of their own map: it is built from the dataset as `/api/v2/lab-data` gives that viewer, so a place hidden from them is in no column, not as a row, not as what a row is connected to, and not inside another row's path (its cables went with it, and the row that hung from it is left blank). It is not a token's door: a token is not looked at here, so a request with only a token is refused as one with no session. A tool reads the same thing from `/api/v2/lab-data`.
+The WIRING view's Connections CSV button. Any signed-in viewer may ask, and gets the rows of their own map: it is built from the dataset as `/api/v2/lab-data` gives that viewer, so a place hidden from them is in no column, not as a row, not as what a row is connected to, and not inside another row's path (its cables went with it, and the row that hung from it is left blank). It is not a token's door: a token is not looked at here, so a request with only a token is refused as one with no session. A tool reads the same thing from `/api/v2/lab-data`.
 
 | Route | What it does |
 |---|---|
@@ -376,7 +407,7 @@ The TOPOLOGY view's Connections CSV button (2026-11-17). Any signed-in viewer ma
 
 ## THE NAMES: the page's, never a token
 
-Every name the map uses, and what it is meant to be (2026-11-22). The map's
+Every name the map uses, and what it is meant to be. The map's
 `names` section says it, by name or by domain: `{"name": "*.example.com",
 "exposure": "internal"}` covers the domain and every name under it, an exact
 name wins over a rule, and `exposure` is `public`, `internal`, `vpn`, or blank
@@ -385,6 +416,61 @@ on a rule ("not decided yet"). A token is sent neither the section nor the list.
 | Route | What it does |
 |---|---|
 | `GET /api/v2/names` | For any signed-in viewer, built from their own map: `{generated_at, names, counts}`. One row per name a service's URL, a check or a certificate uses: `name`, `intent` (`public`, `internal`, `vpn`, `unset`, or `outside` when no entry covers it), `rule` (the entry that decided), `wildcard`, `in_use` (a URL or a check uses it, not only a certificate), `found` (`url`, `check`, `cert`), `uses` (`{place, place_name, service, via}`: `service` is null for a place's own check, `via` says `url` and/or `check`) and `cert` (the nearest certificate that vouches for it: `{name, expires, days}`, or null). `counts` has one number per intent and the `total`. An address and a single-label host are not names. Never stored. |
+
+## Every other route
+
+The rest of what a running Atlas answers, by group, so nothing is a surprise
+in a proxy's log. These belong to the page: they change with it, no token
+opens them, and `openapi.json` does not describe them. "Viewer" means anyone
+the sign-in gate lets in. "Admin" routes also need a writable Atlas, the
+page's write header (`X-Atlas-Write`) and a same-origin request for every
+`POST` and `DELETE`.
+
+Under `/api/v2` (every path in this table has that prefix):
+
+| Routes | Who | What they do |
+|---|---|---|
+| `GET /health` | anyone | Liveness, for a monitor or a container health check: the version, whether the map reads cleanly, counts of places, networks and services, and whether the background poll runs. No names or addresses. |
+| `GET /manifest` | anyone | The app manifest. Its schedule is sent to a verified caller only. |
+| `GET /mcp`, `DELETE /mcp` | any caller | 405 with `Allow: POST`: the MCP endpoint has no stream to open and no session to end. |
+| `GET /calendar?day=` | viewer | One day of scheduled jobs, laid out for the CALENDAR. |
+| `GET /charts`, `GET /charts/<key>?range=`, `GET /vitals/<place id>` | viewer | The chart catalogue, one chart's series, and a card's CPU and memory, from Prometheus and Loki. |
+| `GET /embeddable?url=`, `GET /whois?q=` | viewer | Whether a service may be shown in a pane, and a whois answer (off with `ATLAS_WHOIS=0`). |
+| `POST /favourites/open` | viewer, from the page | Counts one opening of a favourite, so OVERVIEW can list the most used first. |
+| `POST /positions`, `POST /rack` | admin | Save marker positions and the rack layout. |
+| `GET /tripwires`, `GET /tripwires/setup` | admin, or anyone on a read-only Atlas with no sign-in | The charted tripwires with their trips, and the lines to paste into each sender. |
+| `POST /ingest/tripwires` | its own key | The tripwires webhook ([configuration](configuration.md#tripwires)). |
+| `POST /ingest/signals`, `/ingest/inventory`, `/ingest/observed`, `/ingest/hyperv` | a relay's site token | What the relay agent pushes (`db` backend and `ATLAS_INGEST_ENABLED=1`). |
+| `POST /rites/<key>/beat` | the beat token | A scheduled job reports that it ran. |
+| `GET /sites`, `GET /sites/<slug>/lab-data`, `/sites/<slug>/nodes`, `/sites/<slug>/observed` | viewer | The sites of the `db` backend; 404 on the file backend. |
+| `GET /trust` | admin | The proxy-trust view, when one was built into the image. A demo set up with `ATLAS_DEMO_TRUST` shows its invented one to every visitor. |
+| `POST /auth/login`, `/auth/login/mfa`, `/auth/logout`; `GET /auth/me`; `POST /auth/mfa/setup`, `/auth/mfa/confirm`, `/auth/mfa/disable`, `/auth/password`, `/auth/me/emblem` | the person signing in | Sign-in, the second factor, and your own account. Only in `accounts` and `hybrid` modes. |
+| `GET` and `POST /auth/users`; `POST /auth/users/<name>/admin`, `/active`, `/groups`, `/reset-mfa`; `DELETE /auth/users/<name>`; `GET /auth/audit` | admin | User management and the sign-in audit. |
+| `GET /admin/context`, `/admin/dataset`, `/admin/dependents`, `/admin/revisions`; `POST /admin/ops`, `/admin/revisions/<id>/revert` | admin | The editor: read the map whole, write a list of typed changes, the change log and undo. |
+| `GET` and `POST /admin/maintenance`; `POST /admin/events/<id>/ack` | admin | Repair windows, and acknowledging an event. |
+| `GET /admin/discovery`; `POST /admin/discovery/scan`, `/leases`, `/connection`, `/decide`, `/as-nodes`; `POST /admin/import/csv` | admin | Found devices waiting to be charted: scans, lease files, a connected system's list, and the CSV import. |
+| `GET` and `POST /admin/map-art`; `POST /admin/map-art/survey`, `/admin/map-art/<name>/layout`; `DELETE /admin/map-art/<name>` | admin | Map pictures: list, upload, build one from OpenStreetMap, save a style's layout, remove. |
+| `GET /admin/starters`; `POST /admin/starters/<id>` | admin | The starting maps, and beginning an empty Atlas from one. |
+| `GET` and `POST /admin/auth`; `POST /admin/auth/test` | admin | Directory sign-in settings, and a test of them. |
+| `GET` and `POST /admin/integrations`; `POST /admin/integrations/test`; `GET /admin/deployment` | admin | The live sources, a test of each, and the read-only list of every setting. |
+| `GET` and `POST /admin/tokens`; `DELETE /admin/tokens/<id>`; `POST /admin/tokens/access`; `GET /admin/tokens/reads` | admin | API tokens, turning agent access on or off, and what each token read. |
+| `GET /admin/connections`; `POST /admin/connections/test`, `/review`, `/import` | admin | The systems an Atlas reads: test one, review what it knows, add what was ticked. |
+| `GET /admin/shadow` | admin | How often Atlas's own checks agreed with Kuma's monitors. |
+
+At the root of the site, with no prefix:
+
+| Routes | Who | What they do |
+|---|---|---|
+| `GET /api/status`, `GET /api/manifest` | anyone | The same answers as `/api/v2/health` and `/api/v2/manifest`. |
+| `GET /` | viewer | The map page. |
+| `GET /world-tiles` | admin, or anyone on an Atlas with no sign-in | The world map's tile file (`ATLAS_WORLD_TILES`), read in byte ranges; 404 when none is set. |
+| `GET /map-art/<name>` | viewer | A map picture. |
+| `GET /report/<name>` | admin | A staged report as a page. A viewer who is not an admin gets a 403 page. |
+| `GET /auth/login`, `/auth/oidc/start`, `/auth/oidc/callback` | anyone | The sign-in page and the single sign-on round trip. |
+| `GET /metrics` | the metrics token | Prometheus metrics; 404 when `ATLAS_METRICS_TOKEN` is unset. |
+
+The sections above this one cover the alerts, renewals, checks, wiring and
+names routes in more detail.
 
 ## Errors
 

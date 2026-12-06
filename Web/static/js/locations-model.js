@@ -116,37 +116,6 @@ export const holdsHardware = (where) => (l, r) => (r
   ? (where.fitted.get(r.id) || 0) > 0
   : l.loose.some(shelved) || l.racks.some((x) => (where.fitted.get(x.id) || 0) > 0));
 
-
-export function menuGroups(offer) {
-  const groups = [];
-  const bySite = new Map();
-  const loose = { site: '', items: [] };
-  for (const o of Array.isArray(offer) ? offer : []) {
-    const path = o.loc && o.loc.premise && Array.isArray(o.loc.path) ? o.loc.path : null;
-    if (!path || !path.length) { loose.items.push({ loc: o.loc, via: '' }); continue; }
-    const site = path[0];
-    if (!bySite.has(site)) { const g = { site, items: [] }; bySite.set(site, g); groups.push(g); }
-    bySite.get(site).items.push({ loc: o.loc, via: path.slice(1).join(' › ') });
-  }
-  if (loose.items.length) groups.push(loose);
-  return groups;
-}
-
-export const hardwareCount = (where, loc) => loc.racks.reduce((n, r) => n + (where.fitted.get(r.id) || 0), 0)
-  + loc.loose.filter(shelved).length;
-
-export function placesCount(where, loc) {
-  let n = 0;
-  for (const key of where.ofNode.values()) if (key === loc.key) n += 1;
-  return n;
-}
-
-export function placesAtKey(where, key) {
-  const out = [];
-  for (const [id, at] of where.ofNode) if (at === key) out.push(id);
-  return out;
-}
-
 export function holdsPlaces(where) {
   const keys = new Set(where.ofNode.values());
   const racks = new Set(where.rackOf.values());

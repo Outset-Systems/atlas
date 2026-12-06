@@ -204,8 +204,6 @@ export function pageSlice(total, fits, page = 0) {
   return { page: p, pages, start: p * k, end: Math.min(n, p * k + k) };
 }
 
-export const FAV_CAP = 8;
-
 export const STATES = ['healthy', 'degraded', 'down', 'maintenance', 'slumbering', 'unknown'];
 
 const num = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Math.floor(Number(v)) : 0);
@@ -584,12 +582,6 @@ export function quietLine(b, t = plainT, now = Date.now(), days = 30) {
   const s = sourcesTile(b.sources, Boolean(b.admin), t, now);
   if (!s.tone) push(s.line);
   return out;
-}
-
-export function worstTone(rows) {
-  const all = list(rows);
-  if (all.some((x) => x.tone === 'down')) return 'down';
-  return all.some((x) => x.tone === 'warn') ? 'warn' : '';
 }
 
 export function chartLamps(places, states = {}, rows = []) {

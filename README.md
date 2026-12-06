@@ -72,17 +72,33 @@ The full guide, including TLS behind Caddy or nginx, backups and upgrades, is
   what you bring, and you review every row before anything is written.
 - **Suggestions, not guesses.** A device from a sweep or a lease file arrives
   with a suggested type from its maker or its name, marked for you to check.
-- **Edit in the browser.** The map editor has a form for every field, a box
-  you draw on the map to make a room or a rack its own zoom map, and an undo
-  for the last 50 changes. Every change is validated and recorded. On the `db`
-  backend, NetBox and nmap importers also run from the command line.
+- **Edit in the browser.** There is a form for every field and an undo for
+  the last 50 changes; every change is validated and recorded. The map editor
+  changes how the map looks: its ground, a network's colour, a place's marker,
+  and a box you draw on the map to make a room or a rack its own zoom map. An
+  empty Atlas can also begin from a starting map. On the `db` backend, NetBox
+  and nmap importers also run from the command line.
 
 ### See the whole lab
 
 - **One map of everything.** Places grouped into network zones, the links
-  between them, and the services each one runs. Pan, zoom, search with `/`,
-  and open any place for its card. Rooms and racks open as their own maps as
-  you zoom in (with links straight to one, `#region=<id>`).
+  between them, and the services each one runs. Pan, zoom and open any place
+  for its card. Rooms and racks open as their own maps as you zoom in (with
+  links straight to one, `#region=<id>`).
+- **Sites, buildings and floors.** By default the map stands on a world map,
+  with every site where it is in the world; it can stand on a picture
+  instead. Press a site to go down to its buildings, then a floor, then a
+  room. With a map tile file of your own area the streets are drawn and a
+  site's real building is lit; Atlas serves that file itself and asks no
+  outside map service.
+- **Everything one press away.** A rail of icons at the side opens each scene,
+  and a status band across the top shows the clock, live status and counts of
+  sites, buildings, places and sources. The side bars can swap sides and the
+  band can fold away; a phone gets a band of tabs. The search bar beside the
+  menu button (or `/`) finds any place, service or scene.
+- **Overview.** What wants attention, drawn over the live map: places by
+  state, what is down and what depends on it, what went down in the last 30
+  days, unacknowledged events, and your favourite services.
 - **Wiring.** Every device as a card with its live state, every cable with
   the port at each end, its VLANs written as `U1 T10,20`, and PoE. An admin
   drags cards, draws, changes and removes cables, and adds stubs for what is
@@ -99,8 +115,12 @@ The full guide, including TLS behind Caddy or nginx, backups and upgrades, is
   open one menu per row to check it now, ask *where does it break?* (each step
   from the gateway down), set a maintenance window or an alert.
 - **Hardware, addresses and the rest.** Rack elevations in 2D and 3D, an IP
-  address view built on real CIDR maths, certificate expiry, a calendar of
-  scheduled jobs that notices when one did not run, and an event history.
+  address view built on real CIDR maths with every DNS name the map uses,
+  certificate expiry, a calendar of scheduled jobs that notices when one did
+  not run, and an event history.
+- **Renewals.** Subscriptions, licences, domains and support contracts: what
+  each costs and the day it renews, soonest first, by hand or from a CSV.
+  Admins only, and kept apart from the map.
 
 ### Know what is happening
 
@@ -112,7 +132,8 @@ The full guide, including TLS behind Caddy or nginx, backups and upgrades, is
   scans. A source that goes down only removes its markers; the map keeps
   working.
 - **Alerts.** Per place, network or collection, to Discord, ntfy, Gotify or a
-  webhook. Off until an operator turns them on.
+  webhook, with an optional daily digest. A touched tripwire and a renewal
+  coming due can send too. Off until an operator turns them on.
 - **Know what a person checked.** Every place records when it was charted,
   where it came from and whether a person has reviewed it. An import is a
   guess until someone checks it.
@@ -127,8 +148,9 @@ The full guide, including TLS behind Caddy or nginx, backups and upgrades, is
 - **Your own map art, and its own words.** Bring any picture as a map style
   and place your markers on it. Atlas speaks in lore (rites, realms, annals)
   or, with one setting, in standard words.
-- **Light or dark panels.** ☀/☾ or `T`, following your system until you
-  choose; the map itself stays a night map.
+- **Light or dark panels.** Under Display in the menu, in Settings, or with
+  `T`, following your system until you choose; the map itself stays a night
+  map.
 
 ### Safe and small to run
 

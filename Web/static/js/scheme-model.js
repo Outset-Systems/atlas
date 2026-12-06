@@ -8,7 +8,6 @@ export function parsePick(raw) {
   const v = String(raw ?? '').trim().toLowerCase();
   return SCHEMES.includes(v) ? v : null;
 }
-export const parseStored = parsePick;
 
 export function resolveScheme(stored, prefersLight) {
   return parsePick(stored) || (prefersLight === true ? 'light' : 'dark');
