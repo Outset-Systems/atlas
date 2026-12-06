@@ -73,6 +73,7 @@ const STEP_DRAW = {};
 let turn = 0;
 function go(id) {
   turn += 1;
+  if (onBundled()) { stepBundled(); return; }
   mem.step = id;
   keep();
   STEP_DRAW[id]();
@@ -125,6 +126,27 @@ function holds(s) {
   if (s.premises) parts.push(count(s.premises, 'premise', 'premises'));
   return `${parts.join(' · ')} · ${s.ground === 'world' ? 'on the world map' : 'on a picture'}`;
 }
+const onBundled = () => document.body.dataset.demo === '1';
+function stepBundled() {
+  stepEl.innerHTML = '<div class="wiz-steps-h">Guided setup</div>';
+  bodyEl.innerHTML = '';
+  countEl.textContent = '';
+  side(null);
+  bodyEl.append(el('div', 'wiz-head-step', '<h2 class="wiz-h">Where do you want to begin?</h2>'),
+    blurb('This Atlas has no map of its own yet: it is showing the one it came with. Begin from a ' +
+      'map that is already drawn and it becomes this Atlas’s own, one recorded change that ' +
+      'RECORDS can undo. For a blank map instead, set ATLAS_FALLBACK=empty and start again.'));
+  const from = el('div', 'wiz-from');
+  for (const s of beginFrom) {
+    const link = button(s.name, '', () => begin(s));
+    link.title = [s.line, holds(s)].filter(Boolean).join(' · ');
+    from.append(link);
+  }
+  if (!beginFrom.length) from.append(el('span', '', 'This Atlas was given no starting maps.'));
+  bodyEl.append(from);
+  bar(gap(), button('I will do this later', '', close));
+}
+
 async function begin(s) {
   try {
     await Editor.startFrom(s.id);
@@ -1050,6 +1072,7 @@ export async function openWizard({ ground = '' } = {}) {
 
 export function close() {
   if (!root) return;
+  for (const box of root.querySelectorAll('.wiz-token')) { box.hidden = true; box.textContent = ''; }
   root.classList.remove('open');
   root.setAttribute('aria-hidden', 'true');
 }
