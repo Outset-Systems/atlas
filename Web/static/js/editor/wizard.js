@@ -70,7 +70,9 @@ async function patient(ask, say) {
 
 
 const STEP_DRAW = {};
+let turn = 0;
 function go(id) {
+  turn += 1;
   mem.step = id;
   keep();
   STEP_DRAW[id]();
@@ -289,12 +291,13 @@ async function readFacts() {
 const DOT = { connected: '●', idle: '○', waiting: '◐', env: '◐', later: '' };
 
 STEP_DRAW.connect = async function stepConnect(selected = '') {
+  const mine = turn;
   if (!selected) {
     frame('connect');
     bodyEl.append(blurb('Asking this Atlas what is set up.'));
   }
   try { await readFacts(); } catch (err) { frame('connect'); fail(err); bar(button('‹ Back', '', () => go('lab'))); return; }
-  if (mem.step !== 'connect') return;
+  if (mine !== turn) return;
   const lists = shelves(mem.picked);
   let shelf = mem.shelf && lists[mem.shelf] ? mem.shelf : (lists.lab.length ? 'lab' : 'all');
   let chosen = selected;
@@ -637,12 +640,13 @@ function pasteStep(kind) {
 
 
 STEP_DRAW.review = async function stepReview() {
+  const mine = turn;
   frame('review');
   const status = blurb('Asking each connected system what it knows.');
   bodyEl.append(status);
   let systems = [];
   try { systems = (await readFacts()).systems.filter((s) => s.configured); } catch (err) { fail(err); }
-  if (mem.step !== 'review') return;
+  if (mine !== turn) return;
   const views = [];
   const silent = [];
   for (const sys of systems) {
@@ -652,7 +656,7 @@ STEP_DRAW.review = async function stepReview() {
       if (view.ok) views.push({ key: sys.key, name: sys.name, rows: view.rows || [], notes: view.notes || [], stamp: view.stamp });
       else silent.push(`${sys.name}: ${view.error || 'it did not answer.'}`);
     } catch (err) { silent.push(`${sys.name}: ${err.message}`); }
-    if (mem.step !== 'review') return;
+    if (mine !== turn) return;
   }
   const { rows, left } = mergeReviews(views);
   let only = 'all';
@@ -796,10 +800,11 @@ STEP_DRAW.review = async function stepReview() {
 
 
 STEP_DRAW.alerts = async function stepAlerts() {
+  const mine = turn;
   frame('alerts');
   bodyEl.append(blurb('Reading how alerts are set up.'));
   await Alerts.read({ fresh: true });
-  if (mem.step !== 'alerts') return;
+  if (mine !== turn) return;
   const body = Alerts.ALERTS.body;
   const nav = () => bar(button('‹ Back', '', () => go('review')), gap(),
     button('Skip', '', () => go('finish')),
@@ -912,6 +917,7 @@ STEP_DRAW.alerts = async function stepAlerts() {
 const SIGNIN = { local: 'local accounts', ldap: 'your directory (LDAP)', oidc: 'single sign-on (OIDC)' };
 
 STEP_DRAW.finish = async function stepFinish() {
+  const mine = turn;
   const charted = Editor.entries('nodes').length;
   frame('finish', count(charted, 'place charted', 'places charted'));
   bodyEl.append(blurb(charted
@@ -952,7 +958,7 @@ STEP_DRAW.finish = async function stepFinish() {
   const tokenState = tokenCard.querySelector('.wiz-fin-s');
   try {
     const tok = await Editor.tokens();
-    if (mem.step !== 'finish') return;
+    if (mine !== turn) return;
     const access = tok.access || { on: true };
     const n = (tok.tokens || []).length;
     tokenState.textContent = !access.on
