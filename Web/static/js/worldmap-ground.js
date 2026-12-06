@@ -252,7 +252,7 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
       el.hidden = noded.has(f.properties.id);
       el.textContent = f.properties.name;
       el.setAttribute('aria-label', `Open ${f.properties.name}`);
-      el.addEventListener('click', (e) => { e.stopPropagation(); on.open?.(f.properties.id); });
+      el.addEventListener('click', (e) => { e.stopPropagation(); (on.name || on.open)?.(f.properties.id); });
       return new m.Marker({ element: el, anchor: 'bottom', offset: [0, -8] })
         .setLngLat(blockHead(f)).addTo(map);
     });
@@ -545,7 +545,7 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
               `<button type="button" class="wm-core-text" aria-label="${esc(`Open ${n.name}`)}">` +
               `<span class="wm-core-name">${esc(n.name)}</span><span class="wm-core-what">${esc(n.what)}</span></button>`;
             el.querySelector('.wm-core-mark').addEventListener('click', (e) => { e.stopPropagation(); pick?.(n.kind, n.id); });
-            el.querySelector('.wm-core-text').addEventListener('click', (e) => { e.stopPropagation(); on.open?.(n.id); });
+            el.querySelector('.wm-core-text').addEventListener('click', (e) => { e.stopPropagation(); (on.name || on.open)?.(n.id); });
             return new m.Marker({ element: el, anchor: 'top', offset: [0, -9] }).setLngLat(n.at).addTo(map);
           }
           const svc = n.kind === 'service';
@@ -560,6 +560,15 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
           el.innerHTML = `<span class="wm-core-mark" aria-hidden="true">${n.dot || ''}</span>` +
             `<span class="wm-core-text"><span class="wm-core-name">${esc(n.name)}</span><span class="wm-core-what">${esc(n.what)}</span></span>`;
           return new m.Marker({ element: el, anchor: 'top', offset: [0, -9] }).setLngLat(n.at).addTo(map);
+        }),
+        ...spec.items.filter((n) => n.over).map((n) => {
+          const el = document.createElement('button');
+          el.type = 'button'; el.className = 'wm-over';
+          el.textContent = n.over.name;
+          el.title = `Open ${n.over.name} on the map`;
+          el.setAttribute('aria-label', `${n.over.name}: open it on the map`);
+          el.addEventListener('click', (e) => { e.stopPropagation(); on.site?.(n.over.id); });
+          return new m.Marker({ element: el, anchor: 'bottom', offset: [0, -16] }).setLngLat(n.at).addTo(map);
         }),
         ...spec.wan.map((w) => {
           const el = document.createElement('span');

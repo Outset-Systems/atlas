@@ -1,7 +1,7 @@
 
 import { A, $, esc, canAdminWrite } from './config.js';
 import { headlineOf, lineage, premiseIndex, premiseOf, showsByCollection, under } from './premises-model.js';
-import { openPremise, premiseScope, standAt, standHome, standIn } from './premises.js';
+import { openPremise, premiseScope, sheetFor, standAt, standHome, standIn } from './premises.js';
 import {
   HOME_SITE, blockHead, boxFromCorners, coreGroups, degreeLabel, fitSites, footprintFields, footprintOf, footprintRing, groundOf, impliedSite,
   SITE_VIEW, labelSides, realBlocks, siteBlocks, siteBounds, siteCore, siteLinks, sitesWithout, spotsInBox, spotsInShape, treeFitted, wanSpot, worldApplies, worldSites,
@@ -179,6 +179,7 @@ function coreSpec(sites) {
       const st = stateOf(n.id);
       const it = core.items.find((x) => x.id === n.id);
       return { key: n.key, kind: 'item', id: n.id, name: n.name, at: lay.at[n.key], open: openItem === n.id,
+        ...(openItem === n.id ? { over: { id: s.id, name: s.name } } : {}),
         what: String(it?.device || nodes.get(n.id)?.role || '').replace(/-/g, ' '),
         dot: st && DOT[st] ? `<span class="svc-health ${DOT[st]}"></span>` : '' };
     }),
@@ -224,9 +225,16 @@ function startGround() {
     on: {
       open: (id) => {
         if (id === HOME_SITE) { enterHome(); return; }
-        if (tree().ix.byId.get(id)?.level === 'building') { if (inside !== id) enterBuilding(id); return; }
+        if (tree().ix.byId.get(id)?.level === 'building') { if (inside === id) leaveBuilding(); else enterBuilding(id); return; }
         openPremise(id, { exact: false });
       },
+      name: (id) => {
+        if (id === HOME_SITE) { enterHome(); return; }
+        if (tree().ix.byId.get(id)?.level !== 'building') { openPremise(id, { exact: false }); return; }
+        sheetFor(id);
+        if (inside !== id) enterBuilding(id);
+      },
+      site: (id) => { shutCard(); openPremise(id, { exact: true }); },
       again: (site) => { if (site === atSite) { foldSite(); } },
       stop: (site) => {
         if (site !== atSite) {

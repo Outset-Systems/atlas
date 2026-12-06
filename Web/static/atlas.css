@@ -4303,6 +4303,12 @@ body.pre:is(.world-first, .world-open) .world-map { visibility: visible; z-index
   font: 600 12px/1.3 'Cinzel', serif; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text);
 }
 .wm-block:is(:hover, :focus-visible) { color: var(--gilt-bright); border-color: var(--gilt); }
+.wm-over {
+  padding: 3px 9px; border-radius: 8px; cursor: pointer; white-space: nowrap;
+  background: var(--crumb-glass); border: 1px solid rgba(var(--gilt-rgb), 0.5); box-shadow: var(--crumb-shadow);
+  font: 600 11px/1.3 'Cinzel', serif; letter-spacing: 0.14em; text-transform: uppercase; color: var(--gilt);
+}
+.wm-over:is(:hover, :focus-visible) { color: var(--gilt-bright); border-color: var(--gilt); }
 .wm-core {
   display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 0; margin: 0;
   background: none; border: 0; cursor: pointer; color: var(--text);

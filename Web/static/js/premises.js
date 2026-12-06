@@ -44,11 +44,19 @@ export function standAt(siteId) {
   if (!premiseScope()) dispatchEvent(new CustomEvent('atlas:premise', { detail: { id: '', stood: next } }));
 }
 let stoodIn = '';
+let stoodSheet = false, sheetWanted = '';
+export function sheetFor(buildingId) {
+  if (buildingId && buildingId === stoodIn) { stoodSheet = true; sheetWanted = ''; paintBar(); paintSheet(); return; }
+  sheetWanted = buildingId || '';
+}
 export function standIn(buildingId) {
   const next = buildingId && tree().ix?.byId.get(buildingId)?.level === 'building' ? buildingId : '';
   if (next === stoodIn) return;
   stoodIn = next;
+  stoodSheet = Boolean(next) && sheetWanted === next;
+  if (next) sheetWanted = '';
   paintBar();
+  paintSheet();
   if (!premiseScope()) dispatchEvent(new CustomEvent('atlas:premise', { detail: { id: '', stood: next || stoodAt } }));
 }
 let homeName = '', homeIn = false;
@@ -299,7 +307,8 @@ function paintBar() {
     const sep = '<span class="rl-sep" aria-hidden="true">›</span>';
     const floors = (ix.children.get(stoodIn) || []).filter((p) => p.level === 'floor');
     bar.innerHTML = (site ? `<button type="button" class="rl-crumb" data-premise="${esc(site)}">${esc(ix.byId.get(site)?.name || site)}</button>${sep}` : '') +
-      `<span class="rl-crumb rl-here" aria-current="location">${esc(b?.name || stoodIn)}</span>` +
+      `<button type="button" class="rl-crumb rl-here pm-fold" data-fold-stood aria-current="location" aria-expanded="${stoodSheet}" ` +
+      `title="${stoodSheet ? 'Hide this, and see only the map' : 'Show what stands here'}">${esc(b?.name || stoodIn)}</button>` +
       (floors.length ? sep + floors.map((f) => `<button type="button" class="rl-crumb pm-floor" data-premise="${esc(f.id)}" ` +
         `title="${esc(`The plan of ${f.name || f.id}`)}">${esc(f.name || f.id)}</button>`).join('<span class="pm-dot" aria-hidden="true">·</span>') : '') +
       (site ? `<button type="button" class="rl-crumb pm-out" data-premise="${esc(site)}" title="Back to the site (Esc)" aria-label="Back to the site">✕</button>` : '');
@@ -445,6 +454,12 @@ bar?.addEventListener('click', (e) => {
     bar.querySelector(`[data-fold-premise="${CSS.escape(id)}"]`)?.focus();
     return;
   }
+  if (e.target.closest('[data-fold-stood]')) {
+    stoodSheet = !stoodSheet;
+    paintBar(); paintSheet();
+    bar.querySelector('[data-fold-stood]')?.focus({ preventScroll: true });
+    return;
+  }
   if (e.target.closest('[data-fold]')) {
     sheetAt = sheetAt === premiseScope() ? '' : premiseScope();
     paint();
@@ -483,15 +498,17 @@ export function drawnPlansNow() { return tree().drawn; }
 
 function paintSheet() {
   if (!sheet) return;
-  const at = premiseScope();
-  const plan = at ? planAbove(at) : null;
+  const open = premiseScope();
+  const stood = !open && stoodSheet && stoodIn && !A.PHONE && document.body.classList.contains('world-open') ? stoodIn : '';
+  const at = open || stood;
+  const plan = open ? planAbove(open) : null;
   const { ix, where, via } = tree();
   const cl = document.body.classList;
   const everySite = !at && ix.size > 0 && manySites(ix) && !cl.contains('world-open') && !regionOpen() &&
     !cl.contains('in-sky') && !cl.contains('depths') && !A.cardOpen?.() && !A.PHONE;
   if (sheetAt && sheetAt !== at) sheetAt = '';
   const on = A.VIEW === 'map' &&
-    (everySite || (Boolean(at) && sheetAt === at && !(plan && regionOpen() === plan.region)));
+    (everySite || Boolean(stood) || (Boolean(at) && sheetAt === at && !(plan && regionOpen() === plan.region)));
   sheet.hidden = !on;
   if (!on) return;
   const p = at ? ix.byId.get(at) : { level: '', name: 'Every site', id: '' };
@@ -516,7 +533,7 @@ function paintSheet() {
     `<header class="pm-head"><span class="pm-head-level">${esc(LEVEL_WORD[p.level] || p.level)}${p.kind ? ` · ${esc(p.kind)}` : ''}</span>` +
     `<h2 class="pm-head-name">${esc(p.name || p.id)}</h2>` +
     (p.address ? `<p class="pm-head-note">${esc(p.address)}</p>` : '') +
-    (at && canAdminWrite() && A.editorReady?.() ? planDoor() : '') + '</header>' +
+    (open && canAdminWrite() && A.editorReady?.() ? planDoor() : '') + '</header>' +
     (kids.length ? `<div class="pm-tiles">${tiles}</div>` : '') +
     places +
     (!kids.length && !cast.length ? '<p class="pm-empty">Nothing stands here yet.</p>' : '');

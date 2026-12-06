@@ -129,15 +129,29 @@ body.chrome-rail.rail-bar #scenes-list .band-tail .ci-search { margin-right: 0; 
 body.chrome-rail.rail-bar #scenes-list .band-tail .ci-search:is(:hover, :focus-visible) { opacity: 1; }
 body.chrome-rail.rail-bar .band-tail .idx-search-wrap {
   flex: none; width: 220px; box-sizing: border-box; height: 30px;
-  margin: 0 6px; padding: 0 4px 0 10px; gap: 4px;
+  margin: 0; padding: 0 4px 0 10px; gap: 4px;
   background: transparent; border: 0; border-radius: 0;
   border-left: 1px solid rgba(var(--gilt-rgb), 0.18); border-right: 1px solid rgba(var(--gilt-rgb), 0.18);
-  transition: border-color 200ms;
+  overflow: hidden;
+  transition: border-color 200ms, width 200ms var(--glide), padding 200ms var(--glide), opacity 200ms;
+}
+body.chrome-rail.rail-bar .band-tail .idx-search-wrap {
+  width: 0; padding-left: 0; padding-right: 0; border-left-width: 0; border-right-width: 0; opacity: 0;
+  transition-delay: 0s, 350ms, 350ms, 350ms;
+}
+body.chrome-rail.rail-bar.drawer-open .band-tail .idx-search-wrap,
+body.chrome-rail.rail-bar .band-tail:has(.ci-search:is(:hover, :focus-visible), .idx-search-wrap:hover, .idx-search-wrap:focus-within, #idx-search:not(:placeholder-shown)) .idx-search-wrap {
+  width: 220px; padding: 0 4px 0 10px; border-left-width: 1px; border-right-width: 1px; opacity: 1;
+  transition-delay: 0s;
 }
 body.chrome-rail.rail-bar .band-tail .idx-search-wrap:focus-within { border-color: rgba(var(--gilt-rgb), 0.5); }
 body.chrome-rail.rail-bar .band-tail .idx-search-glyph { display: none; }   
 body.chrome-rail.rail-bar .band-tail #idx-search { min-width: 0; font-size: 0.9rem; }
-@media (max-width: 760px) { body.chrome-rail.rail-bar .band-tail .idx-search-wrap { width: 132px; } }
+@media (max-width: 760px) {
+  body.chrome-rail.rail-bar.drawer-open .band-tail .idx-search-wrap,
+  body.chrome-rail.rail-bar .band-tail:has(.ci-search:is(:hover, :focus-visible), .idx-search-wrap:hover, .idx-search-wrap:focus-within, #idx-search:not(:placeholder-shown)) .idx-search-wrap { width: 132px; }
+}
+@media (prefers-reduced-motion: reduce) { body.chrome-rail.rail-bar .band-tail .idx-search-wrap { transition: none; } }
 
 body.chrome-rail .zoom-stack,
 body.chrome-rail .floor-stack { left: calc(var(--rail-clear) + 6px); }
