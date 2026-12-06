@@ -30,6 +30,12 @@ const store = (v) => {
 const veilTitle = document.querySelector('.veil-title');
 const realmName = { tab: document.title, veil: veilTitle?.textContent || '' };
 
+let ownBright = false;
+export function ownLook(m) {
+  ownBright = m?.bright === true;
+  if (!stored()) document.body.classList.toggle('style-bright', ownBright);
+}
+
 function wear(style) {
   A.stylePlaces = Object.keys(style?.places || {}).length ? style.places : null;
   A.styleZones = style?.zones || null;
@@ -37,7 +43,7 @@ function wear(style) {
   A.styleArt = style?.name || null;
   A.styleLabel = style?.label || null;
   document.body.classList.toggle('on-style', Boolean(style));
-  document.body.classList.toggle('style-bright', style?.bright === true);
+  document.body.classList.toggle('style-bright', style ? style.bright === true : ownBright);
   setStyleWords(style?.words);
   document.body.classList.toggle('tripwire-eye', (style ? style.tripwire : CFG.THEME?.tripwire) === 'eye');
   const label = style?.label;
@@ -121,7 +127,7 @@ async function buildTable() {
     if (!admin) return '';
     const why = !builtIn ? 'The list of map images could not be read'
       : builtIn.has(m.name) ? 'Built into the Atlas: it cannot be deleted here'
-        : m.default ? 'This is the map’s own background: choose another under Records first'
+        : m.default ? 'This is the map’s own picture: choose another above first'
           : m.name === CFG.DEFAULT_STYLE?.name ? 'This Atlas shows this map to everyone to start with (ATLAS_DEFAULT_STYLE)' : '';
     return '<span class="spm-acts">' +
       `<button type="button" class="spm-act" data-rename="${esc(m.name)}" title="Rename ${esc(m.label)}" aria-label="Rename ${esc(m.label)}">✎\uFE0E</button>` +
@@ -130,28 +136,76 @@ async function buildTable() {
   };
   holder.innerHTML = maps.map((m) =>
     `<div class="spm-item" data-item="${esc(m.name)}">` +
-    `<button class="spm-row${(current ? current.name === m.name : m.default) ? ' on' : ''}" data-name="${esc(m.name)}">` +
+    `<div class="spm-row spm-still${m.default ? ' on' : ''}">` +
       `<img class="spm-thumb" src="${esc(m.url)}" alt="" loading="lazy">` +
       `<span class="spm-label">${esc(m.label)}</span>` +
       (m.default ? `<span class="spm-tag">${say('the realm’s')}</span>` : '') +
       (m.theme ? `<span class="spm-tag spm-tag-theme">theme</span>` : '') +
-    `</button>${acts(m)}</div>`
+    `</div>${acts(m)}</div>`
   ).join('');
-  for (const row of holder.querySelectorAll('.spm-row')) {
-    row.addEventListener('click', () => {
-      const m = maps.find((x) => x.name === row.dataset.name);
-      if (m) pick(m);
-    });
-  }
   for (const b of holder.querySelectorAll('[data-rename]')) {
     b.addEventListener('click', () => startRename(holder, maps.find((x) => x.name === b.dataset.rename)));
   }
   for (const b of holder.querySelectorAll('[data-delete]')) {
     b.addEventListener('click', () => pressDelete(b, maps.find((x) => x.name === b.dataset.delete)));
   }
+  drawOwn(maps, admin);
+  drawMine(maps, current);
   buildProvisioners(holder);
 }
 A.buildCartographer = buildTable;
+
+const isStyle = (m) => Object.keys(m.places || {}).length > 0 || Object.keys(m.zones || {}).length > 0 ||
+  (Array.isArray(m.regions) && m.regions.length > 0);
+
+const OWN_SAY = 'What everyone sees who has chosen no background of their own. Places and zoom maps keep their spots on it, so a picture of another shape may need them moved. The page loads again to draw it.';
+function drawOwn(maps, admin) {
+  const own = $('med-own');
+  const sayEl = $('med-own-say');
+  if (!own || !sayEl) return;
+  const now = maps.find((m) => m.default);
+  const offered = maps.filter((m) => m.default || (!isStyle(m) && !m.zoom));
+  own.innerHTML = offered.map((m) => `<option value="${esc(m.name)}">${esc(m.label)}</option>`).join('');
+  if (now) own.value = now.name;
+  own.disabled = !admin || offered.length < 2;
+  own.onchange = () => setOwn(maps.find((m) => m.name === own.value), now);
+  const styles = maps.length - offered.length;
+  sayEl.textContent = [
+    OWN_SAY,
+    styles ? `${styles === 1 ? 'One map style is' : `${styles} map styles are`} not offered: a style would lose its own places and zoom maps.` : '',
+    CFG.DEFAULT_STYLE ? `This Atlas starts every browser on ${CFG.DEFAULT_STYLE.label || CFG.DEFAULT_STYLE.name} (ATLAS_DEFAULT_STYLE), which comes before the map's own.` : '',
+    admin ? '' : 'Off here: it needs an admin, on an Atlas that takes changes.',
+  ].filter(Boolean).join(' ');
+}
+async function setOwn(m, was) {
+  const own = $('med-own');
+  if (!m || m.name === was?.name) return;
+  own.disabled = true;
+  try {
+    const { Editor } = await import('./editor/index.js');
+    await Editor.load();
+    await Editor.apply([{ op: 'upsert', section: 'meta', body: { map_image: m.name } }],
+      `the map's own picture is ${m.label} (MAP EDITOR)`);
+    A.showToast?.(`${m.label} is the map's own picture now, for everyone.`);
+    setTimeout(() => location.reload(), 900);
+  } catch (err) {
+    A.showToast?.(`Not saved: ${err.message || err}`);
+    buildTable();
+  }
+}
+
+function drawMine(maps, current) {
+  const mine = $('sp-mine');
+  if (!mine) return;
+  const own = maps.find((m) => m.default);
+  const rows = [...maps].sort((a, b) => Number(Boolean(b.default)) - Number(Boolean(a.default)));
+  mine.innerHTML = rows.map((m) =>
+    `<option value="${esc(m.name)}">${esc(m.label)}${m.default ? ' (the map’s own)' : ''}</option>`).join('');
+  const worn = current ? current.name : own?.name;
+  if (rows.some((m) => m.name === worn)) mine.value = worn;
+  mine.disabled = rows.length < 2;
+  mine.onchange = () => { const m = maps.find((x) => x.name === mine.value); if (m) pick(m); };
+}
 
 function startRename(holder, m) {
   const item = m && holder.querySelector(`.spm-item[data-item="${CSS.escape(m.name)}"]`);

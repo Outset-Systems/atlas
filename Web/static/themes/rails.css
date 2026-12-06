@@ -1,10 +1,8 @@
-/* The rails theme (ATLAS_THEME=rails). Atlas's own Kaepora look, with the
-   scene tabs moved to a rounded rail on the right, the map tools gathered
-   into a rounded rail on the left, a status band across the top and a
-   loading screen that names each step. Loaded after every other sheet, only
-   when the theme names it. Colours are Kaepora's tokens from atlas.css. */
-
-:root[data-shell="rails"] { --rail-w: 58px; }
+/* The rails theme (ATLAS_THEME=rails). Atlas's own Kaepora look on the
+   rail that Atlas draws from a laptop up, plus a status band across the top
+   that can fold into the index, and a loading screen that names each step.
+   Loaded after every other sheet, only when the theme names it. Colours are
+   Kaepora's tokens from atlas.css. */
 
 /* Loading screen: the classic veil, with the steps under the title */
 .cs-boot { display: flex; flex-direction: column; align-items: center; padding: 24px; }
@@ -41,7 +39,7 @@
 .cs-steps li[data-state="slow"] .cs-step-note { color: var(--sem-warn); }
 :root[data-shell="rails"] #veil { transition: opacity 0.6s ease, visibility 0s linear 0.6s; }
 
-/* Status band: the crown keeps its glass and edge, and gains the band */
+/* Status band: its own glass strip, between the rail and the search */
 .cs-band { display: flex; align-items: center; gap: 18px; min-width: 0; flex: 0 1 auto; padding: 0 6px 0 4px; }
 .cs-brand { display: flex; align-items: center; gap: 10px; padding: 0; border: 0; background: none; cursor: pointer; text-align: left; flex: none; color: inherit; }
 .cs-brand-mark { width: 24px; height: 24px; }
@@ -62,14 +60,9 @@
 #cs-live dd::before { content: '● '; }
 .cs-clock dt { display: none; }
 
-/* Settings lives in the index, beside the fold toggle */
-:root[data-shell="rails"] #menu-tools { display: none; }
-.cs-drawer-tools { display: inline-flex; align-items: center; gap: 4px; }
-#index-drawer .cs-drawer-tools .chrome { position: static; width: 30px; height: 30px; background: transparent; border-color: transparent; backdrop-filter: none; }
-#index-drawer .cs-drawer-tools .chrome .ci-glyph { width: 16px; height: 16px; }
-#index-drawer .cs-drawer-tools .chrome:hover,
-#index-drawer .cs-drawer-tools .chrome.active,
+/* The fold toggle, beside settings in the index */
 #index-drawer .cs-fold[aria-pressed="true"] { color: var(--gilt-bright); }
+#index-drawer .cs-fold .ci-glyph { transition: transform 200ms var(--glide); }
 #index-drawer .cs-fold[aria-pressed="true"] .ci-glyph { transform: rotate(180deg); }
 .cs-fold { display: none; }
 
@@ -82,110 +75,45 @@
 .cs-drawer-band .cs-stat.cs-wide, .cs-drawer-band .cs-clock dt { display: flex; }
 .cs-drawer-band .cs-clock { grid-column: 1 / -1; }
 
-/* The Outset mark on top of the left rail, only while the band is folded */
+/* The Outset mark on top of the map tools, only while the band is folded */
 .cs-mark { display: none; }
 .cs-mark .cs-brand-mark { width: 22px; height: 22px; }
 .cs-mark .cs-ring { fill: none; stroke: var(--parchment-dim); stroke-width: 2.4; stroke-dasharray: 290 50 20 0; }
 .cs-mark .cs-dot { fill: var(--gilt); }
 .cs-mark.active { border-color: var(--gilt); }
 
-/* Rails, from a laptop up. A phone keeps the band of tabs it has today. */
-@media (min-width: 721px) {
-  :root[data-shell="rails"] #scenes-list { backdrop-filter: none; -webkit-backdrop-filter: none; min-height: 44px; }
-  :root[data-shell="rails"] .band-arrow { display: none; }
-  :root[data-shell="rails"] .band-labels {
-    position: fixed; right: 18px; top: var(--crown-clear); flex: none;
-    flex-direction: column; gap: 8px; overflow: visible; padding: 8px 7px;
-    border: 1px solid rgba(var(--gilt-rgb), 0.18); border-radius: 30px;
-    background: var(--chrome-glass); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
-  }
-  :root[data-shell="rails"] .band-tail { margin-left: auto; }
-  :root[data-shell="rails"] .scene-home { display: contents; }
-  :root[data-shell="rails"] .scene-more { display: none; }
-  :root[data-shell="rails"] .band-labels .scene {
-    position: relative; width: 42px; height: 42px; padding: 0; border-radius: 50%;
-    border: 1px solid rgba(var(--gilt-rgb), 0.35); background: var(--chrome-glass);
-    font-size: 0; letter-spacing: 0; color: var(--gilt);
-    display: flex; align-items: center; justify-content: center;
-  }
-  :root[data-shell="rails"] .band-labels .scene::before {
-    content: ''; width: 20px; height: 20px; background: currentColor;
-    -webkit-mask: no-repeat center / contain; mask: no-repeat center / contain;
-  }
-  :root[data-shell="rails"] .band-labels .scene:hover { border-color: var(--gilt); box-shadow: 0 0 12px rgba(var(--gilt-rgb), var(--hover-glow-a)); }
-  :root[data-shell="rails"] .band-labels .scene.active { background: var(--gilt); color: var(--on-gilt); border-color: var(--gilt); }
-  /* the word appears beside the rail on hover and focus */
-  :root[data-shell="rails"] .band-labels .scene::after {
-    content: attr(title); position: absolute; right: 54px; top: 50%; transform: translateY(-50%);
-    font: 700 0.62rem/1 'Cinzel', serif; letter-spacing: 0.12em; text-transform: uppercase; white-space: nowrap;
-    color: var(--parchment-dim); background: var(--bar-glass-firm); padding: 6px 9px; border-radius: 4px;
-    opacity: 0; pointer-events: none; transition: opacity 150ms;
-  }
-  :root[data-shell="rails"] .band-labels .scene:is(:hover, :focus-visible)::after { opacity: 1; }
-  /* a scene with news (a lit tripwire) keeps its red dot, as a badge; its word stays in the title */
-  :root[data-shell="rails"] .band-labels .scene[data-mark]::after {
-    content: ''; right: 1px; top: 1px; transform: none; width: 9px; height: 9px; padding: 0; margin: 0;
-    border-radius: 50%; background: var(--sem-down); opacity: 1;
-  }
 
-  /* the view menu opens beside the rail, not off its edge */
-  :root[data-shell="rails"] .view-menu { left: auto; right: calc(18px + var(--rail-w) + 10px); }
-
-  /* left rail: the map tools, in the same rounded glass */
-  :root[data-shell="rails"] .zoom-stack {
-    left: 18px; gap: 8px; padding: 8px 7px;
-    border: 1px solid rgba(var(--gilt-rgb), 0.18); border-radius: 30px;
-    background: var(--chrome-glass); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
-  }
-  :root[data-shell="rails"] .zoom-stack .chrome { backdrop-filter: none; }
-
-  /* folding the band: the crown empties and the rails rise to the top */
-  :root[data-shell="rails"] .cs-fold { display: inline-flex; align-items: center; justify-content: center; }
-  :root[data-shell="rails"][data-band="folded"] { --crown-b: 10px; }
-  :root[data-shell="rails"][data-band="folded"] #scenes-list { background: none; border-color: transparent; box-shadow: none; pointer-events: none; }
-  :root[data-shell="rails"][data-band="folded"] #scenes-list .cs-band,
-  :root[data-shell="rails"][data-band="folded"] #scenes-list .band-tail { display: none; }
-  :root[data-shell="rails"][data-band="folded"] .band-labels { pointer-events: auto; }
-  :root[data-shell="rails"][data-band="folded"] #index-drawer { top: 18px; }
-  :root[data-shell="rails"][data-band="folded"] .cs-mark { display: inline-flex; align-items: center; justify-content: center; }
-
-  /* the index opens beside the right rail, not under it */
-  :root[data-shell="rails"] #index-drawer { right: calc(18px + var(--rail-w) + 10px); }
-  :root[data-shell="rails"] body.drawer-open:not(.phone) #card:not(.card-left) { right: calc(18px + var(--rail-w) + 10px + 320px + 12px); }
-
-  /* panels that sat under the band now clear the rails */
-  :root[data-shell="rails"] body:not(.phone) #card:not(.card-left) { right: calc(18px + var(--rail-w) + 12px); }
+/* The band only shows with the rail; a phone keeps the band of tabs it has. */
+.cs-band { display: none; }
+body.chrome-rail .cs-band {
+  display: flex; position: fixed; z-index: 964; top: 18px; height: 44px; box-sizing: border-box;
+  left: var(--rail-clear); right: calc(18px + 104px);
+  padding: 0 14px 0 10px; border-radius: 22px; overflow: hidden;
+  background: var(--bar-glass); border: 1px solid rgba(var(--gilt-rgb), 0.18);
+  backdrop-filter: blur(12px) saturate(1.1); -webkit-backdrop-filter: blur(12px) saturate(1.1);
+  transition: left 200ms var(--glide), opacity 250ms;
 }
+body.chrome-rail .cs-stats { flex: 1 1 auto; }
+/* what sat under the top edge now clears the band */
+:root:not([data-band="folded"]) body.chrome-rail { --tools-top: 74px; }
+body.chrome-rail .cs-fold { display: inline-flex; align-items: center; justify-content: center; }
+
+/* folded: the band's counts live in the index, the mark opens it */
+:root[data-band="folded"] body.chrome-rail .cs-band { display: none; }
+:root[data-band="folded"] body.chrome-rail .cs-mark { display: inline-flex; align-items: center; justify-content: center; }
+
 @media (max-width: 1100px) {
   .cs-stat.cs-wide { display: none; }
+  .cs-drawer-band .cs-stat.cs-wide { display: flex; }
 }
-@media (max-width: 720px) {
-  :root[data-shell="rails"] #scenes-list { flex-wrap: wrap; row-gap: 2px; }
-  :root[data-shell="rails"] { --crown-b: 92px; }
-  .cs-band { flex: 1 0 100%; height: 40px; gap: 12px; }
-  .cs-brand-realm, .cs-clock { display: none; }
-  .cs-stats { gap: 10px; }
-  :root[data-shell="rails"] .band-labels { flex: 1 1 0; }
+@media (max-width: 900px) {
+  body.chrome-rail .cs-brand-realm, body.chrome-rail .cs-clock { display: none; }
 }
-@media (max-width: 420px) {
-  .cs-stat:not(#cs-live, #cs-trouble) { display: none; }
-}
+
 /* nothing peeks over the loading screen */
-:root[data-shell="rails"] body.pre :is(.zoom-stack, .chrome) { opacity: 0; pointer-events: none; }
+:root[data-shell="rails"] body.pre :is(.zoom-stack, .chrome, .cs-band) { opacity: 0; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) {
   .cs-orbit { animation: none; }
   .cs-progress-fill { transition: none; }
+  body.chrome-rail .cs-band { transition: none; }
 }
-
-/* Scene icons for the right rail */
-:root[data-shell="rails"] .scene[data-scene="atlas"]::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3Z'/%3E%3Cpath d='M9 3v15M15 6v15'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3Z'/%3E%3Cpath d='M9 3v15M15 6v15'/%3E%3C/svg%3E"); }
-:root[data-shell="rails"] .scene[data-scene="rack"]::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='3' width='16' height='18' rx='2'/%3E%3Cpath d='M4 9h16M4 15h16M8 6h.01M8 12h.01M8 18h.01'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='3' width='16' height='18' rx='2'/%3E%3Cpath d='M4 9h16M4 15h16M8 6h.01M8 12h.01M8 18h.01'/%3E%3C/svg%3E"); }
-:root[data-shell="rails"] .scene[data-scene="tribute"]::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='5' width='14' height='14' rx='2'/%3E%3Cpath d='M9 1v4M15 1v4M9 19v4M15 19v4M1 9h4M1 15h4M19 9h4M19 15h4'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='5' width='14' height='14' rx='2'/%3E%3Cpath d='M9 1v4M15 1v4M9 19v4M15 19v4M1 9h4M1 15h4M19 9h4M19 15h4'/%3E%3C/svg%3E"); }
-:root[data-shell="rails"] .scene[data-scene="path"]::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='3' width='6' height='5' rx='1'/%3E%3Crect x='3' y='16' width='6' height='5' rx='1'/%3E%3Crect x='15' y='16' width='6' height='5' rx='1'/%3E%3Cpath d='M12 8v4M6 16v-4h12v4'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='3' width='6' height='5' rx='1'/%3E%3Crect x='3' y='16' width='6' height='5' rx='1'/%3E%3Crect x='15' y='16' width='6' height='5' rx='1'/%3E%3Cpath d='M12 8v4M6 16v-4h12v4'/%3E%3C/svg%3E"); }
-:root[data-shell="rails"] .scene[data-scene="ledger"]::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7h16M4 12h16M4 17h10'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7h16M4 12h16M4 17h10'/%3E%3C/svg%3E"); }
-:root[data-shell="rails"] .scene[data-scene="calendar"]::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='2'/%3E%3Cpath d='M3 10h18M8 3v4M16 3v4'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='2'/%3E%3Cpath d='M3 10h18M8 3v4M16 3v4'/%3E%3C/svg%3E"); }
-:root[data-shell="rails"] .scene[data-scene="seals"]::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='9' r='6'/%3E%3Cpath d='M9 14.5 7 22l5-3 5 3-2-7.5'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='9' r='6'/%3E%3Cpath d='M9 14.5 7 22l5-3 5 3-2-7.5'/%3E%3C/svg%3E"); }
-:root[data-shell="rails"] .scene[data-scene="stones"]::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3 2 20h20Z'/%3E%3Cpath d='M12 10v4M12 17h.01'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3 2 20h20Z'/%3E%3Cpath d='M12 10v4M12 17h.01'/%3E%3C/svg%3E"); }
-:root[data-shell="rails"] .scene[data-scene="annals"]::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E"); }
-:root[data-shell="rails"] .scene[data-scene="accounts"]::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='8' r='4'/%3E%3Cpath d='M2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 9M22 21a7 7 0 0 0-4-6.3'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='8' r='4'/%3E%3Cpath d='M2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 9M22 21a7 7 0 0 0-4-6.3'/%3E%3C/svg%3E"); }
-:root[data-shell="rails"] .scene[data-scene="trust"]::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6Z'/%3E%3Cpath d='m9 12 2 2 4-4'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6Z'/%3E%3Cpath d='m9 12 2 2 4-4'/%3E%3C/svg%3E"); }

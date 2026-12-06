@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="static/atlas.css?v={{ v }}">
 <link rel="stylesheet" href="static/desk.css?v={{ v }}">
 <link rel="stylesheet" href="static/views.css?v={{ v }}">
+<link rel="stylesheet" href="static/rail.css?v={{ v }}">
 <link rel="stylesheet" href="static/topology.css?v={{ v }}">
 <link rel="stylesheet" href="static/topology-canvas.css?v={{ v }}">
 {% if theme.stylesheet %}<link rel="stylesheet" href="static/themes/{{ theme.stylesheet }}?v={{ v }}">
@@ -178,9 +179,8 @@
   <button class="chrome" id="btn-fit" title="Show every site" aria-label="Show every site"><svg class="ci-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9V5h4M19 9V5h-4M5 15v4h4M19 15v4h-4"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/></svg></button>
 </div>
 
-<nav id="scenes-list" aria-label="Scenes">
 {% if theme.shell == 'rails' %}
-  <div class="cs-band">
+  <header class="cs-band" id="cs-band" aria-label="Status">
     <button class="cs-brand" type="button" data-scene="atlas" title="Back to the whole map">
       <svg class="cs-brand-mark" viewBox="0 0 24 24" aria-hidden="true"><circle class="cs-ring" cx="11" cy="13" r="7.5" pathLength="360"/><circle class="cs-dot" cx="18.5" cy="5.5" r="3"/></svg>
       <span class="cs-brand-words">{% if demo %}<span class="cs-brand-name">{{ theme.app_name|upper }} DEMO</span><span class="cs-brand-realm">{{ veil_title }}</span>{% elif seeded %}<span class="cs-brand-name">{{ veil_title }}</span>{% else %}<span class="cs-brand-name">{{ theme.app_name|upper }}</span><span class="cs-brand-realm">SETUP</span>{% endif %}</span>
@@ -195,27 +195,38 @@
       <div class="cs-stat" id="cs-trouble" data-tone="up"><dt>DEGRADED</dt><dd id="cs-trouble-n">0</dd></div>
       <div class="cs-stat cs-wide"><dt>SOURCES</dt><dd id="cs-sources">–</dd></div>
     </dl>
-  </div>
+  </header>
 {% endif %}
+{% from "_rail_icons.html" import rail_icon %}
+<nav id="scenes-list" aria-label="Scenes">
   <button class="band-arrow" id="band-prev" aria-label="Earlier sections">‹</button>
   <div class="band-labels" id="band-labels">
   <span class="scene-home" id="scene-home">
-    <button class="scene active" data-scene="atlas" title="Back to the whole map">ATLAS</button>
+    <button class="scene active" data-scene="atlas" title="Back to the whole map">{{ rail_icon('atlas') }}<span class="scene-name">ATLAS</span></button>
     <button class="scene-more" id="view-more" type="button" aria-haspopup="menu" aria-expanded="false"
             aria-controls="view-menu" title="{{ theme.text.views }}" aria-label="{{ theme.text.views }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button>
   </span>
-  <button class="scene" data-scene="rack">HARDWARE</button>
-  <button class="scene" data-scene="tribute">RESOURCES</button>
-  <button class="scene" data-scene="path">TOPOLOGY</button>
-  <button class="scene" data-scene="ledger">ADDRESSES</button>
-  <button class="scene" data-scene="calendar" title="Every scheduled job in the lab on one clock">CALENDAR</button>
-  <button class="scene" data-scene="seals" data-say>SEALS</button>
-  <button class="scene" data-scene="stones" data-say>{{ theme.text.stones|upper }}</button>
-  <button class="scene" data-scene="annals" data-say>ANNALS</button>
-  <button class="scene" data-scene="accounts" id="scene-accounts" hidden>ACCOUNTS</button>
-  <button class="scene" data-scene="trust" id="scene-trust" hidden>THE TRUST</button>
+  <button class="scene" data-scene="rack">{{ rail_icon('rack') }}<span class="scene-name">HARDWARE</span></button>
+  <button class="scene" data-scene="tribute">{{ rail_icon('tribute') }}<span class="scene-name">RESOURCES</span></button>
+  <button class="scene" data-scene="path">{{ rail_icon('path') }}<span class="scene-name">TOPOLOGY</span></button>
+  <button class="scene" data-scene="ledger">{{ rail_icon('ledger') }}<span class="scene-name">ADDRESSES</span></button>
+  <button class="scene" data-scene="calendar" title="Every scheduled job in the lab on one clock">{{ rail_icon('calendar') }}<span class="scene-name">CALENDAR</span></button>
+  <button class="scene" data-scene="seals">{{ rail_icon('seals') }}<span class="scene-name" data-say>SEALS</span></button>
+  <button class="scene" data-scene="stones">{{ rail_icon('stones') }}<span class="scene-name" data-say>{{ theme.text.stones|upper }}</span></button>
+  <button class="scene" data-scene="annals">{{ rail_icon('annals') }}<span class="scene-name" data-say>ANNALS</span></button>
+  <button class="scene" data-scene="renewals" id="scene-renewals" hidden>{{ rail_icon('renewals') }}<span class="scene-name">RENEWALS</span></button>
+  <button class="scene" data-scene="accounts" id="scene-accounts" hidden>{{ rail_icon('accounts') }}<span class="scene-name">ACCOUNTS</span></button>
+  <button class="scene" data-scene="trust" id="scene-trust" hidden>{{ rail_icon('trust') }}<span class="scene-name">THE TRUST</span></button>
   </div>
   <button class="band-arrow" id="band-next" aria-label="Later sections">›</button>
+  <div class="rail-groups rail-only" id="rail-groups" role="group" aria-label="Layers on the map">
+    <button class="rail-group" type="button" data-group="threats" aria-haspopup="menu" aria-expanded="false">{{ rail_icon('threats') }}<span class="scene-name">THREATS</span><span class="rail-count" aria-hidden="true"></span></button>
+    <button class="rail-group" type="button" data-group="network" aria-haspopup="menu" aria-expanded="false">{{ rail_icon('network') }}<span class="scene-name">NETWORK</span><span class="rail-count" aria-hidden="true"></span></button>
+    <button class="rail-group" type="button" data-group="terrain" aria-haspopup="menu" aria-expanded="false">{{ rail_icon('terrain') }}<span class="scene-name">TERRAIN</span><span class="rail-count" aria-hidden="true"></span></button>
+    <button class="rail-group" type="button" data-group="layers" aria-haspopup="menu" aria-expanded="false" hidden>{{ rail_icon('layers') }}<span class="scene-name">LAYERS</span><span class="rail-count" aria-hidden="true"></span></button>
+  </div>
+  <button class="rail-fold rail-only" id="rail-fold" type="button" aria-expanded="false" aria-keyshortcuts="[">{{ rail_icon('unfold') }}{{ rail_icon('fold') }}<span class="scene-name">FOLD</span></button>
+  <div class="rail-flag rail-only" id="rail-flag" role="tooltip" hidden><span class="rail-flag-name"></span><span class="rail-flag-line"></span></div>
   <span class="band-tail" id="band-tail">
   <button class="chrome ci-search" id="btn-search" type="button" title="Search places and scenes (/)"
           aria-label="Search places and scenes" aria-keyshortcuts="/"><svg class="ci-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg></button>
@@ -240,10 +251,7 @@
 <aside id="index-drawer" aria-hidden="true">
   <div class="drawer-head">
     <span class="drawer-title">THE INDEX</span>
-    {% if theme.shell == 'rails' %}<span class="cs-drawer-tools">
-      <button class="chrome cs-fold" id="cs-fold" type="button" aria-pressed="false" title="Fold the status band into the index" aria-label="Fold the status band into the index"><svg class="ci-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 5.5h15"/><path d="M8 11l4 4 4-4"/><path d="M4.5 19h15"/></svg></button>
-      <button class="chrome ci-gear cs-drawer-gear" data-scene="settings" type="button" title="Settings" aria-label="Settings"><svg class="ci-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5.6"/><circle cx="12" cy="12" r="2.1"/><path stroke-width="3" stroke-linecap="butt" d="M12 3.2v3.2M12 17.6v3.2M3.2 12h3.2M17.6 12h3.2M5.78 5.78l2.26 2.26M15.96 15.96l2.26 2.26M18.22 5.78l-2.26 2.26M8.04 15.96l-2.26 2.26"/></svg></button>
-    </span>{% endif %}
+    <span class="idx-tools" id="idx-tools">{% if theme.shell == 'rails' %}<button class="chrome cs-fold" id="cs-fold" type="button" aria-pressed="false" title="Fold the status band into the index" aria-label="Fold the status band into the index"><svg class="ci-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 5.5h15"/><path d="M8 11l4 4 4-4"/><path d="M4.5 19h15"/></svg></button>{% endif %}<button class="rail-group" type="button" data-group="display" title="Display" aria-haspopup="menu" aria-expanded="false">{{ rail_icon('display') }}<span class="scene-name">DISPLAY</span><span class="rail-count" aria-hidden="true"></span></button></span>
   </div>
   {% if theme.shell == 'rails' %}<div class="cs-drawer-band" id="cs-drawer-band"></div>{% endif %}
   <div class="drawer-tabs">
@@ -267,77 +275,81 @@
 <aside id="map-drawer" aria-hidden="true" aria-label="{{ theme.text.view_map_editor|capitalize }}">
   <div class="drawer-head">
     <span class="drawer-title">{{ theme.text.view_map_editor }}</span>
+    <button class="ldg-close med-min view-close" id="med-min" type="button"
+            title="Close the map editor" aria-label="Close the map editor"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M6 12h12"/></svg></button>
     <button class="ldg-close med-side" id="med-side" type="button" title="Move to the right side" aria-label="Move to the right side"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
   </div>
   <div class="med-body" id="map-editor-body">
     <div class="sp-group" data-group="map">
+      <div class="sp-group-name">EVERYONE <span class="sp-sub-plain">· saved in the map</span></div>
       <div class="sp-sec" data-sec="table">
-        <button class="sp-sub" type="button">MAP STYLE <span class="sp-sub-plain">· what the map stands on</span></button>
+        <button class="sp-sub" type="button">THE MAP <span class="sp-sub-plain">· its names, ground and picture</span></button>
         <div class="sp-sec-body">
-          <div class="sp-row"><span id="med-ground-label">The map stands on</span></div>
-          <div class="sp-scheme" id="med-ground" role="radiogroup" aria-labelledby="med-ground-label">
-            <label class="sp-scheme-opt"><input type="radio" name="med-ground" value="world"> <span>The world</span></label>
-            <label class="sp-scheme-opt"><input type="radio" name="med-ground" value="picture"> <span>A picture</span></label>
-          </div>
-          <div class="sp-hint" id="med-ground-say">For everyone who sees this map. The world is latitude and longitude and needs no picture: each site stands where its coordinates put it. A picture is one of the backgrounds below; one with zoom maps can be zoomed.</div>
-          <div class="sp-maps" id="sp-maps"></div>
-          <div class="sp-hint">Your choice, in this browser only. The default for everyone is set under Every record.
-            A background with a different shape may need its places moved.</div>
-        </div>
-      </div>
-      <div class="sp-sec" data-sec="words">
-        <button class="sp-sub" type="button">WORDS <span class="sp-sub-plain">· the map's own or standard</span></button>
-        <div class="sp-sec-body">
-          <label class="sp-row">
-            <span>Use standard words</span>
-            <input type="checkbox" id="sp-words">
-          </label>
-          <div class="sp-hint">Says job for rite, zone for realm and history for annals, on every map. Off, each map keeps its lore. Saved in this browser.</div>
           <div class="med-names" id="med-names" hidden>
-            <label class="rel-add-field"><span>The sky's name</span>
+            <label class="rel-add-field"><span>The map's name</span>
+              <input id="med-title" class="dir-input" type="text" maxlength="80" autocomplete="off" spellcheck="false"></label>
+            <label class="rel-add-field" id="med-sky-wrap"><span>The sky's name</span>
               <input id="med-sky" class="dir-input" type="text" maxlength="40" autocomplete="off" spellcheck="false"></label>
-            <label class="rel-add-field"><span>The depths' name</span>
+            <label class="rel-add-field" id="med-depths-wrap"><span>The depths' name</span>
               <input id="med-depths" class="dir-input" type="text" maxlength="40" autocomplete="off" spellcheck="false"></label>
             <div class="sp-actions">
               <button class="sp-btn" id="med-names-save" type="button">Save names</button>
             </div>
-            <div class="sp-hint" id="med-names-say">For everyone who sees this map: the heading, the map's label and the Index all take the name.</div>
+            <div class="sp-hint" id="med-names-say" role="status"></div>
           </div>
+          <div class="sp-row med-gap"><span id="med-ground-label">The map stands on</span></div>
+          <div class="sp-scheme" id="med-ground" role="radiogroup" aria-labelledby="med-ground-label">
+            <label class="sp-scheme-opt"><input type="radio" name="med-ground" value="world"> <span>The world</span></label>
+            <label class="sp-scheme-opt"><input type="radio" name="med-ground" value="picture"> <span>A picture</span></label>
+          </div>
+          <div class="sp-hint" id="med-ground-say">The world puts each site where its coordinates are and needs no picture. A picture is the map's own, below.</div>
+          <label class="rel-add-field med-gap"><span>The map's own picture</span>
+            <select id="med-own" class="dir-input" disabled></select></label>
+          <div class="sp-hint" id="med-own-say"></div>
         </div>
       </div>
-      <div class="sp-sec" data-sec="foot">
-        <button class="sp-sub" type="button">BUILDING BOXES <span class="sp-sub-plain">· where each stands on the street map</span></button>
+      <div class="sp-sec" data-sec="pictures">
+        <button class="sp-sub" type="button">PICTURES <span class="sp-sub-plain">· rename, delete, add</span></button>
         <div class="sp-sec-body">
-          <div class="sp-hint" id="med-foot-say">On the world map, press a site to go down to it. Then pick one of its buildings here and draw its box.</div>
-          <label class="rel-add-field"><span>Building</span>
-            <select id="med-foot-pick" class="dir-input" disabled></select></label>
+          <div class="sp-maps" id="sp-maps"></div>
+        </div>
+      </div>
+      <div class="sp-sec" data-sec="look">
+        <button class="sp-sub" type="button">LOOK <span class="sp-sub-plain">· colours, names and markers</span></button>
+        <div class="sp-sec-body">
+          <label class="rel-add-field"><span>Network</span>
+            <select id="med-look-zone" class="dir-input"></select></label>
+          <label class="sp-row med-gap"><span>Its colour</span>
+            <input type="color" id="med-look-hue" class="med-swatch"></label>
+          <label class="sp-row med-gap"><span>Its routes' colour</span>
+            <input type="color" id="med-look-net" class="med-swatch"></label>
+          <label class="sp-row med-gap"><span>Draw its name on the map</span>
+            <input type="checkbox" id="med-look-name"></label>
+          <label class="rel-add-field med-look-next"><span>Place</span>
+            <select id="med-look-node" class="dir-input"></select></label>
+          <div class="sp-row med-gap"><span id="med-look-shape-label">Its marker</span></div>
+          <div class="sp-scheme" id="med-look-shape" role="radiogroup" aria-labelledby="med-look-shape-label">
+            <label class="sp-scheme-opt"><input type="radio" name="med-look-shape" value=""> <span>Its kind's</span></label>
+            <label class="sp-scheme-opt"><input type="radio" name="med-look-shape" value="diamond"> <span>Diamond</span></label>
+            <label class="sp-scheme-opt"><input type="radio" name="med-look-shape" value="triangle"> <span>Triangle</span></label>
+          </div>
+          <label class="sp-row med-gap"><span>Its own colour</span>
+            <input type="color" id="med-look-node-hue" class="med-swatch"></label>
           <div class="sp-actions">
-            <button class="sp-btn" id="med-foot-draw" type="button" disabled>Draw its box</button>
+            <button class="sp-btn" id="med-look-node-clear" type="button">Take the network's colour</button>
           </div>
-          <div class="med-foot-size">
-            <label class="rel-add-field"><span>Width (m)</span>
-              <input type="number" id="med-foot-w" class="dir-input" min="1" max="2000" step="0.5" inputmode="decimal" disabled></label>
-            <label class="rel-add-field"><span>Depth (m)</span>
-              <input type="number" id="med-foot-d" class="dir-input" min="1" max="2000" step="0.5" inputmode="decimal" disabled></label>
-          </div>
-          <label class="sp-row" for="med-foot-turn">
-            <span>Turn it <output id="med-foot-deg" for="med-foot-turn">0°</output></span>
-            <input type="range" id="med-foot-turn" min="-90" max="90" step="1" value="0" disabled>
-          </label>
-          <div class="sp-actions">
-            <button class="sp-btn" id="med-foot-save" type="button" disabled>Save box</button>
-            <button class="sp-btn" id="med-foot-clear" type="button" disabled>Remove box</button>
-          </div>
+          <div class="sp-hint" id="med-look-say">Saved as you change it. Each change is recorded and can be undone under Records.</div>
         </div>
       </div>
       <div class="sp-sec" data-sec="survey">
-        <button class="sp-sub" type="button">MOVE PLACES <span class="sp-sub-plain">· drag them on the map</span></button>
+        <button class="sp-sub" type="button">PLACES <span class="sp-sub-plain" id="sp-moved-head">· drag them on the map</span></button>
         <div class="sp-sec-body">
           <label class="sp-row">
             <span>Drag places on the map</span>
             <input type="checkbox" id="sp-editmode">
           </label>
           <div class="sp-hint" id="sp-edit-hint" hidden>Drag any place to move it. Moves stay in this browser until you save.</div>
+          <div class="sp-hint med-moved" id="sp-moved" role="status" hidden></div>
           <div class="sp-actions">
             <button class="sp-btn sp-btn-go" id="sp-save">Save to map</button>
             <button class="sp-btn" id="sp-copy">Copy</button>
@@ -347,68 +359,97 @@
           <div class="sp-hint">Save to map keeps your moves for everyone. Copy puts the positions on your clipboard. Reset discards unsaved moves. On a map style the moves, network names included, belong to that style alone.</div>
         </div>
       </div>
-      <div class="sp-sec" data-sec="zoom">
-        <button class="sp-sub" type="button">ZOOM MAPS <span class="sp-sub-plain">· parts that open into their own map</span></button>
+      <div class="sp-sec" data-sec="boxes">
+        <button class="sp-sub" type="button">BOXES <span class="sp-sub-plain">· zoom maps, rooms, locations, buildings</span></button>
         <div class="sp-sec-body">
-          <div class="med-zoom" id="med-zoom"></div>
-          <div class="sp-hint">Shown or hidden for you, in this browser only. A hidden one has no frame and does not open when you zoom in.</div>
-          <label class="sp-row">
-            <span>Move and resize the boxes</span>
-            <input type="checkbox" id="med-resize">
-          </label>
-          <div class="sp-hint" id="med-resize-say">Drag a box to move it, or a side or corner to resize it. On a floor's plan the boxes are its rooms. Each change is saved for everyone when you let go; Esc puts a box back.</div>
-          <div class="sp-actions">
-            <button class="sp-btn" id="med-zoom-add" type="button">Add or remove…</button>
-          </div>
-          <div class="sp-hint" id="med-zoom-why" hidden></div>
-        </div>
-      </div>
-      </div>
-      <div class="sp-sec" data-sec="box">
-        <button class="sp-sub" type="button">DRAW A BOX <span class="sp-sub-plain">· a location or a zoom map</span></button>
-        <div class="sp-sec-body">
-          <div class="sp-actions">
-            <button class="sp-btn" id="mbx-draw" type="button">Draw a box</button>
-          </div>
-          <div class="sp-hint" id="mbx-why" hidden></div>
-          <div class="sp-hint">Drag a rectangle over the map, then name it. As a location, the hardware inside it is told where it stands. As a zoom map, the box opens into a detailed map of its own.</div>
-          <div class="mbx-form" id="mbx-form" hidden>
-            <div class="mbx-found" id="mbx-found"></div>
-            <label class="rel-add-field"><span>Name</span>
-              <input id="mbx-name" class="dir-input" type="text" maxlength="60" autocomplete="off"
-                     spellcheck="false" list="mbx-known" placeholder="Server room"></label>
-            <datalist id="mbx-known"></datalist>
-            <label class="sp-row">
-              <span>Make it a location</span>
-              <input type="checkbox" id="mbx-loc">
-            </label>
-            <div class="sp-hint" id="mbx-loc-say"></div>
-            <label class="sp-row" id="mbx-room-row" hidden>
-              <span>Make it a room on this plan</span>
-              <input type="checkbox" id="mbx-room">
-            </label>
-            <label class="rel-add-field" id="mbx-room-wrap" hidden><span>It is a</span>
-              <select id="mbx-room-level" class="dir-input"><option value="room">Room</option><option value="desk">Desk</option></select></label>
-            <div class="sp-hint" id="mbx-room-say" hidden></div>
-            <label class="sp-row">
-              <span>Make it a zoom map</span>
-              <input type="checkbox" id="mbx-zoom">
-            </label>
-            <label class="rel-add-field" id="mbx-map-wrap" hidden><span>Detailed map</span>
-              <select id="mbx-map" class="dir-input"></select></label>
-            <div class="sp-hint" id="mbx-zoom-say"></div>
-            <div class="mbx-msg" id="mbx-msg" role="status"></div>
+          <label class="rel-add-field"><span>Kind of box</span>
+            <select id="med-box-kind" class="dir-input">
+              <option value="zoom">Zoom map</option>
+              <option value="room">Room on a floor's plan</option>
+              <option value="location">Location</option>
+              <option value="building">Building on the street map</option>
+            </select></label>
+          <div class="sp-hint" id="med-box-say"></div>
+          <div id="med-box-draw">
             <div class="sp-actions">
-              <button class="sp-btn sp-btn-go" id="mbx-save" type="button">Save</button>
-              <button class="sp-btn" id="mbx-again" type="button">Draw again</button>
-              <button class="sp-btn" id="mbx-cancel" type="button">Cancel</button>
+              <button class="sp-btn" id="mbx-draw" type="button">Draw a box</button>
+            </div>
+            <div class="sp-hint" id="mbx-why" hidden></div>
+            <div class="mbx-form" id="mbx-form" hidden>
+              <div class="mbx-found" id="mbx-found"></div>
+              <label class="rel-add-field"><span>Name</span>
+                <input id="mbx-name" class="dir-input" type="text" maxlength="60" autocomplete="off"
+                       spellcheck="false" list="mbx-known" placeholder="Server room"></label>
+              <datalist id="mbx-known"></datalist>
+              <label class="sp-row">
+                <span>Make it a location</span>
+                <input type="checkbox" id="mbx-loc">
+              </label>
+              <div class="sp-hint" id="mbx-loc-say"></div>
+              <label class="sp-row" id="mbx-room-row" hidden>
+                <span>Make it a room on this plan</span>
+                <input type="checkbox" id="mbx-room">
+              </label>
+              <label class="rel-add-field" id="mbx-room-wrap" hidden><span>It is a</span>
+                <select id="mbx-room-level" class="dir-input"><option value="room">Room</option><option value="desk">Desk</option></select></label>
+              <div class="sp-hint" id="mbx-room-say" hidden></div>
+              <label class="sp-row">
+                <span>Make it a zoom map</span>
+                <input type="checkbox" id="mbx-zoom">
+              </label>
+              <label class="rel-add-field" id="mbx-map-wrap" hidden><span>Detailed map</span>
+                <select id="mbx-map" class="dir-input"></select></label>
+              <div class="sp-hint" id="mbx-zoom-say"></div>
+              <div class="mbx-msg" id="mbx-msg" role="status"></div>
+              <div class="sp-actions">
+                <button class="sp-btn sp-btn-go" id="mbx-save" type="button">Save</button>
+                <button class="sp-btn" id="mbx-again" type="button">Draw again</button>
+                <button class="sp-btn" id="mbx-cancel" type="button">Cancel</button>
+              </div>
+            </div>
+          </div>
+          <div id="med-box-move">
+            <label class="sp-row med-gap">
+              <span>Move and resize the boxes</span>
+              <input type="checkbox" id="med-resize">
+            </label>
+            <div class="sp-hint" id="med-resize-say">Drag a box to move it, or a side or corner to resize it. On a floor's plan the boxes are its rooms. Each change is saved for everyone when you let go; Esc puts a box back.</div>
+          </div>
+          <div id="med-box-list">
+            <div class="sp-actions">
+              <button class="sp-btn" id="med-zoom-add" type="button">Add or remove…</button>
+            </div>
+            <div class="sp-hint" id="med-zoom-why" hidden></div>
+          </div>
+          <div id="med-box-foot" hidden>
+            <div class="sp-hint" id="med-foot-say">On the world map, press a site to go down to it. Then pick one of its buildings here and draw its box.</div>
+            <div id="med-foot-tools" hidden>
+              <label class="rel-add-field med-gap"><span>Building</span>
+                <select id="med-foot-pick" class="dir-input" disabled></select></label>
+              <div class="sp-actions">
+                <button class="sp-btn" id="med-foot-draw" type="button" disabled>Draw its box</button>
+              </div>
+              <div class="med-foot-size">
+                <label class="rel-add-field"><span>Width (m)</span>
+                  <input type="number" id="med-foot-w" class="dir-input" min="1" max="2000" step="0.5" inputmode="decimal" disabled></label>
+                <label class="rel-add-field"><span>Depth (m)</span>
+                  <input type="number" id="med-foot-d" class="dir-input" min="1" max="2000" step="0.5" inputmode="decimal" disabled></label>
+              </div>
+              <label class="sp-row" for="med-foot-turn">
+                <span>Turn it <output id="med-foot-deg" for="med-foot-turn">0°</output></span>
+                <input type="range" id="med-foot-turn" min="-90" max="90" step="1" value="0" disabled>
+              </label>
+              <div class="sp-actions">
+                <button class="sp-btn" id="med-foot-save" type="button" disabled>Save box</button>
+                <button class="sp-btn" id="med-foot-clear" type="button" disabled>Remove box</button>
+              </div>
             </div>
           </div>
         </div>
       </div>
-      <div class="sp-sec" data-sec="premises">
-        <button class="sp-sub" type="button">PREMISES <span class="sp-sub-plain">· sites, buildings, floors, rooms</span></button>
-        <div class="sp-sec-body">
+      <div class="med-doors" id="med-doors">
+        <div class="med-door">
+          <div class="sp-sub">PREMISES <span class="sp-sub-plain">· sites, buildings, floors, rooms</span></div>
           <div class="sp-hint" id="med-prem-count"></div>
           <div id="med-prem-from" hidden>
             <label class="sp-row">
@@ -425,6 +466,35 @@
           </div>
           <div class="sp-hint" id="med-prem-why" hidden></div>
         </div>
+      </div>
+    </div>
+    <div class="sp-group" data-group="mine">
+      <div class="sp-group-name">YOU <span class="sp-sub-plain">· saved in this browser</span></div>
+      <div class="sp-sec" data-sec="mine">
+        <button class="sp-sub" type="button">BACKGROUND <span class="sp-sub-plain">· the picture you see</span></button>
+        <div class="sp-sec-body">
+          <label class="rel-add-field"><span>Your background</span>
+            <select id="sp-mine" class="dir-input"></select></label>
+          <div class="sp-hint">The map's own picture, or another one, for you alone. A map style puts each place where it stands on its picture, and may bring zoom maps and words of its own.</div>
+        </div>
+      </div>
+      <div class="sp-sec" data-sec="words">
+        <button class="sp-sub" type="button">WORDS <span class="sp-sub-plain">· the map's own or standard</span></button>
+        <div class="sp-sec-body">
+          <label class="sp-row">
+            <span>Use standard words</span>
+            <input type="checkbox" id="sp-words">
+          </label>
+          <div class="sp-hint">Says job for rite, zone for realm and history for annals, on every map. Off, each map keeps its lore.</div>
+        </div>
+      </div>
+      <div class="sp-sec" data-sec="zoom">
+        <button class="sp-sub" type="button">ZOOM MAPS <span class="sp-sub-plain">· which ones you see</span></button>
+        <div class="sp-sec-body">
+          <div class="med-zoom" id="med-zoom"></div>
+          <div class="sp-hint">A hidden one has no frame and does not open when you zoom in.</div>
+        </div>
+      </div>
     </div>
   </div>
 </aside>
@@ -608,6 +678,21 @@
     </div>
     <div class="rt-head" id="sl-head"></div>
     <div class="ldg-list" id="sl-list"></div>
+  </div>
+</div>
+
+
+<div id="renewals" aria-hidden="true">
+  <div class="ldg-panel" role="dialog" aria-label="Renewals">
+    <div class="ldg-head">
+      <span class="ldg-title">RENEWALS</span>
+      <span class="ldg-sub">what is paid for, and the day it renews</span>
+      <button class="ldg-close" id="rn-close" title="Close (Esc)">&times;</button>
+    </div>
+    <div class="rt-head" id="rn-head"></div>
+    <div class="rn-bar" id="rn-bar"></div>
+    <div class="rn-msg" id="rn-msg" aria-live="polite"></div>
+    <div class="ldg-list" id="rn-list"></div>
   </div>
 </div>
 

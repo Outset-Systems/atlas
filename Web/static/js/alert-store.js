@@ -17,6 +17,8 @@ export function normalise(body) {
       rules: list(doc.rules).filter((r) => r && typeof r === 'object'),
       destinations: list(doc.destinations).filter((d) => d && typeof d === 'object'),
       digest: doc.digest && typeof doc.digest === 'object' ? doc.digest : {},
+      tripwires: doc.tripwires && typeof doc.tripwires === 'object' ? doc.tripwires : {},
+      renewals: doc.renewals && typeof doc.renewals === 'object' ? doc.renewals : {},
     },
     stamp: b.stamp ?? null,
     status: b.status && typeof b.status === 'object' ? b.status : {},

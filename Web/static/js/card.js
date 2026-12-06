@@ -424,6 +424,7 @@ function loadPulse(n, info) {
 }
 
 A.openCard = function openCard(n) {
+  dispatchEvent(new CustomEvent('atlas:card-opening', { detail: { id: n.id } }));
   const zone = zoneById(n.zone);
   fillHead(n, zone);
   const info = A.signalsFeed?.nodes?.[n.id];

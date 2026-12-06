@@ -19,8 +19,11 @@ EMPTY_DATASET = {
 
 def fallback_dataset(default_path):
     if settings.FALLBACK == "bundled":
-        with open(default_path, encoding="utf-8") as fh:
-            return schema.upgrade(_object(json.load(fh), default_path))
+        import starters
+        path = starters.fallback_path(default_path)
+        if path:
+            with open(path, encoding="utf-8") as fh:
+                return schema.upgrade(_object(json.load(fh), path))
     return copy.deepcopy(EMPTY_DATASET)
 
 

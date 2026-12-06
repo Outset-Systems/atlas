@@ -1,6 +1,6 @@
 
 import { REDUCED, esc } from './config.js';
-import { SITE_VIEW } from './worldmap-model.js';
+import { SITE_VIEW, blockHead, pickBuilding, shapeOf } from './worldmap-model.js';
 
 const BASE = new URL('./vendor/maplibre/', import.meta.url).href;
 let lib = null;
@@ -66,6 +66,15 @@ function styleFor(tilesUrl) {
         'fill-extrusion-height': ['get', 'height'], 'fill-extrusion-base': 0,
         'fill-extrusion-vertical-gradient': true } },
     { id: 'own-edge', type: 'line', source: 'own', minzoom: 12, paint: { 'line-color': gilt, 'line-width': 1.5 } },
+    ...(tilesUrl ? [
+      { id: 'own-real', type: 'fill-extrusion', source: 'world', 'source-layer': 'buildings', minzoom: 13, filter: realFilter([]),
+        paint: { 'fill-extrusion-color': soft, 'fill-extrusion-opacity': 0.95,
+          'fill-extrusion-height': ['coalesce', ['get', 'height'], 7],
+          'fill-extrusion-base': ['coalesce', ['get', 'min_height'], 0],
+          'fill-extrusion-vertical-gradient': true } },
+      { id: 'own-real-edge', type: 'line', source: 'world', 'source-layer': 'buildings', minzoom: 13, filter: realFilter([]),
+        paint: { 'line-color': gilt, 'line-width': 1.5 } },
+    ] : []),
     { id: 'draft-fill', type: 'fill', source: 'draft', paint: { 'fill-color': gilt, 'fill-opacity': 0.22 } },
     { id: 'draft-edge', type: 'line', source: 'draft', paint: { 'line-color': gilt, 'line-width': 2 } },
     { id: 'links', type: 'line', source: 'links', layout: { 'line-cap': 'round' },
@@ -97,6 +106,8 @@ function styleFor(tilesUrl) {
   }
   return style;
 }
+
+const realFilter = (ids) => ['in', ['id'], ['literal', ids]];
 
 const LABEL_FACE = 'Alegreya Sans';
 
@@ -241,19 +252,87 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
       el.hidden = noded.has(f.properties.id);
       el.textContent = f.properties.name;
       el.setAttribute('aria-label', `Open ${f.properties.name}`);
-      el.addEventListener('click', (e) => { e.stopPropagation(); on.open?.(f.properties.id); });
+      el.addEventListener('click', (e) => { e.stopPropagation(); (on.name || on.open)?.(f.properties.id); });
       return new m.Marker({ element: el, anchor: 'bottom', offset: [0, -8] })
-        .setLngLat([(ring[0][0] + ring[2][0]) / 2, (ring[0][1] + ring[2][1]) / 2]).addTo(map);
+        .setLngLat(blockHead(f)).addTo(map);
     });
   }
 
-  map.on('click', 'own', (e) => {
-    const f = e.features?.[0];
-    if (!f) return;
-    if (at === f.properties.site) on.open?.(f.properties.id); else toSite(f.properties.site);
+  const deep = tilesUrl ? map.getSource('world')?.maxzoom ?? 15 : 0;
+  const BLOCK_MAX_M = 600;
+  if (tilesUrl) {
+    for (const id of ['own-real', 'own-real-edge']) map.setLayerZoomRange(id, deep, 24);
+    for (const id of ['own', 'own-edge']) map.setFilter(id, ['any', ['!', ['has', 'real']], ['<', ['zoom'], deep]]);
+  }
+  let realOf = new Map(), realKey = null;
+  const sought = new Map();
+  const far = new Set();
+  const picksOf = (s) => JSON.stringify((s.blocks || []).map((f) => [f.properties.id, f.properties.pick || null]));
+  function paintOwn() {
+    const blocks = sites.flatMap((s) => s.blocks || []);
+    const waiting = (f) => Boolean(tilesUrl) && f.properties.pick && f.properties.site === at &&
+      !sought.has(at) && !far.has(at);
+    map.getSource('own')?.setData({ type: 'FeatureCollection',
+      features: blocks.filter((f) => f.properties.real != null || !waiting(f)).map((f) => ({
+        type: 'Feature', geometry: f.far || f.geometry,
+        properties: { id: f.properties.id, site: f.properties.site, name: f.properties.name, height: f.properties.height,
+          ...(f.properties.real != null ? { real: true } : {}) } })) });
+    realOf = new Map(blocks.filter((f) => f.properties.real != null).map((f) => [f.properties.real, f.properties]));
+    const ids = [...realOf.keys()];
+    const key = JSON.stringify(ids);
+    if (!tilesUrl || key === realKey) return;
+    realKey = key;
+    map.setFilter('own-real', realFilter(ids));
+    map.setFilter('own-real-edge', realFilter(ids));
+    map.setFilter('buildings', ['any', ['<', ['zoom'], deep], ['!', realFilter(ids)]]);
+  }
+  function seekReal() {
+    if (!tilesUrl || map.getZoom() < deep) return;
+    const view = map.getBounds();
+    const due = sites.filter((s) => (s.blocks || []).some((f) => f.properties.pick) &&
+      sought.get(s.id) !== picksOf(s) && (s.id === at || view.contains([s.lon, s.lat])));
+    if (!due.length) return;
+    const outer = (g) => (g.type === 'Polygon' ? [g.coordinates[0]] : g.type === 'MultiPolygon' ? g.coordinates.map((p) => p[0]) : []);
+    const feats = map.querySourceFeatures('world', { sourceLayer: 'buildings' }).filter((f) => f.id != null);
+    const top = Math.max(...feats.map((f) => f._z ?? deep));
+    const pieces = feats.filter((f) => (f._z ?? top) === top)
+      .map((f) => ({ id: f.id, polys: outer(f.geometry), height: f.properties?.height }));
+    const one = (shape) => {
+      if (!shape) return null;
+      const [w, s0] = shape.ring[0], [e, n] = shape.ring[2];
+      const wide = (e - w) * 111320 * Math.cos((n * Math.PI) / 180), tall = (n - s0) * 111320;
+      return wide <= BLOCK_MAX_M && tall <= BLOCK_MAX_M ? shape : null;
+    };
+    const hits = [];
+    for (const s of due) {
+      const taken = new Set();
+      for (const f of s.blocks) {
+        if (!f.properties.pick) continue;
+        const id = pickBuilding(pieces, f.properties.pick, f.properties.near || 0, taken);
+        const shape = id != null ? one(shapeOf(pieces, id)) : null;
+        if (shape) taken.add(id);
+        hits.push({ id: f.properties.id, key: JSON.stringify(f.properties.pick), shape });
+      }
+      sought.set(s.id, picksOf(s));
+    }
+    on.real?.(hits);
+    paintOwn();
+  }
+  map.on('idle', () => {
+    seekReal();
+    if (tilesUrl && at && !sought.has(at) && !far.has(at) && map.getZoom() < deep) { far.add(at); paintOwn(); }
   });
-  map.on('mouseenter', 'own', () => { map.getCanvas().style.cursor = 'pointer'; });
-  map.on('mouseleave', 'own', () => { map.getCanvas().style.cursor = ''; });
+
+  const pressBlock = (p, e) => {
+    e.originalEvent?.stopPropagation();
+    if (at === p.site) on.open?.(p.id); else toSite(p.site);
+  };
+  map.on('click', 'own', (e) => { const f = e.features?.[0]; if (f) pressBlock(f.properties, e); });
+  for (const id of ['own', ...(tilesUrl ? ['own-real'] : [])]) {
+    map.on('mouseenter', id, () => { map.getCanvas().style.cursor = 'pointer'; });
+    map.on('mouseleave', id, () => { map.getCanvas().style.cursor = ''; });
+  }
+  if (tilesUrl) map.on('click', 'own-real', (e) => { const p = realOf.get(e.features?.[0]?.id); if (p) pressBlock(p, e); });
   map.on('moveend', () => { if (!turnFrom && coreMarks.some((mk) => mk.wanLine)) standWans(); });
   let faced = SITE_BEARING;
   map.on('moveend', () => {
@@ -313,12 +392,22 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
   return {
     at: () => at,
     toAll, toSite,
+    toBox(ring) {
+      if (!Array.isArray(ring) || ring.length < 4) return;
+      const lons = ring.map((q) => q[0]), lats = ring.map((q) => q[1]);
+      const w = host.clientWidth, h = host.clientHeight;
+      const padding = { top: Math.min(150, h * 0.2), bottom: Math.min(110, h * 0.15),
+        left: Math.min(140, w * 0.12), right: Math.min(160, w * 0.14) };
+      map.fitBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]],
+        { padding, maxZoom: 20.5, pitch: 0, bearing: 0, duration: REDUCED ? 0 : 900, essential: true });
+    },
     zoomBy(dir) { map.easeTo({ zoom: map.getZoom() + (dir > 0 ? 1 : -1), duration: REDUCED ? 0 : 300, essential: true }); },
+    shown(id, on) { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'); },
     turn(want = !turning) { if (!drawing) setTurning(want); return turning; },
     update(list, nextBounds) {
       const moved = JSON.stringify(nextBounds) !== JSON.stringify(bounds);
       sites = list; bounds = nextBounds;
-      map.getSource('own')?.setData({ type: 'FeatureCollection', features: list.flatMap((s) => s.blocks || []) });
+      paintOwn();
       const seen = new Set();
       for (const s of list) {
         seen.add(s.id);
@@ -444,7 +533,7 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
       map.getSource('core')?.setData({ type: 'FeatureCollection',
         features: [...(spec.stems || []).map((l) => line(l, 'stem')), ...spec.inner.map((l) => line(l, 'inner')),
           ...spec.wan.map((w) => line(w.line, 'wan'))] });
-      noded = new Set(spec.items.filter((n) => n.kind === 'building').map((n) => n.id));
+      noded = new Set([...spec.items.filter((n) => n.kind === 'building').map((n) => n.id), ...(spec.quiet || [])]);
       shade();
       coreMarks = [
         ...spec.items.map((n) => {
@@ -456,7 +545,7 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
               `<button type="button" class="wm-core-text" aria-label="${esc(`Open ${n.name}`)}">` +
               `<span class="wm-core-name">${esc(n.name)}</span><span class="wm-core-what">${esc(n.what)}</span></button>`;
             el.querySelector('.wm-core-mark').addEventListener('click', (e) => { e.stopPropagation(); pick?.(n.kind, n.id); });
-            el.querySelector('.wm-core-text').addEventListener('click', (e) => { e.stopPropagation(); on.open?.(n.id); });
+            el.querySelector('.wm-core-text').addEventListener('click', (e) => { e.stopPropagation(); (on.name || on.open)?.(n.id); });
             return new m.Marker({ element: el, anchor: 'top', offset: [0, -9] }).setLngLat(n.at).addTo(map);
           }
           const svc = n.kind === 'service';
@@ -465,12 +554,21 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
           if (!svc) {
             el.type = 'button';
             el.setAttribute('aria-expanded', String(Boolean(n.open)));
-            el.setAttribute('aria-label', `${n.name}, ${n.what}. Press ${n.open ? 'to shut its card' : 'for its card and its services'}.`);
+            el.setAttribute('aria-label', `${n.name}, ${n.what}. Press ${n.open ? 'to shut its card' : n.plain ? 'for its card' : 'for its card and its services'}.`);
             el.addEventListener('click', (e) => { e.stopPropagation(); pick?.(n.kind, n.id); });
           } else el.title = n.what;
           el.innerHTML = `<span class="wm-core-mark" aria-hidden="true">${n.dot || ''}</span>` +
             `<span class="wm-core-text"><span class="wm-core-name">${esc(n.name)}</span><span class="wm-core-what">${esc(n.what)}</span></span>`;
           return new m.Marker({ element: el, anchor: 'top', offset: [0, -9] }).setLngLat(n.at).addTo(map);
+        }),
+        ...spec.items.filter((n) => n.over).map((n) => {
+          const el = document.createElement('button');
+          el.type = 'button'; el.className = 'wm-over';
+          el.textContent = n.over.name;
+          el.title = `Open ${n.over.name} on the map`;
+          el.setAttribute('aria-label', `${n.over.name}: open it on the map`);
+          el.addEventListener('click', (e) => { e.stopPropagation(); on.site?.(n.over.id); });
+          return new m.Marker({ element: el, anchor: 'bottom', offset: [0, -16] }).setLngLat(n.at).addTo(map);
         }),
         ...spec.wan.map((w) => {
           const el = document.createElement('span');

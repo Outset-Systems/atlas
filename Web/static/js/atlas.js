@@ -2,9 +2,8 @@
 import './visit.js';
 import { A, REDUCED, $, esc } from './config.js';
 import './scheme.js';
-import './rails.js';
 import { panFloor } from './camera-model.js';
-import './views.js';
+import { overviewLayered } from './views.js';
 import './table.js';
 import './camera.js';
 import './world.js';
@@ -20,6 +19,7 @@ import './ledger.js';
 import './path.js';
 import './calendar.js';
 import './seals.js';
+import { buildRenewalsScene } from './renewals.js';
 import './stones.js';
 import './annals.js';
 import './accounts-scene.js';
@@ -31,10 +31,13 @@ import './premises.js';
 import { applyOverrides } from './places.js';
 import './worldmap.js';
 import './map-editor.js';
+import './map-look.js';
 import './location-set.js';
 import './map-box.js';
 import './map-resize.js';
 import './band-menus.js';
+import './rail.js';
+import './rails.js';
 import './nodes.js';
 import './overview.js';
 import './topology.js';
@@ -58,11 +61,12 @@ async function loadData() {
   try {
     if (cat?.ok) for (const e of (await cat.json()).charts || []) if (e.available) A.CHARTS[e.key] = e;
   } catch (e) { console.warn('chart catalogue unreadable — watchings will frame Grafana', e); }
+  dispatchEvent(new CustomEvent('atlas:charts'));
 }
 
 A.refreshData = async function refreshData() {
   await loadData();
-  if (!A.VIEW || A.VIEW === 'map') drawWorld();
+  if (!A.VIEW || A.VIEW === 'map' || overviewLayered()) drawWorld();
   else {
     applyOverrides();
     worldStale = true;
@@ -79,7 +83,7 @@ function drawWorld() {
   A.paintRoutes?.();
 }
 addEventListener('atlas:view', (e) => {
-  if (e.detail?.view !== 'map' || !worldStale) return;
+  if ((e.detail?.view !== 'map' && !overviewLayered()) || !worldStale) return;
   drawWorld();
   A.repaintSignals?.();
   A.measureWorld?.();
@@ -125,6 +129,7 @@ async function boot() {
   A.buildSealsScene();
   A.buildStonesScene();
   A.buildAnnalsScene();
+  buildRenewalsScene();
   A.buildAccountsScene();
   A.buildTrustScene();
   bootStep('draw');

@@ -181,6 +181,7 @@ function build() {
         <p class="nv-sub">${esc(t('nodes_sub'))}</p>
         <span class="nv-count" aria-live="polite"></span>
         <button type="button" class="dsk-btn dsk-btn-sm nv-add-place" hidden>${esc(t('nodes_add_place'))}</button>
+        <button type="button" class="view-close" data-view-close title="Close, back to the map" aria-label="Close ${esc(themeText('view_nodes', 'NODES'))}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M6 12h12"/></svg></button>
       </header>
       <div class="nv-summary" role="group" aria-label="${esc(t('nodes_summary_label'))}" hidden></div>
       <div class="nv-body">

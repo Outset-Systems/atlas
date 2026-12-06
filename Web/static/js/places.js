@@ -22,6 +22,7 @@ A.draftStyleSpot = function draftStyleSpot(kind, id, at, regionId) {
   if (regionId) (d.regions[regionId] ??= {})[id] = spot;
   else d[kind][id] = spot;
   try { localStorage.setItem(STYLE_POS_KEY, JSON.stringify(styleDrafts)); } catch {   }
+  movesChanged();
 };
 const draftCount = (d) => Object.keys(d.places).length + Object.keys(d.zones).length +
   Object.values(d.regions).reduce((sum, pins) => sum + Object.keys(pins).length, 0);
@@ -29,6 +30,10 @@ function dropStyleDraft() {
   delete styleDrafts[A.styleArt];
   try { localStorage.setItem(STYLE_POS_KEY, JSON.stringify(styleDrafts)); } catch {   }
 }
+export function movedCount() {
+  return onStyleArt() ? draftCount(A.styleDraft()) : Object.keys(posOverrides()).length;
+}
+const movesChanged = () => dispatchEvent(new CustomEvent('atlas:moves'));
 export function applyOverrides() {
   const o = posOverrides();
   const level = A.levelPlaces;
@@ -87,6 +92,7 @@ A.savePositions = async function savePositions() {
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.status);
     const res = await r.json();
     dropStyleDraft();
+    movesChanged();
     A.useMaps?.(res.maps || []);
     return { ...res, style: A.styleLabel || 'this map style' };
   }
@@ -96,6 +102,7 @@ A.savePositions = async function savePositions() {
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.status);
   const res = await r.json();
   localStorage.removeItem(POS_KEY);
+  movesChanged();
   return res;
 };
 
@@ -134,4 +141,5 @@ export function keepSpot(id, at) {
   const o = posOverrides();
   o[id] = { x: at.x, y: at.y };
   try { localStorage.setItem(POS_KEY, JSON.stringify(o)); } catch {   }
+  movesChanged();
 }

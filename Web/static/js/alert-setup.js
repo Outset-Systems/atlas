@@ -16,6 +16,7 @@ const S = {
   digestEl: null,
   digestDirty: false,
   digestWas: null,
+  parts: {},
   msg: null,
   busy: false,
   tests: {},
@@ -77,6 +78,16 @@ function drawStrip() {
     ${state.notes.length && !state.off ? `<ul class="al-notes">${state.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}`;
 }
 
+const SWITCHES = [
+  { key: 'tripwires', cls: 'al-form-trip', title: 'alerts_t_tripwires', on: 'alerts_f_tripwires_on', sentence: M.tripwireSentence },
+  { key: 'renewals', cls: 'al-form-renew', title: 'alerts_t_renewals', on: 'alerts_f_renewals_on', sentence: M.renewalSentence },
+];
+const partEls = () => Object.values(S.parts).map((p) => p.el).filter(Boolean);
+const partsDirty = () => Object.values(S.parts).some((p) => p.dirty);
+function dropParts(all = false) {
+  for (const [k, p] of Object.entries(S.parts)) if (all || !p.dirty) delete S.parts[k];
+}
+
 function draw() {
   if (!el.main) return;
   drawStrip();
@@ -95,10 +106,15 @@ function draw() {
     ${section('destinations', 'alerts_t_destinations', 'add-dest', 'alerts_add_destination', destinationsHTML())}
     ${orphansHTML()}
     ${section('digest', 'alerts_t_digest', '', '', '')}
+    ${SWITCHES.map((sw) => section(sw.key, sw.title, '', '', '')).join('')}
     ${section('deliveries', 'alerts_t_deliveries', '', '', '<div class="al-log-slot"></div>')}`;
   if (S.form?.el) el.main.querySelector('[data-sec="destinations"] .al-slot')?.append(S.form.el);
   if (!S.digestEl) S.digestEl = digestForm();
   el.main.querySelector('[data-sec="digest"] .al-slot')?.append(S.digestEl);
+  for (const sw of SWITCHES) {
+    if (!S.parts[sw.key]) S.parts[sw.key] = switchForm(sw);
+    el.main.querySelector(`[data-sec="${sw.key}"] .al-slot`)?.append(S.parts[sw.key].el);
+  }
   for (const x of el.main.querySelectorAll('[data-act="add-dest"]')) x.disabled = S.busy || Boolean(S.form);
   drawDeliveries();
 }
@@ -326,6 +342,27 @@ function digestForm() {
   return box;
 }
 
+function switchForm(sw) {
+  const doc = body().doc;
+  const part = { el: null, dirty: false, was: Store.clone(doc[sw.key]) };
+  const g = { enabled: false, destination: null, ...doc[sw.key] };
+  const enabled = check(g.enabled);
+  const dest = select([['', t('alerts_pick')], ...doc.destinations.map((d) => [d.id, d.name || d.id])], g.destination || '');
+  const sentence = document.createElement('p');
+  sentence.className = 'al-sentence al-preview';
+  sentence.setAttribute('aria-live', 'polite');
+  const read = () => ({ ...doc[sw.key], enabled: enabled.checked, destination: dest.value });
+  const preview = () => { sentence.textContent = sw.sentence(read(), { destinations: doc.destinations }, t); };
+  preview();
+  part.el = formBox(sw.cls, [
+    toggle('enabled', t(sw.on), enabled),
+    field('destination', t('alerts_f_dest'), dest),
+  ], t('alerts_save'), () => saveSwitch(sw, read()), null, [sentence], () => S.busy);
+  part.el.addEventListener('input', () => { part.dirty = true; preview(); });
+  part.el.addEventListener('change', () => { part.dirty = true; preview(); });
+  return part;
+}
+
 function openForm(id) {
   S.armed = '';
   S.msg = null;
@@ -352,7 +389,7 @@ async function busy(fn, fallbacks = []) {
     S.busy = false;
     for (const b of el.main.querySelectorAll('button')) b.disabled = false;
     draw();
-    const bad = [S.form?.el, S.digestEl].map((f) => f?.querySelector('.al-problem:not(:empty)')
+    const bad = [S.form?.el, S.digestEl, ...partEls()].map((f) => f?.querySelector('.al-problem:not(:empty)')
       ?.closest('label, fieldset')?.querySelector('input, select')).find(Boolean);
     if (key !== null && bad) bad.focus();
     else refocus(el.main, key, ...fallbacks);
@@ -365,8 +402,8 @@ async function saveChange(change, where = {}, after = () => {}, fallbacks = []) 
     const r = await Store.save(change);
     if (r.unchanged) { tell(''); after(true); return true; }
     const m = answerNotice(r, where);
-    if (r.status === 409 || r.status === 403) { S.form = null; S.digestEl = null; S.digestDirty = false; }
-    else if (r.ok && !S.digestDirty) S.digestEl = null;
+    if (r.status === 409 || r.status === 403) { S.form = null; S.digestEl = null; S.digestDirty = false; dropParts(true); }
+    else if (r.ok) { if (!S.digestDirty) S.digestEl = null; dropParts(); }
     after(r.ok);
     S.msg = { kind: m.kind, text: m.text, problems: m.problems || [] };
     return r.ok;
@@ -404,16 +441,32 @@ async function saveDigest(digest) {
   (ok) => { if (ok) { S.digestDirty = false; S.digestEl = null; } }, ['.al-form-digest .dsk-btn-go']);
 }
 
+async function saveSwitch(sw, value) {
+  const part = S.parts[sw.key];
+  const form = part?.el;
+  const checks = M.checkSwitch(value, { destinations: body().doc.destinations }, t);
+  if (checks.length) { showProblems(form, byFieldOf(checks)); tell(t('alerts_fix'), 'warn'); return; }
+  const was = part?.was;
+  await saveChange((doc) => {
+    if (!sameEntry(doc[sw.key], was)) return Store.CONFLICT;
+    doc[sw.key] = { enabled: Boolean(value.enabled), destination: value.destination || null };
+    return true;
+  }, { form, prefix: sw.key, label: sw.key },
+  (ok) => { if (ok) delete S.parts[sw.key]; }, [`.${sw.cls} .dsk-btn-go`]);
+}
+
 async function removeDestination(id) {
   if (S.armed !== id) { S.armed = id; draw(); el.main.querySelector(`[data-act="remove"][data-id="${CSS.escape(id)}"]`)?.focus(); return; }
   S.armed = '';
   const doc = body().doc;
   const users = doc.rules.filter((r) => r.destination === id).map((r) => r.name || r.id);
   if (doc.digest?.enabled && doc.digest.destination === id) users.push(t('alerts_t_digest'));
+  for (const sw of SWITCHES) if (doc[sw.key]?.enabled && doc[sw.key].destination === id) users.push(t(sw.title));
   if (users.length) { keepFocus(el.main, draw, '[data-act="add-dest"]'); tell(t('alerts_in_use', { names: users.join(', ') }), 'warn'); return; }
   await saveChange((d) => {
     d.destinations = d.destinations.filter((x) => x.id !== id);
     if (d.digest?.destination === id) d.digest.destination = null;
+    for (const sw of SWITCHES) if (d[sw.key]?.destination === id) d[sw.key].destination = null;
   }, {}, () => {}, ['[data-act="add-dest"]']);
 }
 
@@ -450,7 +503,7 @@ async function loadDeliveries() {
 
 Store.listen((changed) => {
   if (!el.main || !unfolded()) return;
-  if (changed && !S.form && !S.digestDirty && !S.busy) { S.digestEl = null; keepFocus(el.main, draw); } else drawStrip();
+  if (changed && !S.form && !S.digestDirty && !partsDirty() && !S.busy) { S.digestEl = null; dropParts(true); keepFocus(el.main, draw); } else drawStrip();
 });
 
 async function start() {

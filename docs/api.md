@@ -314,18 +314,38 @@ turn them on. See [Alerts](configuration.md#alerts) for the settings.
 
 | Route | What it does |
 |---|---|
-| `GET /api/v2/admin/alerts` | `{doc, stamp, status, states, kinds}`. `doc` holds `rules`, `digest` and `destinations`. A destination's `secret` is the secret's name only, with `secret_bound` saying whether it is bound to the destination's address; the value is never returned. `status` says whether alerts are on, which hosts are allowed, whether `ATLAS_PUBLIC_URL` is set, the poll's interval, whether it runs in the worker that answered, when any worker last ran the alerts, and the ids of rules suspended because their target is no longer visible to a viewer with no groups. `states` are the states a rule may name. `kinds` are the kinds of destination that can send, in the order offered, each `{kind, label, fields}` as declared in `Web/senders/`; Settings › Alerts draws its destination form from them. |
+| `GET /api/v2/admin/alerts` | `{doc, stamp, status, states, kinds}`. `doc` holds `rules`, `digest`, `tripwires`, `renewals` and `destinations`. A destination's `secret` is the secret's name only, with `secret_bound` saying whether it is bound to the destination's address; the value is never returned. `status` says whether alerts are on, which hosts are allowed, whether `ATLAS_PUBLIC_URL` is set, the poll's interval, whether it runs in the worker that answered, when any worker last ran the alerts, and the ids of rules suspended because their target is no longer visible to a viewer with no groups. `states` are the states a rule may name. `kinds` are the kinds of destination that can send, in the order offered, each `{kind, label, fields}` as declared in `Web/senders/`; Settings › Alerts draws its destination form from them. |
 | `POST /api/v2/admin/alerts` | `{doc, expect}`: replace the whole document. `expect` is the `stamp` you read, and is required (400 without it); a document changed since answers 409. Problems answer 422 with `problems`. A secret is bound to the destination's address when it is named; a changed address drops the binding (the answer's `notes` say so) until the secret is named again: a new name, or `"bind": true` on that destination. |
 | `POST /api/v2/admin/alerts/destinations/<id>/test` | Sends "Atlas test from <the map's title>" through the same path as an alert, at most 10 a minute per admin (shared with the other connection tests). Answers `{outcome, status, why}` only: `delivered`, `refused` with the HTTP status, `unreachable` or `blocked`, never anything the receiver said. |
-| `GET /api/v2/admin/alerts/deliveries?limit=` | The delivery log, newest first, default 100, at most 1000: `at`, `rule` (its id; `test`, `digest` or `fold` for those sends), `destination` (its name), `events`, `outcome`, `status`, `why`, and `folded` on an "and N more" message. |
+| `GET /api/v2/admin/alerts/deliveries?limit=` | The delivery log, newest first, default 100, at most 1000: `at`, `rule` (its id; `test`, `digest`, `tripwire`, `renewal` or `fold` for those sends), `destination` (its name), `events`, `outcome`, `status`, `why`, and `folded` on an "and N more" message. |
 
 A rule is `{id, name, note, enabled, target: {kind: place|collection|network, id},
 to: [states], for_minutes: 0-1440, destination}`. The digest is `{enabled,
 hour: 0-23 (the server's local time), destination, cert_days, review_days,
-drift, uncharted}`; `uncharted` must be false for now. A destination is `{id,
+drift, uncharted}`; `uncharted` must be false for now. The optional `tripwires`
+is `{enabled, destination}`: where a touched tripwire is sent. `renewals` is the same
+shape, for a renewal come inside its notice window. A save that leaves either out
+keeps what is stored. A destination is `{id,
 name, kind: ntfy|gotify|webhook, url, secret}`; its URL may carry no user name,
 password or query string, and its host and port must be in
 `ATLAS_ALERT_HOSTS`.
+
+## Renewals: admins only, never a token
+
+RENEWALS keeps what is paid for: subscriptions, licences, domains, support
+contracts, warranties. Each record has a cost per unit and billing cycle, a
+quantity, a currency, a renewal date and a notice window. They live in their
+own file (`ATLAS_RENEWALS_FILE`), never in the map, and every path here answers
+an admin only. A write carries `X-Atlas-Write: 1` and `expect`, the `stamp` the
+list was read with; a save someone else got in first answers 409.
+
+| Path | What it does |
+|---|---|
+| `GET /api/v2/admin/renewals` | `{renewals, summary, stamp, categories, cycles, statuses}`. Each renewal carries `days_left` (negative once past), `attention` (still costing, dated, and inside its own `notice_days`) and `price_change_pct` against the cost before. Soonest first. `summary` counts `tracked`, `costing`, `attention`, `lapsed`, `auto_renews_unreviewed` and `price_hikes`, and gives per currency the yearly and monthly spend, what falls due within 30, 60 and 90 days, and what is paid once or on a term with no known length (`committed`). Amounts in two currencies are never added. |
+| `POST /api/v2/admin/renewals` | `{renewal, expect}`. No `id` adds; an `id` changes that record. Fields: `name`, `vendor`, `category`, `cost`, `currency` (three letters), `quantity`, `cycle` (`monthly`, `annual`, `multi_year`, `one_time`), `term_years`, `renews` (`YYYY-MM-DD`), `auto_renews`, `notice_days`, `status` (`active`, `watch`, `cancelled`, `expired`), `url`, `notes`. A changed cost keeps the old one as history. 422 lists what is wrong by field. |
+| `POST /api/v2/admin/renewals/<id>/delete` | `{expect}`. Removes one. |
+| `POST /api/v2/admin/renewals/import` | `{csv, expect}`: the text of a CSV, at most 512 KB. Headers are matched loosely (a name column is enough). A row is found again by its `external_id`, or by its name and vendor, so the same file twice changes nothing; an import never changes a record's `status`, `notes`, `notice_days` or `url`, and never touches a record made by hand. One row that cannot be read refuses the file. Answers `imported: {added, changed, unchanged, notes}`. |
+| `GET /api/v2/admin/renewals/export` | The list as CSV, a download that the import reads back. |
 
 ## One check: the page's, never a token
 

@@ -81,6 +81,11 @@ export const OVERVIEW_TEXT = {
   ov_source_never: 'has not answered',
 
   ov_face_list: 'Watch list',
+  ov_close: 'Close the overview',
+  ov_depths: 'Live from the Depths',
+  ov_depths_sub: 'press one to go down to it',
+  ov_depths_go: 'The Depths ↓',
+  ov_depths_failed: 'not read',
   ov_face_chart: 'Chart table',
   ov_faces: 'Two ways to read it',
   ov_wants_none: 'Nothing wants you.',
@@ -151,6 +156,40 @@ export function faceOr(stored) {
 export function faceStep(face, step) {
   const i = Math.max(0, FACES.indexOf(face)) + (step > 0 ? 1 : step < 0 ? -1 : 0);
   return FACES[Math.min(FACES.length - 1, Math.max(0, i))];
+}
+
+export function stateBar(rows, t = plainT) {
+  const total = (rows || []).reduce((a, r) => a + (Number(r.n) || 0), 0);
+  if (!total) return { total: 0, parts: [], say: '' };
+  const parts = rows.filter((r) => Number(r.n) > 0).map((r) => ({ state: r.state, n: Number(r.n), share: Number(r.n) / total }));
+  return { total, parts, say: parts.map((p) => `${p.n} ${t(`ov_state_${p.state}`)}`).join(', ') };
+}
+
+export function depthsFigure(payload, rows = 3) {
+  if (!payload || typeof payload !== 'object') return { kind: 'none' };
+  if (Array.isArray(payload.rows)) {
+    return { kind: 'rows', rows: payload.rows.slice(0, rows).map((r) => ({ name: String(r.name ?? ''), value: r.value })) };
+  }
+  const s = (payload.series || []).find((x) => Array.isArray(x?.points) && x.points.some((p) => p?.[1] != null));
+  if (!s) return { kind: 'none' };
+  const pts = s.points.filter((p) => Array.isArray(p) && p[1] != null && Number.isFinite(Number(p[1])));
+  const vals = pts.map((p) => Number(p[1]));
+  const lo = Math.min(...vals), hi = Math.max(...vals);
+  const span = hi - lo || 1;
+  return {
+    kind: 'line', last: vals[vals.length - 1], unit: payload.unit || '',
+    line: vals.map((v, i) => [vals.length > 1 ? i / (vals.length - 1) : 0, 1 - (v - lo) / span]),
+  };
+}
+
+export function shortValue(v) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return '';
+  const a = Math.abs(n);
+  if (a >= 1e6) return `${(n / 1e6).toFixed(1)}M`;
+  if (a >= 1e4) return `${Math.round(n / 1e3)}k`;
+  if (a >= 100) return String(Math.round(n));
+  return String(Math.round(n * 10) / 10);
 }
 
 export function cutOrder(stacked) {

@@ -9,29 +9,37 @@ log = logging.getLogger("atlas.live.demo")
 
 PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "demo-figures.json")
 
+
+def _path():
+    if not settings.STARTER:
+        return PATH
+    import starters
+    return starters.figures_path()
+
 _lock = threading.Lock()
 _cache = {"mtime": None, "data": {}}
 
 
 def enabled():
+    path = _path()
     return (os.environ.get("ATLAS_DEMO_FIGURES", "").strip() == "1"
-            and os.path.isfile(PATH)
-            and settings.FALLBACK == "bundled" and settings.DATA_BACKEND == "file"
-            and not os.path.exists(settings.DATA_PATH))
+            and bool(path) and os.path.isfile(path)
+            and settings.bundled_shown())
 
 
 def _figures():
+    path = _path()
     try:
-        mtime = os.path.getmtime(PATH)
+        mtime = os.path.getmtime(path)
     except OSError:
         return {}
     with _lock:
         if _cache["mtime"] != mtime:
             try:
-                with open(PATH, encoding="utf-8") as fh:
+                with open(path, encoding="utf-8") as fh:
                     _cache["data"] = json.load(fh)
             except (OSError, ValueError):
-                log.warning("demo figures unreadable at %s", PATH, exc_info=True)
+                log.warning("demo figures unreadable at %s", path, exc_info=True)
                 _cache["data"] = {}
             _cache["mtime"] = mtime
         return _cache["data"]

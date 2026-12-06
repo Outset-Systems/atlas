@@ -195,6 +195,29 @@ export function footprintRing(f) {
   return [...ring, ring[0]];
 }
 
+export function spotsInBox(ring, n) {
+  if (!Array.isArray(ring) || ring.length < 4 || !(n > 0)) return [];
+  const c = ring.slice(0, 4);
+  const lat = (c[0][1] + c[2][1]) / 2;
+  const mLon = M_PER_DEG * Math.cos((lat * Math.PI) / 180) || 1;
+  const k = c.map((p, i) => [p[1] * M_PER_DEG - p[0] * mLon, i]).sort((x, y) => y[0] - x[0])[0][1];
+  const a = c[k], p1 = c[(k + 1) % 4], p3 = c[(k + 3) % 4];
+  const [b, d] = p1[0] - a[0] >= p3[0] - a[0] ? [p1, p3] : [p3, p1];
+  const len = (p, q) => Math.hypot((q[0] - p[0]) * mLon, (q[1] - p[1]) * M_PER_DEG);
+  const across = len(a, b) || 1, down = len(a, d) || 1;
+  let cols = Math.max(1, Math.min(n, Math.round(Math.sqrt((n * across) / down))));
+  const rows = Math.ceil(n / cols);
+  cols = Math.ceil(n / rows);
+  const spots = [];
+  for (let i = 0; i < n; i++) {
+    const r = Math.floor(i / cols), col = i % cols;
+    const inRow = Math.min(cols, n - r * cols);
+    const u = (col + 0.5) / inRow, v = (r + 0.5) / rows;
+    spots.push([a[0] + u * (b[0] - a[0]) + v * (d[0] - a[0]), a[1] + u * (b[1] - a[1]) + v * (d[1] - a[1])]);
+  }
+  return spots;
+}
+
 export function boxFromCorners(a, b) {
   const lat = (a[1] + b[1]) / 2, lon = (a[0] + b[0]) / 2;
   const mLon = M_PER_DEG * Math.cos((lat * Math.PI) / 180) || 1;
@@ -211,18 +234,120 @@ export function siteBlocks(index, site, { w = 34, d = 22, gap = 14, storey = 3.5
   const list = kids.length ? kids : [{ id: site.id, name: site.name, self: true }];
   const mLon = M_PER_DEG * Math.cos((site.lat * Math.PI) / 180) || 1;
   const total = list.length * w + (list.length - 1) * gap;
+  const atAddress = list.find((b) => b.self || !footprintOf(b));
   return list.map((b, i) => {
     const x0 = -total / 2 + i * (w + gap), x1 = x0 + w;
     const at = (x, y) => [site.lon + x / mLon, site.lat + y / M_PER_DEG];
+    const foot = b.self ? null : footprintOf(b);
+    const pick = foot ? { pick: [foot.lon, foot.lat], near: 0 }
+      : b === atAddress ? { pick: [site.lon, site.lat], near: PICK_NEAR } : {};
     return {
       type: 'Feature',
       properties: { id: b.id, site: site.id, name: b.name || b.id,
-        height: b.self ? storey : blockHeight(index, b.id, storey) },
-      geometry: { type: 'Polygon', coordinates: [b.self || !footprintOf(b)
-        ? [at(x0, -d / 2), at(x1, -d / 2), at(x1, d / 2), at(x0, d / 2), at(x0, -d / 2)]
-        : footprintRing(footprintOf(b))] },
+        height: b.self ? storey : blockHeight(index, b.id, storey), ...pick },
+      geometry: { type: 'Polygon', coordinates: [foot
+        ? footprintRing(foot)
+        : [at(x0, -d / 2), at(x1, -d / 2), at(x1, d / 2), at(x0, d / 2), at(x0, -d / 2)]] },
     };
   });
+}
+
+export const PICK_NEAR = 60;
+
+const inRing = (p, ring) => {
+  let hit = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i], [xj, yj] = ring[j];
+    if ((yi > p[1]) !== (yj > p[1]) && p[0] < ((xj - xi) * (p[1] - yi)) / (yj - yi) + xi) hit = !hit;
+  }
+  return hit;
+};
+const inPolys = (p, polys) => polys.some((ring) => inRing(p, ring));
+
+function edgeMetres(p, ring) {
+  const mLon = M_PER_DEG * Math.cos((p[1] * Math.PI) / 180) || 1;
+  const xy = (q) => [(q[0] - p[0]) * mLon, (q[1] - p[1]) * M_PER_DEG];
+  let best = Infinity;
+  for (let i = 0; i + 1 < ring.length; i++) {
+    const [ax, ay] = xy(ring[i]), [bx, by] = xy(ring[i + 1]);
+    const dx = bx - ax, dy = by - ay;
+    const t = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy || 1)));
+    best = Math.min(best, Math.hypot(ax + t * dx, ay + t * dy));
+  }
+  return best;
+}
+
+export function pickBuilding(pieces, point, near = 0, taken = new Set()) {
+  if (!Array.isArray(point) || !Array.isArray(pieces)) return null;
+  const free = pieces.filter((b) => b && b.id != null && !taken.has(b.id) && Array.isArray(b.polys));
+  const over = free.find((b) => inPolys(point, b.polys));
+  if (over) return over.id;
+  if (!(near > 0)) return null;
+  let best = null, dist = near;
+  for (const b of free) {
+    for (const ring of b.polys) {
+      const m = edgeMetres(point, ring);
+      if (m <= dist) { dist = m; best = b.id; }
+    }
+  }
+  return best;
+}
+
+export function shapeOf(pieces, id) {
+  const mine = (pieces || []).filter((b) => b && b.id === id);
+  const polys = mine.flatMap((b) => b.polys || []).filter((r) => Array.isArray(r) && r.length >= 4);
+  if (!polys.length) return null;
+  const pts = polys.flat();
+  const w = Math.min(...pts.map((q) => q[0])), e = Math.max(...pts.map((q) => q[0]));
+  const s = Math.min(...pts.map((q) => q[1])), n = Math.max(...pts.map((q) => q[1]));
+  const ring = [[w, s], [e, s], [e, n], [w, n], [w, s]];
+  const mid = [(w + e) / 2, (s + n) / 2];
+  const head = inPolys(mid, polys) ? mid
+    : gridIn(ring, polys, 9).sort((a, b) => Math.hypot(a[0] - mid[0], a[1] - mid[1]) - Math.hypot(b[0] - mid[0], b[1] - mid[1]))[0] || mid;
+  const height = mine.map((b) => b.height).find((h) => real(h) && h > 0);
+  return { id, polys, ring, head, ...(height ? { height } : {}) };
+}
+
+function gridIn(ring, polys, k) {
+  const [w, s] = ring[0], [e, n] = ring[2];
+  const out = [];
+  for (let r = 0; r < k; r++) {
+    for (let c = 0; c < k; c++) {
+      const p = [w + ((c + 0.5) / k) * (e - w), n - ((r + 0.5) / k) * (n - s)];
+      if (inPolys(p, polys)) out.push(p);
+    }
+  }
+  return out;
+}
+
+export function spotsInShape(shape, n) {
+  if (!shape || !(n > 0)) return [];
+  const plain = spotsInBox(shape.ring, n);
+  if (plain.every((p) => inPolys(p, shape.polys))) return plain;
+  for (let k = Math.ceil(Math.sqrt(n)); k <= 24; k++) {
+    const on = gridIn(shape.ring, shape.polys, k);
+    if (on.length >= n) {
+      return Array.from({ length: n }, (_, i) => on[Math.floor(((i + 0.5) * on.length) / n)]);
+    }
+  }
+  return plain;
+}
+
+export function realBlocks(blocks, found) {
+  if (!found || !found.size) return blocks;
+  return blocks.map((f) => {
+    const shape = found.get(f.properties.id);
+    if (!shape) return f;
+    return { ...f, shape, far: f.geometry,
+      properties: { ...f.properties, real: shape.id, head: shape.head, ...(shape.height ? { height: shape.height } : {}) },
+      geometry: { type: 'Polygon', coordinates: [shape.ring] } };
+  });
+}
+
+export function blockHead(f) {
+  if (Array.isArray(f.properties?.head)) return f.properties.head;
+  const r = f.geometry.coordinates[0];
+  return [(r[0][0] + r[2][0]) / 2, (r[0][1] + r[2][1]) / 2];
 }
 
 export function siteBounds(sites) {

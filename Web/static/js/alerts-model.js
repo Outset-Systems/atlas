@@ -24,6 +24,8 @@ export const ALERTS_TEXT = {
 
   alerts_t_destinations: 'Destinations',
   alerts_t_digest: 'The daily digest',
+  alerts_t_tripwires: 'Tripwires',
+  alerts_t_renewals: 'Renewals',
   alerts_t_deliveries: 'Deliveries',
   alerts_add_destination: 'Add a destination',
   alerts_add_rule: 'Add a rule',
@@ -130,6 +132,12 @@ export const ALERTS_TEXT = {
   alerts_f_uncharted: 'Devices a source sees that the map has not charted',
   alerts_unsupported: 'not supported yet',
   alerts_digest_off: 'The daily digest is not sent.',
+  alerts_f_tripwires_on: 'Send when a tripwire is touched',
+  alerts_tripwires_off: 'Nothing is sent when a tripwire is touched. The annals still record it.',
+  alerts_tripwires_line: 'When a tripwire is touched, send to {dest} at once. The message says that one was touched and when, never which or where.',
+  alerts_f_renewals_on: 'Send when a renewal comes inside its notice window',
+  alerts_renewals_off: 'Nothing is sent when a renewal comes due. RENEWALS and the digest still say so.',
+  alerts_renewals_line: 'When a renewal comes inside its notice window, or past its date, send to {dest}. The message gives how many, never which or what they cost. What was already due when this is switched on is not sent.',
   alerts_digest_line: 'Every day at {hour}, send to {dest}: {what}.',
   alerts_d_certs: 'certificates lapsing within {n} days',
   alerts_d_review: 'places not checked in {n} days',
@@ -147,6 +155,8 @@ export const ALERTS_TEXT = {
   alerts_l_rule: 'Rule “{rule}”',
   alerts_l_test: 'A test',
   alerts_l_digest: 'The daily digest',
+  alerts_l_tripwire: 'A touched tripwire',
+  alerts_l_renewal: 'Renewals come due',
   alerts_l_fold: 'The changes held back by the rate limit',
   alerts_l_one: '1 change',
   alerts_l_many: '{n} changes',
@@ -396,6 +406,16 @@ export function checkDigest(digest, { destinations } = {}, t = plainT) {
   return out;
 }
 
+export function checkSwitch(part, { destinations } = {}, t = plainT) {
+  const g = part || {};
+  const out = [];
+  if (g.enabled) {
+    if (!list(destinations).length) out.push({ field: 'destination', text: t('alerts_need_dest_first') });
+    else if (blank(g.destination)) out.push({ field: 'destination', text: t('alerts_need_dest') });
+  }
+  return out;
+}
+
 export function slugFor(name, taken = [], fallback = 'alert') {
   const base = String(name ?? '').toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '')
     .trim().replace(/[\s_]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || fallback;
@@ -525,6 +545,18 @@ export function digestSentence(digest, { destinations } = {}, t = plainT) {
   return t('alerts_digest_line', { ...vars, what: listWords(what, t, 'alerts_and') });
 }
 
+export function tripwireSentence(trips, { destinations } = {}, t = plainT) {
+  const g = trips || {};
+  if (!g.enabled) return t('alerts_tripwires_off');
+  return t('alerts_tripwires_line', { dest: destName(g.destination, destinations) || t('alerts_nowhere') });
+}
+
+export function renewalSentence(part, { destinations } = {}, t = plainT) {
+  const g = part || {};
+  if (!g.enabled) return t('alerts_renewals_off');
+  return t('alerts_renewals_line', { dest: destName(g.destination, destinations) || t('alerts_nowhere') });
+}
+
 
 export function outcomeWord(outcome, status, t = plainT) {
   if (outcome === 'refused') {
@@ -553,6 +585,8 @@ export function deliveryLine(row, { rules, destinations } = {}, t = plainT) {
   let what;
   if (blank(r.rule) || r.rule === 'test') what = t('alerts_l_test');
   else if (r.rule === 'digest') what = t('alerts_l_digest');
+  else if (r.rule === 'tripwire') what = t('alerts_l_tripwire');
+  else if (r.rule === 'renewal') what = t('alerts_l_renewal');
   else if (r.rule === 'fold') what = t('alerts_l_fold');
   else {
     const rule = list(rules).find((x) => x && x.id === r.rule);

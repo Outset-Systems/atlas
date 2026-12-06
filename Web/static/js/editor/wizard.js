@@ -5,6 +5,7 @@ import { buildForm, makeEl as el } from './form.js';
 import { openDesk } from './panel.js';
 import { reviewCsv, LEASE_HELP } from './survey.js';
 import { suggestNetworks, firstImport } from './wizard-model.js';
+import { openMapEditorAt } from '../map-editor.js';
 
 let root, bodyEl, stepEl;
 let step = 0;
@@ -49,6 +50,91 @@ function laterNote(what) {
   bodyEl.append(el('p', 'wiz-blurb', `${what} — all in the map editor (E), whenever you want them.`));
 }
 
+let beginFrom = [];
+const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+function holds(s) {
+  const parts = [count(s.places || 0, 'place', 'places'), count(s.networks || 0, 'network', 'networks')];
+  if (s.premises) parts.push(count(s.premises, 'premise', 'premises'));
+  if (s.zoom_maps) parts.push(count(s.zoom_maps, 'zoom map', 'zoom maps'));
+  return `${parts.join(' · ')} · ${s.ground === 'world' ? 'on the world map' : 'on a picture'}`;
+}
+const onBundled = () => document.body.dataset.demo === '1';
+function stepBegin() {
+  step = -1;
+  drawSteps();
+  panel('Where do you want to begin?', onBundled()
+    ? 'This Atlas has no map of its own yet: it is showing the one it came with. Begin from a ' +
+      'map that is already drawn and it becomes this Atlas\u2019s own, one recorded change that ' +
+      'RECORDS can undo. For a blank map instead, set ATLAS_FALLBACK=empty and start again.'
+    : 'From a map that is already drawn, to look round and then change into your own, or from a ' +
+      'blank one. This is offered only while this Atlas is empty. Beginning from a map is one ' +
+      'recorded change, and RECORDS can undo it.');
+  const choices = el('div', 'wiz-choices');
+  for (const s of beginFrom) {
+    choices.append(choice('❖', s.name,
+      `${esc(s.line || '')}${s.line ? '<br>' : ''}<span class="wiz-holds">${esc(holds(s))}</span>`,
+      () => begin(s)));
+  }
+  if (!onBundled()) {
+    choices.append(choice('✎', 'A blank map',
+      'Name it, choose what it stands on, then bring in your own networks and devices.',
+      stepRealm));
+  }
+  bodyEl.append(choices);
+  bar(button('I will do this later', '', close));
+}
+async function begin(s) {
+  try {
+    await Editor.startFrom(s.id);
+  } catch (err) { fail(err); return; }
+  A.showToast?.(`This Atlas now begins from ${s.name}.`);
+  location.reload();
+}
+
+const slug = (name) => String(name || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-')
+  .replace(/^-+|-+$/g, '').slice(0, 40) || 'site';
+function stepSite() {
+  step = 0;
+  drawSteps();
+  panel('Where is it?',
+    'The world map puts each site where its coordinates are. Name the first one and give its ' +
+    'address or zip code. You can add more sites, and their buildings and rooms, under PREMISES.');
+  const form = buildForm('premises', { name: 'Home', level: 'site' }, { only: ['name', 'address', 'lat', 'lon'] });
+  bodyEl.append(form.el);
+  bodyEl.append(el('p', 'wiz-blurb',
+    'With no lookup service, type the two numbers: any online map shows the latitude and ' +
+    'longitude of a place. A site with no numbers is listed, not drawn.'));
+  bar(
+    button('‹ Back', '', stepRealm),
+    button('Skip', '', stepStart),
+    button('Add it ›', 'go', async () => {
+      try {
+        const said = form.read();
+        const taken = new Set(Editor.entries('premises').map((p) => p.id));
+        let id = slug(said.name);
+        for (let n = 2; taken.has(id); n += 1) id = `${slug(said.name)}-${n}`;
+        await Editor.insert('premises', { ...said, id, level: 'site' });
+        const made = Editor.entries('premises').find((p) => p.id === id);
+        if (made && (made.lat == null || made.lon == null)) {
+          A.showToast?.('Saved without coordinates: it is listed, not drawn, until it has them.');
+        }
+        stepStart();
+      } catch (err) { fail(err); }
+    }));
+}
+
+function stepPicture() {
+  step = 0;
+  drawSteps();
+  panel('Choose its picture',
+    'The map editor keeps the pictures: upload one of your own, or draw one from an address. ' +
+    'Until you do, the map stands on the picture this Atlas came with.');
+  bar(
+    button('‹ Back', '', stepRealm),
+    button('Later', '', stepStart),
+    button('Open Pictures ›', 'go', () => { close(); openMapEditorAt('pictures'); }));
+}
+
 function stepRealm() {
   step = 0;
   drawSteps();
@@ -68,12 +154,16 @@ function stepRealm() {
   bodyEl.append(ground);
   laterNote('The backdrop, the survey date and the host\'s memory and cores');
   bar(
+    ...(beginFrom.length ? [button('‹ Back', '', stepBegin)] : []),
     button('Skip', '', stepStart),
     button('Next ›', 'go', async () => {
       try {
         const picked = ground.querySelector('input[name="wiz-ground"]:checked')?.value;
         await Editor.upsert('meta', null, { ...form.read(), ...(picked ? { ground: picked } : {}) });
-        stepStart();
+        const blank = !Editor.entries('nodes').length && !Editor.entries('zones').length;
+        if (blank && picked === 'world' && !Editor.entries('premises').length) stepSite();
+        else if (blank && picked === 'picture') stepPicture();
+        else stepStart();
       } catch (err) { fail(err); }
     }));
 }
@@ -377,9 +467,15 @@ export async function openWizard({ ground = '' } = {}) {
     A.showToast?.('This Atlas is read-only — there is nothing to set up here.');
     return;
   }
+  beginFrom = [];
+  try {
+    const list = await Editor.starters();
+    if (list.empty) beginFrom = (list.starters || []).filter((s) => s.readable);
+  } catch {   }
   root.classList.add('open');
   root.setAttribute('aria-hidden', 'false');
-  stepRealm();
+  if (beginFrom.length && !firstGround) stepBegin();
+  else stepRealm();
 }
 
 export function close() {

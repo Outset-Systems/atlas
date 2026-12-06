@@ -1,6 +1,6 @@
 // The rails shell (ATLAS_THEME=rails): a boot screen that names each
-// loading step, and a status band across the top. Does nothing in the
-// classic shell.
+// loading step, and a status band across the top that folds into the
+// index. Does nothing in the classic shell.
 import { A, $ } from './config.js';
 import { BOOT_STEPS, bootProgress, clock, surveyCounts, watchState } from './rails-model.js';
 
@@ -48,14 +48,6 @@ function paintWatch() {
 }
 
 if (ON) {
-  // the rail shows scenes as icons: their words become the tooltip and the name
-  for (const b of document.querySelectorAll('#band-labels .scene')) {
-    const word = b.textContent.trim();
-    if (!word) continue;
-    if (!b.title) b.title = word.charAt(0) + word.slice(1).toLowerCase();
-    if (!b.hasAttribute('aria-label')) b.setAttribute('aria-label', b.title);
-  }
-
   mark('survey', null, 'now');
 
   addEventListener('atlas:boot', (e) => {
@@ -90,7 +82,7 @@ if (ON) {
   setInterval(tick, 1000);
 
   // The status band can fold into the index. Then only the Outset mark is
-  // left, on top of the left rail, and it opens the index.
+  // left, on top of the map tools, and it opens the index.
   const root = document.documentElement;
   const stats = $('cs-stats');
   const band = stats?.parentElement;
@@ -101,11 +93,11 @@ if (ON) {
   let store = null;
   try { store = localStorage; } catch { /* private mode: the fold lasts the visit */ }
 
-  // a phone keeps its band of tabs, so the fold only shows on a wider screen
-  const wide = matchMedia('(min-width: 721px)');
+  // a phone keeps its band of tabs, so the fold only applies with the rail
+  const onRail = document.body.classList.contains('chrome-rail');
   let want = false;
   const apply = () => {
-    const on = want && wide.matches;
+    const on = want && onRail;
     root.dataset.band = on ? 'folded' : 'open';
     if (stats && slot && band) (on ? slot : band).appendChild(stats);
     if (fold) {
@@ -122,7 +114,6 @@ if (ON) {
   };
   want = store?.getItem('atlas.band') === 'folded';
   apply();
-  wide.addEventListener('change', apply);
 
   fold?.addEventListener('click', () => setFolded(!want));
   markBtn?.addEventListener('click', () => A.toggleDrawer?.());

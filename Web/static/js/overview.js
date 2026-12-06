@@ -3,8 +3,11 @@ import { A, $, CFG, esc, themeText, HEALTH_DOT, getJSON, glassAttrs, postJSON } 
 import * as M from './overview-model.js';
 import { obsidianHref } from './card-model.js';
 import { swipeStep } from './views-model.js';
+import { chartData, depthsNatives } from './chronicle.js';
+import { overviewLayered } from './views.js';
 
 const POLL_MS = 30000;
+let ticks = 0;
 const FACE_KEY = 'atlas-overview-face';
 const DAYS_KEY = 'atlas-overview-critical-days';
 const KEEP = { watch: 1, doors: 1, critical: 1 };
@@ -35,6 +38,7 @@ let dirty = false;
 let swallow = false;
 
 const shown = () => A.VIEW === 'overview';
+const layered = () => overviewLayered();
 
 
 async function fetchOverview() {
@@ -129,20 +133,100 @@ function criticalFace(b) {
   const head = `<div class="ov-crit-head"><h3 class="ov-tile-title">${esc(t('ov_crit_title', { n: S.days }))}</h3>
       <div class="ov-crit-days" role="group" aria-label="${esc(t('ov_crit_windows'))}">${
   M.CRITICAL_WINDOWS.map(chip).join('')}</div></div>`;
-  let list = '';
-  if (c.rows.length) {
-    list = fitList('critical', 'ov-watch-list ov-crit-list', c.rows.map((x) => `
+  const list = critList(c, b);
+  const side = b && c.rows.length ? `${c.lines.map((l) => line(l, 'ov-say')).join('')}${line(c.note, 'ov-quiet')}
+      <button type="button" class="ov-go" data-go="annals">${esc(t('ov_crit_annals'))}</button>` : '';
+  return `<div class="ov-watch ov-crit" data-col>${head}${list}</div>
+      <aside class="ov-doors ov-crit-side" data-col>${side}</aside>`;
+}
+
+function critList(c, b) {
+  if (!c.rows.length) return line(b ? c.empty : '', 'ov-calm');
+  return fitList('critical', 'ov-watch-list ov-crit-list', c.rows.map((x) => `
       <li class="ov-row ov-w${x.tone ? ` ov-w-${x.tone}` : ''}" data-key="${esc(x.key)}" title="${esc(x.when)}">
         <div class="ov-row-head">${dot(x.state)}${x.kind === 'node' && x.place ? place(x.place)
     : `<span class="${x.kind === 'tripwire' ? 'ov-mono ov-cert-name' : 'ov-w-name'}">${esc(x.name)}</span>`}
           <span class="ov-mono ov-w-word">${esc(x.word)}</span></div>
         <div class="ov-takes"><span class="ov-quiet">${esc(x.detail)}</span></div>
       </li>`));
-  } else list = line(b ? c.empty : '', 'ov-calm');
-  const side = b && c.rows.length ? `${c.lines.map((l) => line(l, 'ov-say')).join('')}${line(c.note, 'ov-quiet')}
-      <button type="button" class="ov-go" data-go="annals">${esc(t('ov_crit_annals'))}</button>` : '';
-  return `<div class="ov-watch ov-crit" data-col>${head}${list}</div>
-      <aside class="ov-doors ov-crit-side" data-col>${side}</aside>`;
+}
+
+
+function stateBarHTML(counts) {
+  const bar = M.stateBar(counts, t);
+  if (!bar.total) return '';
+  return `<div class="ov-bar" role="img" aria-label="${esc(bar.say)}">${bar.parts.map((p) =>
+    `<span class="ov-bar-seg ov-bar-${p.state}" style="flex:${p.n}"></span>`).join('')}</div>`;
+}
+
+function criticalBlock(b) {
+  const c = M.criticalTile(b?.critical, S.days, t);
+  const chip = (n) => `<button type="button" class="ov-tab ov-days" data-days="${n}"
+      aria-pressed="${S.days === n}">${esc(t('ov_crit_days', { n }))}</button>`;
+  return `<section class="ov-crit-block"><div class="ov-crit-head"><h3 class="ov-tile-title">${esc(t('ov_crit_title', { n: S.days }))}</h3>
+      <div class="ov-crit-days" role="group" aria-label="${esc(t('ov_crit_windows'))}">${M.CRITICAL_WINDOWS.map(chip).join('')}</div></div>
+      ${critList(c, b)}</section>`;
+}
+
+const DEPTHS = { items: [], at: 0, reading: false };
+async function readDepths() {
+  if (DEPTHS.reading) return;
+  const want = depthsNatives(3);
+  if (!want.length) { if (DEPTHS.items.length) { DEPTHS.items = []; draw(); } return; }
+  DEPTHS.reading = true;
+  try {
+    DEPTHS.items = await Promise.all(want.map(async (w) => {
+      try { return { ...w, fig: M.depthsFigure(await chartData(w.key, w.range)) }; }
+      catch { return { ...w, fig: { kind: 'failed' } }; }
+    }));
+    DEPTHS.at = Date.now();
+  } finally { DEPTHS.reading = false; }
+  if (shown() && layered()) draw();
+}
+function figureHTML(fig) {
+  if (fig.kind === 'line') {
+    const pts = fig.line.map(([x, y]) => `${(x * 200).toFixed(1)},${(4 + y * 36).toFixed(1)}`).join(' ');
+    return `<span class="ov-depth-value ov-mono">${esc(M.shortValue(fig.last))}</span>
+      <svg class="ov-depth-line" viewBox="0 0 200 44" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}"/></svg>`;
+  }
+  if (fig.kind === 'rows') {
+    return `<span class="ov-depth-rows ov-mono">${fig.rows.map((r) =>
+      `<span><span>${esc(r.name)}</span><span>${esc(M.shortValue(r.value))}</span></span>`).join('')}</span>`;
+  }
+  return `<span class="ov-quiet">${esc(t('ov_depths_failed'))}</span>`;
+}
+function depthsHTML() {
+  if (!DEPTHS.items.length) return '';
+  return `<section class="ov-panel ov-panel-depths" aria-label="${esc(t('ov_depths'))}">
+      <div class="ov-depths-head"><h3 class="ov-tile-title">${esc(t('ov_depths'))}</h3>
+        <span class="ov-quiet">${esc(t('ov_depths_sub'))}</span>
+        <button type="button" class="ov-go ov-depths-go" data-depth="">${esc(t('ov_depths_go'))}</button></div>
+      <div class="ov-depths">${DEPTHS.items.map((d) => `<button type="button" class="ov-depth" data-depth="${esc(d.key)}">
+        <span class="ov-depth-name">${esc(d.title)}</span>${figureHTML(d.fig)}</button>`).join('')}</div></section>`;
+}
+
+function layerHTML({ b, msg, stamp, say, tone, counts, rows, doors, calm }) {
+  return `<div class="ov-layer" data-face="layer">
+    <div class="ov-panel ov-panel-left" data-col>
+      <header class="ov-head ov-head-layer">
+        <h2 class="ov-title">${esc(themeText('view_overview', 'OVERVIEW'))}</h2>
+        <span class="ov-stamp" aria-live="polite">${esc(stamp)}</span>
+        ${notesDoor()}
+        <button type="button" class="ov-close" data-close="1" aria-label="${esc(t('ov_close'))}" title="${esc(t('ov_close'))}">✕</button>
+      </header>
+      ${msg ? `<p class="ov-msg" role="status">${esc(msg)}</p>` : ''}
+      <p class="ov-verdict${tone ? ` ov-verdict-${tone}` : ''}">${esc(say)}</p>
+      ${stateBarHTML(counts)}
+      ${counts.length ? `<div class="ov-states">${counts.map((r) => `
+        <span class="ov-state-name ov-state-${r.state}">${dot(r.state)}<b>${esc(String(r.n))}</b> ${esc(t(`ov_state_${r.state}`))}</span>`).join('')}</div>` : ''}
+      <h3 class="ov-tile-title ov-watch-title">${esc(t('ov_face_list'))}</h3>
+      <div class="ov-watch">${rows}</div>
+      ${b ? criticalBlock(b) : ''}
+      ${calm.length ? `<p class="ov-calmline"><b>${esc(t('ov_quiet_lead'))}</b> ${esc(calm.join(' · '))}.</p>` : ''}
+    </div>
+    <aside class="ov-panel ov-panel-right" data-col aria-label="${esc(t('ov_doors'))}">${doors}</aside>
+    ${depthsHTML()}
+  </div>`;
 }
 
 function notesDoor() {
@@ -228,6 +312,13 @@ function draw() {
       aria-label="${esc(t(`ov_face_${f}`))}"${now === f ? '' : ' hidden inert'}`;
   const doors = b ? favourites('internal', b) + favourites('external', b) + sourceDoors(b) : '';
   const rows = watchRows(list);
+  if (layered()) {
+    root.dataset.face = 'layer';
+    root.innerHTML = layerHTML({ b, msg, stamp, say, tone, counts, rows, doors, calm });
+    fit();
+    if (again) root.querySelector(again)?.focus({ preventScroll: true });
+    return;
+  }
   root.dataset.face = now;
   root.innerHTML = `
     <header class="ov-head">
@@ -267,7 +358,7 @@ function draw() {
 
 function fit() {
   if (!root) return;
-  const face = root.querySelector('.ov-face:not([hidden])');
+  const face = layered() ? root.querySelector('.ov-layer') : root.querySelector('.ov-face:not([hidden])');
   if (!face) return;
   const cell = face.querySelector('.ov-chart');
   const inner = cell?.querySelector('.ov-chart-in');
@@ -283,8 +374,8 @@ function fit() {
   for (const ul of face.querySelectorAll('[data-fit]')) {
     for (const li of ul.children) li.hidden = li.classList.contains('ov-more');
   }
-  const wide = getComputedStyle(face).display === 'grid'
-    && getComputedStyle(face).gridTemplateColumns.split(' ').length > 1;
+  const wide = layered() || (getComputedStyle(face).display === 'grid'
+    && getComputedStyle(face).gridTemplateColumns.split(' ').length > 1);
   const order = M.cutOrder(!wide);
   const rank = (ul) => order.indexOf(ul.dataset.fit);
   const live = (ul) => [...ul.children].filter((li) => !li.hidden && !li.classList.contains('ov-more'));
@@ -374,6 +465,13 @@ function onUp(e) {
 function onKey(e) {
   if (!shown() || !root || !(e.target === document.body || root.contains(e.target))) return;
   if (e.altKey || e.ctrlKey || e.metaKey || e.target.closest('input, textarea, select')) return;
+  if (layered()) {
+    if (e.key === 'Escape' && !document.body.classList.contains('scene-open') && !A.cardOpen?.()) {
+      e.preventDefault();
+      closeLayer();
+    }
+    return;
+  }
   if (e.key === 'ArrowRight') stepFace(1);
   else if (e.key === 'ArrowLeft') stepFace(-1);
   else return;
@@ -414,10 +512,22 @@ function onClick(e) {
   if (tab) { setFace(tab.dataset.face, faces().indexOf(tab.dataset.face) > faces().indexOf(face()) ? 1 : -1); return; }
   const p = e.target.closest('[data-open]');
   if (p) { openCard(p.dataset.open); return; }
+  if (e.target.closest('[data-close]')) { closeLayer(); return; }
+  const depth = e.target.closest('[data-depth]');
+  if (depth) { toDepths(); return; }
   const go = e.target.closest('[data-go]')?.dataset.go;
   if (go === 'annals') openAnnals();
   else if (go === 'chart') setFace('chart', 1);
   else if (go === 'nodes') A.setView?.('nodes', { remember: true });
+}
+
+function closeLayer() {
+  A.setView?.('map', { remember: true });
+  A.setSceneActive?.('atlas');
+}
+function toDepths() {
+  closeLayer();
+  setTimeout(() => A.descend?.(), 60);
 }
 
 
@@ -425,6 +535,7 @@ function tick() {
   if (!shown()) { stop(); return; }
   if (document.hidden) return;
   read();
+  if (layered() && (ticks++ % 2 === 1 || !DEPTHS.items.length)) readDepths();
 }
 
 function stop() {
@@ -448,6 +559,7 @@ function show() {
   }
   draw();
   read();
+  if (layered()) readDepths();
   clearInterval(timer);
   timer = setInterval(tick, POLL_MS);
 }
@@ -457,4 +569,9 @@ addEventListener('atlas:view', (e) => {
   else if (e.detail?.prev === 'overview') stop();
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && shown() && timer) read(); });
+addEventListener('atlas:charts', () => { if (layered() && shown()) readDepths(); });
+addEventListener('atlas:card-opening', () => { if (layered() && shown()) closeLayer(); });
+new MutationObserver(() => {
+  if (layered() && shown() && document.body.classList.contains('scene-open')) A.setView?.('map', { remember: true });
+}).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 if (A.VIEW === 'overview' || document.body.dataset.view === 'overview') show();

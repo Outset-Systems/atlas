@@ -31,7 +31,7 @@ restart.
 | Variable | Default | What it does | Secret | Settings screen |
 |---|---|---|---|---|
 | `ATLAS_BRAND` | `The Atlas` | The name shown on pages a visitor sees before signing in (the sign-in page). The map's own name comes from the theme, so the sign-in page does not reveal it. | no | no |
-| `ATLAS_THEME` | `plain` | Which theme file in `Web/themes/` supplies the words and emblems that describe your lab. `plain` names nothing; `rails` keeps the same look but moves the scene tabs to a rounded rail on the right and the map tools to one on the left, adds a status band, and shows a loading screen that names each step. An unknown name falls back to `plain` and logs a warning. See [Theme](#theme). | no | no |
+| `ATLAS_THEME` | `plain` | Which theme file in `Web/themes/` supplies the words and emblems that describe your lab. `plain` names nothing; `rails` keeps the same look and rail, and adds a status band across the top that can fold into the index, and a loading screen that names each step. An unknown name falls back to `plain` and logs a warning. See [Theme](#theme). | no | no |
 | `ATLAS_LOG_LEVEL` | `INFO` | Log level for the whole app (`DEBUG`, `INFO`, `WARNING`, `ERROR`), in any case. A level that does not exist is `INFO`, and the app says so at startup. | no | no |
 | `ATLAS_LOG_LEVELS` | (unset) | Per-layer log levels, comma separated, for example `atlas.data=DEBUG,atlas.auth=WARNING`. Layers: `atlas.web`, `atlas.api`, `atlas.auth`, `atlas.data`, `atlas.io`, `atlas.live`, `atlas.settings`, and any module under them. Bad entries are ignored and logged. | no | no |
 | `ATLAS_DEBUG` | (unset) | `1` turns on Flask debug mode for the development server (`python app.py`). Never set this in a container. | no | no |
@@ -55,6 +55,8 @@ beside `ATLAS_DATA` and rarely need changing.
 | `ATLAS_DB_URL` | `sqlite:////data/atlas.db` | SQLAlchemy URL for the `db` backend and for `cli.py`'s dataset and importer commands, which work on this database only. A URL that carries a password is shown masked on the Settings screen. | treat as secret if it holds a password (no `_FILE` variant) | no |
 | `ATLAS_SITE` | `default` | Which site the `db` backend serves, and which site the `relay` signals source reads. | no | no |
 | `ATLAS_FALLBACK` | `empty` | What an instance with no dataset shows. `empty`: an empty map that invites you to start charting. `bundled`: the dataset baked into the image (the public image bundles an invented demo lab, plus a demo status feed that colours it while no source is configured and the instance is unseeded). The first save writes your own copy to `ATLAS_DATA` and silences the demo feed. | no | no |
+| `ATLAS_STARTERS` | (unset) | A folder of starting maps, read and never written: whole maps an **empty** Atlas can begin from, offered in guided setup. One folder per map, holding `starter.json` (`id`, `name`, `line`, `size`, `ground`), `lab-data*.json`, a `maps/` folder of its pictures, and optionally `world-tiles*.pmtiles`. The demo lab the public image bundles is always offered. A map that has anything charted is never offered one. | no | no |
+| `ATLAS_STARTER` | (unset) | With `ATLAS_FALLBACK=bundled`, the id of the starting map an instance with no dataset shows instead of the image's own. Nothing is written. An id that names no starting map shows the empty map and logs an error, never another map. | no | no |
 | `ATLAS_POSITIONS` | `<data dir>/positions.json` | Hand-placed marker positions, stored over the dataset. | no | no |
 | `ATLAS_RACK` | `<data dir>/rack.json` | Rack layout overlay. | no | no |
 | `ATLAS_TOPOLOGY_LAYOUT` | `<data dir>/topology-layout.json` | Where an admin put each card on the TOPOLOGY canvas, kept beside the dataset like marker positions. Not map data: no revision, no undo. Re-arrange empties it. | no | no |
@@ -63,6 +65,7 @@ beside `ATLAS_DATA` and rarely need changing.
 | `ATLAS_EVENTS` | `<data dir>/events.json` | The event history (faults, recoveries, acknowledgements). | no | no |
 | `ATLAS_REPORTS` | `<data dir>/reports` | Directory of generated reports the app serves. `/report/security` reads `security-report.md` there (admins only). | no | no |
 | `ATLAS_MAINTENANCE` | `<data dir>/maintenance.json` | Planned maintenance windows. | no | no |
+| `ATLAS_RENEWALS_FILE` | `<data dir>/renewals.json` | RENEWALS: what is paid for (subscriptions, licences, domains, contracts), what it costs and the day it renews. Written from the RENEWALS scene by an admin, by hand or from a CSV. Not map data: never in an export, a revision or a token's read. Back it up with the data folder. | no | no |
 | `ATLAS_MAPS` | `<data dir>/maps` | Uploaded map images. Images bundled in the image win over uploads with the same name. A `<image>.style.json` beside an image can name that map style and give it zoom regions, see below. | no | no |
 | `ATLAS_WORLD_TILES` | (unset) | Path to one PMTiles file, cut round your sites, that the world map draws streets and buildings from. The world map is the ground a map stands on unless it is set to a picture (map editor, Map style). Atlas serves the file itself, so no outside map service is asked, and only to viewers who are given the sites' coordinates (admins, or everyone on an Atlas with no sign-in). Unset, the world map stands on plain ground with only your own buildings. | no | no |
 | `ATLAS_ADDRESS_LOOKUP` | (unset) | URL of a Nominatim-style search service, for example your own Nominatim's `/search`. When set, an admin who saves a site with an address and no coordinates has them filled in. **The address is sent to that service**, so choose one whose terms you accept (the public OpenStreetMap Nominatim allows one request a second and asks for attribution). Unset, nothing is sent and coordinates are typed by hand. Typed coordinates are never overwritten; clear both to look a site up again. |
@@ -411,6 +414,7 @@ Security Policy, which the app builds from these settings.
 | `ATLAS_DEFAULT_STYLE` | (unset) | A map style, by filename, that a browser wears until its viewer picks another. A public demo uses it. If the file is gone the map falls back to its own art. | no | no |
 | `ATLAS_DEMO_TRUST` | (unset) | Path to an **invented** trust map to show every visitor, for a public demo. The trust map is admin-only because a real one says where to aim a forged header, so never point this at one. | no | no |
 | `ATLAS_DEMO_LINK` | (unset) | On a look-only demo, where its "get Atlas" link goes. `https://` only. | no | no |
+| `ATLAS_DEMO_MAPS` | (unset) | On a look-only demo, links to other demos that show other starting maps: `Name=https://…` separated by `;`, six at most. One demo shows one map, so you say where the others are. `https://` only; an entry that is not is left out. | no | no |
 | `ATLAS_DEMO_FIGURES` | (unset) | `1` draws the bundled demo lab's **invented** charts in the Sky and the Depths and a CPU and RAM week on its cards, and never asks Prometheus or Loki. Only while the image's bundled dataset is shown (`ATLAS_FALLBACK=bundled`, no dataset of its own on disk). | no | no |
 | `ATLAS_WHOIS` | `1` | `1` lets a viewer ask public whois servers from the Chronicle, 20 questions a minute per client on each worker. `0` removes the pane and refuses the route. Set it to `0` on an Atlas strangers can reach. | no | yes (Realm) |
 
@@ -511,6 +515,21 @@ days, and, if chosen, the monitors the map has not charted. Devices a survey
 saw but the map has not charted are not in it yet: no feed the poll builds
 carries them.
 
+The digest also says how many renewals are inside their notice window, as a
+count and no name: what is paid for is an admin's to read in RENEWALS.
+
+A touched [tripwire](#tripwires) can send too: Settings › Alerts › Tripwires,
+off until an admin picks a destination. It sends at once, one message for the
+trips a poll finds. Tripwires are for admins only and a destination is not an
+admin, so the message says that a tripwire was touched and when, and never
+which one, where it sits or what touched it. Acknowledge it in the ANNALS.
+
+A renewal coming due can send too: Settings › Alerts › Renewals, off until
+an admin picks a destination. When a renewal comes inside its notice window
+(or past its date, still costing money) since the last poll, one message gives
+how many, never which, from whom or what it costs. What is already due when it
+is switched on is not sent; the digest's count covers that.
+
 | Variable | Default | What it does | Secret | Settings screen |
 |---|---|---|---|---|
 | `ATLAS_ALERTS` | (unset) | `1` lets alerts send. Off, NODES and Settings › Alerts say how to turn them on and save nothing. | no | no |
@@ -537,14 +556,13 @@ theme only needs the keys it changes; everything else falls back to
 read-only at `/app/themes/<name>.json` and set `ATLAS_THEME=<name>`.
 
 Two keys change the page rather than its words. `shell` is `classic` (the
-default) or `rails`: the rails shell moves the scene tabs to a rounded rail
-on the right and gathers the map tools into a rounded rail on the left, adds
-a status band across the top (clock, live status, and counts of sites,
-buildings, places, uplinks, degraded places and answering sources) and
-replaces the title card with a loading screen that ticks off each step.
-Settings sits in the index, and a button there folds the status band into
-the index, leaving only the Outset mark on top of the left rail (a phone
-keeps its band). That
+default) or `rails`. Beside the rail, the rails shell adds a status band
+across the top (the map's name, the clock, live status, and counts of sites,
+buildings, places, uplinks, degraded places and answering sources). A button
+beside Settings in the index folds the band into the index, leaving only the
+Outset Systems mark on top of the map tools; the browser remembers the fold.
+A phone keeps its band of tabs and shows no status band. The shell also
+replaces the title card with a loading screen that ticks off each step. That
 screen shows the map's own title once the map is charted, and the Outset
 Systems mark only while the setup wizard runs; the sign-in page shows the
 same mark. `stylesheet` names a sheet in `Web/static/themes/` loaded after
@@ -602,7 +620,7 @@ that proxy's login cannot be answered with a token.
 
 A region is a rectangle on one picture, so regions follow the art. The regions in your dataset
 belong to the map's own default image. When a viewer picks another style (under **ATLAS**, **MAP
-EDITOR**, MAP STYLE), the map shows that style's regions instead, or none.
+EDITOR**, BACKGROUND), the map shows that style's regions instead, or none.
 
 A style brings its regions in a file beside the image, written by you and never uploaded. For
 `island.webp`, that is `island.style.json`:
@@ -642,7 +660,7 @@ in percent of the region's own picture, for where a place sits once you zoom in:
 This changes the picture only, never your data. A place the file does not name stays where it is.
 
 You do not have to write the spots by hand. Choose the style, turn on **Drag places on the map**
-under MOVE PLACES in the map editor's panel (**ATLAS**, **MAP EDITOR**), and drag the places and the network names; open a region to place
+under PLACES in the map editor's panel (**ATLAS**, **MAP EDITOR**), and drag the places and the network names; open a region to place
 them on its own picture. **Save to map** writes the spots into the style's `.style.json` and leaves
 the rest of the file as it was. An admin can save; a read-only Atlas cannot (the button is drawn
 off there, and says so), so a shared or demo map keeps the layout it was given. A style built into the image cannot be saved this way: copy its

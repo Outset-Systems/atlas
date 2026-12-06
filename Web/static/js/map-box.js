@@ -117,7 +117,7 @@ function showForm() {
   const select = $('mbx-map');
   let off = '';
   if (A.onOtherStyle?.()) off = 'Off on this map style: its zoom maps are written in the style\'s own file.';
-  else if (!box.images.length) off = 'A zoom map needs a detailed map to show. Upload one under Every record, Map art, then draw the box again.';
+  else if (!box.images.length) off = 'A zoom map needs a detailed map to show. Upload one under Pictures, then draw the box again.';
   zoom.disabled = Boolean(off);
   zoom.checked = false;
   select.innerHTML = box.images.map((name) => `<option value="${esc(name)}">${esc(name)}</option>`).join('');
@@ -135,6 +135,9 @@ function showForm() {
       (box.targets.length ? ` ${touchWords(box.targets)} inside ${box.targets.length === 1 ? 'is' : 'are'} put in it.` : '');
     $('mbx-loc').checked = false;
   }
+  const picked = $('med-box-kind')?.value;
+  if (picked === 'zoom' && !zoom.disabled) { zoom.checked = true; loc.checked = false; if (owner) $('mbx-room').checked = false; }
+  else if (picked === 'location' && !loc.disabled) { loc.checked = true; if (owner) $('mbx-room').checked = false; }
   paintChoice();
   say('');
   form.hidden = false;
@@ -214,6 +217,7 @@ function paintDoor() {
 }
 
 $('mbx-draw')?.addEventListener('click', () => { if (drawing()) stop(); else start(); });
+addEventListener('atlas:box-kind', () => { if (drawing() && $('med-box-draw')?.hidden) stop(); });
 $('mbx-save')?.addEventListener('click', save);
 $('mbx-again')?.addEventListener('click', () => { hideForm(); if (rectEl) rectEl.hidden = true; hint(DRAG_HINT); });
 $('mbx-cancel')?.addEventListener('click', stop);

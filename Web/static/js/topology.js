@@ -46,6 +46,7 @@ function frame() {
     `<input type="search" class="tp-find-input" placeholder="${esc(t('tp_find'))}" aria-label="${esc(t('tp_find'))}" autocomplete="off" spellcheck="false">` +
     '<span class="tp-find-count" aria-live="polite"></span></div>' +
     `<button type="button" class="tp-btn tp-panel-toggle" aria-expanded="false" aria-controls="tp-panel">${esc(t('tp_panel'))}</button>` +
+    `<button type="button" class="view-close" data-view-close title="Close, back to the map" aria-label="Close ${esc(t('view_topology'))}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M6 12h12"/></svg></button>` +
     '</div>' +
     '<div class="tp-body">' +
     `<aside class="tp-panel" id="tp-panel" aria-label="${esc(t('tp_panel'))}"></aside>` +

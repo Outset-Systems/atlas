@@ -26,6 +26,11 @@ function chartFor(c) {
   return null;
 }
 const chartRange = (c) => (c?.range || CFG.CHART_RANGE || '');
+
+export function depthsNatives(limit = 3) {
+  return abyssItems().map((c) => ({ c, key: chartFor(c) })).filter((x) => x.key).slice(0, limit)
+    .map(({ c, key }) => ({ key, title: c.title || key, range: chartRange(c) }));
+}
 const rangeLabel = (r) => {
   const m = /^(?:now-)?(\d+)([hdy])$/.exec(String(r || ''));
   if (!m) return String(r || '');
@@ -36,7 +41,7 @@ const rangeLabel = (r) => {
 };
 
 const chartCache = new Map();
-async function chartData(key, range) {
+export async function chartData(key, range) {
   const ck = `${key}|${range}`;
   const hit = chartCache.get(ck);
   if (hit && Date.now() - hit.at < CFG.CHART_STALE_MS) return hit.payload;
