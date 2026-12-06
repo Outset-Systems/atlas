@@ -51,6 +51,10 @@ function blocksOf(ix, s) {
   }
   return realBlocks(blocks, mine);
 }
+function loneHead(ix, s) {
+  const blocks = blocksOf(ix, s);
+  return blocks.length === 1 && blocks[0].properties.id !== s.id ? blockHead(blocks[0]) : null;
+}
 const siteOfBuilding = (id) => (id ? lineage(tree().ix, id)[0] || '' : '');
 function shutCard() { if (cardHere) { cardHere = false; A.closeCard?.(); } openItem = ''; }
 function arrive(site) {
@@ -179,7 +183,6 @@ function coreSpec(sites) {
       const st = stateOf(n.id);
       const it = core.items.find((x) => x.id === n.id);
       return { key: n.key, kind: 'item', id: n.id, name: n.name, at: lay.at[n.key], open: openItem === n.id,
-        ...(openItem === n.id ? { over: { id: s.id, name: s.name } } : {}),
         what: String(it?.device || nodes.get(n.id)?.role || '').replace(/-/g, ' '),
         dot: st && DOT[st] ? `<span class="svc-health ${DOT[st]}"></span>` : '' };
     }),
@@ -395,7 +398,8 @@ function paint() {
       if (s.trouble) what.push(`${s.trouble} in trouble`);
       return { ...s, what: what.join(' · '), say: `${s.name}: ${what.join(', ')}. Press to go down to it.`,
         dot: s.worst ? `<span class="svc-health ${DOT[s.worst]}" aria-hidden="true"></span>` : '',
-        direct: Boolean(s.implied), blocks: s.implied ? [] : blocksOf(ix, s), frame: siteFrame(s, sites) };
+        direct: Boolean(s.implied), blocks: s.implied ? [] : blocksOf(ix, s), frame: siteFrame(s, sites),
+        ...(!s.implied && loneHead(ix, s) ? { crown: loneHead(ix, s) } : {}) };
     }), siteBounds(sites));
     if (inside && ground.at() !== siteOfBuilding(inside)) {
       if (sites.some((x) => x.id === siteOfBuilding(inside))) { ground.toSite(siteOfBuilding(inside)); return; }

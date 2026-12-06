@@ -3147,6 +3147,8 @@ body:not(.drawer-open) #path.pth-narrow .pth-panel { left: 2vw; right: 2vw; }
 .rel-tool:hover { background: rgba(var(--gilt-rgb), 0.16); }
 .rel-tool.on { background: var(--gilt); color: var(--on-gilt); border-color: var(--gilt); }
 .rel-tool[hidden] { display: none; }
+.trb-head .rel-tool { margin-left: auto; flex: none; }
+.trb-head .rel-tool + .trb-close { margin-left: 10px; }
 
 .rel-viewtoggle { display: inline-flex; border: 1px solid rgba(var(--gilt-rgb), 0.35); border-radius: 3px; overflow: hidden; }
 .rel-seg {
@@ -4309,6 +4311,7 @@ body.pre:is(.world-first, .world-open) .world-map { visibility: visible; z-index
   font: 600 11px/1.3 'Cinzel', serif; letter-spacing: 0.14em; text-transform: uppercase; color: var(--gilt);
 }
 .wm-over:is(:hover, :focus-visible) { color: var(--gilt-bright); border-color: var(--gilt); }
+.wm-over[hidden] { display: none; }
 .wm-core {
   display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 0; margin: 0;
   background: none; border: 0; cursor: pointer; color: var(--text);

@@ -7,8 +7,8 @@
 > minute end to end on a fast connection). Earlier the same day they also ran
 > on an existing Docker host, including the short-password case. Not yet
 > tried: a full virtual machine with Docker running as a system service, and
-> Docker Desktop on macOS or Windows. The SSH tunnel and tripwires sections
-> came after that run, and so did the move to Compose 2.24 or newer, which has
+> Docker Desktop on macOS or Windows. The SSH tunnel, tripwires and charts
+> sections came after that run, and so did the move to Compose 2.24 or newer, which has
 > been run on an existing Docker host but not yet on a clean one. If a step does not work as written, please open an
 > issue.
 
@@ -160,6 +160,296 @@ Canarytokens, and a `curl` line for any script.
   it is waiting for a first signal. Afterwards a quiet scene means nothing has
   been touched. The test shows up as an unmatched trip, which you can
   acknowledge.
+
+## Turn on charts
+
+The Atlas draws numbers but does not collect them. CPU and memory on a place's
+card, its patch line and most built-in charts come from a Prometheus you run.
+The log charts come from Loki. Neither ships in the Atlas image, and the map
+works without them.
+
+> **Status: not yet run on a clean machine.** The metric names, labels and
+> screen names were checked against the Atlas's code as of v1.116.0, and the
+> image versions exist in their registries. The setup steps have not been run
+> from start to finish. If one does not work as written, please open an issue.
+
+### What runs where
+
+| Piece | Runs on | Gives the Atlas |
+|---|---|---|
+| [node-exporter](https://github.com/prometheus/node_exporter) | each machine you want numbers for | CPU, memory and network per machine |
+| [cAdvisor](https://github.com/google/cadvisor) | each machine with containers to chart | CPU and memory per container |
+| Patch script | each Debian or Ubuntu machine | the patch line and the upgrades chart |
+| [Prometheus](https://prometheus.io/) | one machine | stores the numbers and answers the Atlas |
+| [Loki](https://grafana.com/oss/loki/) (optional) | one machine | the log charts; setting it up is not covered here |
+
+**These services have no sign-in.** Anyone who can reach their ports can read
+what they serve, and cAdvisor runs privileged. The examples listen on one
+private address that you choose, not on every interface. That still lets the
+rest of that network in, so also limit ports 9100 and 8080 to the Prometheus
+machine and 9090 to the Atlas's machine. Where the caller is a container on
+the same machine, allow its Docker network's subnet as well. Ports that Docker
+publishes bypass ufw's ordinary rules: filter those in Docker's
+[`DOCKER-USER` chain](https://docs.docker.com/engine/network/firewall-iptables/),
+which sees the container's port, so match a changed host port with
+`-m conntrack --ctorigdstport`. Never forward these ports from the internet.
+
+### 1. On each machine: the exporters
+
+In a new directory, create `.env` holding that machine's private IPv4 address,
+the same one the map has for it:
+
+```sh
+METRICS_ADDR=192.168.1.11
+```
+
+Beside it, create `compose.yaml`. Leave out `cadvisor` where Docker runs
+nothing you want charted.
+
+```yaml
+services:
+  node-exporter:
+    image: prom/node-exporter:v1.13.1
+    restart: unless-stopped
+    network_mode: host
+    pid: host
+    command:
+      - "--path.rootfs=/host"
+      - "--web.listen-address=${METRICS_ADDR:?set it in .env}:9100"
+      - "--collector.textfile.directory=/host/var/lib/node-exporter-textfile"
+    volumes:
+      - "/:/host:ro,rslave"
+
+  cadvisor:
+    image: ghcr.io/google/cadvisor:v0.60.6
+    restart: unless-stopped
+    privileged: true
+    devices:
+      - /dev/kmsg
+    ports:
+      - "${METRICS_ADDR:?set it in .env}:8080:8080"
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+```
+
+Start it with `docker compose up -d`. If port 8080 is taken, change the first
+`8080` and use that port in step 3.
+
+cAdvisor can answer and still see no containers. Check that this prints some:
+
+```sh
+curl -s http://192.168.1.11:8080/metrics | grep 'name="' | grep -v 'name=""' | head -3
+```
+
+If it prints none, look in `docker compose logs cadvisor` for "Registration of
+the docker container factory failed". Where Docker's storage driver is
+`overlayfs`, cAdvisor also needs containerd's socket. It looks at
+`/run/containerd/containerd.sock`. If `sudo find /run -name 'containerd*.sock'`
+shows another path, add it to the `cadvisor` service and start it again:
+
+```yaml
+    command: ["--containerd=<the path it printed>"]
+```
+
+### 2. On Debian and Ubuntu: the patch script
+
+node-exporter does not count upgrades by itself. This script writes the counts
+where its textfile collector reads them, and `cron.daily` runs it once a day:
+
+```sh
+sudo tee /etc/cron.daily/patch-metrics > /dev/null <<'EOF'
+#!/bin/sh
+set -eu
+dir=/var/lib/node-exporter-textfile
+install -d -m 755 "$dir"
+
+# A failed simulation stops here, so it is never recorded as "0 pending".
+plan=$(LC_ALL=C apt-get --simulate --with-new-pkgs upgrade)
+reboot=0
+if [ -e /var/run/reboot-required ]; then reboot=1; fi
+
+tmp="$dir/patches.$$"
+printf '%s\n' "$plan" | awk -v reboot="$reboot" -v now="$(date +%s)" '
+  /^Inst [^ ]+ \[/ { total++; if (tolower($0) ~ /\(.*-security/) security++ }
+  END {
+    print "apt_upgrades_pending", total + 0
+    print "apt_upgrades_security_pending", security + 0
+    print "node_reboot_required", reboot
+    print "patch_checked_timestamp_seconds", now
+  }' > "$tmp"
+chmod 644 "$tmp"
+mv "$tmp" "$dir/patches.prom"
+EOF
+sudo chmod 755 /etc/cron.daily/patch-metrics
+sudo /etc/cron.daily/patch-metrics
+```
+
+- It counts installed packages that have an upgrade. A package pulled in new,
+  such as the next kernel's, is counted through the package that requires it.
+- It needs cron installed, which some minimal systems leave out.
+- It counts from apt's cached package lists, so it is only as fresh as the
+  last `apt-get update`.
+- The card marks the patch line stale when its last check is more than 8 days
+  old, so a machine whose cron stops running shows it after 8 days.
+- `node_reboot_required` follows `/var/run/reboot-required`. On a system where
+  nothing writes that file, it always reads 0.
+- On other operating systems skip this step. Their cards show no patch line.
+
+### 3. On one machine: Prometheus
+
+In a separate directory, create `prometheus.yml`, with your own addresses and
+names:
+
+```yaml
+global:
+  scrape_interval: 30s
+
+scrape_configs:
+  - job_name: node
+    static_configs:
+      - targets: ["192.168.1.10:9100"]
+        labels: { host: nas }
+      - targets: ["192.168.1.11:9100"]
+        labels: { host: docker-box }
+
+  - job_name: cadvisor
+    static_configs:
+      - targets: ["192.168.1.11:8080"]
+        labels: { host: docker-box }
+```
+
+Create `.env` there with `METRICS_ADDR` set to this machine's private address,
+and this `compose.yaml`:
+
+```yaml
+services:
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    restart: unless-stopped
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=35d"
+      - "--storage.tsdb.retention.size=10GB"
+    ports:
+      - "${METRICS_ADDR:?set it in .env}:9090:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+
+volumes:
+  prometheus-data:
+```
+
+Start it with `docker compose up -d`, then open
+`http://<that address>:9090/targets` from a machine the firewall allows. Every
+target should be UP. The longest chart window short of a year is 30 days, so
+this keeps 35. Past 10 GB, older data is dropped sooner.
+
+Three label rules decide whether the numbers find their place:
+
+- **Scrape node-exporter at the place's charted address, port 9100.** A card
+  asks for `instance="<address>:9100"`. A different name, another port or a
+  relabelled `instance` leaves its CPU and memory empty.
+- **Give every target a `host` label.** The upgrades chart names its lines by it.
+- **Keep cAdvisor's `name` label.** The container charts group by it. They add
+  together containers with the same name on different machines.
+
+### 4. Point the Atlas at it
+
+1. Open **Settings**, then **DATA SOURCES**.
+2. Set **Prometheus URL** to `http://<that address>:9090`. Do not use
+   `localhost`: inside the Atlas's container that is the container itself.
+3. Add `prometheus` to **Live sources**, keeping what is already there. The
+   patch line needs this.
+4. Press **Test Prometheus**, then **Save**.
+
+### 5. Switch on the cards and add the charts
+
+The patch line needs nothing more. CPU and memory show only on places that ask
+for them, and a built-in chart only after the map has a record that names it.
+Press `E` to open the records, then:
+
+1. Under **PLACES**, edit each place you want vitals for, tick
+   **Show live vitals** and save.
+2. Choose **WATCHINGS** for a chart in the sky, or **SCRYINGS** for one in the
+   depths. With standard words on, the sidebar keeps these names but their
+   headings read CHARTS and REPORTS.
+3. Add a record with a title, put a key from the tables below in
+   **Native chart**, and save.
+
+Nothing appears, and no error either, if the key is mistyped or its source's
+address has not been saved.
+
+### What the Atlas reads
+
+If you trim what Prometheus stores, keep these. A dropped metric leaves an
+empty chart, not an error.
+
+For the cards:
+
+| On the card | Metrics | Labels |
+|---|---|---|
+| CPU | `node_cpu_seconds_total` | `instance="<address>:9100"`, `mode` |
+| Memory | `node_memory_MemAvailable_bytes`, `node_memory_MemTotal_bytes` | `instance="<address>:9100"` |
+| Patch line | `apt_upgrades_pending`, `apt_upgrades_security_pending`, `node_reboot_required`, `patch_checked_timestamp_seconds` | `instance` whose part before the colon is exactly the place's address |
+
+For the charts this guide sets up:
+
+| Key | Metrics | Labels |
+|---|---|---|
+| `containers.cpu` | `container_cpu_usage_seconds_total` | `name` |
+| `containers.mem` | `container_memory_rss` | `name` |
+| `hosts.net` | `node_network_receive_bytes_total`, `node_network_transmit_bytes_total` | `instance`, `device` |
+| `patch.pending` | `apt_upgrades_pending` | `host` |
+
+These need software this guide does not set up:
+
+| Key | Needs |
+|---|---|
+| `edge.bans`, `edge.scenarios`, `edge.active_bans` | CrowdSec's `cs_active_decisions` |
+| `edge.detections` | CrowdSec's `cs_bucket_overflowed_total` |
+| `edge.alerts` | CrowdSec's `cs_alerts`, with a `host` label |
+| `edge.bouncer` | CrowdSec's `cs_lapi_bouncer_requests_total` |
+| `edge.parsed` | CrowdSec's `cs_parser_hits_total` |
+| `edge.status`, `edge.routers`, `edge.top_clients`, `edge.top_probes` | Traefik's access log in Loki as `job="traefik"`, in common log format |
+| `edge.ssh_denied`, `edge.ssh_granted` | auth logs in Loki as `job="auth"`, with a `host` label |
+| `llm.calls`, `llm.apps` | `<tag> ok` and `<tag> FALLBACK` log lines in Loki, with a `container` label ([settings](configuration.md): `ATLAS_LLM_LOG_TAG`, `ATLAS_LLM_CONTAINERS`) |
+
+### Let an AI agent do it
+
+An agent with a shell on your machines can do steps 1 to 3. It will be working
+as root in places, so read each command before you allow it. Give it this
+section along with the prompt:
+
+```text
+Set up metrics for my Atlas by following steps 1-3 of "Turn on charts" in the
+Atlas's docs/install.md, which I have given you.
+
+Machines (name, private address, runs Docker yes/no):
+<list them>
+Prometheus machine: <name>
+Atlas machine: <name>
+
+Rules:
+- First look without changing anything, then show me your plan and wait.
+- If node-exporter, cAdvisor, Prometheus or a script writing these metrics
+  already exists, do not replace or reconfigure it until I agree.
+- Scrape each machine by the address listed above, give each target a `host`
+  label, and leave `instance` and cAdvisor's `name` label alone.
+- Listen only on private addresses. Propose firewall rules; do not apply them
+  until I agree.
+- Do not read or print passwords, keys, other .env files or other containers'
+  environments (so no full `docker inspect` or `docker compose config`).
+- Finish by reporting each target's state and any metric in "What the Atlas
+  reads" (cards, and the charts this guide sets up) that returns no data.
+```
+
+Then do steps 4 and 5 yourself, in the Atlas.
 
 ## Put it behind a reverse proxy
 

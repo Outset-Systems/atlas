@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-shell="{{ theme.shell }}">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -13,46 +13,17 @@
 <link rel="stylesheet" href="static/rail.css?v={{ v }}">
 <link rel="stylesheet" href="static/topology.css?v={{ v }}">
 <link rel="stylesheet" href="static/topology-canvas.css?v={{ v }}">
-{% if theme.stylesheet %}<link rel="stylesheet" href="static/themes/{{ theme.stylesheet }}?v={{ v }}">
-{% endif %}<link rel="preload" as="image" href="{{ map_image }}" fetchpriority="high">
+<link rel="preload" as="image" href="{{ map_image }}" fetchpriority="high">
 </head>
 <body class="pre{{ ' world-first' if ground == 'world' else '' }}" data-editable="{{ '1' if editable else '0' }}" data-seeded="{{ '1' if seeded else '0' }}" data-demo="{{ '1' if demo else '0' }}" data-world-tiles="{{ '1' if world_tiles else '0' }}">
 
 <div id="veil">
-{% if theme.shell == 'rails' %}
-  <div class="veil-inner cs-boot" role="status" aria-live="polite">
-  {% if not seeded and not demo %}
-    {# an uncharted Atlas opens the setup wizard: the Outset screen, not a map's #}
-    <svg class="cs-outset" viewBox="-3 -1 28 28" role="img" aria-label="Outset Systems">
-      <circle class="cs-ring" cx="11" cy="13" r="7.5" pathLength="360"/>
-      <g class="cs-orbit"><circle class="cs-dot" cx="18.5" cy="5.5" r="2.6"/></g>
-    </svg>
-    <h1 class="veil-title cs-title">{{ theme.app_name|upper }}</h1>
-    <div class="cs-sub">BY OUTSET SYSTEMS</div>
-  {% else %}
-    {# a charted map opens on its own name, as the classic veil does #}
-    <h1 class="veil-title cs-title">{{ veil_title }}</h1>
-    <svg class="veil-rule" viewBox="0 0 320 22" aria-hidden="true">
-      <path d="M4,11 C60,2 110,20 160,11 S260,2 316,11 M140,11 l20,-7 l20,7 l-20,7 z"/>
-    </svg>
-  {% endif %}
-    <div class="cs-progress" aria-hidden="true"><div class="cs-progress-fill" id="cs-progress"></div></div>
-    <ol class="cs-steps" id="cs-steps">
-      <li data-step="survey"><span class="cs-tick"></span><span class="cs-step-name">Reading the survey</span><span class="cs-step-note"></span></li>
-      <li data-step="map"><span class="cs-tick"></span><span class="cs-step-name">Fetching the map</span><span class="cs-step-note"></span></li>
-      <li data-step="draw"><span class="cs-tick"></span><span class="cs-step-name">Drawing sites and buildings</span><span class="cs-step-note"></span></li>
-      <li data-step="sources"><span class="cs-tick"></span><span class="cs-step-name">Asking sources for live status</span><span class="cs-step-note"></span></li>
-      <li data-step="open"><span class="cs-tick"></span><span class="cs-step-name">Opening the map</span><span class="cs-step-note"></span></li>
-    </ol>
-  </div>
-{% else %}
   <div class="veil-inner">
     <h1 class="veil-title">{{ veil_title }}</h1>
     <svg class="veil-rule" viewBox="0 0 320 22" aria-hidden="true">
       <path d="M4,11 C60,2 110,20 160,11 S260,2 316,11 M140,11 l20,-7 l20,7 l-20,7 z"/>
     </svg>
   </div>
-{% endif %}
 </div>
 
 <div id="viewport">
@@ -164,7 +135,6 @@
 </nav>
 
 <div class="zoom-stack">
-  {% if theme.shell == 'rails' %}<button class="chrome cs-mark" id="cs-mark" type="button" title="Open the index (the status band is folded into it)" aria-label="Open the index" aria-controls="index-drawer" aria-expanded="false"><svg class="cs-brand-mark" viewBox="0 0 24 24" aria-hidden="true"><circle class="cs-ring" cx="11" cy="13" r="7.5" pathLength="360"/><circle class="cs-dot" cx="18.5" cy="5.5" r="3"/></svg></button>{% endif %}
   <button class="chrome" id="btn-zoom-in" title="Closer" aria-label="Closer"><svg class="ci-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5.5v13M5.5 12h13"/></svg></button>
   <button class="chrome" id="btn-zoom-out" title="Further" aria-label="Further"><svg class="ci-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 12h13"/></svg></button>
   <button class="chrome ci-net" id="btn-net" title="Show the network layer (N)" aria-label="Network layer">
@@ -179,24 +149,6 @@
   <button class="chrome" id="btn-fit" title="Show every site" aria-label="Show every site"><svg class="ci-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9V5h4M19 9V5h-4M5 15v4h4M19 15v4h-4"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/></svg></button>
 </div>
 
-{% if theme.shell == 'rails' %}
-  <header class="cs-band" id="cs-band" aria-label="Status">
-    <button class="cs-brand" type="button" data-scene="atlas" title="Back to the whole map">
-      <svg class="cs-brand-mark" viewBox="0 0 24 24" aria-hidden="true"><circle class="cs-ring" cx="11" cy="13" r="7.5" pathLength="360"/><circle class="cs-dot" cx="18.5" cy="5.5" r="3"/></svg>
-      <span class="cs-brand-words">{% if demo %}<span class="cs-brand-name">{{ theme.app_name|upper }} DEMO</span><span class="cs-brand-realm">{{ veil_title }}</span>{% elif seeded %}<span class="cs-brand-name">{{ veil_title }}</span>{% else %}<span class="cs-brand-name">{{ theme.app_name|upper }}</span><span class="cs-brand-realm">SETUP</span>{% endif %}</span>
-    </button>
-    <dl class="cs-stats" id="cs-stats" aria-label="Status">
-      <div class="cs-stat cs-clock"><dt>LOCAL</dt><dd id="cs-clock">--:--:--</dd></div>
-      <div class="cs-stat" id="cs-live" data-tone="quiet"><dt>STATUS</dt><dd id="cs-live-word">STARTING</dd></div>
-      <div class="cs-stat"><dt>SITES</dt><dd id="cs-sites">0</dd></div>
-      <div class="cs-stat cs-wide"><dt>BUILDINGS</dt><dd id="cs-buildings">0</dd></div>
-      <div class="cs-stat"><dt>PLACES</dt><dd id="cs-places">0</dd></div>
-      <div class="cs-stat cs-wide"><dt>UPLINKS</dt><dd id="cs-uplinks">0</dd></div>
-      <div class="cs-stat" id="cs-trouble" data-tone="up"><dt>DEGRADED</dt><dd id="cs-trouble-n">0</dd></div>
-      <div class="cs-stat cs-wide"><dt>SOURCES</dt><dd id="cs-sources">–</dd></div>
-    </dl>
-  </header>
-{% endif %}
 {% from "_rail_icons.html" import rail_icon %}
 <nav id="scenes-list" aria-label="Scenes">
   <button class="band-arrow" id="band-prev" aria-label="Earlier sections">‹</button>
@@ -207,7 +159,6 @@
             aria-controls="view-menu" title="{{ theme.text.views }}" aria-label="{{ theme.text.views }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button>
   </span>
   <button class="scene" data-scene="rack">{{ rail_icon('rack') }}<span class="scene-name">HARDWARE</span></button>
-  <button class="scene" data-scene="tribute">{{ rail_icon('tribute') }}<span class="scene-name">RESOURCES</span></button>
   <button class="scene" data-scene="path">{{ rail_icon('path') }}<span class="scene-name">TOPOLOGY</span></button>
   <button class="scene" data-scene="ledger">{{ rail_icon('ledger') }}<span class="scene-name">ADDRESSES</span></button>
   <button class="scene" data-scene="calendar" title="Every scheduled job in the lab on one clock">{{ rail_icon('calendar') }}<span class="scene-name">CALENDAR</span></button>
@@ -251,9 +202,8 @@
 <aside id="index-drawer" aria-hidden="true">
   <div class="drawer-head">
     <span class="drawer-title">THE INDEX</span>
-    <span class="idx-tools" id="idx-tools">{% if theme.shell == 'rails' %}<button class="chrome cs-fold" id="cs-fold" type="button" aria-pressed="false" title="Fold the status band into the index" aria-label="Fold the status band into the index"><svg class="ci-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 5.5h15"/><path d="M8 11l4 4 4-4"/><path d="M4.5 19h15"/></svg></button>{% endif %}<button class="rail-group" type="button" data-group="display" title="Display" aria-haspopup="menu" aria-expanded="false">{{ rail_icon('display') }}<span class="scene-name">DISPLAY</span><span class="rail-count" aria-hidden="true"></span></button></span>
+    <span class="idx-tools" id="idx-tools"><button class="rail-group" type="button" data-group="display" title="Display" aria-haspopup="menu" aria-expanded="false">{{ rail_icon('display') }}<span class="scene-name">DISPLAY</span><span class="rail-count" aria-hidden="true"></span></button></span>
   </div>
-  {% if theme.shell == 'rails' %}<div class="cs-drawer-band" id="cs-drawer-band"></div>{% endif %}
   <div class="drawer-tabs">
     <button class="dtab active" data-tab="places">PLACES</button>
     <button class="dtab" data-tab="services">SERVICES</button>
@@ -499,9 +449,6 @@
   </div>
 </aside>
 
-<div class="view-menu band-menu" id="hardware-menu" role="menu" aria-label="Hardware, by location"></div>
-<div class="view-menu band-menu" id="resources-menu" role="menu" aria-label="Resources, by location"></div>
-<div class="view-menu band-menu" id="topology-menu" role="menu" aria-label="Topology, by location"></div>
 
 <article id="card" class="card-left" aria-hidden="true">
   <div class="card-medallion" id="card-portrait" aria-hidden="true"></div>
@@ -542,6 +489,7 @@
       <span class="trb-where" id="rel-where"></span>
       <span class="rel-sub">every machine, where it stands</span>
       <span class="rel-tools">
+        <button class="rel-tool" id="rel-resources" data-scene="tribute" title="Processors, memory and disks: what each host has and how it is shared out">Resources</button>
         <span class="rel-viewtoggle" id="rel-view" role="group" aria-label="View the rack in 2D or 3D">
           <button class="rel-seg is-on" id="rel-2d" aria-pressed="true">2D</button>
           <button class="rel-seg" id="rel-3d-btn" aria-pressed="false">3D</button>
@@ -610,6 +558,7 @@
       <span class="trb-title">RESOURCES</span>
       <span class="trb-where" id="trb-where"></span>
       <span class="trb-sub">{{ theme.text.tribute_sub }}</span>
+      <button class="rel-tool" id="trb-hardware" data-scene="rack" title="Back to HARDWARE: every machine, where it stands">Hardware</button>
       <button class="trb-close" id="trb-close" title="Close (Esc)">×</button>
     </div>
     <div class="trb-vessel-wrap">

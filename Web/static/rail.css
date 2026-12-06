@@ -190,8 +190,6 @@ body.chrome-rail.editor-open :is(.zoom-stack, .floor-stack, .premise-bar) { tran
 body.chrome-rail.editor-right.editor-open :is(.zoom-stack, .floor-stack, .premise-bar),
 body.chrome-rail.drawer-open :is(.zoom-stack, .floor-stack, .premise-bar) { transform: translateX(calc(-1 * var(--drawer-clear))); }
 body.chrome-rail :is(.zoom-stack, .floor-stack, .premise-bar) { transition: opacity 250ms, transform 220ms var(--glide); }
-/* the open index takes the map tools' place: they step aside until it closes */
-body.chrome-rail.drawer-open:not(.editor-open) :is(.zoom-stack, .floor-stack) { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 150ms, visibility 0s linear 150ms; }
 
 body.chrome-rail .premise-bar,
 body.chrome-rail.editor-open .premise-bar,

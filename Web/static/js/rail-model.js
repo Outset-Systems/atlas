@@ -1,8 +1,7 @@
 
 export const SCENES = [
   { id: 'atlas', gate: null, line: 'the map, and the views over it' },
-  { id: 'rack', gate: null, line: 'racks and the machines in them' },
-  { id: 'tribute', gate: null, line: 'processors, memory and disks' },
+  { id: 'rack', gate: null, line: 'racks and the machines in them, and what they share out' },
   { id: 'path', gate: null, line: 'how the places connect' },
   { id: 'ledger', gate: null, line: 'every network and its addresses' },
   { id: 'calendar', gate: null, line: 'every scheduled job on one clock' },

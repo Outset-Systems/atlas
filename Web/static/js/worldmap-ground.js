@@ -217,6 +217,7 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
     frameKey = '';
     hideCore();
     host.classList.remove('wm-at-site');
+    siteName?.remove(); siteName = null;
     for (const l of labels) l.remove();
     labels = [];
     if (bounds) {
@@ -242,7 +243,23 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
     on.stop?.(id);
   }
 
+  let siteName = null, fromAbove = false;
+  function nameSite(s) {
+    siteName?.remove(); siteName = null;
+    if (!s || s.direct) return;
+    const el = document.createElement('button');
+    el.type = 'button'; el.className = 'wm-over';
+    el.textContent = s.name;
+    el.hidden = fromAbove;
+    el.title = `Open ${s.name} on the map`;
+    el.setAttribute('aria-label', `${s.name}: open it on the map`);
+    el.addEventListener('click', (e) => { e.stopPropagation(); on.site?.(s.id); });
+    siteName = new m.Marker({ element: el, anchor: 'bottom', offset: [0, s.crown ? -42 : -20] })
+      .setLngLat(s.crown || [s.lon, s.lat]).addTo(map);
+  }
+
   function nameBlocks(s) {
+    nameSite(s);
     for (const l of labels) l.remove();
     labels = (s.blocks || []).filter((f) => f.properties.id !== s.id).map((f) => {
       const ring = f.geometry.coordinates[0];
@@ -512,6 +529,8 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
     core(spec, pick) {
       const key = spec ? JSON.stringify(spec) : '';
       if (key === coreKey) return;
+      fromAbove = Boolean(spec?.box);
+      if (siteName) siteName.getElement().hidden = fromAbove;
       hideCore();
       if (!spec) return;
       coreKey = key;
@@ -561,15 +580,6 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
             `<span class="wm-core-text"><span class="wm-core-name">${esc(n.name)}</span><span class="wm-core-what">${esc(n.what)}</span></span>`;
           return new m.Marker({ element: el, anchor: 'top', offset: [0, -9] }).setLngLat(n.at).addTo(map);
         }),
-        ...spec.items.filter((n) => n.over).map((n) => {
-          const el = document.createElement('button');
-          el.type = 'button'; el.className = 'wm-over';
-          el.textContent = n.over.name;
-          el.title = `Open ${n.over.name} on the map`;
-          el.setAttribute('aria-label', `${n.over.name}: open it on the map`);
-          el.addEventListener('click', (e) => { e.stopPropagation(); on.site?.(n.over.id); });
-          return new m.Marker({ element: el, anchor: 'bottom', offset: [0, -16] }).setLngLat(n.at).addTo(map);
-        }),
         ...spec.wan.map((w) => {
           const el = document.createElement('span');
           el.className = 'wm-wan'; el.textContent = w.label;
@@ -595,6 +605,6 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
       map.resize();
       if (!at && !fresh) toAll();
     },
-    destroy() { hideCore(); for (const l of labels) l.remove(); for (const mk of marks.values()) mk.remove(); map.remove(); },
+    destroy() { hideCore(); siteName?.remove(); for (const l of labels) l.remove(); for (const mk of marks.values()) mk.remove(); map.remove(); },
   };
 }

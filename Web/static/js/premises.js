@@ -90,12 +90,6 @@ export function siteOf(id) {
   const top = ix.byId.get(lineage(ix, where.get(id))[0]);
   return top ? { id: top.id, name: top.name || top.id } : null;
 }
-export function siteOfPremise(pid) {
-  const { ix } = tree();
-  if (!pid || !ix?.byId.has(pid)) return null;
-  const top = ix.byId.get(lineage(ix, pid)[0]);
-  return top?.level === 'site' ? { id: top.id, name: top.name || top.id } : null;
-}
 export function revealPlace(id) {
   const { ix, where, via } = tree();
   const n = (A.DATA?.nodes || []).find((x) => x && x.id === id);

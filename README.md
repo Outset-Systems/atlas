@@ -171,7 +171,7 @@ default and what it does: [docs/configuration.md](docs/configuration.md).
 
 ## Documentation
 
-- [Installing](docs/install.md)
+- [Installing](docs/install.md), and [turning on charts](docs/install.md#turn-on-charts) with Prometheus
 - [Configuration reference](docs/configuration.md)
 - [API guide](docs/api.md) and its [OpenAPI reference](docs/openapi.json)
 - [Atlas for AI agents (MCP)](docs/mcp.md)

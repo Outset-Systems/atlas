@@ -457,11 +457,13 @@ export function coreGroups(index, where, items, siteId) {
 const PX = 2;
 const RING_GAP = 85, RING_MIN = 112, SVC_R = 82, SVC_GAP = 76, SVC_RISE = 52, HEAD_GAP = 75, FIRST = 150;
 const OPEN_ZOOM = 0.8;
+const LONE_ZOOM = 0.6, RING_LONE = 86;
 const DEEP = 1.7;
 
 export function treeLayout(site, split, { open = new Set(), item = '', services = [], heads = {}, tight = 1 } = {}, view = SITE_VIEW) {
   const near = Boolean(split?.groups && split.groups.some((g) => open.has(g.id) && g.items.length));
-  const zoom = view.zoom + (near ? OPEN_ZOOM : 0);
+  const lone = !split?.groups && Boolean(split?.loose?.length);
+  const zoom = view.zoom + (near ? OPEN_ZOOM : lone ? LONE_ZOOM : 0);
   const { mpp, spot } = coreLayout(site, [], { ...view, zoom });
   const b = (view.bearing * Math.PI) / 180;
   const mLon = M_PER_DEG * Math.cos((site.lat * Math.PI) / 180) || 1;
@@ -479,7 +481,7 @@ export function treeLayout(site, split, { open = new Set(), item = '', services 
   const ring = (list, key) => {
     const [cx, cf] = xy[key];
     const things = [0, 1, 2].flatMap((t) => list.filter((n) => n.tier === t)).concat(list.filter((n) => ![0, 1, 2].includes(n.tier)));
-    const r = Math.max(RING_MIN, (things.length * RING_GAP) / (2 * Math.PI)) * tight;
+    const r = Math.max(lone ? RING_LONE : RING_MIN, (things.length * RING_GAP) / (2 * Math.PI)) * tight;
     const slot = (t, k = 1) => [cx + r * k * Math.sin(t), cf + r * k * DEEP * Math.cos(t) * (Math.cos(t) > 0 ? 1.25 : 1)];
     const others = Object.keys(xy).filter((k) => k.startsWith('b:') && k !== key).map((k) => xy[k]);
     const clash = (p) => others.filter((q) => Math.abs(p[0] - q[0]) * PX < 170 && Math.abs(p[1] - q[1]) * PX / DEEP < 100).length;
@@ -515,6 +517,8 @@ export function treeLayout(site, split, { open = new Set(), item = '', services 
     }
   };
   if (!split?.groups) {
+    const own = Object.values(heads).filter((h) => Array.isArray(h));
+    if (lone && own.length === 1) { xy.site = local(own[0]); at.site = spot(xy.site[0], xy.site[1]); }
     ring(split?.loose || [], 'site');
   } else {
     const cells = split.groups.map((g) => ({ g, box: Array.isArray(heads[g.id]) ? local(heads[g.id]) : null }));
