@@ -4386,3 +4386,14 @@ body.decoys-on :is(.wm-site, .wm-core)[data-watch]::after {
 body.decoys-on .wm-core[data-watch]::after { left: 50%; top: -14px; margin-left: 6px; }
 body.decoys-on :is(.wm-site, .wm-core)[data-watch="speaking"]::after { animation: eye-pulse 1.6s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { body.decoys-on :is(.wm-site, .wm-core)[data-watch="speaking"]::after { animation: none; } }
+
+.wm-core[data-dev] .wm-core-mark { border-color: var(--tone-info); background: radial-gradient(circle, var(--tone-info) 0 2.5px, var(--abyss) 3.5px); }
+.wm-core[data-dev] .wm-core-text { border-color: color-mix(in srgb, var(--tone-info) 60%, transparent); }
+body:is(.show-printers, .show-wifi) #markers .mk { opacity: 0.22; }
+body.show-printers #markers .mk:is([data-device="printer"], [data-device="mfp"]),
+body.show-wifi #markers .mk[data-device="ap"] { opacity: 1; }
+body.show-wifi #markers .mk[data-device="ap"]::after {
+  content: ''; position: absolute; left: 50%; top: 50%; width: 150px; height: 150px; margin: -75px 0 0 -75px;
+  border-radius: 50%; pointer-events: none;
+  background: color-mix(in srgb, var(--tone-info) 14%, transparent); border: 1.5px dashed color-mix(in srgb, var(--tone-info) 80%, transparent);
+}

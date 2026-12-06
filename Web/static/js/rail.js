@@ -2,8 +2,8 @@
 import { A, $ } from './config.js';
 import { setPick } from './scheme.js';
 import {
-  FOLD_KEY, HIDDEN_KEY, chromeFor, countOn, fit, flag,
-  foldKey, groupsFor, hiddenFrom, toggled, unfolded,
+  FOLD_KEY, HIDDEN_KEY, SHOWN_KEY, SHOWN_LAYERS, chromeFor, countOn, fit, flag,
+  foldKey, groupsFor, hiddenFrom, shownFrom, toggled, unfolded,
 } from './rail-model.js';
 
 const body = document.body;
@@ -112,11 +112,15 @@ function bindFlag(btn) {
 }
 
 let hiddenLayers = hiddenFrom(read(HIDDEN_KEY));
+const shownLayers = shownFrom(read(SHOWN_KEY));
+const dressShown = () => { for (const id of Object.keys(SHOWN_LAYERS)) body.classList.toggle(`show-${id}`, shownLayers.has(id)); };
+dressShown();
 const where = () => ({ map: body.classList.contains('world-open') ? 'street' : 'picture', tiles: body.dataset.worldTiles === '1' });
 const pick = () => document.documentElement.dataset.schemePick || 'auto';
 function isOn(id) {
   if (id === 'watch') return body.classList.contains('decoys-on');
   if (id === 'net') return Boolean($('btn-net')?.classList.contains('lit'));
+  if (id in SHOWN_LAYERS) return shownLayers.has(id);
   return !hiddenLayers.has(id);
 }
 const onIds = (group) => group.layers.filter((l) => l.kind === 'switch' && isOn(l.id)).map((l) => l.id);
@@ -124,6 +128,12 @@ function act(id, value) {
   if (id === 'watch') A.toggleDecoys?.();
   else if (id === 'net') $('btn-net')?.click();
   else if (id === 'scheme') setPick(value === 'auto' ? null : value);
+  else if (id in SHOWN_LAYERS) {
+    if (shownLayers.has(id)) shownLayers.delete(id); else shownLayers.add(id);
+    write(SHOWN_KEY, JSON.stringify([...shownLayers]));
+    dressShown();
+    dispatchEvent(new CustomEvent('atlas:devices', { detail: { id, on: shownLayers.has(id) } }));
+  }
   else {
     if (hiddenLayers.has(id)) hiddenLayers.delete(id); else hiddenLayers.add(id);
     write(HIDDEN_KEY, JSON.stringify([...hiddenLayers]));

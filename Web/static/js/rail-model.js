@@ -20,6 +20,12 @@ export const GROUPS = [
   { id: 'network', line: 'the routes between places', layers: [
     { id: 'net', on: 'any', kind: 'switch', name: 'Routes' },
   ] },
+  { id: 'printers', line: 'the printers, where they stand', layers: [
+    { id: 'printers', on: 'any', kind: 'switch', name: 'Printers' },
+  ] },
+  { id: 'wifi', line: 'the access points and their reach', layers: [
+    { id: 'wifi', on: 'any', kind: 'switch', name: 'Wi-Fi' },
+  ] },
   { id: 'terrain', line: 'the ground under the map', layers: [
     { id: 'buildings', on: 'tiles', kind: 'switch', name: 'Buildings in 3D' },
     { id: 'road-names', on: 'tiles', kind: 'switch', name: 'Street names' },
@@ -31,6 +37,14 @@ export const GROUPS = [
 ];
 
 export const HIDDEN_KEY = 'atlas.rail.hidden';
+export const SHOWN_KEY = 'atlas.rail.shown';
+export const SHOWN_LAYERS = { printers: ['printer', 'mfp'], wifi: ['ap'] };
+export function shownFrom(stored) {
+  let list = [];
+  try { list = JSON.parse(stored || '[]'); } catch { list = []; }
+  return new Set((Array.isArray(list) ? list : []).filter((id) => id in SHOWN_LAYERS));
+}
+export const devicesShown = (on) => new Set([...(on || [])].flatMap((id) => SHOWN_LAYERS[id] || []));
 export const TILE_LAYERS = ['buildings', 'road-names', 'place-names'];
 
 export function hiddenFrom(stored) {

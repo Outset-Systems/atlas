@@ -124,7 +124,8 @@ export function openPremise(id, { exact = false } = {}) {
   const { ix, own } = tree();
   let to = id && ix.byId.has(id) ? id : '';
   if (to && !exact) to = descend(ix, own, to);
-  const changed = to !== premiseScope();
+  const was = premiseScope();
+  const changed = to !== was;
   if (changed) planImages = null;
   scope = to;
   try { if (to) localStorage.setItem(SCOPE_KEY, to); else localStorage.removeItem(SCOPE_KEY); } catch {   }
@@ -132,9 +133,11 @@ export function openPremise(id, { exact = false } = {}) {
   menuOpen = false;
   paint();
   if (changed) {
+    const wasPlanless = Boolean(was) && !planAbove(was);
     followPlan(to, true);
     A.buildWorld?.();
     A.repaintSignals?.();
+    framePlaces(to, wasPlanless);
     dispatchEvent(new CustomEvent('atlas:premise', { detail: { id: to } }));
     if (announce) {
       const p = ix.byId.get(to);
@@ -193,6 +196,20 @@ function followPlan(id, stop = false) {
   };
   if (want) { if (open !== want.region) go(want.region); else if (stop) settle(); return; }
   if (open && premiseOfPlan(tree().ix, open)) go(null);
+}
+
+function framePlaces(id, wasPlanless) {
+  if (!A.MAPW || !A.glideTo || A.PHONE) return;
+  if (!id) { if (wasPlanless && !regionOpen()) A.home?.(true); return; }
+  if (planAbove(id)) return;
+  const shown = (A.DATA?.nodes || []).filter((n) => n && !n.off_map && Number.isFinite(n.x) && Number.isFinite(n.y) && !hiddenByPremise(n));
+  if (!shown.length) return;
+  const xs = shown.map((n) => n.x), ys = shown.map((n) => n.y);
+  const MIN = 14;
+  const w = Math.max(MIN, Math.max(...xs) - Math.min(...xs)), h = Math.max(MIN, Math.max(...ys) - Math.min(...ys));
+  const box = { x: (Math.min(...xs) + Math.max(...xs)) / 2 - w / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 - h / 2, w, h };
+  const stop = boxStop(box, A.MAPW, A.MAPH, innerWidth, innerHeight, A.fitScale(), 150);
+  if (stop) A.glideTo(stop.nx, stop.ny, stop.k);
 }
 
 function settle() {

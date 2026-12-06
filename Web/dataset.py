@@ -33,6 +33,7 @@ def site_lock(site, revisions_dir=None):
 
 KEEP_SAVED_MAPS = 24
 _SAVED_ID = re.compile(r"[a-z0-9][a-z0-9-]{0,47}")
+_SAVED_PREFIX = "saved-map-"
 
 
 def _saved_slug(name):
@@ -691,28 +692,53 @@ class DatasetStore:
 
 
     def _saved_dir(self):
-        return os.path.join(self.revisions_dir, "saved-maps")
+        return os.path.dirname(os.path.abspath(self.revisions_dir))
 
     def _saved_path(self, saved_id):
         if not _SAVED_ID.fullmatch(str(saved_id or "")):
             raise RejectedError("no such saved map")
-        return os.path.join(self._saved_dir(), f"{saved_id}.json")
+        self._adopt_saved()
+        return os.path.join(self._saved_dir(), f"{_SAVED_PREFIX}{saved_id}.json")
+
+    def _adopt_saved(self):
+        old = os.path.join(self.revisions_dir, "saved-maps")
+        try:
+            names = os.listdir(old)
+        except OSError:
+            return
+        for fname in names:
+            if not fname.endswith(".json") or not _SAVED_ID.fullmatch(fname[:-5]):
+                continue
+            new = os.path.join(self._saved_dir(), f"{_SAVED_PREFIX}{fname}")
+            try:
+                if not os.path.exists(new):
+                    os.replace(os.path.join(old, fname), new)
+            except OSError as e:
+                log.warning("could not move the saved map %s: %s", fname, e)
+        try:
+            os.rmdir(old)
+        except OSError:
+            pass
 
     def saved_maps(self):
         out = []
+        self._adopt_saved()
         try:
             names = sorted(os.listdir(self._saved_dir()))
         except OSError:
             return out
         for fname in names:
-            if not fname.endswith(".json") or not _SAVED_ID.fullmatch(fname[:-5]):
+            if not (fname.startswith(_SAVED_PREFIX) and fname.endswith(".json")):
+                continue
+            saved_id = fname[len(_SAVED_PREFIX):-5]
+            if not _SAVED_ID.fullmatch(saved_id):
                 continue
             doc = read_json(os.path.join(self._saved_dir(), fname))
             data = doc.get("data") if isinstance(doc, dict) else None
             if not isinstance(data, dict):
                 continue
             premises = [p for p in data.get("premises") or [] if isinstance(p, dict)]
-            out.append({"id": fname[:-5], "name": str(doc.get("name") or fname[:-5]),
+            out.append({"id": saved_id, "name": str(doc.get("name") or saved_id),
                         "saved_at": doc.get("saved_at"), "by": doc.get("by"),
                         "places": len(data.get("nodes") or []),
                         "sites": sum(1 for p in premises if p.get("level") == "site")})

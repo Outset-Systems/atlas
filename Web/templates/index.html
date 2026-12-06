@@ -176,10 +176,13 @@
   </button>
   <button class="chrome" id="btn-rotate" title="Turn the map: drag to turn it (or Ctrl+drag)" aria-label="Turn the map" aria-pressed="false"><svg class="ci-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.05-4.95"/><path d="M19 4.5v3.5h-3.5"/></svg></button>
   <button class="chrome" id="btn-fit" title="Show every site" aria-label="Show every site"><svg class="ci-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9V5h4M19 9V5h-4M5 15v4h4M19 15v4h-4"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/></svg></button>
+  <button class="chrome" id="btn-overview" title="{{ theme.text.view_overview|capitalize }}: the state of everything, over the map" aria-label="{{ theme.text.view_overview|capitalize }}" aria-pressed="false"><svg class="ci-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="7" height="14" rx="1.5"/><rect x="14" y="5" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="5" rx="1.5"/></svg></button>
   <span class="tool-groups" id="tool-groups" role="group" aria-label="Layers on the map">
     <button class="chrome rail-group" type="button" title="Threats: tripwires drawn where they stand" data-group="threats" aria-haspopup="menu" aria-expanded="false">{{ rail_icon('threats') }}<span class="scene-name">THREATS</span><span class="rail-count" aria-hidden="true"></span></button>
     <button class="chrome rail-group" type="button" title="Network: the routes between places" data-group="network" aria-haspopup="menu" aria-expanded="false">{{ rail_icon('network') }}<span class="scene-name">NETWORK</span><span class="rail-count" aria-hidden="true"></span></button>
     <button class="chrome rail-group" type="button" title="Terrain: the ground under the map" data-group="terrain" aria-haspopup="menu" aria-expanded="false">{{ rail_icon('terrain') }}<span class="scene-name">TERRAIN</span><span class="rail-count" aria-hidden="true"></span></button>
+    <button class="chrome rail-group" type="button" title="Printers: where they stand" data-group="printers" aria-haspopup="menu" aria-expanded="false">{{ rail_icon('printers') }}<span class="scene-name">PRINTERS</span><span class="rail-count" aria-hidden="true"></span></button>
+    <button class="chrome rail-group" type="button" title="Wi-Fi: the access points and their reach" data-group="wifi" aria-haspopup="menu" aria-expanded="false">{{ rail_icon('wifi') }}<span class="scene-name">WI-FI</span><span class="rail-count" aria-hidden="true"></span></button>
   </span>
 </div>
 
@@ -235,7 +238,6 @@
 </nav>
 
 <div class="view-menu" id="view-menu" role="menu" aria-label="{{ theme.text.views }}">
-  <button type="button" role="menuitem" data-view="overview">{{ theme.text.view_overview }}</button>
   <button type="button" role="menuitem" data-view="map" aria-controls="map-drawer">{{ theme.text.view_map_editor }}</button>
   <button type="button" role="menuitem" data-view="nodes">{{ theme.text.view_nodes }}</button>
   <button type="button" role="menuitem" data-view="topology">{{ theme.text.view_topology }}</button>

@@ -798,6 +798,7 @@
       "role": "Access point",
       "lore": "The password is on the kettle.",
       "hw": "OpenWrt 24.10 · Wi-Fi 6",
+      "location": "Workshop",
       "links": [],
       "reaches": [
         "router"

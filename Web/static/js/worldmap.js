@@ -1,6 +1,7 @@
 
 import { A, $, esc, canAdminWrite } from './config.js';
 import { watchNodes } from './decoys.js';
+import { SHOWN_LAYERS, devicesShown } from './rail-model.js';
 import { headlineOf, lineage, premiseIndex, premiseOf, showsByCollection, under } from './premises-model.js';
 import { openPremise, premiseScope, sheetFor, siteInBand, standAt, standHome, standIn } from './premises.js';
 import {
@@ -114,7 +115,7 @@ function dressCard(on) {
 let facing = SITE_VIEW.bearing;
 function siteTree(s, sites, state = { open: openBuildings, item: openItem }, side = {}, view = { ...SITE_VIEW, bearing: facing }) {
   const { ix, where } = tree();
-  const core = siteCore(ix, where, A.DATA?.nodes, A.DATA?.routes, s.id, sites);
+  const core = siteCore(ix, where, A.DATA?.nodes, A.DATA?.routes, s.id, sites, asked());
   const split = coreGroups(ix, where, core.items, s.id);
   const services = state.item ? serviceEntries(A.DATA?.nodes || [], state.item)
     .map((e, i) => ({ key: `${e.host.id}:${i}`, name: e.link?.label || e.link?.url || 'service', desc: e.link?.desc || '' })) : [];
@@ -141,6 +142,9 @@ function waysOut(sites, core, split, lay) {
   }
   return wans;
 }
+const REACH_M = 25;
+const asked = () => devicesShown(Object.keys(SHOWN_LAYERS).filter((id) => document.body.classList.contains(`show-${id}`)));
+const devOf = (device) => (SHOWN_LAYERS.printers.includes(device) ? 'printer' : SHOWN_LAYERS.wifi.includes(device) ? 'ap' : '');
 const LOUD = ['speaking', 'stirred', 'unheard', 'silent'];
 function watchNow() {
   return document.body.classList.contains('decoys-on') ? watchNodes() : null;
@@ -173,7 +177,7 @@ function coreSpec(sites) {
     const blocks = blocksOf(ix, s);
     const box = blocks.find((f) => f.properties.id === inside);
     if (box) {
-      const core = siteCore(ix, where, A.DATA?.nodes, A.DATA?.routes, s.id, sites);
+      const core = siteCore(ix, where, A.DATA?.nodes, A.DATA?.routes, s.id, sites, asked());
       const held = core.items.filter((n) => under(ix, where.get(n.id), inside));
       const spots = box.shape ? spotsInShape(box.shape, held.length) : spotsInBox(box.geometry.coordinates[0], held.length);
       const at = new Map(held.map((n, i) => [n.id, spots[i]]));
@@ -181,7 +185,7 @@ function coreSpec(sites) {
         items: held.map((n) => {
           const st = stateOf(n.id);
           return { key: `n:${n.id}`, kind: 'item', id: n.id, name: n.name, at: at.get(n.id), open: openItem === n.id, plain: true,
-            state: st || '', watch: watchNow()?.get(n.id)?.voice || '',
+            state: st || '', watch: watchNow()?.get(n.id)?.voice || '', dev: devOf(n.device || ''),
             what: String(n.device || nodes.get(n.id)?.role || '').replace(/-/g, ' '),
             dot: st && DOT[st] ? `<span class="svc-health ${DOT[st]}"></span>` : '' };
         }),
@@ -216,7 +220,7 @@ function coreSpec(sites) {
       const st = stateOf(n.id);
       const it = core.items.find((x) => x.id === n.id);
       return { key: n.key, kind: 'item', id: n.id, name: n.name, at: lay.at[n.key], open: openItem === n.id,
-        state: st || '', watch: watch?.get(n.id)?.voice || '',
+        state: st || '', watch: watch?.get(n.id)?.voice || '', dev: devOf(it?.device || ''),
         what: String(it?.device || nodes.get(n.id)?.role || '').replace(/-/g, ' '),
         dot: st && DOT[st] ? `<span class="svc-health ${DOT[st]}"></span>` : '' };
     }),
@@ -225,6 +229,17 @@ function coreSpec(sites) {
       return { line: [lay.at[a], lay.at[b]], hue: owner ? hues.get(nodes.get(owner)?.zone) || '' : '' };
     }).filter((l) => l.line[0] && l.line[1]),
     inner: [],
+    reach: document.body.classList.contains('show-wifi') ? (() => {
+      const heads = Object.fromEntries(blocksOf(tree().ix, s).map((f) => [f.properties.id, blockHead(f)]));
+      const seen = new Map();
+      for (const n of core.items.filter((x) => devOf(x.device) === 'ap')) {
+        const g = (split.groups || []).find((x) => x.items.some((y) => y.id === n.id));
+        const at = (g && heads[g.id]) || Object.values(heads)[0] || [s.lon, s.lat];
+        const k = at.join(',');
+        if (seen.has(k)) seen.get(k).names.push(n.name); else seen.set(k, { at, m: REACH_M, names: [n.name] });
+      }
+      return [...seen.values()];
+    })() : [],
     wan: wans,
     frame,
   };
@@ -539,6 +554,7 @@ addEventListener('atlas:find-node', (e) => {
   ground.toSite(site);
 });
 addEventListener('atlas:watch', () => paint());
+addEventListener('atlas:devices', () => paint());
 addEventListener('atlas:world-net', () => { netOn = !netOn; paint(); dispatchEvent(new CustomEvent('atlas:world', { detail: { open: !layer.hidden } })); });
 let turnOn = false;
 function dressColumn(turning) {

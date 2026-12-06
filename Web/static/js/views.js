@@ -208,6 +208,7 @@ A.settleCharts = () => { if (holdCharts) { holdCharts = false; A.toCharts({ smoo
 function paintHome() {
   const home = document.querySelector('[data-scene="atlas"]');
   if (home) home.title = A.PHONE ? 'Back to the top' : 'Back to the whole map';
+  $('btn-overview')?.setAttribute('aria-pressed', String(A.VIEW === 'overview'));
   const editing = Boolean(document.getElementById('map-drawer')?.classList.contains('open'));
   for (const b of document.querySelectorAll('#view-menu [data-view], .view-strip [data-view]')) {
     const on = b.dataset.view === A.VIEW && (b.dataset.view !== 'map' || !b.closest('#view-menu') || editing);
@@ -215,6 +216,10 @@ function paintHome() {
     else b.removeAttribute('aria-current');
   }
 }
+$('btn-overview')?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  A.setView(A.VIEW === 'overview' ? 'map' : 'overview', { remember: true });
+});
 addEventListener('atlas:map-editor-state', paintHome);
 document.addEventListener('click', (e) => {
   if (!e.target.closest?.('[data-view-close]') || A.PHONE) return;

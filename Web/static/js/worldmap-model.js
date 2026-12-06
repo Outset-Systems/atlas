@@ -381,15 +381,23 @@ const CORE_TIER = { router: 0, firewall: 0, switch: 1, server: 2, storage: 2 };
 const CORE_MAX = 12;
 const OUT_KINDS = new Set(['wan', 'edge']);
 
-export function siteCore(index, where, nodes, routes, siteId, sites = []) {
+export function siteCore(index, where, nodes, routes, siteId, sites = [], also = null) {
   const list = (Array.isArray(nodes) ? nodes : []).filter((n) => n && typeof n.id === 'string');
   const byId = new Map(list.map((n) => [n.id, n]));
   const inSite = (id) => under(index, where.get(id), siteId);
   const tierOf = (n) => (n.device in CORE_TIER ? CORE_TIER[n.device] : n.headline === true ? 1 : -1);
-  const items = list.filter((n) => inSite(n.id) && tierOf(n) >= 0)
-    .map((n) => ({ id: n.id, name: n.name || n.id, device: n.device || '', role: n.role || '', tier: tierOf(n) }))
+  const asItem = (n, tier) => ({ id: n.id, name: n.name || n.id, device: n.device || '', role: n.role || '', tier });
+  const core = list.filter((n) => inSite(n.id) && tierOf(n) >= 0)
+    .map((n) => asItem(n, tierOf(n)))
     .sort((a, b) => a.tier - b.tier || a.name.localeCompare(b.name))
     .slice(0, CORE_MAX);
+  const had = new Set(core.map((n) => n.id));
+  const extra = also && also.size
+    ? list.filter((n) => inSite(n.id) && also.has(n.device) && !had.has(n.id))
+      .map((n) => ({ ...asItem(n, 3), asked: true }))
+      .sort((a, b) => a.name.localeCompare(b.name)).slice(0, CORE_MAX)
+    : [];
+  const items = [...core, ...extra];
   const shown = new Set(items.map((n) => n.id));
   const gate = items.find((n) => n.tier === 0)?.id || items[0]?.id || '';
   const otherSite = (id) => sites.find((s) => s.id !== siteId && under(index, where.get(id), s.id)) || null;

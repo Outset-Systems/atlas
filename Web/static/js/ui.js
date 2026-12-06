@@ -331,6 +331,12 @@ document.querySelectorAll('[data-scene]').forEach(btn => {
       const onMark = Boolean(ev?.target?.closest?.('.cs-brand-mark'));
       const toTop = onMark || ev?.detail === 'top';
       const thenOverview = () => { if (onMark && !A.PHONE) A.setView('overview', { remember: true }); };
+      if (onMark && !A.PHONE && A.VIEW === 'overview' && !A.sceneOpen) {
+        closeViewMenu(false);
+        A.setView('map', { remember: true });
+        setSceneActive('atlas');
+        return;
+      }
       if (A.sceneOpen && !toTop) {
         closeAllScenes();
         setSceneActive('atlas');

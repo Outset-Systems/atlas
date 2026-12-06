@@ -42,6 +42,7 @@ function styleFor(tilesUrl) {
       links: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       draft: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       core: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+      reach: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
     },
     layers: [{ id: 'ground', type: 'background', paint: { 'background-color': abyss } }],
     light: { anchor: 'viewport', color: '#ffffff', intensity: 0.35, position: [1.2, 210, 40] },
@@ -83,6 +84,8 @@ function styleFor(tilesUrl) {
           'fill-extrusion-base': ['coalesce', ['get', 'height'], 7],
           'fill-extrusion-height': ['+', ['coalesce', ['get', 'height'], 7], 0.4] } },
     ] : []),
+    { id: 'reach-fill', type: 'fill', source: 'reach', paint: { 'fill-color': token('--tone-info', '#7FB0C4'), 'fill-opacity': 0.16 } },
+    { id: 'reach-edge', type: 'line', source: 'reach', paint: { 'line-color': token('--tone-info', '#7FB0C4'), 'line-width': 1.4, 'line-opacity': 0.8, 'line-dasharray': [3, 2] } },
     { id: 'draft-fill', type: 'fill', source: 'draft', paint: { 'fill-color': gilt, 'fill-opacity': 0.22 } },
     { id: 'draft-edge', type: 'line', source: 'draft', paint: { 'line-color': gilt, 'line-width': 2 } },
     { id: 'links', type: 'line', source: 'links', layout: { 'line-cap': 'round' },
@@ -217,6 +220,7 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
     coreMarks = []; coreKey = '';
     noded = new Set(); shade();
     map.getSource('core')?.setData({ type: 'FeatureCollection', features: [] });
+    map.getSource('reach')?.setData({ type: 'FeatureCollection', features: [] });
   }
   const marks = new Map();
   let size = { w: host.clientWidth, h: host.clientHeight };
@@ -582,6 +586,14 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
       }
       const line = (coords, kind, more = {}) => ({ type: 'Feature', properties: { kind, ...more }, geometry: { type: 'LineString', coordinates: coords } });
       const hex = (h) => (/^#[0-9a-f]{3,8}$/i.test(h || '') ? { hue: h } : {});
+      map.getSource('reach')?.setData({ type: 'FeatureCollection', features: (spec.reach || []).map((r) => {
+        const mLat = 111320, mLon = 111320 * Math.cos((r.at[1] * Math.PI) / 180) || 1;
+        const ring = Array.from({ length: 49 }, (_, i) => {
+          const t = (i / 48) * 2 * Math.PI;
+          return [r.at[0] + (r.m * Math.cos(t)) / mLon, r.at[1] + (r.m * Math.sin(t)) / mLat];
+        });
+        return { type: 'Feature', properties: { names: (r.names || []).join(', ') }, geometry: { type: 'Polygon', coordinates: [ring] } };
+      }) });
       map.getSource('core')?.setData({ type: 'FeatureCollection',
         features: [...(spec.stems || []).map((l) => line(l.line || l, 'stem', hex(l.hue))),
           ...spec.inner.map((l) => line(l, 'inner')),
@@ -605,6 +617,7 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
           const el = document.createElement(svc ? 'span' : 'button');
           el.className = `wm-core wm-core-${n.kind}${n.open ? ' wm-core-open' : ''}${STATES.has(n.state) ? ` wm-is-${n.state}` : ''}`;
           if (n.watch) el.dataset.watch = n.watch;
+          if (n.dev) el.dataset.dev = n.dev;
           if (!svc) {
             el.type = 'button';
             el.setAttribute('aria-expanded', String(Boolean(n.open)));
