@@ -5,6 +5,7 @@ import { folds } from './fold.js';
 import { opensAtFirst } from './fold-model.js';
 import { button, field, input, select, check, toggle, formBox, showProblems, byFieldOf } from './alert-forms.js';
 import * as M from './renewals-model.js';
+import { sceneShell } from './scene-shell.js';
 
 const API = 'api/v2/admin/renewals';
 const F = folds('renewals');
@@ -36,7 +37,7 @@ function rowHTML(r) {
       <button type="button" class="sp-btn" data-act="edit" data-id="${esc(r.id)}">Edit</button>
       <button type="button" class="sp-btn${S.armed === r.id ? ' sp-btn-warn' : ''}" data-act="remove" data-id="${esc(r.id)}">${S.armed === r.id ? 'Remove for good?' : 'Remove'}</button>
     </span>`;
-  return `<div class="seal ${b.cls}" data-row="${esc(r.id)}">
+  return `<div class="seal ${b.cls}" data-row="${esc(r.id)}" data-key="${esc(r.id)}" tabindex="0">
     <span class="seal-name">${esc(r.name)}
       ${r.vendor ? `<i class="seal-host">${esc(r.vendor)}</i>` : ''}</span>
     <span class="seal-mid">
@@ -220,6 +221,27 @@ const scene = makeScene({
 export const openRenewals = scene.open;
 export const closeRenewals = scene.close;
 
+function describeRenewal(row) {
+  const r = (S.body?.renewals || []).find((x) => String(x.id) === row.dataset.key);
+  if (!r) return null;
+  const b = M.band(r);
+  const actions = [];
+  if (r.url) actions.push({ main: true, label: 'Where it is managed ↗', href: r.url });
+  actions.push({ label: 'Edit', run: () => openForm(r.id) });
+  actions.push({ label: S.armed === r.id ? 'Remove for good?' : 'Remove', run: () => removeOne(r.id) });
+  return {
+    kicker: `RENEWAL · ${String(M.CATEGORY_WORDS[r.category] || r.category || '').toUpperCase()}`,
+    name: r.name,
+    state: { 's-lapsed': 'down', 's-soon': 'degraded', 's-watch': 'degraded', 's-calm': 'healthy' }[b.cls] || '',
+    stateWord: b.word,
+    role: r.vendor || '',
+    lore: r.notes || '',
+    facts: [['Costs', M.costLine(r)], ['Renews', r.renews || '—'], ['How', r.auto_renews ? 'by itself' : 'by hand'],
+      ['Status', r.status || ''], ['Change', r.price_change_pct != null ? `${r.price_change_pct}% on the cost before` : '']],
+    actions,
+  };
+}
+
 export function buildRenewalsScene() {
   if (!canAdminWrite() || !scene.mount()) return;
   listEl = $('rn-list'); headEl = $('rn-head'); barEl = $('rn-bar'); msgEl = $('rn-msg');
@@ -235,6 +257,7 @@ export function buildRenewalsScene() {
   exp.textContent = 'EXPORT CSV';
   exp.setAttribute('download', 'renewals.csv');
   barEl.append(add, button('sp-btn', 'IMPORT CSV', () => fileEl.click()), exp, fileEl);
+  sceneShell($('renewals'), { rows: '.seal[data-key]', describe: describeRenewal, hint: 'Pick a renewal to see what it costs and when it renews.' });
   F.wire(listEl);
   listEl.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-act]');

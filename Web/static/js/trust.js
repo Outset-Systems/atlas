@@ -1,11 +1,17 @@
 
 import { A, $, esc } from './config.js';
 import { makeScene } from './scene.js';
+import { sceneShell } from './scene-shell.js';
 
 let listEl, headEl;
 let loaded = null;
 let failure = null;
 let absent = false;
+let verdict = '';
+const worst = (name, findings) => {
+  const mine = findings.filter((x) => x.app === name);
+  return mine.some((x) => x.level === 'critical') ? 'critical' : mine.some((x) => x.level === 'warn') ? 'warn' : 'fine';
+};
 
 const LEVEL = {
   critical: { cls: 'tr-critical', word: 'critical' },
@@ -55,7 +61,7 @@ function appHTML(app, findings) {
         <i>${esc(b.who || 'not a proxy we know')}</i></span>`).join('')
     : `<span class="tr-believe tr-none"><i>${esc(f.word)}</i></span>`;
 
-  return `<div class="ldg-block tr-app${loud.length ? ' tr-flagged' : ''}">
+  return `<div class="ldg-block tr-app${loud.length ? ' tr-flagged' : ''}" data-key="${esc(app.name)}" tabindex="0">
     <div class="ldg-zhead">
       <span class="ldg-zname">${esc(app.name)}</span>
       <span class="ldg-zsub">${esc(app.host)}</span>
@@ -131,8 +137,8 @@ function build() {
       <div class="tr-proxies-head">WHO MAY SPEAK FOR A CLIENT</div>
       ${(loaded.proxies || []).map(proxyHTML).join('')}
     </div>
-    ${apps.map((a) => appHTML(a, findings)).join('')
-      || '<div class="ldg-note">no app in the fleet reads a forwarded header.</div>'}`;
+    ${apps.filter((a) => !verdict || worst(a.name, findings) === verdict).map((a) => appHTML(a, findings)).join('')
+      || `<div class="ldg-note">${verdict ? 'no app here has that verdict.' : 'no app in the fleet reads a forwarded header.'}</div>`}`;
 }
 
 const scene = makeScene({
@@ -144,9 +150,52 @@ const { open, close } = scene;
 A.openTrust = open;
 A.closeTrust = close;
 
+function describeApp(row) {
+  const app = (loaded?.apps || []).find((a) => a.name === row.dataset.key);
+  if (!app) return null;
+  const findings = (loaded.findings || []).filter((x) => x.app === app.name);
+  const w = worst(app.name, loaded.findings || []);
+  const f = formOf(app);
+  const proxies = loaded.proxies || [];
+  const known = (app.believes || []).filter((b) => b.who);
+  const strangers = (app.believes || []).filter((b) => !b.who);
+  const box = (t, sub, cls = '') => `<span class="tr-flow-box ${cls}"><b>${esc(t)}</b>${sub ? `<i>${esc(sub)}</i>` : ''}</span>`;
+  const flow = `<div class="tr-flow" aria-label="Who the app believes">
+      ${box('client', 'sends X-Forwarded-For', strangers.length || app.form !== 'addresses' ? 'tr-flow-bad' : '')}
+      <span class="tr-flow-arrow" aria-hidden="true">→</span>
+      ${known.length ? known.map((b) => box(b.who, b.value)).join('') : box(proxies[0]?.name || 'no proxy named', proxies[0]?.address || '', 'tr-flow-none')}
+      <span class="tr-flow-arrow" aria-hidden="true">→</span>
+      ${box(app.name, f.word, w === 'fine' ? 'tr-flow-ok' : 'tr-flow-bad')}
+    </div>`;
+  return {
+    kicker: `APP · ${String(app.host || '').toUpperCase()}`,
+    name: app.name,
+    state: { critical: 'down', warn: 'degraded', fine: 'healthy' }[w],
+    stateWord: { critical: '✕ critical', warn: '! worth fixing', fine: '✓ names its proxies' }[w],
+    role: f.word,
+    top: '',
+    html: flow,
+    facts: [['Believes', (app.believes || []).map((b) => b.value).join(', ') || 'nobody'],
+      ['Reachable', (app.published || []).join(', ') || 'no host port'], ['Host', app.host || '']],
+    lists: [{ title: 'Verdict', items: findings.map((x) => ({ name: x.text, sub: levelOf(x).word,
+      dot: x.level === 'critical' ? 'var(--sem-down)' : x.level === 'warn' ? 'var(--sem-warn)' : 'var(--text-dim)' })) }],
+    actions: [],
+  };
+}
+
 A.buildTrustScene = function buildTrustScene() {
   if (!scene.mount()) return;
   listEl = $('tr-list');
   headEl = $('tr-head');
+  sceneShell($('trust'), { rows: '.tr-app[data-key]', describe: describeApp, hint: 'Pick an app to see who it believes.',
+    filter: () => {
+      if (!loaded) return [];
+      const all = loaded.findings || [];
+      const n = (v) => (loaded.apps || []).filter((a) => worst(a.name, all) === v).length;
+      const item = (v, name) => ({ name, count: v ? String(n(v)) : String((loaded.apps || []).length), on: verdict === v,
+        dot: { critical: 'var(--sem-down)', warn: 'var(--sem-warn)', fine: 'var(--sem-up)' }[v], pick: () => { verdict = v; build(); } });
+      return [{ items: [item('', 'Every app'), item('critical', 'Critical'), item('warn', 'Worth fixing'), item('fine', 'Names its proxies')] },
+        { head: 'Who may speak for a client', items: (loaded.proxies || []).map((p) => ({ name: p.name, sub: p.address, pick: () => {} })) }];
+    } });
 };
 

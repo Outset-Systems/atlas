@@ -1,6 +1,7 @@
 
 import { A, $, esc, zoneById, nodeById, FALLBACK_HUE } from './config.js';
 import { makeScene } from './scene.js';
+import { sceneShell, nodeDetail, showRack } from './scene-shell.js';
 import { availableBy, availableBySite, hostsAt, hostsIn, totalsOf, gb } from './tribute-model.js';
 import { locationByKey, locationOfRack, rackById } from './locations-model.js';
 import { openPremise, sitesAtTop } from './premises.js';
@@ -188,9 +189,6 @@ function buildTribute() {
       + g.hosts.map(hostBlock).join('');
   }).join('') || '<div class="trb-empty">No machine here runs guests or says what compute it has.</div>';
 
-  for (const el of listEl.querySelectorAll('[data-id]')) {
-    el.addEventListener('click', () => { close(); A.focusNode(el.dataset.id); });
-  }
   for (const el of listEl.querySelectorAll('[data-place]')) {
     el.addEventListener('click', () => setPlace(el.dataset.place));
   }
@@ -274,6 +272,59 @@ addEventListener('atlas:scene-place', (e) => { if (e.detail?.scene === 'tribute'
 A.openTribute = open;
 A.closeTribute = close;
 
+let shell = null;
+function describeCompute(row) {
+  const id = row.dataset.id;
+  const every = hostsNow();
+  const host = every.find((h) => h.id === id);
+  const on = host ? null : every.find((h) => h.guests.some((v) => v.id === id));
+  const guest = on ? on.guests.find((v) => v.id === id) : null;
+  if (host) {
+    const c = host.capacity || {};
+    const t = totalsOf([host]);
+    const d = nodeDetail(id, {
+      factsFirst: [['Processor', c.cpu || c.model || ''], ['Cores', capacityLine(host)],
+        ['Given out', host.guests.length ? `${one(t.assigned_gb)} GB · ${t.vcpu} vCPU` : 'runs no guests'],
+        ['Free', t.total_gb ? `${one(t.free_gb)} GB · ${t.threads_free} threads` : '']],
+      lists: [{ title: 'Guests', items: host.guests.map((v) => ({ name: nameOf(v.id), sub: `${v.vcpu} vCPU · ${v.ram_gb} GB`,
+        dot: v.state === 'on' ? zoneHue(v.id) : '#6B6455', run: () => shell?.pick(v.id) })) }],
+    });
+    return d && { ...d, kicker: ['HOST', d.kicker].filter(Boolean).join(' · ') };
+  }
+  if (!guest) return null;
+  const d = nodeDetail(id, {
+    factsFirst: [['Runs on', nameOf(on.id)], ['Given', `${guest.vcpu} vCPU · ${guest.ram_gb} GB`],
+      ['In use', guest.demand_gb ? `${one(guest.demand_gb)} GB` : ''], ['Dynamic', guest.dynamic || ''],
+      ['State', guest.state === 'on' ? 'running' : 'asleep']],
+  });
+  if (!d) return null;
+  const hostAct = { label: `Host: ${nameOf(on.id)}`, run: () => shell?.pick(on.id) };
+  return { ...d, kicker: ['GUEST', d.kicker].filter(Boolean).join(' · '), actions: [...d.actions.filter((a) => a.label !== 'In the rack'), hostAct] };
+}
+
+function placeTree() {
+  const offer = offerFor('tribute');
+  if (offer.length < 2) return [];
+  const every = hostsNow();
+  const items = [{ name: 'All hosts', on: !place, count: `${gb(totalsOf(every).free_gb)} GB free`, pick: () => setPlace('') }];
+  const bySite = new Map();
+  for (const o of offer) {
+    const site = (o.loc.path && o.loc.path[0]) || '';
+    if (!bySite.has(site)) bySite.set(site, []);
+    bySite.get(site).push(o);
+  }
+  const groups = [{ items }];
+  for (const [site, list] of bySite) {
+    groups.push({ head: site, items: list.map((o) => {
+      const here = every.filter((h) => h.location === o.loc.key);
+      const s = totalsOf(here);
+      return { name: placeName(o.loc), sub: here.map((h) => nameOf(h.id)).slice(0, 3).join(' · '),
+        count: s.total_gb ? `${gb(s.free_gb)} free` : '—', on: place === o.loc.key, indent: true, pick: () => setPlace(o.loc.key) };
+    }) });
+  }
+  return groups;
+}
+
 A.buildTributeScene = function buildTributeScene() {
   if (!scene.mount()) return;
   vesselEl = $('trb-vessel');
@@ -286,6 +337,8 @@ A.buildTributeScene = function buildTributeScene() {
   racksEl = $('trb-racks');
   noteEl = $('trb-note');
   byEl = $('trb-by');
+  shell = sceneShell($('tribute'), { rows: '.trb-row[data-id], .trb-host-name[data-id]', describe: describeCompute,
+    filter: placeTree, hint: 'Pick a host or a guest to see what it holds.' });
   byEl?.addEventListener('click', (e) => {
     const b = e.target.closest('[data-by]');
     if (!b || b.dataset.by === by) return;

@@ -800,7 +800,10 @@ addEventListener('atlas:premise', () => {
   if (!root?.classList.contains('open') || editing || view3d || !$('rel-addbox')?.hidden) return;
   render();
 });
-addEventListener('atlas:scene-place', (e) => { if (e.detail?.scene === 'rack') setPlace(e.detail.place); });
+addEventListener('atlas:scene-place', (e) => {
+  if (e.detail?.scene !== 'rack') return;
+  if (e.detail.rack) chooseRack(e.detail.place, e.detail.rack); else setPlace(e.detail.place);
+});
 
 A.buildReliquary = function buildReliquary() {
   root = scene.mount();
