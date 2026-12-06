@@ -281,13 +281,14 @@ body:not([data-editable="1"]) .rel-free, #reliquary.editing .rel-free { display:
 #cal-list.cal-weekview { display: flex; flex-direction: column; gap: 10px; }
 .cal-wgrid {
   display: grid; grid-template-columns: 38px minmax(0, 1fr); border: 1px solid var(--ink-line); border-radius: 10px;
-  overflow: hidden; background: var(--surface);
+  overflow: clip; background: var(--surface);
 }
 .cal-wdays { position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .cal-wcol, .cal-wgutter { display: flex; flex-direction: column; min-width: 0; }
 .cal-wcol-head {
   height: 42px; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center;
   border-bottom: 1px solid var(--ink-line); color: var(--text);
+  position: sticky; top: 0; z-index: 3; background: var(--surface);
 }
 .cal-wcol-head b { font-family: 'Cinzel', serif; font-size: 0.66rem; letter-spacing: 0.16em; font-weight: 600; }
 .cal-wcol-head span { font-family: 'JetBrains Mono', monospace; font-size: 0.74rem; color: var(--text-dim); }
