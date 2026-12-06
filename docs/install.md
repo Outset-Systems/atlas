@@ -7,7 +7,7 @@
 > minute end to end on a fast connection). Earlier the same day they also ran
 > on an existing Docker host, including the short-password case. Not yet
 > tried: a full virtual machine with Docker running as a system service, and
-> Docker Desktop on macOS or Windows. The SSH tunnel, tripwires and charts
+> Docker Desktop on macOS or Windows. The SSH tunnel, tripwires, single sign-on, Hyper-V and charts
 > sections came after that run, and so did the move to Compose 2.24 or newer, which has
 > been run on an existing Docker host but not yet on a clean one. If a step does not work as written, please open an
 > issue.
@@ -167,6 +167,75 @@ Canarytokens, and a `curl` line for any script.
   it is waiting for a first signal. Afterwards a quiet scene means nothing has
   been touched. The test shows up as an unmatched trip, which you can
   acknowledge.
+
+## Sign in with single sign-on
+
+Atlas signs people in through any OpenID Connect provider: Entra ID,
+Keycloak, Authentik, Authelia, Okta, Google and others. At the provider,
+register Atlas as a web application with the redirect URI
+`https://<your atlas>/auth/oidc/callback` and the scopes
+`openid profile email`, and have it put group names in a `groups` claim.
+Then add to `.env`:
+
+```sh
+ATLAS_PUBLIC_URL=https://atlas.home.example
+ATLAS_AUTH_BACKENDS=local,oidc
+ATLAS_OIDC_ISSUER=https://auth.home.example/realms/home
+ATLAS_OIDC_CLIENT_ID=atlas
+ATLAS_OIDC_CLIENT_SECRET=<from the provider>
+ATLAS_OIDC_LABEL=Keycloak
+ATLAS_OIDC_ADMIN_GROUPS=atlas-admins
+ATLAS_OIDC_ACCESS_GROUPS=atlas-admins,atlas-viewers
+```
+
+and run `docker compose -f compose.public.yaml up -d` again. The sign-in page
+gets a "Sign in with Keycloak" button beside the password form.
+
+- **Keep `local` until single sign-on works.** With `oidc` alone the password
+  form is hidden, so prove you can sign in as an admin through the provider
+  first.
+- **Set `ATLAS_OIDC_ACCESS_GROUPS`,** or anyone the provider signs in for this
+  client gets in as a viewer.
+- **Entra ID sends group object IDs,** not names: put the IDs in
+  `ATLAS_OIDC_ADMIN_GROUPS`. Keycloak needs a Group Membership mapper on the
+  client. Every setting and the notes for each provider are in
+  [configuration.md](configuration.md#openid-connect-single-sign-on).
+
+## Read Hyper-V through the relay
+
+Atlas does not talk to Hyper-V itself: WinRM is not something to open to it,
+and the Windows account should stay on your network. A small relay on a
+machine that can reach your hosts reads them with one fixed, read-only
+PowerShell script and hands Atlas a snapshot. Standalone hosts only for now;
+failover clusters and SCVMM are not built.
+
+1. **On each Hyper-V host**, once, in an elevated PowerShell, enable remoting
+   and make an account in `Hyper-V Administrators` and
+   `Remote Management Users` ([the commands](../relay/README.md#hyper-v)).
+   That group can also change virtual machines, so its password lives on the
+   relay only.
+2. **On the relay machine**, copy `relay/relay.example.toml` to `relay.toml`,
+   fill in the `[hyperv]` section, `pip install pypsrp`, and try it without
+   sending anything:
+
+   ```sh
+   python relay/atlas_relay.py --config relay.toml --once --dry-run --verbose --dump ./out
+   ```
+
+3. **Bring the snapshot to Atlas.** With the default `file` backend, copy
+   `out/hyperv.json` to the Atlas and load it:
+
+   ```sh
+   docker compose -f compose.public.yaml cp out/hyperv.json atlas:/tmp/hyperv.json
+   docker compose -f compose.public.yaml exec atlas python cli.py hyperv-load /tmp/hyperv.json
+   ```
+
+   On the experimental `db` backend with `ATLAS_INGEST_ENABLED=1`, the relay
+   pushes it itself every six hours instead, with a token from
+   `python cli.py token-issue` ([relay setup](../relay/README.md#setup)).
+4. **Review it** under Settings, Connections, Hyper-V, Review: each host and
+   virtual machine is listed beside what the map already has, with how old
+   the snapshot is, and nothing is added until you tick it.
 
 ## Turn on charts
 

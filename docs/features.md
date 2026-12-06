@@ -1,0 +1,115 @@
+# What Atlas does
+
+The full list, moved out of the README so the README fits on one screen.
+Every picture is in [the README](../README.md); every setting is in
+[configuration.md](configuration.md).
+
+## Set up in minutes
+
+- **Guided setup.** A new Atlas opens on four steps: name it, choose how to
+  start, check the networks it found, then the devices. Start from a UniFi
+  controller (read-only, with a View Only key), the output of an nmap sweep
+  you ran yourself, your router's DHCP leases (ISC, dnsmasq, Kea, Windows
+  Server), a CSV device list, or by hand. Atlas works out your networks from
+  what you bring, and you review every row before anything is written.
+- **Connections.** Under Settings, Connections, Atlas reads Proxmox VE,
+  Hyper-V (through the relay), NetBox, Portainer, Komodo, UniFi and Uptime
+  Kuma, each with a read-only credential. Review lists what each system knows
+  beside what the map already has, and you tick what to add
+  ([how a review reads](configuration.md#reviewing-what-a-system-knows)).
+- **Suggestions, not guesses.** A device from a sweep or a lease file arrives
+  with a suggested type from its maker or its name, marked for you to check.
+- **Edit in the browser.** There is a form for every field and an undo for
+  the last 50 changes; every change is validated and recorded. The map editor
+  changes how the map looks: its ground, a network's colour, a place's marker,
+  and a box you draw on the map to make a room or a rack its own zoom map. An
+  empty Atlas can also begin from a starting map. On the `db` backend, NetBox
+  and nmap importers also run from the command line.
+
+## See the whole lab
+
+- **One map of everything.** Places grouped into network zones, the links
+  between them, and the services each one runs. Pan, zoom and open any place
+  for its card. Rooms and racks open as their own maps as you zoom in (with
+  links straight to one, `#region=<id>`).
+- **Sites, buildings and floors.** By default the map stands on a world map,
+  with every site where it is in the world; it can stand on a picture
+  instead. Press a site to go down to its buildings, then a floor, then a
+  room. With a map tile file of your own area the streets are drawn and a
+  site's real building is lit; Atlas serves that file itself and asks no
+  outside map service.
+- **Everything one press away.** A rail of scenes stands at the right, the
+  map's tools and layers at the left, and a status band across the top shows
+  the map's name, the clock, live status and counts of sites, buildings,
+  places, uplinks, degraded places and answering sources. The band can fold
+  into the index, and the rails can swap sides. A phone gets a band of tabs,
+  and each scene folds to a list and a sheet. The search (or `/`) finds any
+  place, service or scene.
+- **Overview.** What wants attention, drawn over the live map: places by
+  state, what is down and what depends on it, what went down in the last 30
+  days, unacknowledged events, and your favourite services.
+- **Wiring.** Every device as a card with its live state, every cable with
+  the port at each end, its VLANs written as `U1 T10,20`, and PoE. An admin
+  drags cards, draws, changes and removes cables, and adds stubs for what is
+  not charted yet; the UniFi import offers the cables it can see. Switch to
+  the infrastructure view, find a place, address or port, and export the
+  drawing as SVG or PNG, the connections as CSV, or a site report for the
+  printer.
+- **Topology.** The network from the internet inwards, in tiers: every route
+  by kind (WAN, edge, VLAN, mesh, telemetry), with a guest hanging under its
+  host. Trace any hop.
+- **Nodes.** Every place and service in one table, with its state, network,
+  kind, addresses, who watches it and when a person last reviewed it. Filter
+  by state, network or kind, save filters, group places into collections, and
+  open one menu per row to check it now, ask *where does it break?* (each step
+  from the gateway down), set a maintenance window or an alert.
+- **Hardware, addresses and the rest.** Rack elevations in 2D and 3D, from
+  a wall cabinet to a full-height rack, what each host shares out to its
+  guests, an IP
+  address view built on real CIDR maths with every DNS name the map uses,
+  certificate expiry, a calendar of scheduled jobs that notices when one did
+  not run, and an event history.
+- **Renewals.** Subscriptions, licences, domains and support contracts: what
+  each costs and the day it renews, soonest first, by hand or from a CSV.
+  Admins only, and kept apart from the map.
+
+## Know what is happening
+
+- **Live health.** With no monitoring at all, Atlas checks the places and
+  services you charted itself (HTTP, TCP, DNS, a keyword or a JSON value, and
+  when a certificate runs out), each on its own interval: it asks only what
+  is on the map, so it still never scans. Prometheus and Loki fill the cards'
+  vitals and charts, a UniFi controller can say what is connected right now,
+  and Uptime Kuma can still drive the markers if you run it. A source that
+  goes down only removes its markers; the map keeps working.
+- **Alerts.** Per place, network or collection, to Discord, ntfy, Gotify or a
+  webhook, with an optional daily digest. A touched tripwire and a renewal
+  coming due can send too. Off until an operator turns them on.
+- **Know what a person checked.** Every place records when it was charted,
+  where it came from and whether a person has reviewed it. An import is a
+  guess until someone checks it.
+- **Tripwires.** Chart your honeypots (OpenCanary, a fake share) and canary
+  tokens (a document, a URL, a cloud key), and Atlas lights the one that is
+  touched, through one signed webhook. Admins only: where bait sits stays
+  secret. Atlas never plants bait itself
+  ([turn it on](install.md#turn-on-tripwires)).
+
+## Make it yours
+
+- **Your own map art, and its own words.** Bring any picture as a map style
+  and place your markers on it. Atlas speaks in lore (rites, realms, annals)
+  or, with one setting, in standard words.
+- **Light or dark panels.** Under Display in the menu, in Settings, or with
+  `T`, following your system until you choose; the map itself stays a night
+  map.
+
+## Safe and small to run
+
+- **Real sign-in.** Local accounts with TOTP, LDAPS directory sign-in,
+  single sign-on with OpenID Connect (Entra ID, Keycloak, Authentik, Authelia
+  and others, with groups mapped to admins), or a reverse proxy that signs
+  each request. Places can be hidden from viewers outside a group.
+- **Small.** One container, one volume, no database server, no telemetry.
+  Plain JavaScript, no build step. It calls only the services you point it at,
+  and public whois servers when a viewer asks (`ATLAS_WHOIS=0` turns that
+  off).
