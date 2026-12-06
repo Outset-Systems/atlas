@@ -1,5 +1,6 @@
 
 import { A, $, esc, canAdminWrite } from './config.js';
+import { watchNodes } from './decoys.js';
 import { headlineOf, lineage, premiseIndex, premiseOf, showsByCollection, under } from './premises-model.js';
 import { openPremise, premiseScope, sheetFor, siteInBand, standAt, standHome, standIn } from './premises.js';
 import {
@@ -41,7 +42,16 @@ let cardHere = false;
 function showCard(n) { cardHere = true; A.openCard?.(n); }
 let openBuildings = new Set(), openItem = '';
 let inside = '', boxed = '', converting = false;
+const REAL_KEY = 'atlas.world.real';
 const found = new Map();
+try {
+  for (const [id, hit] of JSON.parse(localStorage.getItem(REAL_KEY) || '[]')) {
+    if (typeof id === 'string' && hit && typeof hit.key === 'string' && hit.shape && Array.isArray(hit.shape.polys) && Array.isArray(hit.shape.ring)) found.set(id, hit);
+  }
+} catch {   }
+function keepFound() {
+  try { localStorage.setItem(REAL_KEY, JSON.stringify([...found])); } catch {   }
+}
 function blocksOf(ix, s) {
   const blocks = siteBlocks(ix, s);
   const mine = new Map();
@@ -113,6 +123,9 @@ function siteTree(s, sites, state = { open: openBuildings, item: openItem }, sid
   return { core, split, services, lay, frame };
 }
 function waysOut(sites, core, split, lay) {
+  const hues = netHues();
+  const zoneOf = new Map((A.DATA?.nodes || []).filter((n) => n && n.id).map((n) => [n.id, n.zone]));
+  const hueOf = (id) => hues.get(zoneOf.get(id)) || '';
   const spot = new Map(sites.map((x) => [x.id, [x.lon, x.lat]]));
   const groupOf = new Map((split.groups || []).flatMap((g) => g.items.map((n) => [n.id, g])));
   const fromKey = (id) => (lay.at[`n:${id}`] ? `n:${id}` : groupOf.has(id) && lay.at[`b:${groupOf.get(id).id}`] ? `b:${groupOf.get(id).id}` : 'site');
@@ -123,9 +136,22 @@ function waysOut(sites, core, split, lay) {
     if (seenWan.has(k)) continue;
     seenWan.add(k);
     const drawn = wanSpot(lay, lay.at[from], w.site ? spot.get(w.site) : null, wans.map((x) => x.at));
-    wans.push({ line: drawn.line, at: drawn.at, label: `WAN · ${w.name}`, state: stateOf(w.from) || '' });
+    wans.push({ line: drawn.line, at: drawn.at, label: `WAN · ${w.name}`, hue: hueOf(w.to) || hueOf(w.from), state: stateOf(w.from) || '' });
   }
   return wans;
+}
+const LOUD = ['speaking', 'stirred', 'unheard', 'silent'];
+function watchNow() {
+  return document.body.classList.contains('decoys-on') ? watchNodes() : null;
+}
+function siteWatch(watch, ix, where, siteId) {
+  if (!watch) return '';
+  let best = '';
+  for (const [id, w] of watch) {
+    if (!under(ix, where.get(id), siteId)) continue;
+    if (!best || LOUD.indexOf(w.voice) < LOUD.indexOf(best)) best = w.voice;
+  }
+  return best;
 }
 function netHues() {
   return new Map((A.DATA?.zones || []).filter((z) => z && z.id).map((z) => [z.id, z.net_hue || z.hue || '']));
@@ -154,7 +180,7 @@ function coreSpec(sites) {
         items: held.map((n) => {
           const st = stateOf(n.id);
           return { key: `n:${n.id}`, kind: 'item', id: n.id, name: n.name, at: at.get(n.id), open: openItem === n.id, plain: true,
-            state: st || '',
+            state: st || '', watch: watchNow()?.get(n.id)?.voice || '',
             what: String(n.device || nodes.get(n.id)?.role || '').replace(/-/g, ' '),
             dot: st && DOT[st] ? `<span class="svc-health ${DOT[st]}"></span>` : '' };
         }),
@@ -175,6 +201,7 @@ function coreSpec(sites) {
   const svc = new Map(services.map((x) => [x.key, x]));
   const wans = waysOut(sites, core, split, lay);
   const hues = netHues();
+  const watch = watchNow();
   return {
     items: lay.nodes.map((n) => {
       if (n.kind === 'building') {
@@ -188,7 +215,7 @@ function coreSpec(sites) {
       const st = stateOf(n.id);
       const it = core.items.find((x) => x.id === n.id);
       return { key: n.key, kind: 'item', id: n.id, name: n.name, at: lay.at[n.key], open: openItem === n.id,
-        state: st || '',
+        state: st || '', watch: watch?.get(n.id)?.voice || '',
         what: String(it?.device || nodes.get(n.id)?.role || '').replace(/-/g, ' '),
         dot: st && DOT[st] ? `<span class="svc-health ${DOT[st]}"></span>` : '' };
     }),
@@ -196,7 +223,7 @@ function coreSpec(sites) {
       const owner = b.startsWith('n:') ? b.slice(2) : a.startsWith('n:') ? a.slice(2) : '';
       return { line: [lay.at[a], lay.at[b]], hue: owner ? hues.get(nodes.get(owner)?.zone) || '' : '' };
     }).filter((l) => l.line[0] && l.line[1]),
-    inner: core.inner.map(([a, b]) => [lay.at[`n:${a}`], lay.at[`n:${b}`]]).filter((l) => l[0] && l[1]),
+    inner: [],
     wan: wans,
     frame,
   };
@@ -265,9 +292,10 @@ function startGround() {
           const had = found.get(h.id);
           if (h.shape) {
             if (had?.key !== h.key || had.shape.id !== h.shape.id) { found.set(h.id, { key: h.key, shape: h.shape }); changed = true; }
+            else if (String(had.shape.kin || '') !== String(h.shape.kin || '')) { found.set(h.id, { key: h.key, shape: { ...had.shape, kin: h.shape.kin } }); changed = true; }
           } else if (had) { found.delete(h.id); changed = true; }
         }
-        if (changed) { boxed = ''; paint(); }
+        if (changed) { keepFound(); boxed = ''; paint(); }
       },
     },
   }).then((g) => {
@@ -402,11 +430,13 @@ function paint() {
     })();
   if (ground) {
     ground.resize();
+    const watch = watchNow();
     ground.update(sites.map((s) => {
       const what = [`${s.count} ${s.count === 1 ? 'place' : 'places'}`];
       if (s.buildings > 1) what.unshift(`${s.buildings} buildings`);
       if (s.trouble) what.push(`${s.trouble} in trouble`);
       return { ...s, what: what.join(' · '), say: `${s.name}: ${what.join(', ')}. Press to go down to it.`,
+        watch: s.implied ? '' : siteWatch(watch, ix, where, s.id),
         dot: s.worst ? `<span class="svc-health ${DOT[s.worst]}" aria-hidden="true"></span>` : '',
         direct: Boolean(s.implied), blocks: s.implied ? [] : blocksOf(ix, s), frame: siteFrame(s, sites),
         ...(!s.implied && loneHead(ix, s) ? { crown: loneHead(ix, s) } : {}) };
@@ -488,6 +518,7 @@ addEventListener('atlas:scene-place', (e) => {
   fanned = ''; inHome = false;
   ground.toSite(site);
 });
+addEventListener('atlas:watch', () => paint());
 addEventListener('atlas:world-net', () => { netOn = !netOn; paint(); dispatchEvent(new CustomEvent('atlas:world', { detail: { open: !layer.hidden } })); });
 let turnOn = false;
 function dressColumn(turning) {

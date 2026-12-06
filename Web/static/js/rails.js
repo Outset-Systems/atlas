@@ -86,6 +86,7 @@ if (ON) {
   let realmEl = brandRealm;
   let here = { site: null, how: '' };
   document.querySelector('.cs-brand')?.addEventListener('click', (e) => {
+    if (e.target?.closest?.('.cs-brand-mark') || e.detail === 'top') return;
     if (!here.site || A.sceneOpen || A.VIEW !== 'map') return;
     e.stopPropagation();
     if (here.how === 'stood') dispatchEvent(new CustomEvent('atlas:site-2d', { detail: { id: here.site.id } }));

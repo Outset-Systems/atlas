@@ -54,11 +54,20 @@ function paint() {
   }
 }
 let lastLoad = 0;
+export const watchNodes = () => watchByNode().nodes;
+let told = '';
+function tellWorld(force) {
+  const key = on ? JSON.stringify([...watchByNode().nodes].map(([id, w]) => [id, w.voice])) : '';
+  if (!force && key === told) return;
+  told = key;
+  dispatchEvent(new CustomEvent('atlas:watch'));
+}
 A.paintDecoys = function paintDecoys() {
   paint();
+  tellWorld(false);
   if (!on || Date.now() - lastLoad < 25000) return;
   lastLoad = Date.now();
-  A.loadTripwires?.().then((ov) => { if (ov && on) paint(); });
+  A.loadTripwires?.().then((ov) => { if (ov && on) { paint(); tellWorld(false); } });
 };
 
 A.toggleDecoys = function toggleDecoys(force) {
@@ -66,9 +75,10 @@ A.toggleDecoys = function toggleDecoys(force) {
   document.body.classList.toggle('decoys-on', on);
   $('btn-decoys')?.classList.toggle('lit', on);
   $('btn-decoys')?.setAttribute('aria-pressed', String(on));
+  tellWorld(true);
   if (!on) return;
   paint();
-  A.loadTripwires?.().then((ov) => { if (ov && on) paint(); });
+  A.loadTripwires?.().then((ov) => { if (ov && on) { paint(); tellWorld(false); } });
   const { nodes, unplaced, speaking, total, lost, waiting } = watchByNode();
   if (!total) {
     A.showToast?.(`No ${say(themeText('stones', 'decoys')).toLowerCase()} are known — none charted, and ${themeText('decoy_source', 'the decoy feed')} names none.`);

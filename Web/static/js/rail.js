@@ -28,7 +28,7 @@ const band = $('cs-band');
 const compass = sceneHome?.querySelector('.scene[data-scene="atlas"]');
 if (compass) compass.title = 'Atlas: the whole map, and the views over it';
 const bandUp = () => Boolean(brand && band && document.documentElement.dataset.band !== 'folded');
-const railIsBar = () => Boolean(brand && band && body.classList.contains('overview-up') && !body.classList.contains('scene-open'));
+const railIsBar = () => Boolean(brand && band && body.classList.contains('overview-up'));
 const labels = $('band-labels');
 let seat = '';
 function placeHome() {

@@ -514,7 +514,7 @@ function onClick(e) {
   if (p) { openCard(p.dataset.open); return; }
   if (e.target.closest('[data-close]')) { closeLayer(); return; }
   const depth = e.target.closest('[data-depth]');
-  if (depth) { toDepths(); return; }
+  if (depth) { if (layered()) dispatchEvent(new CustomEvent('atlas:band', { detail: { which: 'down' } })); else toDepths(); return; }
   const go = e.target.closest('[data-go]')?.dataset.go;
   if (go === 'annals') openAnnals();
   else if (go === 'chart') setFace('chart', 1);
@@ -571,7 +571,4 @@ addEventListener('atlas:view', (e) => {
 document.addEventListener('visibilitychange', () => { if (!document.hidden && shown() && timer) read(); });
 addEventListener('atlas:charts', () => { if (layered() && shown()) readDepths(); });
 addEventListener('atlas:card-opening', () => { if (layered() && shown()) closeLayer(); });
-new MutationObserver(() => {
-  if (layered() && shown() && document.body.classList.contains('scene-open')) A.setView?.('map', { remember: true });
-}).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 if (A.VIEW === 'overview' || document.body.dataset.view === 'overview') show();

@@ -270,7 +270,10 @@ addEventListener('keydown', (e) => {
     case 'drawer': A.toggleDrawer?.(); break;
     case 'descend':
     case 'ascend':
-      if (CFG.THEME.shell === 'rails') A.setView?.('overview', { remember: true });
+      if (CFG.THEME.shell === 'rails') {
+        A.setView?.('overview', { remember: true });
+        dispatchEvent(new CustomEvent('atlas:band', { detail: { which: action === 'ascend' ? 'up' : 'down' } }));
+      }
       else if (action === 'descend') A.descend?.();
       else A.ascend?.();
       break;

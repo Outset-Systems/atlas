@@ -109,6 +109,7 @@ body.chrome-rail .view-menu[data-rail-name]::before {
   content: attr(data-rail-name);
   font: 700 0.62rem/1.2 'Cinzel', serif; letter-spacing: 0.2em; color: var(--gilt);
   padding: 7px 12px 5px; border-bottom: 1px solid rgba(var(--gilt-rgb), 0.18); margin-bottom: 2px;
+  cursor: pointer;   
 }
 .rail-menu > button[role^="menuitem"] { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
 .rail-menu > button[aria-checked="true"] { color: var(--gilt); }

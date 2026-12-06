@@ -1,5 +1,5 @@
 
-import { A, $, REDUCED, canAdminWrite } from './config.js';
+import { A, $, REDUCED, canAdminWrite, themeText } from './config.js';
 import {
   ADMIN_VIEWS, ALIASES, PHONE_MEDIA, allowedView, namesCharts, openingView, opensAtCharts,
   parsePlace, parseView, readStored, swipeStep, wantsPhone, withView, writeStored,
@@ -103,6 +103,74 @@ function settle() {
   seats.clear();
   foot.remove();
 }
+
+const BAND_OF = { up: 'chronicle', down: 'abyss' };
+const bandSheet = document.createElement('section');
+bandSheet.className = 'ov-band-sheet';
+bandSheet.hidden = true;
+const bandShut = document.createElement('button');
+bandShut.type = 'button';
+bandShut.className = 'ov-band-shut';
+bandShut.setAttribute('aria-label', 'Back to the overview');
+bandShut.textContent = '\u00d7';
+document.body.append(bandSheet);
+let band = '', bandAt = 0, bandPush = 0;
+function showBand(which) {
+  const want = BAND_OF[which] && overviewLayered() && $(BAND_OF[which]) ? which : '';
+  if (want === band) return;
+  if (band) { const id = BAND_OF[band]; seats.get(id)?.replaceWith($(id)); seats.delete(id); }
+  band = want;
+  bandAt = performance.now();
+  bandPush = 0;
+  bandSheet.hidden = !band;
+  document.body.classList.toggle('ov-band-up', Boolean(band));
+  if (!band) { bandSheet.replaceChildren(); A.measureWorld?.(); return; }
+  const el = $(BAND_OF[band]);
+  const seat = document.createComment(` ${BAND_OF[band]} sits here on the map `);
+  el.before(seat);
+  seats.set(BAND_OF[band], seat);
+  bandSheet.dataset.band = band;
+  bandSheet.setAttribute('aria-label', band === 'up' ? 'The sky: resources' : 'The depths: network');
+  bandSheet.replaceChildren(bandShut, el);
+  bandSheet.scrollTop = 0;
+}
+bandShut.addEventListener('click', () => showBand(''));
+for (const [which, label] of [['up', `↑ ${themeText('sky', 'the sky')}`], ['down', `${themeText('depths', 'the depths')} ↓`]]) {
+  const edge = document.createElement('button');
+  edge.type = 'button';
+  edge.className = `ov-band-edge ov-band-edge-${which}`;
+  edge.textContent = label;
+  let dwell = 0;
+  edge.addEventListener('pointerenter', () => { clearTimeout(dwell); dwell = setTimeout(() => showBand(which), 260); });
+  edge.addEventListener('pointerleave', () => clearTimeout(dwell));
+  edge.addEventListener('click', () => { clearTimeout(dwell); showBand(which); });
+  document.body.append(edge);
+}
+addEventListener('atlas:band', (e) => showBand(e.detail?.which || ''));
+addEventListener('atlas:view', () => showBand(''));
+new MutationObserver(() => { if (band && document.body.classList.contains('scene-open')) showBand(''); })
+  .observe(document.body, { attributes: true, attributeFilter: ['class'] });
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && band) { e.stopPropagation(); showBand(''); } }, true);
+addEventListener('wheel', (e) => {
+  if (!overviewLayered() || e.ctrlKey || !e.deltaY || document.body.classList.contains('scene-open')) return;
+  const el = e.target instanceof Element ? e.target : null;
+  if (band) {
+    if (!el?.closest('.ov-band-sheet')) return;
+    const back = band === 'up' ? e.deltaY > 0 && bandSheet.scrollTop + bandSheet.clientHeight >= bandSheet.scrollHeight - 2
+      : e.deltaY < 0 && bandSheet.scrollTop <= 0;
+    if (!back || performance.now() - bandAt < 900) { bandPush = 0; return; }
+    bandPush += Math.abs(e.deltaY);
+    if (bandPush >= 160) showBand('');
+    return;
+  }
+  const bare = el === document.body || el === document.documentElement;
+  if (!el || !(bare || el.closest('.wm-map, .wm-flat, #viewport')) || el.closest('.ov-panel')) return;
+  e.preventDefault();
+  e.stopPropagation();
+  if (performance.now() - bandAt < 900) return;
+  bandPush = Math.sign(bandPush) === Math.sign(e.deltaY) ? bandPush + e.deltaY : e.deltaY;
+  if (Math.abs(bandPush) >= 160) showBand(bandPush < 0 ? 'up' : 'down');
+}, { capture: true, passive: false });
 
 function toMiddle({ smooth = false } = {}) {
   const f = frame(A.VIEW);

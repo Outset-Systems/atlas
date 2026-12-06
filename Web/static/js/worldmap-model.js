@@ -293,6 +293,23 @@ export function pickBuilding(pieces, point, near = 0, taken = new Set()) {
   return best;
 }
 
+export function kinOf(pieces, shape) {
+  if (!shape || !Array.isArray(pieces)) return [];
+  const mid = (b) => {
+    const pts = b.polys.flat();
+    return [pts.reduce((a, q) => a + q[0], 0) / pts.length, pts.reduce((a, q) => a + q[1], 0) / pts.length];
+  };
+  const others = pieces.filter((b) => b && b.id != null && b.id !== shape.id && Array.isArray(b.polys) && b.polys.length);
+  const kin = new Set();
+  const outlines = [shape.polys];
+  for (const b of others) {
+    if (inPolys(shape.head, b.polys)) { kin.add(b.id); outlines.push(b.polys); }
+    else if (inPolys(mid(b), shape.polys)) kin.add(b.id);
+  }
+  for (const b of others) if (!kin.has(b.id) && outlines.slice(1).some((polys) => inPolys(mid(b), polys))) kin.add(b.id);
+  return [...kin].sort((a, z) => a - z);
+}
+
 export function shapeOf(pieces, id) {
   const mine = (pieces || []).filter((b) => b && b.id === id);
   const polys = mine.flatMap((b) => b.polys || []).filter((r) => Array.isArray(r) && r.length >= 4);
@@ -396,8 +413,8 @@ export function siteCore(index, where, nodes, routes, siteId, sites = []) {
     const key = `${from}\u0000${to}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    wan.push(site ? { from, site: site.id, name: site.name, kind: r.kind || '' }
-      : { from, site: '', name: byId.get(there)?.name || there, kind: r.kind || '' });
+    wan.push(site ? { from, to: there, site: site.id, name: site.name, kind: r.kind || '' }
+      : { from, to: there, site: '', name: byId.get(there)?.name || there, kind: r.kind || '' });
   }
   return { items, inner, wan };
 }

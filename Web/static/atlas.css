@@ -4372,3 +4372,15 @@ body.pre:is(.world-first, .world-open) .world-map { visibility: visible; z-index
 .wm-fan :is(button):focus-visible { outline: 2px solid var(--gilt-bright); outline-offset: 1px; }
 .world-map .maplibregl-ctrl.maplibregl-ctrl-attrib { font: 400 11px 'Alegreya Sans', sans-serif; background: var(--crumb-glass); color: var(--text-dim); border-radius: 8px; padding: 2px 8px; }
 .world-map .maplibregl-ctrl.maplibregl-ctrl-attrib a { color: var(--text-dim); }
+
+body.decoys-on :is(.wm-site, .wm-core)[data-watch] { --tw: var(--teal, #5FA8A0); }
+body.decoys-on :is(.wm-site, .wm-core)[data-watch="unheard"] { --tw: var(--text-dim); }
+body.decoys-on :is(.wm-site, .wm-core)[data-watch="stirred"] { --tw: var(--sem-warn); }
+body.decoys-on :is(.wm-site, .wm-core)[data-watch="speaking"] { --tw: var(--sem-down); }
+body.decoys-on :is(.wm-site, .wm-core)[data-watch]::after {
+  content: ''; position: absolute; left: -7px; top: -7px; width: 9px; height: 9px; border-radius: 50%;
+  background: var(--tw); border: 2px solid var(--abyss); box-shadow: 0 0 0 1px var(--tw), 0 0 8px var(--tw); pointer-events: none;
+}
+body.decoys-on .wm-core[data-watch]::after { left: 50%; top: -14px; margin-left: 6px; }
+body.decoys-on :is(.wm-site, .wm-core)[data-watch="speaking"]::after { animation: eye-pulse 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { body.decoys-on :is(.wm-site, .wm-core)[data-watch="speaking"]::after { animation: none; } }

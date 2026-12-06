@@ -883,3 +883,35 @@ body.overview-up .wm-site.wm-degraded { --ov-ring: var(--sem-warn); }
 .nv-head .view-close:is(:hover, :focus-visible), .tp-head .view-close:is(:hover, :focus-visible) { color: var(--gilt); border-color: rgba(var(--gilt-rgb), 0.35); }
 .nv-head .view-close:focus-visible, .tp-head .view-close:focus-visible { outline: 2px solid var(--gilt-bright); outline-offset: 1px; }
 body.phone :is(.nv-head, .tp-head) .view-close { display: none; }
+
+.ov-band-sheet {
+  position: fixed; z-index: 985; top: var(--tools-top, 98px); left: 18px; right: 18px; bottom: 18px;
+  overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
+  padding: 44px 18px 18px; border-radius: 22px;
+  background: color-mix(in srgb, var(--abyss) 94%, transparent); border: 1px solid rgba(var(--gilt-rgb), 0.3);
+  box-shadow: var(--bar-shadow-firm);
+  animation: ov-band-in 260ms var(--glide) both;
+}
+.ov-band-sheet[hidden] { display: none; }
+.ov-band-sheet[data-band="down"] { animation-name: ov-band-in-up; }
+.ov-band-sheet > :is(#chronicle, #abyss) { margin-bottom: 0; }
+.ov-band-shut {
+  position: absolute; top: 8px; right: 14px; width: 32px; height: 32px; border-radius: 50%;
+  background: none; border: 1px solid transparent; color: var(--text-dim); font-size: 1.3rem; line-height: 1; cursor: pointer;
+}
+.ov-band-shut:is(:hover, :focus-visible) { color: var(--gilt); border-color: rgba(var(--gilt-rgb), 0.4); }
+@keyframes ov-band-in { from { opacity: 0; transform: translateY(-24px); } }
+@keyframes ov-band-in-up { from { opacity: 0; transform: translateY(24px); } }
+@media (prefers-reduced-motion: reduce) { .ov-band-sheet { animation: none; } }
+
+.ov-band-edge { display: none; }
+body.chrome-rail.overview-up:not(.ov-band-up):not(.scene-open):not(.pre) .ov-band-edge {
+  display: block; position: fixed; z-index: 989; left: 50%; transform: translateX(-50%);
+  min-width: 180px; height: 16px; padding: 0 18px; box-sizing: border-box;
+  font: 700 0.5rem/16px 'Cinzel', serif; letter-spacing: 0.24em; text-transform: uppercase; white-space: nowrap;
+  color: var(--text-dim); background: var(--bar-glass); border: 1px solid rgba(var(--gilt-rgb), 0.18); cursor: pointer;
+  transition: color 200ms, border-color 200ms, background-color 200ms;
+}
+.ov-band-edge-up { top: 0; border-top: 0 !important; border-radius: 0 0 10px 10px; }
+.ov-band-edge-down { bottom: 0; border-bottom: 0 !important; border-radius: 10px 10px 0 0; }
+.ov-band-edge:is(:hover, :focus-visible) { color: var(--gilt-bright); border-color: var(--gilt); background: var(--bar-glass-firm); }

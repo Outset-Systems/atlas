@@ -320,7 +320,7 @@ if (document.body.dataset.demo === '1' && !canAdminWrite() && CFG.DEMO_MAPS?.len
 }
 
 document.querySelectorAll('[data-scene]').forEach(btn => {
-  btn.addEventListener('click', () => {
+  btn.addEventListener('click', (ev) => {
     const scenes = { rack: A.openReliquary, tribute: A.openTribute, ledger: A.openLedger,
                      path: A.openPath, calendar: A.openCalendar,
                      seals: A.openSeals, stones: A.openStones, annals: A.openAnnals,
@@ -328,7 +328,8 @@ document.querySelectorAll('[data-scene]').forEach(btn => {
                      settings: A.openSettings };
     const deselect = btn.classList.contains('active');
     if (btn.dataset.scene === 'atlas') {
-      if (A.sceneOpen) {
+      const toTop = Boolean(ev?.target?.closest?.('.cs-brand-mark')) || ev?.detail === 'top';
+      if (A.sceneOpen && !toTop) {
         closeAllScenes();
         setSceneActive('atlas');
         closeViewMenu(false);
@@ -498,6 +499,13 @@ function closeViewMenu(focusOpener) {
   if (focusOpener) (viewMore.getClientRects().length ? viewMore : sceneHome?.querySelector('[data-scene="atlas"]'))?.focus();
 }
 
+viewMenu.addEventListener('click', (e) => {
+  if (e.target !== viewMenu || !viewMenu.dataset.railName) return;
+  const first = viewItems()[0];
+  if (first && e.clientY >= first.getBoundingClientRect().top) return;
+  const atlas = document.querySelector('.cs-brand[data-scene="atlas"]') || sceneHome?.querySelector('[data-scene="atlas"]');
+  atlas?.dispatchEvent(new CustomEvent('click', { detail: 'top' }));
+});
 viewMore.addEventListener('click', (e) => {
   e.stopPropagation();
   if (viewMenu.classList.contains('open')) closeViewMenu(e.detail === 0);

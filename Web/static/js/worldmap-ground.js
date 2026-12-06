@@ -1,6 +1,6 @@
 
 import { REDUCED, esc } from './config.js';
-import { SITE_VIEW, blockHead, pickBuilding, shapeOf } from './worldmap-model.js';
+import { SITE_VIEW, blockHead, kinOf, pickBuilding, shapeOf } from './worldmap-model.js';
 
 const BASE = new URL('./vendor/maplibre/', import.meta.url).href;
 let lib = null;
@@ -66,6 +66,9 @@ function styleFor(tilesUrl) {
         'fill-extrusion-height': ['get', 'height'], 'fill-extrusion-base': 0,
         'fill-extrusion-vertical-gradient': true } },
     { id: 'own-edge', type: 'line', source: 'own', minzoom: 12, paint: { 'line-color': gilt, 'line-width': 1.5 } },
+    { id: 'own-cap', type: 'fill-extrusion', source: 'own', minzoom: 12, layout: { visibility: 'none' },
+      paint: { 'fill-extrusion-color': gilt, 'fill-extrusion-opacity': 0.32,
+        'fill-extrusion-base': ['get', 'height'], 'fill-extrusion-height': ['+', ['get', 'height'], 0.4] } },
     ...(tilesUrl ? [
       { id: 'own-real', type: 'fill-extrusion', source: 'world', 'source-layer': 'buildings', minzoom: 13, filter: realFilter([]),
         paint: { 'fill-extrusion-color': soft, 'fill-extrusion-opacity': 0.95,
@@ -74,13 +77,18 @@ function styleFor(tilesUrl) {
           'fill-extrusion-vertical-gradient': true } },
       { id: 'own-real-edge', type: 'line', source: 'world', 'source-layer': 'buildings', minzoom: 13, filter: realFilter([]),
         paint: { 'line-color': gilt, 'line-width': 1.5 } },
+      { id: 'own-real-cap', type: 'fill-extrusion', source: 'world', 'source-layer': 'buildings', minzoom: 13, filter: realFilter([]),
+        layout: { visibility: 'none' },
+        paint: { 'fill-extrusion-color': gilt, 'fill-extrusion-opacity': 0.32,
+          'fill-extrusion-base': ['coalesce', ['get', 'height'], 7],
+          'fill-extrusion-height': ['+', ['coalesce', ['get', 'height'], 7], 0.4] } },
     ] : []),
     { id: 'draft-fill', type: 'fill', source: 'draft', paint: { 'fill-color': gilt, 'fill-opacity': 0.22 } },
     { id: 'draft-edge', type: 'line', source: 'draft', paint: { 'line-color': gilt, 'line-width': 2 } },
     { id: 'links', type: 'line', source: 'links', layout: { 'line-cap': 'round' },
       paint: { 'line-color': gilt, 'line-width': 1.6, 'line-opacity': 0.75, 'line-dasharray': [2, 2] } },
     { id: 'core-stem', type: 'line', source: 'core', filter: ['==', ['get', 'kind'], 'stem'], layout: { 'line-cap': 'round' },
-      paint: { 'line-color': ['coalesce', ['get', 'hue'], token('--text-dim', '#9A8F78')], 'line-width': 2, 'line-opacity': 0.9, 'line-dasharray': [0, 2.5] } },
+      paint: { 'line-color': ['coalesce', ['get', 'hue'], token('--text-dim', '#9A8F78')], 'line-width': 2.4, 'line-opacity': 1, 'line-dasharray': [0, 2.2] } },
     { id: 'core-inner', type: 'line', source: 'core', filter: ['==', ['get', 'kind'], 'inner'], layout: { 'line-cap': 'round' },
       paint: { 'line-color': token('--text-dim', '#9A8F78'), 'line-width': 1, 'line-opacity': 0.35 } },
     { id: 'core-wan', type: 'line', source: 'core', filter: ['==', ['get', 'kind'], 'wan'], layout: { 'line-cap': 'round' },
@@ -280,9 +288,20 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
   const deep = tilesUrl ? map.getSource('world')?.maxzoom ?? 15 : 0;
   const BLOCK_MAX_M = 600;
   if (tilesUrl) {
-    for (const id of ['own-real', 'own-real-edge']) map.setLayerZoomRange(id, deep, 24);
-    for (const id of ['own', 'own-edge']) map.setFilter(id, ['any', ['!', ['has', 'real']], ['<', ['zoom'], deep]]);
+    for (const id of ['own-real', 'own-real-edge', 'own-real-cap']) map.setLayerZoomRange(id, deep, 24);
+    for (const id of ['own', 'own-edge']) map.setFilter(id, ['any', ['!', ['has', 'real']], ['<', ['zoom'], 13]]);
+    map.setFilter('own-cap', ['!', ['has', 'real']]);
   }
+  let tilted = null;
+  const dress = () => {
+    const now = map.getPitch() > 8;
+    if (now === tilted) return;
+    tilted = now;
+    for (const id of ['own-edge', 'own-real-edge']) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', now ? 'none' : 'visible');
+    for (const id of ['own-cap', 'own-real-cap']) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', now ? 'visible' : 'none');
+  };
+  dress();
+  for (const ev of ['pitch', 'moveend', 'idle']) map.on(ev, dress);
   let realOf = new Map(), realKey = null;
   const sought = new Map();
   const far = new Set();
@@ -296,13 +315,15 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
         type: 'Feature', geometry: f.far || f.geometry,
         properties: { id: f.properties.id, site: f.properties.site, name: f.properties.name, height: f.properties.height,
           ...(f.properties.real != null ? { real: true } : {}) } })) });
-    realOf = new Map(blocks.filter((f) => f.properties.real != null).map((f) => [f.properties.real, f.properties]));
+    realOf = new Map(blocks.filter((f) => f.properties.real != null)
+      .flatMap((f) => [f.properties.real, ...(f.shape?.kin || [])].map((id) => [id, f.properties])));
     const ids = [...realOf.keys()];
     const key = JSON.stringify(ids);
     if (!tilesUrl || key === realKey) return;
     realKey = key;
     map.setFilter('own-real', realFilter(ids));
     map.setFilter('own-real-edge', realFilter(ids));
+    map.setFilter('own-real-cap', realFilter(ids));
     map.setFilter('buildings', ['any', ['<', ['zoom'], deep], ['!', realFilter(ids)]]);
   }
   function seekReal() {
@@ -329,7 +350,12 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
         if (!f.properties.pick) continue;
         const id = pickBuilding(pieces, f.properties.pick, f.properties.near || 0, taken);
         const shape = id != null ? one(shapeOf(pieces, id)) : null;
-        if (shape) taken.add(id);
+        if (shape) {
+          taken.add(id);
+          const kin = kinOf(pieces, shape).filter((k) => !taken.has(k));
+          if (kin.length) shape.kin = kin;
+          for (const k of kin) taken.add(k);
+        }
         hits.push({ id: f.properties.id, key: JSON.stringify(f.properties.pick), shape });
       }
       sought.set(s.id, picksOf(s));
@@ -447,6 +473,7 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
         const el = mk.getElement();
         el.className = `wm-site wm-pin${s.worst ? ` wm-${s.worst}` : ''}`;
         el.title = s.address || s.name;
+        if (s.watch) el.dataset.watch = s.watch; else delete el.dataset.watch;
         el.setAttribute('aria-label', s.say);
         el.innerHTML = '<span class="wm-mark" aria-hidden="true"></span>' +
           `<span class="wm-text"><span class="wm-name">${s.dot || ''}${esc(s.name)}</span><span class="wm-n">${esc(s.what)}</span></span>`;
@@ -551,11 +578,11 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
         }
       }
       const line = (coords, kind, more = {}) => ({ type: 'Feature', properties: { kind, ...more }, geometry: { type: 'LineString', coordinates: coords } });
-      const tone = { down: token('--sem-down', '#C06B62'), degraded: token('--sem-warn', '#C49A52'), healthy: token('--sem-up', '#7A9B6E') };
+      const hex = (h) => (/^#[0-9a-f]{3,8}$/i.test(h || '') ? { hue: h } : {});
       map.getSource('core')?.setData({ type: 'FeatureCollection',
-        features: [...(spec.stems || []).map((l) => line(l.line || l, 'stem', /^#[0-9a-f]{3,8}$/i.test(l.hue || '') ? { hue: l.hue } : {})),
+        features: [...(spec.stems || []).map((l) => line(l.line || l, 'stem', hex(l.hue))),
           ...spec.inner.map((l) => line(l, 'inner')),
-          ...spec.wan.map((w) => line(w.line, 'wan', tone[w.state] ? { hue: tone[w.state] } : {}))] });
+          ...spec.wan.map((w) => line(w.line, 'wan', hex(w.hue)))] });
       noded = new Set([...spec.items.filter((n) => n.kind === 'building').map((n) => n.id), ...(spec.quiet || [])]);
       shade();
       coreMarks = [
@@ -574,6 +601,7 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
           const svc = n.kind === 'service';
           const el = document.createElement(svc ? 'span' : 'button');
           el.className = `wm-core wm-core-${n.kind}${n.open ? ' wm-core-open' : ''}${STATES.has(n.state) ? ` wm-is-${n.state}` : ''}`;
+          if (n.watch) el.dataset.watch = n.watch;
           if (!svc) {
             el.type = 'button';
             el.setAttribute('aria-expanded', String(Boolean(n.open)));

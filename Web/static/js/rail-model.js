@@ -15,7 +15,7 @@ export const SCENES = [
 
 export const GROUPS = [
   { id: 'threats', line: 'tripwires drawn where they stand', layers: [
-    { id: 'watch', on: 'picture', kind: 'switch', name: 'The tripwire watch' },
+    { id: 'watch', on: 'any', kind: 'switch', name: 'The tripwire watch' },
   ] },
   { id: 'network', line: 'the routes between places', layers: [
     { id: 'net', on: 'any', kind: 'switch', name: 'Routes' },
