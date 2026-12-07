@@ -4052,7 +4052,7 @@ body.style-bright #overlay.net-on .territory { fill-opacity: 0.16; stroke-opacit
   button.rl-crumb, .acct-emb, .dsk-btn, .dsk-icon, .scene-edit, .ann-ack-btn,
   .oc-btn, .oc-actions button, .oc-caret, .tp-btn,
   .scene, .view-menu > button, .view-strip > button, .dtab, .con-tab, .rg-tab, .rel-seg, .ann-filter, .dsk-nav, .sp-sec > .sp-sub,
-  .rel-legend-item, button.rel-port, .wiz-choice, .dsk-mapart-tile, .chart-ip,
+  .rel-legend-item, button.rel-port, .wiz-card, .wiz-pick, .dsk-mapart-tile, .chart-ip,
   .svc-row, .idx-item, .trb-row, .ldg-host, .pth-node, .tp-vlan, .spm-row, .rel-rear-item
 ):is(:hover, :focus-visible):not(:disabled) {
   box-shadow: 0 0 14px rgba(var(--gilt-rgb), var(--hover-glow-a));

@@ -177,6 +177,12 @@ export const Editor = {
   async importPicks(key, picks, expect) {
     return this.settle(await post('connections/import', { key, picks, expect }));
   },
+  testConnection(key, settings) { return post('connections/test', { key, settings }); },
+  integrations() { return call('integrations'); },
+  saveIntegrations(settings) { return post('integrations', { settings }); },
+  testSource(kind, settings) { return post('integrations/test', { kind, settings }); },
+  tokens() { return call('tokens'); },
+  issueToken(name, days) { return post('tokens', { name, days, profile: 'full', networks: 'lan' }); },
   decide(keys, action) { return post('discovery/decide', { keys, action }); },
   draftsFrom(keys) { return post('discovery/as-nodes', { keys }); },
   importCsv(csv) { return post('import/csv', { csv }); },

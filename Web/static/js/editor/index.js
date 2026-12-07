@@ -2,7 +2,8 @@
 import { A } from '../config.js';
 import Editor from './store.js';
 import { buildDesk, closeDesk, deskOpen, editPlace, newPlace, openDesk, removePlace } from './panel.js';
-import { buildWizard, close as closeWizard, openWizard } from './wizard.js';
+import { OPEN_EDITOR, buildWizard, close as closeWizard, openWizard } from './wizard.js';
+import { openMapEditorAt } from '../map-editor.js';
 
 const SCENE_EDITORS = [
   { at: '#reliquary .rel-tools', section: 'rack', title: 'Show or hide the editing tools', tools: 'reliquary', records: 'rel-records' },
@@ -58,7 +59,7 @@ function addSettingsEntry() {
   first.className = 'sp-btn';
   first.type = 'button';
   first.textContent = 'Guided setup';
-  first.title = 'Name your atlas, add a network, and add its places';
+  first.title = 'Six steps: name, your lab, connect, review, alerts, finish. It opens where you left it';
   first.addEventListener('click', (e) => { e.stopPropagation(); openWizard(); });
   const row = document.createElement('div');
   row.className = 'sp-actions';
@@ -127,6 +128,25 @@ function wireKeys() {
   }, true);
 }
 
+function openEditorAfterSetup() {
+  let at = '';
+  try {
+    at = sessionStorage.getItem(OPEN_EDITOR) || '';
+    sessionStorage.removeItem(OPEN_EDITOR);
+  } catch { return; }
+  if (!at) return;
+  let tries = 0;
+  const open = () => {
+    tries += 1;
+    if (document.body.classList.contains('pre') || A.VIEW !== 'map') {
+      if (tries < 40) setTimeout(open, 250);
+      return;
+    }
+    openMapEditorAt(at);
+  };
+  open();
+}
+
 function init() {
   buildDesk();
   buildWizard();
@@ -136,6 +156,7 @@ function init() {
   addMenuEntry();
   offerFirstSurvey();
   wireKeys();
+  openEditorAfterSetup();
 }
 
 if (document.readyState === 'loading') {
