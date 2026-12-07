@@ -19,17 +19,20 @@ Every picture is in [the README](../README.md); every setting is in
   A machine two sources know is one row, and you review every row before
   anything is written.
 - **Connections.** Under Settings, Connections, Atlas reads Proxmox VE,
-  Hyper-V (through the relay), NetBox, Portainer, Komodo, UniFi and Uptime
-  Kuma, each with a read-only credential. Review lists what each system knows
-  beside what the map already has, and you tick what to add
+  Hyper-V (through the relay), NetBox, Portainer, Komodo and UniFi, each with
+  a read-only credential. Review lists what each system knows beside what the
+  map already has, and you tick what to add
   ([how a review reads](configuration.md#reviewing-what-a-system-knows)).
+  Uptime Kuma, Prometheus and Loki are set under Settings, Sources.
 - **Suggestions, not guesses.** A device from a sweep or a lease file arrives
   with a suggested type from its maker or its name, marked for you to check.
 - **Edit in the browser.** There is a form for every field and an undo for
   the last 50 changes; every change is validated and recorded. The map editor
   changes how the map looks: its ground, a network's colour, a place's marker,
   and a box you draw on the map to make a room or a rack its own zoom map. An
-  empty Atlas can also begin from a starting map. On the `db` backend, NetBox
+  empty Atlas can also begin from a starting map. **Saved maps:** the map
+  editor keeps the whole map under a name (up to 24), and opening one is a
+  single recorded change you can undo. On the `db` backend, NetBox
   and nmap importers also run from the command line.
 
 ## See the whole lab
@@ -51,6 +54,10 @@ Every picture is in [the README](../README.md); every setting is in
   into the index, and the rails can swap sides. A phone gets a band of tabs,
   and each scene folds to a list and a sheet. The search (or `/`) finds any
   place, service or scene.
+- **Filters on the map.** Among the map's tools: THREATS draws your
+  tripwires where they stand, NETWORK the routes between places, TERRAIN the
+  ground under the map, PRINTERS where the printers are, and WI-FI each
+  access point with a circle round its building for its reach.
 - **Overview.** What wants attention, drawn over the live map: places by
   state, what is down and what depends on it, what went down in the last 30
   days, unacknowledged events, and your favourite services.

@@ -62,7 +62,8 @@ command again. TLS behind Caddy or nginx, backups and upgrades are in
 ## Connects to
 
 Every connection is read-only, and you review each row before it reaches
-the map. Set them up under Settings, Connections.
+the map. Set them up in the guided setup, or under Settings: Sources for
+Uptime Kuma, Prometheus and Loki, Connections for the rest.
 
 | System | What Atlas reads | How |
 |---|---|---|
