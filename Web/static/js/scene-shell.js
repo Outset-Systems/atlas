@@ -116,7 +116,7 @@ export function sceneShell(root, { rows, describe, byKey = null, filter = null, 
   }
   const blockName = (b) => b.querySelector(':scope > .ldg-zhead .ldg-zname')?.textContent.trim() || '';
   const said = (t) => (t === t.toUpperCase() && /^(THE |[A-Z]+$)/.test(t) ? t.toLowerCase().replace(/^the /, '').replace(/^./, (c) => c.toUpperCase()) : t);
-  const blockCount = (b) => (b.querySelector(':scope > .ldg-zhead .ldg-zcount')?.textContent || '').split('·')[0].trim();
+  const blockCount = (b) => (b.querySelector(':scope > .ldg-zhead .ldg-zcount:not(.ldg-znote)')?.textContent || '').split('·')[0].trim();
 
   function drawFilter() {
     const own = filter?.();

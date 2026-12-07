@@ -54,7 +54,7 @@ function summaryHTML(prefixes, charted) {
       <span class="ldg-zname">THE SURVEY</span>
       <span class="ldg-zsub">${prefixes.length} prefixes · ${charted.size} charted souls · ` +
       `${countLabel(free)} free grounds</span>
-      <span class="ldg-zcount">routes live in TOPOLOGY</span>
+      <span class="ldg-zcount ldg-znote">routes live in TOPOLOGY</span>
     </div>
     ${ports}
   </div>`;
