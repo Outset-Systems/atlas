@@ -92,6 +92,16 @@ def _vm(raw, host):
             "replication": _text(raw.get("replication"), 40), "nics": nics}
 
 
+def _host_name(short, fqdn):
+    if not short:
+        return ""
+    if "." not in fqdn or "." in short:
+        return short
+    if fqdn.lower().startswith(short.lower() + "."):
+        return fqdn
+    return f"{short}.{fqdn}"
+
+
 def parse_answer(text, asked, address=""):
     try:
         raw = json.loads(text)
@@ -99,7 +109,7 @@ def parse_answer(text, asked, address=""):
         raise Unanswered("it answered, but not with the inventory Atlas asked for") from None
     if not isinstance(raw, dict):
         raise Unanswered("it answered, but not with the inventory Atlas asked for")
-    name = _text(raw.get("fqdn")) or _text(raw.get("name")) or _text(asked)
+    name = _host_name(_text(raw.get("name")), _text(raw.get("fqdn"))) or _text(asked)
     host = {"name": name.lower(), "label": _text(raw.get("name")) or name,
             "asked": _text(asked), "address": _text(address, 64),
             "cores": _number(raw.get("cores")), "memory": _number(raw.get("memory"))}

@@ -99,8 +99,24 @@ python relay/atlas_relay.py --config relay.toml --once --dry-run --verbose --dum
 cat out/hyperv.json
 ```
 
+A dry run sends nothing, but the relay still reads `[server]` first: it needs a `url` and a
+token, or it stops with `missing server.url` or `no token`. With no Atlas to push to, a
+placeholder does:
+
+```toml
+[server]
+url = "https://atlas.invalid"
+token = "dry-run"
+```
+
 If the Atlas cannot take relay pushes (the `file` backend), carry that file to it instead:
-`python Web/cli.py hyperv-load out/hyperv.json`, then Settings → Connections → Hyper-V → Review.
+`python Web/cli.py hyperv-load out/hyperv.json` from a checkout, then Settings → Connections →
+Hyper-V → Review. In the Docker image `Web/` is `/app`, so there the command has no `Web/`:
+
+```bash
+docker cp out/hyperv.json atlas:/tmp/hyperv.json
+docker exec atlas python cli.py hyperv-load /tmp/hyperv.json
+```
 
 ## Troubleshooting
 
