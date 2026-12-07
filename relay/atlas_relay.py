@@ -4,6 +4,7 @@ import argparse
 import json
 import logging
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -268,6 +269,7 @@ def _run_nmap(cmd, timeout):
 
 
 HYPERV_AUTH = ("kerberos", "ntlm", "negotiate")
+JEA_NAME = re.compile(r"[A-Za-z0-9_.-]{1,64}")
 
 
 def hyperv_plan(section):
@@ -307,24 +309,49 @@ def hyperv_plan(section):
     if ca_file and not Path(str(ca_file)).is_file():
         raise ConfigError(f"hyperv: cannot read ca_file {ca_file}")
     cert = (str(ca_file) if ca_file else True) if verify else False
+    endpoint = str(section.get("endpoint") or "").strip()
+    if endpoint and not JEA_NAME.fullmatch(endpoint):
+        raise ConfigError("hyperv: endpoint is the name the host's installer registered, "
+                          "letters, digits, '.', '_' and '-' only")
+    if endpoint.lower().startswith("microsoft."):
+        raise ConfigError(f"hyperv: endpoint {endpoint!r} is one of Windows' own full sessions. "
+                          "Name the JEA endpoint relay/hyperv-jea/Install-AtlasHyperVReader.ps1 "
+                          "registered, or leave endpoint out")
+    if not endpoint:
+        log.warning("hyperv: no endpoint set, so the account must be in Hyper-V Administrators, "
+                    "which can also change, copy and start any virtual machine on the host. "
+                    "Install the JEA endpoint (relay/hyperv-jea) and set endpoint")
+    if section.get("configuration_name"):
+        raise ConfigError("hyperv: configuration_name is now endpoint")
     return {"hosts": hosts, "auth": auth, "https": https, "cert": cert,
             "port": int(section.get("port") or (5986 if https else 5985)),
             "username": username, "password": password,
             "timeout": int(section.get("timeout", 60)),
-            "configuration_name": str(section.get("configuration_name") or "Microsoft.PowerShell")}
+            "endpoint": endpoint or None}
 
 
 def _winrm_runner(atlas, plan):
     Unanswered = atlas["hyperv"].Unanswered
     script = atlas["hyperv"].SCRIPT
+    command = atlas["hyperv"].JEA_COMMAND
+    endpoint = plan["endpoint"]
     try:
         import requests
-        from pypsrp.exceptions import AuthenticationError, WinRMError, WinRMTransportError
+        from pypsrp.exceptions import (AuthenticationError, WinRMError, WinRMTransportError,
+                                       WSManFaultError)
         from pypsrp.powershell import PowerShell, RunspacePool
         from pypsrp.wsman import WSMan
     except ImportError as e:
         raise ConfigError("hyperv: the relay needs the pypsrp package for WinRM "
                           f"(pip install pypsrp; add pypsrp[kerberos] for kerberos): {e}") from e
+
+    def refused_read(first):
+        words = " ".join(str(first).split())
+        if endpoint and ("CommandNotFound" in str(getattr(first, "fq_error", ""))
+                         or "is not recognized" in words):
+            return Unanswered(f"the {endpoint} endpoint has no {command} (run the installer in "
+                              "relay/hyperv-jea on that host again)")
+        return Unanswered("Hyper-V refused the read: " + words[:160])
 
     def run(host):
         wsman = WSMan(host, port=plan["port"], ssl=plan["https"], auth=plan["auth"],
@@ -334,20 +361,32 @@ def _winrm_runner(atlas, plan):
                       connection_timeout=plan["timeout"], read_timeout=plan["timeout"],
                       operation_timeout=max(5, plan["timeout"] - 10), no_proxy=True)
         try:
-            with wsman, RunspacePool(wsman, configuration_name=plan["configuration_name"]) as pool:
+            with wsman, RunspacePool(wsman, configuration_name=endpoint
+                                     or "Microsoft.PowerShell") as pool:
                 ps = PowerShell(pool)
-                ps.add_script(script)
+                if endpoint:
+                    ps.add_cmdlet(command)
+                else:
+                    ps.add_script(script)
                 out = ps.invoke()
                 if ps.had_errors and not out:
-                    first = ps.streams.error[0] if ps.streams.error else ""
-                    raise Unanswered("Hyper-V refused the read: "
-                                     + " ".join(str(first).split())[:160])
+                    raise refused_read(ps.streams.error[0] if ps.streams.error else "")
                 return "".join(str(o) for o in out)
         except Unanswered:
             raise
         except AuthenticationError:
-            raise Unanswered("it refused the account (check the user name, the password and "
-                             "the Remote Management Users group)") from None
+            raise Unanswered("it refused the account (check the user name and the password"
+                             + ("" if endpoint else ", and the Remote Management Users group")
+                             + ")") from None
+        except WSManFaultError as e:
+            if not endpoint:
+                raise Unanswered(f"WinRM refused the session (WSMan code {e.code})") from None
+            if str(e.code) == "5":
+                raise Unanswered(f"the {endpoint} endpoint refused this account: it is not the "
+                                 "account the installer was given (-User)") from None
+            raise Unanswered(f"the {endpoint} endpoint did not open (WSMan code {e.code}): is "
+                             "it registered? Run the installer in relay/hyperv-jea on that "
+                             "host") from None
         except requests.exceptions.SSLError:
             raise Unanswered("its certificate was not trusted (set ca_file to the "
                              "certificate that signed it)") from None

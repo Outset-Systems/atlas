@@ -16,12 +16,15 @@ MAX_IPS = 16
 
 READS = ("Get-VMHost", "Get-VM", "Get-VMNetworkAdapter")
 
+JEA_ENDPOINT = "AtlasHyperV"
+JEA_COMMAND = "Get-AtlasHyperVInventory"
+
 SCRIPT = r"""
 $ErrorActionPreference = 'Stop'
-$h = Get-VMHost
-$vms = @(Get-VM | ForEach-Object {
+$h = Hyper-V\Get-VMHost
+$vms = @(Hyper-V\Get-VM | ForEach-Object {
     $vm = $_
-    $nics = @(Get-VMNetworkAdapter -VM $vm | ForEach-Object {
+    $nics = @(Hyper-V\Get-VMNetworkAdapter -VM $vm | ForEach-Object {
         [ordered]@{
             mac    = [string]$_.MacAddress
             switch = [string]$_.SwitchName
@@ -45,7 +48,7 @@ $vms = @(Get-VM | ForEach-Object {
     cores  = [int]$h.LogicalProcessorCount
     memory = [long]$h.MemoryCapacity
     vms    = $vms
-} | ConvertTo-Json -Depth 6 -Compress
+} | Microsoft.PowerShell.Utility\ConvertTo-Json -Depth 6 -Compress
 """
 
 

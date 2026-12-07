@@ -209,11 +209,11 @@ machine that can reach your hosts reads them with one fixed, read-only
 PowerShell script and hands Atlas a snapshot. Standalone hosts only for now;
 failover clusters and SCVMM are not built.
 
-1. **On each Hyper-V host**, once, in an elevated PowerShell, enable remoting
-   and make an account in `Hyper-V Administrators` and
-   `Remote Management Users` ([the commands](../relay/README.md#hyper-v)).
-   That group can also change virtual machines, so its password lives on the
-   relay only.
+1. **On each Hyper-V host**, once, in an elevated PowerShell, enable remoting,
+   make an account, and run `relay/hyperv-jea/Install-AtlasHyperVReader.ps1`
+   for it ([the commands](../relay/README.md#hyper-v)). That registers a JEA
+   endpoint where the account can run the one read and nothing else, so it
+   needs no group on the host. Its password still lives on the relay only.
 2. **On the relay machine**, copy `relay/relay.example.toml` to `relay.toml`,
    fill in the `[hyperv]` section, `pip install pypsrp`, and try it without
    sending anything:

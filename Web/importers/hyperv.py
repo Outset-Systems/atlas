@@ -91,9 +91,10 @@ SYSTEM = {
     "about": "Hosts and virtual machines, read by a relay on your network.",
     "credential": "Nothing to type here. A relay on your network reads Hyper-V over WinRM and "
                   "sends what it finds; the Windows account stays in the relay's own files. "
-                  "Turn on [hyperv] in relay.toml, with an account in Hyper-V Administrators "
-                  "and Remote Management Users on each host. That account can also change "
-                  "virtual machines, so keep its password on the relay only.",
+                  "On each host run relay/hyperv-jea/Install-AtlasHyperVReader.ps1 for that "
+                  "account: it may then run the one read and nothing else, and needs no "
+                  "group on the host. Then turn on [hyperv] in relay.toml with "
+                  "endpoint = \"AtlasHyperV\".",
     "fields": (),
     "relay": True,
 }

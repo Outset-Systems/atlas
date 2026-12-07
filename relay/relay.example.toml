@@ -65,14 +65,18 @@ timeout = 600
 # in Settings → Connections → Hyper-V. The Windows account never leaves this
 # machine. Needs the pypsrp package (pip install pypsrp).
 #
-# The account: not an administrator. Add it to "Hyper-V Administrators" and
-# "Remote Management Users" on each host. Hyper-V has no read-only role, so
-# that account could also change virtual machines: keep its password here only.
+# The account: not an administrator, and in no group on the hosts. Run
+# relay/hyperv-jea/Install-AtlasHyperVReader.ps1 -User <account> on each host:
+# it registers the JEA endpoint below, where the account can run the one read
+# and nothing else. Keep its password here only.
 [hyperv]
 enabled = false
 interval = 21600
 mode = "standalone"                 # each host is listed below and asked itself
 hosts = ["hv1.home.example"]
+endpoint = "AtlasHyperV"            # the installer's endpoint. Left out, the account
+                                    # must be in Hyper-V Administrators, which can
+                                    # copy, change and start any virtual machine
 
 # kerberos: domain-joined hosts, named by FQDN. Works over http (5985, the
 #           messages are encrypted) or https. pip install "pypsrp[kerberos]".

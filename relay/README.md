@@ -71,14 +71,29 @@ package on the relay: `pip install pypsrp` (`"pypsrp[kerberos]"` for Kerberos, w
 the system Kerberos libraries). Standalone hosts only for now; failover clusters and SCVMM are
 not built.
 
-On each Hyper-V host, once, in an elevated PowerShell:
+On each Hyper-V host, once, in an elevated PowerShell, from a copy of
+`relay/hyperv-jea/Install-AtlasHyperVReader.ps1` on that host:
 
 ```powershell
 Enable-PSRemoting -Force
 New-LocalUser atlas-read -Password (Read-Host -AsSecureString)   # or a domain account
-Add-LocalGroupMember -Group "Hyper-V Administrators" -Member atlas-read
-Add-LocalGroupMember -Group "Remote Management Users" -Member atlas-read
+.\Install-AtlasHyperVReader.ps1 -User atlas-read
 ```
+
+The installer registers a JEA endpoint, `AtlasHyperV`, then set `endpoint = "AtlasHyperV"`
+under `[hyperv]`. In it the account can run one command, `Get-AtlasHyperVInventory` (the
+relay's read, word for word), and nothing else: no other command, no script, no drive. The
+command runs as a temporary virtual account that is in `Hyper-V Administrators` and no other
+group, so the account itself needs no group on the host, and the installer takes it out of
+`Hyper-V Administrators` and `Remote Management Users` if it is there (`-KeepGroups` leaves
+them). Each session is transcribed under `C:\ProgramData\AtlasHyperV\Transcripts`, readable by
+administrators only. Registering restarts WinRM. `-OutDir <folder>` writes the two files and
+checks them without registering anything; `-Remove` takes the endpoint away.
+
+Without `endpoint` the relay opens a full PowerShell session and sends the same read as a
+script, which needs the account in `Hyper-V Administrators` and `Remote Management Users`.
+That group can copy, change and start any virtual machine on the host: on a host that runs a
+domain controller, its password is the domain's. The relay warns on every run without it.
 
 How the relay signs in:
 
@@ -120,12 +135,19 @@ docker exec atlas python cli.py hyperv-load /tmp/hyperv.json
 
 ## Troubleshooting
 
-- **`hyperv: <host>: it refused the account`** — the user name or password is wrong, or the
-  account is not in Remote Management Users on that host.
+- **`hyperv: <host>: it refused the account`** — the user name or password is wrong (or,
+  without `endpoint`, the account is not in Remote Management Users on that host).
+- **`hyperv: <host>: the AtlasHyperV endpoint refused this account`** — the endpoint is there
+  but was registered for another account: run the installer again with this one as `-User`.
+- **`hyperv: <host>: the AtlasHyperV endpoint did not open`** — it is not registered on that
+  host (`Get-PSSessionConfiguration` there lists what is), or `endpoint` names another.
+- **`hyperv: <host>: the AtlasHyperV endpoint has no Get-AtlasHyperVInventory`** — the role
+  capability is missing from `Program Files\WindowsPowerShell\Modules\AtlasHyperVReader`: run
+  the installer again.
 - **`hyperv: <host>: nothing answered on port 5986`** — no HTTPS listener (`winrm enumerate
   winrm/config/listener` on the host), or the firewall. Port 5985 is the HTTP listener.
-- **`hyperv: <host>: Hyper-V refused the read`** — the account signed in but is not in
-  Hyper-V Administrators.
+- **`hyperv: <host>: Hyper-V refused the read`** — without `endpoint`, the account signed in
+  but is not in Hyper-V Administrators. With it, the Hyper-V role is off on that host.
 
 - **`server rejected the token`** — the relay stops retrying fast on 401/403 because a
   credential problem will not fix itself. Check `python Web/cli.py token-list` on the server;
