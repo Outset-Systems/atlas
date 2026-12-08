@@ -435,6 +435,10 @@ paintWrites();
 
 
 addEventListener('atlas:map-editor', (e) => toggleMapEditor(e.detail?.open));
+drawer?.addEventListener('click', (e) => {
+  const to = e.target.closest('[data-med-to]');
+  if (to) openMapEditorAt(to.dataset.medTo);
+});
 const SIDE_KEY = 'atlas-editor-side';
 const sideBtn = $('med-side');
 function paintSide(right) {
