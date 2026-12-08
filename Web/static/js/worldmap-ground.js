@@ -248,7 +248,7 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
     on.stop?.('');
   }
 
-  function toSite(id) {
+  function toSite(id, jump = false) {
     const s = sites.find((x) => x.id === id);
     if (!s) return;
     at = id;
@@ -256,7 +256,8 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
     for (const [sid, mk] of marks) mk.getElement().classList.toggle('wm-here', sid === id);
     frameKey = s.frame ? JSON.stringify(s.frame) : '';
     stopZoom = s.frame?.zoom || SITE_ZOOM;
-    move({ center: s.frame?.center || [s.lon, s.lat], zoom: stopZoom, pitch: SITE_PITCH, bearing: SITE_BEARING });
+    const to = { center: s.frame?.center || [s.lon, s.lat], zoom: stopZoom, pitch: SITE_PITCH, bearing: SITE_BEARING };
+    if (jump) map.jumpTo(to); else move(to);
     nameBlocks(s);
     on.stop?.(id);
   }
@@ -478,7 +479,8 @@ export async function mountGround(host, { tilesUrl = '', on = {} } = {}) {
       if (!at && !gone && (moved || first)) {
         const jump = first;
         first = false;
-        toAll(jump);
+        const one = sites.length === 1 && !sites[0].direct;
+        if (jump && one) toSite(sites[0].id, true); else toAll(jump);
         if (jump) map.once('idle', () => host.classList.add('wm-ready'));
       }
       paintOwn();

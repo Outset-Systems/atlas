@@ -1182,6 +1182,7 @@ a.sp-btn { text-decoration: none; text-align: center; display: block; }
 }
 .dir-input:focus { outline: none; border-color: rgba(var(--gilt-rgb), 0.55); }
 .dir-input::placeholder { color: var(--ink-soft); }
+select option, select optgroup { color: CanvasText; background-color: Canvas; }
 .dir-test { display: flex; gap: 6px; margin-top: 12px; }
 .dir-result {
   font-family: 'Alegreya Sans', sans-serif; font-size: 0.78rem;
@@ -1548,6 +1549,7 @@ body.editor-right .mbx-say { left: calc(50% - 169px); }
 #map-drawer .sp-sec-body > .rel-add-field { flex: none; }
 .med-moved { color: var(--sem-warn); }
 #sp-moved-head { transition: color 150ms; }
+#sp-stand-pick-row { margin-top: 8px; }
 #map-drawer .sp-btn-warn.armed { background: rgba(var(--down-rgb), 0.18); font-weight: 700; }
 .med-foot-size { display: flex; gap: 10px; margin: 6px 0; }
 .med-foot-size .rel-add-field { flex: 1; min-width: 0; }

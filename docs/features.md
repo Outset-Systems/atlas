@@ -33,7 +33,9 @@ Every picture is in [the README](../README.md); every setting is in
   Build map stands a site on the 3D map from a zip code or an address and
   fetches the streets and buildings round it for the 3D map to draw, and its
   PREMISES section builds the tree of sites, buildings, floors and rooms in
-  place, one press away from PLACES and the box tools while you move things. An empty Atlas can also begin from a starting map. **Saved maps:** the map
+  place, one press away from PLACES and the box tools while you move things;
+  a place you drag can be put in a premise right there (dropped on a floor's
+  plan, that floor is offered first). An empty Atlas can also begin from a starting map. **Saved maps:** the map
   editor keeps the whole map under a name (up to 24), and opening one is a
   single recorded change you can undo. On the `db` backend, NetBox
   and nmap importers also run from the command line.

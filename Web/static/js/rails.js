@@ -139,7 +139,7 @@ if (ON) {
     try { store?.setItem('atlas.band', on ? 'folded' : 'open'); } catch {   }
     apply();
   };
-  want = store?.getItem('atlas.band') === 'folded';
+  want = store?.getItem('atlas.band') !== 'open';
   apply();
 
   const swap = $('cs-swap');
@@ -152,7 +152,7 @@ if (ON) {
       swap.title = say;
     }
   };
-  sides(store?.getItem('atlas.sides') === 'swapped');
+  sides(store?.getItem('atlas.sides') !== 'set');
   swap?.addEventListener('click', () => {
     const next = root.dataset.sides !== 'swapped';
     try { store?.setItem('atlas.sides', next ? 'swapped' : 'set'); } catch {   }

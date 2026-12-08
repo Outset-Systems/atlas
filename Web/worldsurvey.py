@@ -50,10 +50,13 @@ _COUNTRY_OK = re.compile(r"^[a-z]{2}\Z")
 
 
 def geocode(query, country=None):
-    return _geocode(query, country, NOMINATIM)
+    return _geocode(query, country, NOMINATIM, 1)[0]
 
 
-def _geocode(query, country, endpoint):
+LOCATE_MATCHES = 3
+
+
+def _geocode(query, country, endpoint, limit):
     q = (query or "").strip()
     if not _QUERY_OK.match(q):
         raise SurveyError("give an address or a zip code — letters, digits "
@@ -64,7 +67,7 @@ def _geocode(query, country, endpoint):
     for i, code in enumerate(tries):
         if i:
             time.sleep(1.1)
-        params = {"q": q, "format": "jsonv2", "limit": 1}
+        params = {"q": q, "format": "jsonv2", "limit": limit if limit == 1 else limit + 2}
         if code:
             params["countrycodes"] = code
         sep = "&" if urllib.parse.urlsplit(endpoint).query else "?"
@@ -74,21 +77,42 @@ def _geocode(query, country, endpoint):
             break
     if not rows:
         raise SurveyError(f"nowhere called {q!r} could be found")
-    row = rows[0]
-    return float(row["lat"]), float(row["lon"]), row.get("display_name", q)
+    out, seen = [], set()
+    for row in rows:
+        display = row.get("display_name", q)
+        if display in seen:
+            continue
+        seen.add(display)
+        out.append((float(row["lat"]), float(row["lon"]), display))
+        if len(out) == limit:
+            break
+    return out
+
+
+_COORDS = re.compile(r"^\s*(-?\d{1,3}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)\s*\Z")
+
+
+def coordinates(query):
+    m = _COORDS.match(query or "")
+    if not m:
+        return None
+    lat, lon = float(m.group(1)), float(m.group(2))
+    return (lat, lon) if -90 <= lat <= 90 and -180 <= lon <= 180 else None
 
 
 def locate(query, country=None):
+    at = coordinates(query)
+    if at:
+        return [(round(at[0], 6), round(at[1], 6), f"{at[0]:.6f}, {at[1]:.6f}")]
     import addresslookup
     endpoint = addresslookup.service() or NOMINATIM
     if not _survey_lock.acquire(blocking=False):
         raise SurveyError("a survey is already underway — let it finish")
     try:
-        lat, lon, display = (geocode(query, country) if endpoint == NOMINATIM
-                             else _geocode(query, country, endpoint))
+        found = _geocode(query, country, endpoint, LOCATE_MATCHES)
     finally:
         _survey_lock.release()
-    return round(lat, 6), round(lon, 6), display
+    return [(round(lat, 6), round(lon, 6), display) for lat, lon, display in found]
 
 
 def fetch_osm(lat, lon, radius=RADIUS_M):

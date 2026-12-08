@@ -22,7 +22,7 @@ A.draftStyleSpot = function draftStyleSpot(kind, id, at, regionId) {
   if (regionId) (d.regions[regionId] ??= {})[id] = spot;
   else d[kind][id] = spot;
   try { localStorage.setItem(STYLE_POS_KEY, JSON.stringify(styleDrafts)); } catch {   }
-  movesChanged();
+  movesChanged({ kind, id, plan: regionId || '' });
 };
 const draftCount = (d) => Object.keys(d.places).length + Object.keys(d.zones).length +
   Object.values(d.regions).reduce((sum, pins) => sum + Object.keys(pins).length, 0);
@@ -33,7 +33,7 @@ function dropStyleDraft() {
 export function movedCount() {
   return onStyleArt() ? draftCount(A.styleDraft()) : Object.keys(posOverrides()).length;
 }
-const movesChanged = () => dispatchEvent(new CustomEvent('atlas:moves'));
+const movesChanged = (moved = null) => dispatchEvent(new CustomEvent('atlas:moves', { detail: moved }));
 export function applyOverrides() {
   const o = posOverrides();
   const level = A.levelPlaces;
@@ -141,5 +141,5 @@ export function keepSpot(id, at) {
   const o = posOverrides();
   o[id] = { x: at.x, y: at.y };
   try { localStorage.setItem(POS_KEY, JSON.stringify(o)); } catch {   }
-  movesChanged();
+  movesChanged({ kind: 'places', id });
 }

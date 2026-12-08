@@ -1,6 +1,6 @@
 
 import { clean, whereabouts } from './locations-model.js';
-import { premiseNamed, premisePaths } from './premises-model.js';
+import { lineage, premiseIndex, premiseNamed, premiseOf, premisePaths } from './premises-model.js';
 import { rackList } from './rack-model.js';
 
 const listOf = (v) => (Array.isArray(v) ? v : []);
@@ -115,4 +115,38 @@ export function touchWords(targets) {
   const names = (targets || []).map((t) => (t.kind === 'rack' ? `${t.name} (the whole rack)` : t.name));
   if (names.length <= 1) return names.join('');
   return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
+
+
+export function standChoices(data, fallback, nodeId) {
+  const d = data && typeof data === 'object' ? data : {};
+  const target = locationTarget(d, fallback, { node: nodeId });
+  if (target.kind === 'none') return null;
+  const node = listOf(d.nodes).find((n) => n && n.id === nodeId);
+  if (target.kind === 'place' && node?.kind === 'network' && !target.iron && !node.device && !node.premise) return null;
+  const ix = premiseIndex(d);
+  const options = [];
+  const walk = (list, depth) => {
+    for (const p of list) {
+      const path = lineage(ix, p.id).map((id) => ix.byId.get(id)?.name || id).join(' › ');
+      options.push({ id: p.id, path, level: p.level || '' });
+      if (depth < 8) walk(ix.children.get(p.id) || [], depth + 1);
+    }
+  };
+  walk(ix.tops, 0);
+  const current = (ix.size ? premiseOf(d, ix).get(nodeId) : '') || '';
+  return { target, current, options };
+}
+
+export function standOps(data, choice, premiseId) {
+  if (!choice || !choice.target || choice.target.kind === 'none') return [];
+  if (!choice.options.some((o) => o.id === premiseId) || premiseId === choice.current) return [];
+  const t = choice.target;
+  const body = { premise: premiseId, location: null };
+  if (t.kind === 'place') return [{ op: 'upsert', section: 'nodes', id: t.id, body }];
+  if (!t.implied) return [{ op: 'upsert', section: 'racks', id: t.id, body }];
+  const taken = new Set(listOf(data?.racks).map((r) => r?.id));
+  let id = IMPLIED_RACK.id;
+  for (let n = 2; taken.has(id); n++) id = `${IMPLIED_RACK.id}-${n}`;
+  return [{ op: 'insert', section: 'racks', body: { id, name: t.name || IMPLIED_RACK.name, premise: premiseId } }];
 }

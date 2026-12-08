@@ -330,11 +330,13 @@
           <div class="med-build" id="med-build" hidden>
             <div class="sp-actions spm-survey-row">
               <input class="dir-input spm-grow" id="med-build-q" type="text" autocomplete="off" spellcheck="false"
-                     placeholder="a zip code or an address…" aria-label="Build the 3D map from a zip code or an address">
+                     placeholder="a zip code, street, town, state — or lat, lon" aria-label="Build the 3D map from a zip code or an address">
               <button class="sp-btn sp-btn-go" id="med-build-go" type="button">Build map</button>
             </div>
             <div class="med-build-found" id="med-build-found" hidden>
               <div class="sp-hint med-build-where" id="med-build-where" role="status"></div>
+              <label class="rel-add-field" id="med-build-match-wrap" hidden><span>Which one</span>
+                <select id="med-build-match" class="dir-input"></select></label>
               <label class="rel-add-field" id="med-build-site-wrap"><span>Stand here</span>
                 <select id="med-build-site" class="dir-input"></select></label>
               <label class="rel-add-field" id="med-build-name-wrap"><span>The new site's name</span>
@@ -397,6 +399,18 @@
           </label>
           <div class="sp-hint" id="sp-edit-hint" hidden>Drag any place to move it. Moves stay in this browser until you save.</div>
           <div class="sp-hint med-moved" id="sp-moved" role="status" hidden></div>
+          <div id="sp-stand" hidden>
+            <div class="sp-hint" id="sp-stand-what" role="status"></div>
+            <div id="sp-stand-pick-row">
+              <label class="rel-add-field"><span>Stands in</span>
+                <select id="sp-stand-pick" class="dir-input"></select></label>
+              <div class="sp-actions">
+                <button class="sp-btn sp-btn-go" id="sp-stand-save" type="button">Put it there</button>
+              </div>
+              <div class="sp-hint">Put it there saves the premise at once. The move itself still waits for Save to map.</div>
+            </div>
+            <div class="sp-hint" id="sp-stand-say" role="status"></div>
+          </div>
           <div class="sp-actions">
             <button class="sp-btn sp-btn-go" id="sp-save">Save to map</button>
             <button class="sp-btn" id="sp-copy">Copy</button>
@@ -515,10 +529,12 @@
             <div id="med-prem-address-wrap" hidden>
               <div class="sp-actions spm-survey-row">
                 <input class="dir-input spm-grow" id="med-prem-address" type="text" maxlength="200" autocomplete="off" spellcheck="false"
-                       placeholder="address or zip" aria-label="The site's address or zip code">
+                       placeholder="street, town, state — a zip — or lat, lon" aria-label="The site's address or zip code">
                 <button class="sp-btn" id="med-prem-find" type="button">Find</button>
               </div>
               <div class="sp-hint" id="med-prem-found" role="status"></div>
+              <label class="rel-add-field" id="med-prem-match-wrap" hidden><span>Which one</span>
+                <select id="med-prem-match" class="dir-input"></select></label>
             </div>
             <label class="rel-add-field" id="med-prem-order-wrap" hidden><span>Floor number (B1 = -1)</span>
               <input id="med-prem-order" class="dir-input" type="number" min="-999" max="9999" step="1" inputmode="numeric"></label>

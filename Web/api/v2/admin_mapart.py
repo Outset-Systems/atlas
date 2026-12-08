@@ -67,14 +67,16 @@ def locate():
     q = body.get("query") or ""
     import worldsurvey
     try:
-        lat, lon, display = worldsurvey.locate(q, _country(body))
+        matches = worldsurvey.locate(q, _country(body))
     except worldsurvey.SurveyError as e:
         return jsonify({"error": str(e)}), 422
     except Exception as e:
         log.error("v2: locate failed: %s", e, exc_info=True)
         return jsonify({"error": "the lookup failed — see the server log"}), 502
     log.info("v2: a place was looked up by %s", actor())
-    return jsonify({"ok": True, "lat": lat, "lon": lon, "found": display})
+    lat, lon, display = matches[0]
+    return jsonify({"ok": True, "lat": lat, "lon": lon, "found": display,
+                    "matches": [{"lat": a, "lon": o, "found": d} for a, o, d in matches]})
 
 
 @admin_bp.route("/world-tiles", methods=["POST"])

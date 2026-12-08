@@ -73,6 +73,7 @@ const siteOfBuilding = (id) => (id ? lineage(tree().ix, id)[0] || '' : '');
 function shutCard() { if (cardHere) { cardHere = false; A.closeCard?.(); } openItem = ''; }
 function arrive(site) {
   shutCard();
+  above = '';
   openBuildings = new Set();
   unfolded = site || '';
   inside = ''; boxed = '';
@@ -86,6 +87,18 @@ function enterBuilding(id) {
   openBuildings = new Set([id]);
   unfolded = site;
   paint();
+}
+let above = '';
+function siteFromAbove(id) {
+  const { ix } = tree();
+  const s = ix.byId.get(id);
+  if (!ground || s?.level !== 'site' || (ix.children.get(id) || []).some((p) => p.level === 'building')) return false;
+  if (above === id) { above = ''; facing = SITE_VIEW.bearing; ground.toSite(id); return true; }
+  const ring = blocksOf(ix, s).find((f) => f.properties.id === id)?.geometry?.coordinates?.[0];
+  if (!ring) return false;
+  above = id;
+  ground.toBox(ring);
+  return true;
 }
 function leaveBuilding() {
   if (!inside) return;
@@ -285,6 +298,7 @@ function startGround() {
       open: (id) => {
         if (id === HOME_SITE) { enterHome(); return; }
         if (tree().ix.byId.get(id)?.level === 'building') { if (inside === id) leaveBuilding(); else enterBuilding(id); return; }
+        if (siteFromAbove(id)) return;
         openPremise(id, { exact: false });
       },
       name: (id) => {

@@ -81,6 +81,8 @@ function openForm({ editing = '', level = 'site', parent = '' } = {}) {
   const ix = premiseIndex(A.DATA);
   const was = editing ? ix.byId.get(editing) : null;
   form = { editing, located: null };
+  places = [];
+  $('med-prem-match-wrap').hidden = true;
   const lvl = was ? was.level : level;
   const levelSel = $('med-prem-level');
   const offered = was ? LEVELS : (parent ? levelsInside(parent) : ['site', ...LEVELS.slice(1)]);
@@ -149,16 +151,36 @@ async function save() {
   }
 }
 
+export function placesOf(j, query) {
+  const rows = Array.isArray(j?.matches) && j.matches.length ? j.matches : [j];
+  return rows.map((m) => ({ lat: Number(m.lat), lon: Number(m.lon), found: String(m.found || query) }));
+}
+export function paintPlaces(select, wrap, places, picked = 0) {
+  select.innerHTML = places.map((m, i) => `<option value="${i}">${esc(m.found)}</option>`).join('');
+  select.value = String(picked);
+  wrap.hidden = places.length < 2;
+}
+
+let places = [];
+function pickPlace(i) {
+  const m = places[i];
+  if (!m) return;
+  if (form) form.located = { lat: m.lat, lon: m.lon };
+  $('med-prem-found').textContent = `Found: ${m.found}. Save puts the site there on the 3D map.`;
+}
+
 async function find() {
   const btn = $('med-prem-find');
   const query = $('med-prem-address').value.trim();
   if (!query) { $('med-prem-address').focus(); return; }
   btn.disabled = true;
+  places = [];
+  $('med-prem-match-wrap').hidden = true;
   $('med-prem-found').textContent = 'Looking…';
   try {
-    const j = await (await editor()).locate(query);
-    if (form) form.located = { lat: Number(j.lat), lon: Number(j.lon) };
-    $('med-prem-found').textContent = `Found: ${j.found}. Save puts the site there on the 3D map.`;
+    places = placesOf(await (await editor()).locate(query), query);
+    paintPlaces($('med-prem-match'), $('med-prem-match-wrap'), places);
+    pickPlace(0);
   } catch (err) {
     $('med-prem-found').textContent = `Not found: ${err.message || err}`;
   } finally {
@@ -195,7 +217,12 @@ $('med-prem-level')?.addEventListener('change', () => {
 $('med-prem-save')?.addEventListener('click', save);
 $('med-prem-cancel')?.addEventListener('click', closeForm);
 $('med-prem-find')?.addEventListener('click', find);
-$('med-prem-address')?.addEventListener('input', () => { if (form) form.located = null; });
+$('med-prem-address')?.addEventListener('input', () => {
+  if (form) form.located = null;
+  places = [];
+  $('med-prem-match-wrap').hidden = true;
+});
+$('med-prem-match')?.addEventListener('change', (e) => pickPlace(Number(e.target.value)));
 $('med-prem-more')?.addEventListener('click', () => toDesk('editPremise'));
 $('med-prem-remove')?.addEventListener('click', () => toDesk('removePremise'));
 $('med-prem-form')?.addEventListener('keydown', (e) => {

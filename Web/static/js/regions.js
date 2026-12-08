@@ -607,6 +607,7 @@ A.pinDrag = function pinDrag(e, mk, n) {
       const places = { ...(current.places && typeof current.places === 'object' ? current.places : {}), [n.id]: pin };
       await Editor.upsert('regions', r.id, { ...current, places });
       A.showToast?.(`${n.name} pinned on ${r.name}.`);
+      dispatchEvent(new CustomEvent('atlas:moves', { detail: { kind: 'places', id: n.id, plan: r.id } }));
     } catch (err) {
       console.warn('region pin:', err);
       A.showToast?.(`Could not pin ${n.name}: ${err.message || err}`);

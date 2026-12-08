@@ -3,7 +3,8 @@ import { A, $, esc, canAdminWrite, getJSON, sendJSON, mayEditMap } from './confi
 import { boxContext, setZoomMapShown, zoomMaps } from './regions.js';
 import { premiseIndex, premiseOfPlan } from './premises-model.js';
 import { newId } from './premises-edit-model.js';
-import { drawPremises } from './map-premises.js';
+import { drawPremises, paintPlaces, placesOf } from './map-premises.js';
+import './map-stand.js';
 import { GROUNDS, groundOf } from './worldmap-model.js';
 import { REMEMBER, remembered } from './editor/wizard-model.js';
 
@@ -113,15 +114,21 @@ function drawSetup({ fold = false } = {}) {
 
 const NEW_SITE = '+new';
 let found = null;
+let places = [];
+const isStreet = (q) => /\d/.test(q) && /\p{L}{3,}/u.test(q);
 function sitesOf(data = A.DATA) {
   return (Array.isArray(data?.premises) ? data.premises : []).filter((p) => p && p.level === 'site' && p.id);
+}
+function paintWhere() {
+  $('med-build-where').textContent = `Found: ${found.found} (${found.lat.toFixed(4)}, ${found.lon.toFixed(4)}).`;
 }
 function paintFound() {
   const box = $('med-build-found');
   if (!box) return;
   box.hidden = !found;
   if (!found) return;
-  $('med-build-where').textContent = `Found: ${found.found} (${found.lat.toFixed(4)}, ${found.lon.toFixed(4)}).`;
+  paintWhere();
+  paintPlaces($('med-build-match'), $('med-build-match-wrap'), places, places.indexOf(found));
   const sites = sitesOf();
   const pick = $('med-build-site');
   pick.innerHTML = sites.map((p) => `<option value="${esc(p.id)}">Move ${esc(p.name || p.id)} here</option>`).join('') +
@@ -144,11 +151,12 @@ async function runBuild() {
   const label = go.textContent;
   go.textContent = 'Looking…';
   found = null;
+  places = [];
   paintFound();
   try {
     const { Editor } = await import('./editor/index.js');
-    const j = await Editor.locate(query);
-    found = { query, lat: Number(j.lat), lon: Number(j.lon), found: String(j.found || query) };
+    places = placesOf(await Editor.locate(query), query).map((m) => ({ query, ...m }));
+    found = places[0];
     paintFound();
     $('med-build-save').focus();
   } catch (err) {
@@ -173,7 +181,7 @@ async function saveBuild() {
     if (sites.length && pick.value !== NEW_SITE && sites.some((p) => p.id === pick.value)) {
       id = pick.value;
       const had = String(sites.find((p) => p.id === id)?.address || '').trim();
-      const body = had ? { lat: at.lat, lon: at.lon } : at;
+      const body = had && !isStreet(found.query) ? { lat: at.lat, lon: at.lon } : at;
       note = `the site ${id} stands at ${found.query} (MAP EDITOR, Build map)`;
       await Editor.apply([{ op: 'upsert', section: 'premises', id, body }], note);
     } else {
@@ -184,6 +192,7 @@ async function saveBuild() {
     }
     A.showToast?.('The site stands there now, for everyone.');
     found = null;
+    places = [];
     $('med-build-q').value = '';
     paintFound();
     say.textContent = BUILD_SAY;
@@ -256,7 +265,11 @@ $('med-build-q')?.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') { e.preventDefault(); runBuild(); }
 });
 $('med-build-save')?.addEventListener('click', saveBuild);
-$('med-build-cancel')?.addEventListener('click', () => { found = null; paintFound(); });
+$('med-build-cancel')?.addEventListener('click', () => { found = null; places = []; paintFound(); });
+$('med-build-match')?.addEventListener('change', (e) => {
+  found = places[Number(e.target.value)] || found;
+  paintWhere();
+});
 
 const SAVED_SAY = 'A saved map is this whole setup: every site, building, place, network and route. '
   + 'Opening one replaces the map on screen; the change log can undo it.';
