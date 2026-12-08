@@ -1,8 +1,11 @@
 
-import { A, $, esc, canAdminWrite, getJSON, sendJSON, themeText } from './config.js';
+import { A, $, esc, canAdminWrite, getJSON, sendJSON, mayEditMap } from './config.js';
 import { boxContext, setZoomMapShown, zoomMaps } from './regions.js';
-import { LEVELS, fromLocations, premiseIndex, premiseOfPlan } from './premises-model.js';
+import { premiseIndex, premiseOfPlan } from './premises-model.js';
+import { newId } from './premises-edit-model.js';
+import { drawPremises } from './map-premises.js';
 import { GROUNDS, groundOf } from './worldmap-model.js';
+import { REMEMBER, remembered } from './editor/wizard-model.js';
 
 const drawer = $('map-drawer');
 const zoomList = $('med-zoom');
@@ -25,6 +28,7 @@ export function toggleMapEditor(open) {
   if (will === mapEditorOpen()) return will;
   if (will) {
     A.buildCartographer?.();
+    drawSetup({ fold: true });
     drawGround();
     drawSaved();
     drawZoomMaps();
@@ -47,12 +51,23 @@ function drawGround() {
   const say = $('med-ground-say');
   if (!pick || !say) return;
   const now = groundOf(A.DATA);
-  const can = canAdminWrite() && Boolean(A.editorReady?.());
+  const can = mayEditMap();
   for (const box of pick.querySelectorAll('input[type="radio"]')) {
     box.checked = box.value === now;
     box.disabled = !can;
   }
   say.textContent = can ? GROUND_SAY : `${GROUND_SAY} ${WHY}`;
+  const head = $('med-ground-head');
+  if (head) head.textContent = now === 'world' ? '· the 3D map' : '· the 2D map';
+  const build = $('med-build');
+  if (build) {
+    build.hidden = now !== 'world';
+    $('med-build-q').disabled = !can;
+    $('med-build-go').disabled = !can;
+    drawStreets(can);
+  }
+  const pictures = $('med-pictures');
+  if (pictures) pictures.hidden = now !== 'picture';
 }
 $('med-ground')?.addEventListener('change', async () => {
   const pick = $('med-ground');
@@ -72,7 +87,176 @@ $('med-ground')?.addEventListener('change', async () => {
     drawGround();
   }
 });
-addEventListener('atlas:data', () => { if (mapEditorOpen()) { drawGround(); drawSaved(); } });
+addEventListener('atlas:data', () => { if (mapEditorOpen()) { drawGround(); drawSaved(); drawSetup(); } });
+
+export function setupRan(data = A.DATA) {
+  let text = '';
+  try { text = localStorage.getItem(REMEMBER) || ''; } catch {   }
+  const { done } = remembered(text);
+  if (done.finish === 'done') return true;
+  return (Array.isArray(data?.nodes) ? data.nodes : []).length > 0;
+}
+function drawSetup({ fold = false } = {}) {
+  const sec = $('med-setup');
+  if (!sec || sec.hidden) return;
+  const ran = setupRan();
+  if (fold) sec.classList.toggle('closed', ran);
+  const head = $('med-setup-head');
+  if (head) head.textContent = ran ? '· done; open it again any time' : '· six steps from a blank map';
+  const say = $('med-setup-say');
+  if (say) {
+    say.textContent = ran
+      ? 'This map is set up. Guided setup opens on the step it was left on, to add a connection or alerts.'
+      : 'Six steps: name the map, say what your lab runs, connect it, review what was found, set alerts, finish.';
+  }
+}
+
+const NEW_SITE = '+new';
+let found = null;
+function sitesOf(data = A.DATA) {
+  return (Array.isArray(data?.premises) ? data.premises : []).filter((p) => p && p.level === 'site' && p.id);
+}
+function paintFound() {
+  const box = $('med-build-found');
+  if (!box) return;
+  box.hidden = !found;
+  if (!found) return;
+  $('med-build-where').textContent = `Found: ${found.found} (${found.lat.toFixed(4)}, ${found.lon.toFixed(4)}).`;
+  const sites = sitesOf();
+  const pick = $('med-build-site');
+  pick.innerHTML = sites.map((p) => `<option value="${esc(p.id)}">Move ${esc(p.name || p.id)} here</option>`).join('') +
+    `<option value="${NEW_SITE}">A new site here</option>`;
+  const unplaced = sites.find((p) => !Number.isFinite(Number(p.lat)) || p.lat === '' || p.lat === null);
+  pick.value = unplaced ? unplaced.id : NEW_SITE;
+  $('med-build-site-wrap').hidden = !sites.length;
+  const paintName = () => { $('med-build-name-wrap').hidden = pick.value !== NEW_SITE; };
+  pick.onchange = paintName;
+  paintName();
+}
+async function runBuild() {
+  const q = $('med-build-q');
+  const go = $('med-build-go');
+  const say = $('med-build-say');
+  const query = q.value.trim();
+  if (!query) { q.focus(); return; }
+  say.textContent = BUILD_SAY;
+  go.disabled = true;
+  const label = go.textContent;
+  go.textContent = 'Looking…';
+  found = null;
+  paintFound();
+  try {
+    const { Editor } = await import('./editor/index.js');
+    const j = await Editor.locate(query);
+    found = { query, lat: Number(j.lat), lon: Number(j.lon), found: String(j.found || query) };
+    paintFound();
+    $('med-build-save').focus();
+  } catch (err) {
+    say.textContent = `Not found: ${err.message || err}`;
+  } finally {
+    go.disabled = false;
+    go.textContent = label;
+  }
+}
+async function saveBuild() {
+  if (!found) return;
+  const save = $('med-build-save');
+  const say = $('med-build-say');
+  save.disabled = true;
+  try {
+    const { Editor } = await import('./editor/index.js');
+    await Editor.load();
+    const pick = $('med-build-site');
+    const sites = sitesOf(Editor.data);
+    const at = { lat: found.lat, lon: found.lon, address: found.query };
+    let id, note;
+    if (sites.length && pick.value !== NEW_SITE && sites.some((p) => p.id === pick.value)) {
+      id = pick.value;
+      const had = String(sites.find((p) => p.id === id)?.address || '').trim();
+      const body = had ? { lat: at.lat, lon: at.lon } : at;
+      note = `the site ${id} stands at ${found.query} (MAP EDITOR, Build map)`;
+      await Editor.apply([{ op: 'upsert', section: 'premises', id, body }], note);
+    } else {
+      const name = ($('med-build-name').value || '').trim().replace(/\s+/g, ' ') || 'Home';
+      id = newId(Editor.data, name);
+      note = `a site ${name} at ${found.query} (MAP EDITOR, Build map)`;
+      await Editor.apply([{ op: 'insert', section: 'premises', body: { id, name, level: 'site', ...at } }], note);
+    }
+    A.showToast?.('The site stands there now, for everyone.');
+    found = null;
+    $('med-build-q').value = '';
+    paintFound();
+    say.textContent = BUILD_SAY;
+    if (streetsFetch() && await fetchStreets(id, $('med-streets-say'))) return;
+    setTimeout(() => dispatchEvent(new CustomEvent('atlas:site-crumb', { detail: { id }, cancelable: true })), 400);
+  } catch (err) {
+    say.textContent = `Not saved: ${err.message || err}`;
+  } finally {
+    save.disabled = false;
+  }
+}
+const FLY_KEY = 'atlas.flyTo';
+const streetsFetch = () => document.body.dataset.streetsFetch === '1';
+const STREETS_HAVE = 'The 3D map draws the streets round the sites they were fetched for. '
+  + 'Fetch streets adds any site stood since.';
+const STREETS_NONE = 'No streets yet: the sites stand on plain ground. Fetch streets gets them '
+  + 'round every site that has a place on the map.';
+function drawStreets(can) {
+  const row = $('med-streets'), say = $('med-streets-say');
+  if (!row || !say) return;
+  const show = streetsFetch();
+  row.hidden = !show;
+  say.hidden = !show;
+  $('med-streets-go').disabled = !can;
+  if (show && !say.dataset.busy) say.textContent = document.body.dataset.worldTiles === '1' ? STREETS_HAVE : STREETS_NONE;
+  const build = $('med-build-say');
+  if (build && !show && !build.dataset.told) {
+    build.dataset.told = '1';
+    build.textContent = `${BUILD_SAY.replace(/, a site of this map is stood there, and the streets[^.]*\./, ' and a site of this map is stood there.')} This Atlas draws its streets from its operator's own tile file (ATLAS_WORLD_TILES), where it has one.`;
+  }
+}
+async function fetchStreets(id, say) {
+  say.dataset.busy = '1';
+  say.hidden = false;
+  say.textContent = 'Fetching the streets round every site… (about ten seconds a site)';
+  try {
+    const { Editor } = await import('./editor/index.js');
+    await Editor.fetchStreets();
+    say.textContent = 'Streets fetched. Loading the 3D map again…';
+    try { if (id) sessionStorage.setItem(FLY_KEY, id); } catch {   }
+    location.reload();
+    return true;
+  } catch (err) {
+    say.textContent = `The streets did not come: ${err.message || err}`;
+    return false;
+  } finally {
+    delete say.dataset.busy;
+  }
+}
+$('med-streets-go')?.addEventListener('click', async () => {
+  const go = $('med-streets-go');
+  go.disabled = true;
+  try { await fetchStreets('', $('med-streets-say')); } finally { go.disabled = false; }
+});
+{
+  let flyTo = '';
+  try { flyTo = sessionStorage.getItem(FLY_KEY) || ''; sessionStorage.removeItem(FLY_KEY); } catch {   }
+  if (flyTo) {
+    const ask = (left) => {
+      const crumb = new CustomEvent('atlas:site-crumb', { detail: { id: flyTo }, cancelable: true });
+      if (dispatchEvent(crumb) && left > 0) setTimeout(() => ask(left - 1), 500);
+    };
+    addEventListener('atlas:data', () => setTimeout(() => ask(30), 600), { once: true });
+  }
+}
+const BUILD_SAY = $('med-build-say')?.textContent || '';
+$('med-build-go')?.addEventListener('click', runBuild);
+$('med-build-q')?.addEventListener('keydown', (e) => {
+  e.stopPropagation();
+  if (e.key === 'Enter') { e.preventDefault(); runBuild(); }
+});
+$('med-build-save')?.addEventListener('click', saveBuild);
+$('med-build-cancel')?.addEventListener('click', () => { found = null; paintFound(); });
 
 const SAVED_SAY = 'A saved map is this whole setup: every site, building, place, network and route. '
   + 'Opening one replaces the map on screen; the change log can undo it.';
@@ -100,8 +284,10 @@ function paintSaved(msg = '') {
 async function drawSaved() {
   const box = $('med-saved');
   if (!box) return;
-  const can = canAdminWrite() && Boolean(A.editorReady?.());
+  const can = mayEditMap();
   box.hidden = !can;
+  const sec = $('med-saved-sec');
+  if (sec) sec.hidden = !can;
   if (!can) return;
   try { savedRows = (await getJSON('api/v2/admin/saved-maps')).maps || []; paintSaved(); }
   catch (err) { savedRows = []; paintSaved(`The saved maps could not be read: ${err.message || err}`); }
@@ -189,49 +375,6 @@ $('med-zoom-add')?.addEventListener('click', async () => {
 });
 addEventListener('atlas:zoom-maps', () => { if (mapEditorOpen()) drawZoomMaps(); });
 
-const LEVEL_WORDS = { site: 'site', building: 'building', floor: 'floor', room: 'room', desk: 'desk' };
-function drawPremises() {
-  const count = $('med-prem-count');
-  if (!count) return;
-  const ix = premiseIndex(A.DATA);
-  const tally = LEVELS.map((l) => [l, [...ix.byId.values()].filter((p) => p.level === l).length])
-    .filter(([, n]) => n);
-  count.textContent = tally.length
-    ? tally.map(([l, n]) => `${n} ${LEVEL_WORDS[l]}${n === 1 ? '' : 's'}`).join(' · ')
-    : 'This map has no premises yet.';
-  const can = canAdminWrite() && Boolean(A.editorReady?.());
-  const offer = can && fromLocations(A.DATA, 'Home', themeText('rack_location', '')).length > 0;
-  $('med-prem-from').hidden = !offer;
-  $('med-prem-edit').disabled = !can;
-  $('med-prem-why').textContent = can ? '' : WHY;
-  $('med-prem-why').hidden = can;
-}
-$('med-prem-make')?.addEventListener('click', async () => {
-  const go = $('med-prem-make');
-  const site = $('med-prem-site').value.trim().replace(/\s+/g, ' ');
-  if (!site) { $('med-prem-site').focus(); return; }
-  go.disabled = true;
-  try {
-    const { Editor } = await import('./editor/index.js');
-    await Editor.load();
-    const ops = fromLocations(Editor.data, site, themeText('rack_location', ''));
-    if (!ops.length) { A.showToast?.('Nothing to make: the map already has premises, or names no location.'); return; }
-    await Editor.apply(ops, 'premises made from the locations (MAP EDITOR)');
-    A.showToast?.(`Made ${ops.filter((o) => o.section === 'premises').length} premises.`);
-  } catch (err) {
-    A.showToast?.(`Not saved: ${err.message || err}`);
-  } finally {
-    go.disabled = false;
-    drawPremises();
-  }
-});
-$('med-prem-edit')?.addEventListener('click', async () => {
-  if ($('med-prem-edit').disabled) return;
-  const { openDesk } = await import('./editor/panel.js');
-  toggleMapEditor(false);
-  openDesk('premises');
-});
-addEventListener('atlas:data', () => { if (mapEditorOpen()) drawPremises(); });
 
 const kind = $('med-box-kind');
 const KIND_SAY = {
@@ -317,8 +460,10 @@ const NAMES_SAY = $('med-names-say')?.textContent || '';
 async function drawNames() {
   const wrap = $('med-names');
   if (!wrap) return;
-  const can = canAdminWrite() && Boolean(A.editorReady?.());
+  const can = mayEditMap();
   wrap.hidden = !can;
+  const off = $('med-names-off');
+  if (off) off.hidden = can;
   if (!can) return;
   $('med-names-say').textContent = NAMES_SAY;
   try {

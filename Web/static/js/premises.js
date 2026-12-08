@@ -1,5 +1,5 @@
 
-import { A, $, esc, canAdminWrite } from './config.js';
+import { A, $, esc, canAdminWrite, stateOf } from './config.js';
 import {
   boxesOn, crumbLabel, crumbs, descend, hashWithPremise, hiddenAt, leaveTo, lineage, ownHolders,
   planSpots, premiseFromHash, premiseIndex, premiseOf, premiseOfPlan, schematic, under,
@@ -15,6 +15,9 @@ const announce = $('premise-announce');
 
 let scope = '';
 try { scope = localStorage.getItem(SCOPE_KEY) || ''; } catch {   }
+function keepScope(id) {
+  try { if (id) localStorage.setItem(SCOPE_KEY, id); else localStorage.removeItem(SCOPE_KEY); } catch {   }
+}
 let menuOpen = false;
 let sheetAt = '';
 
@@ -117,8 +120,6 @@ export function hiddenByPremise(n) {
   return ix.size ? hiddenAt(ix, where, n, premiseScope(), via) : false;
 }
 
-const stateOf = (id) => A.signalsFeed?.nodes?.[id]?.state || null;
-
 
 export function openPremise(id, { exact = false } = {}) {
   const { ix, own } = tree();
@@ -128,7 +129,7 @@ export function openPremise(id, { exact = false } = {}) {
   const changed = to !== was;
   if (changed) planImages = null;
   scope = to;
-  try { if (to) localStorage.setItem(SCOPE_KEY, to); else localStorage.removeItem(SCOPE_KEY); } catch {   }
+  keepScope(to);
   writeHash(to);
   menuOpen = false;
   paint();
@@ -163,11 +164,11 @@ export function leavePremise() {
   return true;
 }
 
-function writeHash(id) {
-  const next = hashWithPremise(location.hash, id || null);
-  const url = `${location.pathname}${location.search}${next ? `#${next}` : ''}`;
-  try { history.replaceState(history.state, '', url); } catch {   }
+export function replaceHash(next) {
+  if (next === location.hash.replace(/^#/, '')) return;
+  try { history.replaceState(history.state, '', `${location.pathname}${location.search}${next ? `#${next}` : ''}`); } catch {   }
 }
+function writeHash(id) { replaceHash(hashWithPremise(location.hash, id || null)); }
 
 
 let openRegion = () => {};
@@ -251,7 +252,7 @@ export function regionChanged(entered, left) {
 
 function setScopeQuietly(id) {
   scope = id;
-  try { if (id) localStorage.setItem(SCOPE_KEY, id); else localStorage.removeItem(SCOPE_KEY); } catch {   }
+  keepScope(id);
   writeHash(id);
   paint();
   dispatchEvent(new CustomEvent('atlas:premise', { detail: { id } }));

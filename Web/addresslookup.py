@@ -1,11 +1,10 @@
-import json
 import logging
 import math
 import time
 import urllib.parse
-import urllib.request
 
 import dataset as ds
+import outbound
 import settings
 import validation
 import worldsurvey
@@ -16,8 +15,6 @@ TIMEOUT_S = 6
 MAX_BYTES = 256 * 1024
 MAX_PER_SAVE = 5
 SPACING_S = 1.0
-
-_OPENER = urllib.request.build_opener(worldsurvey._NoRedirect)
 
 
 def service():
@@ -38,14 +35,9 @@ def lookup(address):
         return None
     full = url + ("&" if urllib.parse.urlsplit(url).query else "?") + urllib.parse.urlencode(
         {"q": q, "format": "jsonv2", "limit": 1})
-    req = urllib.request.Request(full, headers={
-        "User-Agent": worldsurvey.USER_AGENT, "Accept": "application/json"})
     try:
-        with _OPENER.open(req, timeout=TIMEOUT_S) as resp:
-            blob = resp.read(MAX_BYTES + 1)
-        if len(blob) > MAX_BYTES:
-            raise ValueError("the answer was too large")
-        rows = json.loads(blob.decode("utf-8"))
+        rows = outbound.get_json_bounded(full, max_bytes=MAX_BYTES, timeout=TIMEOUT_S,
+                                         user_agent=worldsurvey.USER_AGENT)
         if not isinstance(rows, list) or not rows:
             return None
         lat, lon = float(rows[0]["lat"]), float(rows[0]["lon"])

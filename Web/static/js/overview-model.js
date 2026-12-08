@@ -1,4 +1,6 @@
 
+import { agoSince, fill } from './words-model.js';
+
 export const OVERVIEW_TEXT = {
   ov_sub: 'what the map knows, at a glance',
   ov_loading: 'Reading…',
@@ -146,9 +148,7 @@ export const OVERVIEW_TEXT = {
   ov_notes: 'Open {vault}’s home note in Obsidian',
 };
 
-export function fill(text, vars = {}) {
-  return String(text ?? '').replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
-}
+export { fill };
 
 export const plainT = (key, vars) => fill(OVERVIEW_TEXT[key] ?? key, vars);
 
@@ -274,15 +274,7 @@ export function downTile(down, t = plainT) {
   };
 }
 
-export function agoPhrase(iso, now = Date.now()) {
-  const at = Date.parse(iso);
-  if (!iso || Number.isNaN(at)) return '';
-  const s = Math.max(0, Math.round((now - at) / 1000));
-  if (s < 60) return 'just now';
-  if (s < 3600) return `${Math.round(s / 60)}m ago`;
-  if (s < 86400) return `${Math.round(s / 3600)}h ago`;
-  return `${Math.round(s / 86400)}d ago`;
-}
+export const agoPhrase = (iso, now = Date.now()) => agoSince(iso, now);
 
 export function utcPhrase(iso) {
   const d = new Date(iso);

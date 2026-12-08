@@ -14,11 +14,11 @@
   display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 14px;
   padding-bottom: 14px; border-bottom: 1px solid var(--ink-line);
 }
-.nv-title {
+.nv-title, .tp-title {
   margin: 0; font-family: 'Cinzel', serif; font-weight: 700; font-size: 0.9rem;
   letter-spacing: 0.3em; color: var(--gilt);
 }
-.nv-sub {
+.nv-sub, .tp-sub {
   margin: 0; font-family: 'IM Fell English', 'Alegreya Sans', serif; font-style: italic;
   font-size: 0.9rem; color: var(--text-dim);
 }
@@ -222,8 +222,8 @@ tr:has(.nv-dx) > td { vertical-align: top; }
 .nv-dx-sum:focus-visible { outline: 2px solid var(--gilt); outline-offset: 2px; }
 .nv-dx-sum.nv-dx-up { color: var(--sem-up); }
 .nv-dx-sum.nv-dx-down { color: var(--sem-down); }
-.nv-dx-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
-.nv-dx-step { padding: 1px 0 1px 8px; border-left: 2px solid var(--ink-line); overflow-wrap: anywhere; }
+.nv-dx-steps, .tp-dx-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
+.nv-dx-step, .tp-dx-step { padding: 1px 0 1px 8px; border-left: 2px solid var(--ink-line); overflow-wrap: anywhere; }
 .nv-dx-step.nv-dx-up { color: var(--text); }
 .nv-dx-step.nv-dx-down { color: var(--sem-down); }
 .nv-dx-step.nv-dx-broke { border-left-color: var(--sem-down); font-weight: 700; }

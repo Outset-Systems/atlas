@@ -159,14 +159,7 @@ _PINNED = frozenset({"regions"})
 
 
 def _node_refs(section_key):
-    out = []
-    for fld in schema.fields_of(section_key):
-        if fld.get("ref") == "nodes":
-            out.append((fld["name"], None, fld["type"]))
-        for sub in fld.get("of", []) or []:
-            if sub.get("ref") == "nodes":
-                out.append((fld["name"], sub["name"], sub["type"]))
-    return out
+    return [(f, sub, t) for f, sub, tgt, t in schema.ref_fields(section_key) if tgt == "nodes"]
 
 
 class _Unseen:

@@ -118,8 +118,6 @@ if (ON) {
   const band = stats?.parentElement;
   const slot = $('cs-drawer-band');
   const fold = $('cs-fold');
-  const markBtn = $('cs-mark');
-  const drawer = $('index-drawer');
   let store = null;
   try { store = localStorage; } catch {   }
 
@@ -167,12 +165,4 @@ if (ON) {
     setFolded(!want);
     A.toggleDrawer?.(true);
   });
-  markBtn?.addEventListener('click', () => A.toggleDrawer?.());
-  if (drawer && markBtn) {
-    new MutationObserver(() => {
-      const open = drawer.classList.contains('open');
-      markBtn.setAttribute('aria-expanded', String(open));
-      markBtn.classList.toggle('active', open);
-    }).observe(drawer, { attributes: true, attributeFilter: ['class'] });
-  }
 }

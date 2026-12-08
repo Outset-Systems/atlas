@@ -1,5 +1,5 @@
 
-import { A, CFG, $, esc, canAdminWrite, getJSON } from './config.js';
+import { A, CFG, $, esc, canAdminWrite, getJSON, mayEditMap } from './config.js';
 import { say, setStyleWords } from './words.js';
 
 const WALLPAPER_KEY = 'atlas-wallpaper';
@@ -107,15 +107,16 @@ async function buildTable() {
   if (!holder) return;
   let maps = [];
   try {
-    const r = await fetch('api/v2/maps', { cache: 'no-store' });
-    if (r.ok) maps = ((await r.json()).maps || []).filter((m) => !m.zoom || m.name === stored()?.name);
+    maps = ((await getJSON('api/v2/maps')).maps || []).filter((m) => !m.zoom || m.name === stored()?.name);
   } catch {   }
   if (!maps.length) {
     holder.innerHTML = '<div class="sp-hint">No map images found. Using the default background.</div>';
+    drawOwn([], mayEditMap());
+    buildProvisioners(holder);
     return;
   }
   const current = stored();
-  const admin = canAdminWrite() && Boolean(A.editorReady?.());
+  const admin = mayEditMap();
   let builtIn = null;
   if (admin) {
     try {
@@ -304,11 +305,12 @@ function buildProvisioners(holder) {
     `</div>` +
     `<div class="sp-actions spm-survey-row">` +
       `<input class="dir-input spm-grow" id="spm-query" type="text" autocomplete="off" spellcheck="false"` +
-        ` placeholder="an address or a zip code…" aria-label="Build a map from an address or zip code">` +
-      `<button class="sp-btn sp-btn-go" id="spm-survey">Build map</button>` +
+        ` placeholder="an address or a zip code…" aria-label="Draw a picture of the streets round an address or zip code">` +
+      `<button class="sp-btn" id="spm-survey">Draw picture</button>` +
     `</div>` +
-    `<div class="sp-hint">Upload adds an image to the list for everyone. Build map draws the real` +
-      ` buildings around an address from OpenStreetMap.</div>`;
+    `<div class="sp-hint">Upload adds an image to the list for everyone. Draw picture paints the real` +
+      ` buildings round an address from OpenStreetMap, as a picture for the 2D map; it takes up to a minute.` +
+      ` The 3D map's Build map is under THE MAP STANDS ON.</div>`;
   holder.append(wrap);
 
   const editor = () => import('./editor/index.js').then((m) => m.Editor);
@@ -333,7 +335,7 @@ function buildProvisioners(holder) {
     if (!query) { q.focus(); return; }
     go.disabled = true;
     const label = go.textContent;
-    go.textContent = 'Surveying…';
+    go.textContent = 'Drawing…';
     try {
       const j = await (await editor()).surveyMapArt(query);
       A.showToast?.(`Surveyed ${j.surveyed} — ${j.name} joins the gallery.`);
@@ -343,7 +345,7 @@ function buildProvisioners(holder) {
     finally { go.disabled = false; go.textContent = label; }
   };
   go.addEventListener('click', runSurvey);
-  q.addEventListener('keydown', (e) => { if (e.key === 'Enter') runSurvey(); });
+  q.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') runSurvey(); });
 }
 
 let pending = null;

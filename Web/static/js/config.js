@@ -1,6 +1,8 @@
 
 export const canAdminWrite = () =>
   CFG.AUTH.admin || document.body.dataset.editable === '1';
+export const mayEditPage = () => canAdminWrite() && document.body.dataset.editable === '1';
+export const mayEditMap = () => canAdminWrite() && Boolean(A.editorReady?.());
 
 export const CFG = {
   ZOOM_MAX: 4,
@@ -98,6 +100,7 @@ export const A = {
   MAPW: 0,
   MAPH: 0,
 };
+export const stateOf = (id) => A.signalsFeed?.nodes?.[id]?.state || null;
 
 export const $ = (id) => document.getElementById(id);
 
@@ -113,13 +116,7 @@ export const HEALTH_DOT = Object.freeze({
   maintenance: 'h-maint', slumbering: 'h-slumber',
 });
 
-export function ago(ms) {
-  const s = Math.max(0, Math.round((Number(ms) || 0) / 1000));
-  if (s < 60) return 'just now';
-  if (s < 3600) return `${Math.round(s / 60)}m ago`;
-  if (s < 86400) return `${Math.round(s / 3600)}h ago`;
-  return `${Math.round(s / 86400)}d ago`;
-}
+export { ago } from './words-model.js';
 
 export const WRITE_HEADERS = Object.freeze({ 'Content-Type': 'application/json', 'X-Atlas-Write': '1' });
 

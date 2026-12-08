@@ -1,7 +1,6 @@
 import calendar
 import http.client
 import ipaddress
-import json
 import logging
 import os
 import re
@@ -15,12 +14,11 @@ import envnames
 import schema
 import senders
 import settings
-from filelock import exclusive, lock_for
 from jsonio import iso_utc
+from jsonl_log import CappedLog
 from senders.shape import (
-    MAX_BODY, TITLE_MAX, TAG_MAX, TAGS_MAX, LINK_MAX, _URL_CHARS, _TAG, _CONTROL,
-    _text, _one_line, _header, _link, _tags, _cut_bytes, _fit_json, Prepared, prepared,
-    base_headers, header_text, plain_body, json_body)
+    MAX_BODY, _URL_CHARS, _CONTROL, _one_line, prepared,
+    TITLE_MAX, TAGS_MAX, base_headers, plain_body)
 
 log = logging.getLogger("atlas.live.alerts.send")
 
@@ -613,10 +611,6 @@ def _send(dest, message, resolver, transport):
 
 
 
-_prune_lock = threading.Lock()
-_pruned_at = {}
-
-
 def _clip(value, limit):
     return None if value is None else _one_line(value, limit)
 
@@ -649,73 +643,19 @@ def _epoch(at):
         return None
 
 
-def _stamp(line):
-    try:
-        return _epoch(json.loads(line).get("at")) or 0
-    except (ValueError, AttributeError, TypeError):
-        return 0
+_LOG = CappedLog(what="alert delivery log", log=log, stamp_of=lambda row: _epoch(row.get("at")),
+                 keep_days=lambda: KEEP_DAYS, max_rows=MAX_ROWS, tail_bytes=TAIL_BYTES,
+                 prune_every_s=PRUNE_EVERY_S, lock_wait_s=LOCK_WAIT_S, row_bytes=150)
 
 
 def log_delivery(entry, path=None):
     target = path or log_path()
     try:
-        line = json.dumps(_row(entry), separators=(",", ":")) + "\n"
-        with exclusive(lock_for(target), timeout=LOCK_WAIT_S):
-            fresh = not os.path.exists(target)
-            with open(target, "a", encoding="utf-8", newline="\n") as fh:
-                fh.write(line)
-            if fresh:
-                try:
-                    os.chmod(target, 0o600)
-                except OSError:
-                    pass
-            _prune_if_due(target)
+        _LOG.append(target, _row(entry))
         return True
     except Exception as e:
         log.warning("alert delivery not logged: %s", e.__class__.__name__)
         return False
-
-
-def _prune_if_due(target, force=False):
-    now = time.time()
-    with _prune_lock:
-        if not force and now - _pruned_at.get(target, 0) < PRUNE_EVERY_S:
-            return
-        _pruned_at[target] = now
-    cutoff = now - KEEP_DAYS * 86400
-    with open(target, encoding="utf-8") as fh:
-        lines = fh.readlines()
-    kept = [ln for ln in lines if _stamp(ln) >= cutoff][-MAX_ROWS:]
-    if len(kept) == len(lines):
-        return
-    tmp = f"{target}.{os.getpid()}.tmp"
-    with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
-        fh.writelines(kept)
-    try:
-        os.chmod(tmp, 0o600)
-    except OSError:
-        pass
-    os.replace(tmp, target)
-    log.info("alert delivery log pruned: %d of %d lines kept", len(kept), len(lines))
-
-
-def _rows_newest_first(target):
-    try:
-        size = os.path.getsize(target)
-        with open(target, "rb") as fh:
-            if size > TAIL_BYTES:
-                fh.seek(size - TAIL_BYTES)
-                fh.readline()
-            lines = fh.read().decode("utf-8", "replace").split("\n")
-    except OSError:
-        return
-    for line in reversed(lines):
-        try:
-            row = json.loads(line)
-        except ValueError:
-            continue
-        if isinstance(row, dict):
-            yield row
 
 
 def read_deliveries(limit=100, path=None):
@@ -724,7 +664,7 @@ def read_deliveries(limit=100, path=None):
     except (TypeError, ValueError):
         limit = 100
     out = []
-    for row in _rows_newest_first(path or log_path()):
+    for row in _LOG.newest_first(path or log_path()):
         out.append(row)
         if len(out) >= limit:
             break

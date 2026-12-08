@@ -1,5 +1,5 @@
 
-import { canAdminWrite, themeText } from './config.js';
+import { mayEditPage, themeText } from './config.js';
 import { withSaved } from './topology-draw-model.js';
 
 export const TP_TEXT = {
@@ -220,6 +220,8 @@ export const T = {
   up: false,
 };
 
+export const zones = () => (Array.isArray(T.data?.zones) ? T.data.zones : []);
+
 export const hooks = {};
 
 export const tools = [];
@@ -276,7 +278,7 @@ export function emitPointer(kind, detail) {
 }
 
 
-export const mayDraw = () => canAdminWrite() && document.body.dataset.editable === '1' &&
+export const mayDraw = () => mayEditPage() &&
   !document.body.classList.contains('phone');
 
 export const stageEl = () => T.stage;

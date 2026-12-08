@@ -176,7 +176,16 @@ export function blockHeight(index, buildingId, storey = 3.5) {
 }
 
 
-const M_PER_DEG = 111320;
+export const M_PER_DEG = 111320;
+export const mPerDegLon = (lat) => M_PER_DEG * Math.cos((lat * Math.PI) / 180) || 1;
+
+export function reachRing(at, m) {
+  const mLon = mPerDegLon(at[1]);
+  return Array.from({ length: 49 }, (_, i) => {
+    const t = (i / 48) * 2 * Math.PI;
+    return [at[0] + (m * Math.cos(t)) / mLon, at[1] + (m * Math.sin(t)) / M_PER_DEG];
+  });
+}
 
 const real = (v) => typeof v === 'number' && Number.isFinite(v);
 
@@ -187,7 +196,7 @@ export function footprintOf(p) {
 }
 
 export function footprintRing(f) {
-  const mLon = M_PER_DEG * Math.cos((f.lat * Math.PI) / 180) || 1;
+  const mLon = mPerDegLon(f.lat);
   const t = ((f.turn || 0) * Math.PI) / 180, c = Math.cos(t), s = Math.sin(t);
   const at = (x, y) => [f.lon + (x * c + y * s) / mLon, f.lat + (-x * s + y * c) / M_PER_DEG];
   const hw = f.w / 2, hd = f.d / 2;
@@ -199,7 +208,7 @@ export function spotsInBox(ring, n) {
   if (!Array.isArray(ring) || ring.length < 4 || !(n > 0)) return [];
   const c = ring.slice(0, 4);
   const lat = (c[0][1] + c[2][1]) / 2;
-  const mLon = M_PER_DEG * Math.cos((lat * Math.PI) / 180) || 1;
+  const mLon = mPerDegLon(lat);
   const k = c.map((p, i) => [p[1] * M_PER_DEG - p[0] * mLon, i]).sort((x, y) => y[0] - x[0])[0][1];
   const a = c[k], p1 = c[(k + 1) % 4], p3 = c[(k + 3) % 4];
   const [b, d] = p1[0] - a[0] >= p3[0] - a[0] ? [p1, p3] : [p3, p1];
@@ -220,7 +229,7 @@ export function spotsInBox(ring, n) {
 
 export function boxFromCorners(a, b) {
   const lat = (a[1] + b[1]) / 2, lon = (a[0] + b[0]) / 2;
-  const mLon = M_PER_DEG * Math.cos((lat * Math.PI) / 180) || 1;
+  const mLon = mPerDegLon(lat);
   return { lat, lon, w: Math.abs(a[0] - b[0]) * mLon, d: Math.abs(a[1] - b[1]) * M_PER_DEG, turn: 0 };
 }
 
@@ -232,7 +241,7 @@ export function footprintFields(f) {
 export function siteBlocks(index, site, { w = 34, d = 22, gap = 14, storey = 3.5 } = {}) {
   const kids = (index.children.get(site.id) || []).filter((p) => p.level === 'building');
   const list = kids.length ? kids : [{ id: site.id, name: site.name, self: true }];
-  const mLon = M_PER_DEG * Math.cos((site.lat * Math.PI) / 180) || 1;
+  const mLon = mPerDegLon(site.lat);
   const total = list.length * w + (list.length - 1) * gap;
   const atAddress = list.find((b) => b.self || !footprintOf(b));
   return list.map((b, i) => {
@@ -254,7 +263,7 @@ export function siteBlocks(index, site, { w = 34, d = 22, gap = 14, storey = 3.5
 
 export const PICK_NEAR = 60;
 
-const inRing = (p, ring) => {
+export const inRing = (p, ring) => {
   let hit = false;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
     const [xi, yi] = ring[i], [xj, yj] = ring[j];
@@ -265,7 +274,7 @@ const inRing = (p, ring) => {
 const inPolys = (p, polys) => polys.some((ring) => inRing(p, ring));
 
 function edgeMetres(p, ring) {
-  const mLon = M_PER_DEG * Math.cos((p[1] * Math.PI) / 180) || 1;
+  const mLon = mPerDegLon(p[1]);
   const xy = (q) => [(q[0] - p[0]) * mLon, (q[1] - p[1]) * M_PER_DEG];
   let best = Infinity;
   for (let i = 0; i + 1 < ring.length; i++) {
@@ -359,6 +368,58 @@ export function realBlocks(blocks, found) {
       properties: { ...f.properties, real: shape.id, head: shape.head, ...(shape.height ? { height: shape.height } : {}) },
       geometry: { type: 'Polygon', coordinates: [shape.ring] } };
   });
+}
+
+export const BLOCK_MAX_M = 600;
+
+export function findBuildings(pieces, blocks) {
+  const one = (shape) => {
+    if (!shape) return null;
+    const [w, s] = shape.ring[0], [e, n] = shape.ring[2];
+    const wide = (e - w) * M_PER_DEG * Math.cos((n * Math.PI) / 180), tall = (n - s) * M_PER_DEG;
+    return wide <= BLOCK_MAX_M && tall <= BLOCK_MAX_M ? shape : null;
+  };
+  const taken = new Set();
+  const hits = [];
+  for (const f of blocks || []) {
+    if (!f.properties?.pick) continue;
+    const id = pickBuilding(pieces, f.properties.pick, f.properties.near || 0, taken);
+    const shape = id != null ? one(shapeOf(pieces, id)) : null;
+    if (shape) {
+      taken.add(id);
+      const kin = kinOf(pieces, shape).filter((k) => !taken.has(k));
+      if (kin.length) shape.kin = kin;
+      for (const k of kin) taken.add(k);
+    }
+    hits.push({ id: f.properties.id, key: JSON.stringify(f.properties.pick), shape });
+  }
+  return hits;
+}
+
+export function tilesOver([[w, s], [e, n]], z) {
+  const k = 2 ** z;
+  const col = (lon) => Math.min(k - 1, Math.max(0, Math.floor(((lon + 180) / 360) * k)));
+  const row = (lat) => {
+    const r = (Math.max(-85.05, Math.min(85.05, lat)) * Math.PI) / 180;
+    return Math.min(k - 1, Math.max(0, Math.floor(((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * k)));
+  };
+  const out = new Set();
+  for (let x = col(w); x <= col(e); x++) for (let y = row(n); y <= row(s); y++) out.add(`${x}/${y}`);
+  return out;
+}
+
+export function tilesNeeded(blocks, hits, z) {
+  const out = new Set();
+  const add = (set) => { for (const t of set) out.add(t); };
+  for (const f of blocks || []) {
+    const p = f.properties?.pick;
+    if (!Array.isArray(p)) continue;
+    const m = f.properties.near || 0;
+    const dLat = m / M_PER_DEG, dLon = m / mPerDegLon(p[1]);
+    add(tilesOver([[p[0] - dLon, p[1] - dLat], [p[0] + dLon, p[1] + dLat]], z));
+  }
+  for (const h of hits || []) if (h.shape) add(tilesOver([h.shape.ring[0], h.shape.ring[2]], z));
+  return out;
 }
 
 export function blockHead(f) {

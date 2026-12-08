@@ -1,5 +1,5 @@
 
-import { A, esc, WRITE_HEADERS, readJSON } from './config.js';
+import { A, esc, WRITE_HEADERS, readJSON, sendJSON } from './config.js';
 import * as R from './roster-model.js';
 import * as M from './menu-model.js';
 import * as AM from './alerts-model.js';
@@ -406,13 +406,8 @@ function sayAsked(kind, id, text, tone, extra = {}) {
 let dxSeq = 0;
 
 async function askDiagnose(id) {
-  try {
-    const res = await fetch('api/v2/admin/diagnose', { method: 'POST', headers: WRITE_HEADERS, body: JSON.stringify({ id }) });
-    const body = await readJSON(res);
-    return { status: res.status, ok: res.ok, body };
-  } catch {
-    return { status: 0, ok: false, body: null };
-  }
+  const { status, ok, body } = await sendJSON('api/v2/admin/diagnose', { id });
+  return status ? { status, ok, body } : { status: 0, ok: false, body: null };
 }
 A.askDiagnose = askDiagnose;
 

@@ -415,12 +415,7 @@ export function daysSince(iso, now = Date.now()) {
   return t === null ? null : Math.floor((now - t) / DAY_MS);
 }
 
-export function certTone(days) {
-  if (typeof days !== 'number' || Number.isNaN(days)) return '';
-  if (days <= 7) return 'down';
-  if (days <= 30) return 'warn';
-  return '';
-}
+export { certClass as certTone } from './overview-model.js';
 
 export function slugFor(text, taken = [], fallback = 'collection') {
   const base = String(text || '').toLowerCase().normalize('NFKD').replace(/\p{M}/gu, '')

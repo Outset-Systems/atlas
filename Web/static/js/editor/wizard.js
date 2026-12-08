@@ -12,6 +12,7 @@ import {
 import { openMapEditorAt } from '../map-editor.js';
 import * as Alerts from '../alert-store.js';
 import { tOr } from '../alert-forms.js';
+import { plural } from '../words-model.js';
 
 let root, bodyEl, stepEl, sideEl, countEl;
 let mem = remembered('');
@@ -48,7 +49,6 @@ function fail(err, host = bodyEl) {
   host.prepend(box);
 }
 
-const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const indexOf = (id) => STEPS.findIndex((s) => s.id === id);
 
 function resultLine(host) {
@@ -122,8 +122,8 @@ const slug = (name) => String(name || '').toLowerCase().normalize('NFKD').replac
   .replace(/^-+|-+$/g, '').slice(0, 40) || 'site';
 
 function holds(s) {
-  const parts = [count(s.places || 0, 'place', 'places'), count(s.networks || 0, 'network', 'networks')];
-  if (s.premises) parts.push(count(s.premises, 'premise', 'premises'));
+  const parts = [plural(s.places || 0, 'place', 'places'), plural(s.networks || 0, 'network', 'networks')];
+  if (s.premises) parts.push(plural(s.premises, 'premise', 'premises'));
   return `${parts.join(' · ')} · ${s.ground === 'world' ? 'on the world map' : 'on a picture'}`;
 }
 const onBundled = () => document.body.dataset.demo === '1';
@@ -695,7 +695,7 @@ STEP_DRAW.review = async function stepReview() {
     }
     for (const line of silent) bodyEl.append(el('div', 'dsk-notice dsk-notice-warn', esc(line)));
     if (mem.survey) {
-      bodyEl.append(el('div', 'dsk-notice', esc(`${count(mem.survey, 'device', 'devices')} from a pasted scan or lease file ` +
+      bodyEl.append(el('div', 'dsk-notice', esc(`${plural(mem.survey, 'device', 'devices')} from a pasted scan or lease file ` +
         'wait in THE SURVEY, in RECORDS, to be gone through one by one.')));
     }
     if (rows.length) {
@@ -735,7 +735,7 @@ STEP_DRAW.review = async function stepReview() {
       scroll.append(table);
       bodyEl.append(scroll);
       if (left) {
-        bodyEl.append(el('div', 'wiz-mono wiz-dim', esc(`${count(left, 'Wi-Fi client', 'Wi-Fi clients')} left out (phones and speakers). ` +
+        bodyEl.append(el('div', 'wiz-mono wiz-dim', esc(`${plural(left, 'Wi-Fi client', 'Wi-Fi clients')} left out (phones and speakers). ` +
           'Add any you want from Settings, Connections, Review.')));
       }
     }
@@ -754,7 +754,7 @@ STEP_DRAW.review = async function stepReview() {
         const places = view.rows.filter((r) => r.type === 'place').length;
         const nets = view.rows.filter((r) => r.type === 'zone').length;
         list.append(el('li', '', `<span>${esc(view.name)}</span><span class="wiz-mono">${esc(
-          [nets ? count(nets, 'network', 'networks') : '', count(places, 'place', 'places')].filter(Boolean).join(' · '))}</span>`));
+          [nets ? plural(nets, 'network', 'networks') : '', plural(places, 'place', 'places')].filter(Boolean).join(' · '))}</span>`));
       }
       const noted = plan(mem.picked).noted;
       if (noted.length) list.append(el('li', 'wiz-dim', `<span>${esc(noted.map((c) => c.name).join(', '))}</span><span class="wiz-mono">not built yet</span>`));
@@ -793,7 +793,7 @@ STEP_DRAW.review = async function stepReview() {
         const main = fresh.rows.filter((r) => picks.includes(r.key) && (r.type === 'place' || r.type === 'zone')).length;
         const rest = picks.length - main;
         total += main;
-        const line = el('div', 'dsk-notice', esc(`${view.name}: added ${main}${rest ? `, with ${count(rest, 'port or link', 'ports and links')}` : ''}. `));
+        const line = el('div', 'dsk-notice', esc(`${view.name}: added ${main}${rest ? `, with ${plural(rest, 'port or link', 'ports and links')}` : ''}. `));
         if (result.revision != null) {
           const undo = button('Undo', '', async () => {
             undo.disabled = true;
@@ -832,7 +832,7 @@ STEP_DRAW.alerts = async function stepAlerts() {
     button('Skip', '', () => go('finish')),
     button('Next: finish ›', 'go', () => {
       const n = Alerts.ALERTS.body?.doc.destinations.length || 0;
-      mem.done.alerts = n ? count(n, 'sender', 'senders') : 'none yet';
+      mem.done.alerts = n ? plural(n, 'sender', 'senders') : 'none yet';
       go('finish');
     }));
   if (!body) {
@@ -842,7 +842,7 @@ STEP_DRAW.alerts = async function stepAlerts() {
     return;
   }
   const dests = body.doc.destinations;
-  frame('alerts', dests.length ? count(dests.length, 'sender', 'senders') : 'no sender yet');
+  frame('alerts', dests.length ? plural(dests.length, 'sender', 'senders') : 'no sender yet');
   const wrap = el('div', 'wiz-narrow');
   bodyEl.append(wrap);
   wrap.append(blurb('Where a down place is announced: ntfy, Discord, Gotify or a webhook. ' +
@@ -861,7 +861,7 @@ STEP_DRAW.alerts = async function stepAlerts() {
   const tryIt = async (id, btn) => {
     btn.disabled = true;
     say('Sending a test.');
-    const r = await Alerts.postJSON(`${Alerts.API}/destinations/${encodeURIComponent(id)}/test`, {});
+    const r = await Alerts.send(`${Alerts.API}/destinations/${encodeURIComponent(id)}/test`, {});
     btn.disabled = false;
     const sent = r.ok && r.body?.outcome === 'sent';
     say(sent ? 'The test was sent. Look for it where the sender delivers.'
@@ -941,7 +941,7 @@ const SIGNIN = { local: 'local accounts', ldap: 'your directory (LDAP)', oidc: '
 STEP_DRAW.finish = async function stepFinish() {
   const mine = turn;
   const charted = Editor.entries('nodes').length;
-  frame('finish', count(charted, 'place charted', 'places charted'));
+  frame('finish', plural(charted, 'place charted', 'places charted'));
   bodyEl.append(blurb(charted
     ? 'The map is charted. These make it safe to share and keep it live. Each is optional.'
     : 'Nothing is on the map yet, and that is fine: the map editor is where places are added by hand. ' +
@@ -985,7 +985,7 @@ STEP_DRAW.finish = async function stepFinish() {
     const n = (tok.tokens || []).length;
     tokenState.textContent = !access.on
       ? `○ agent access is off${access.locked ? ', and locked by the deployment' : ''}`
-      : n ? `● ${count(n, 'token', 'tokens')}` : '○ no tokens';
+      : n ? `● ${plural(n, 'token', 'tokens')}` : '○ no tokens';
     const row = el('div', 'wiz-side-two');
     if (access.on) {
       const name = el('input', 'dsk-input');
@@ -1002,7 +1002,7 @@ STEP_DRAW.finish = async function stepFinish() {
           out.hidden = false;
           out.innerHTML = 'Copy this now. It will not be shown again. It is read-only and refused from outside the local network.' +
             `<pre class="wiz-mono">${esc(made.secret)}</pre>`;
-          tokenState.textContent = `● ${count(n + 1, 'token', 'tokens')}`;
+          tokenState.textContent = `● ${plural(n + 1, 'token', 'tokens')}`;
           name.value = '';
         } catch (err) { out.hidden = false; out.textContent = err.message; }
         e.target.disabled = false;
@@ -1076,8 +1076,6 @@ export function close() {
   root.classList.remove('open');
   root.setAttribute('aria-hidden', 'true');
 }
-
-export const wizardOpen = () => Boolean(root?.classList.contains('open'));
 
 export function buildWizard() {
   root = $('wizard');

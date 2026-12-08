@@ -14,3 +14,5 @@ cryptography>=46.0.7,<51
 ldap3>=2.9,<3
 pyjwt>=2.10,<3
 pillow>=10,<14
+# the 3D map's streets, fetched from the map editor (worldtiles.py): reads and writes PMTiles
+pmtiles>=3.8,<4

@@ -1,5 +1,5 @@
 
-import { A, $, esc, canAdminWrite, FALLBACK_HUE } from './config.js';
+import { A, $, esc, mayEditMap, FALLBACK_HUE } from './config.js';
 import { mapEditorOpen } from './map-editor.js';
 
 const WHY = 'Off here: it needs an admin, on an Atlas that takes changes.';
@@ -11,7 +11,7 @@ const el = {
   node: $('med-look-node'), shape: $('med-look-shape'), nodeHue: $('med-look-node-hue'),
   clear: $('med-look-node-clear'), say: $('med-look-say'),
 };
-const may = () => canAdminWrite() && Boolean(A.editorReady?.());
+const may = mayEditMap;
 const zones = () => (Array.isArray(A.DATA?.zones) ? A.DATA.zones : []);
 const nodes = () => (Array.isArray(A.DATA?.nodes) ? A.DATA.nodes : []);
 const hex = (v, or) => (HEX.test(String(v || '')) ? String(v) : HEX.test(String(or || '')) ? String(or) : FALLBACK_HUE);

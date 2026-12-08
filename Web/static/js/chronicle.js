@@ -1,5 +1,5 @@
 
-import { A, CFG, $, esc, glassAttrs, isMixed } from './config.js';
+import { A, CFG, $, esc, glassAttrs, isMixed, getJSON } from './config.js';
 import { say } from './words.js';
 import { drawChart, destroyChart, toggleTwin } from './charts.js';
 
@@ -49,9 +49,7 @@ export async function chartData(key, range) {
   const ck = `${key}|${range}`;
   const hit = chartCache.get(ck);
   if (hit && Date.now() - hit.at < CFG.CHART_STALE_MS) return hit.payload;
-  const res = await fetch(`api/v2/charts/${encodeURIComponent(key)}?range=${encodeURIComponent(range)}`, { cache: 'no-store' });
-  if (!res.ok) throw new Error(`chart ${key} ${res.status}`);
-  const payload = await res.json();
+  const payload = await getJSON(`api/v2/charts/${encodeURIComponent(key)}?range=${encodeURIComponent(range)}`);
   chartCache.set(ck, { at: Date.now(), payload });
   return payload;
 }

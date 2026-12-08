@@ -1,12 +1,12 @@
 
-import { A, esc, canAdminWrite } from './config.js';
+import { A, esc, mayEditPage } from './config.js';
 import * as M from './menu-model.js';
 import { t as nt } from './nodes-text.js';
 import { T, t, addTool, lightPath, clearLight, stageEl, svgEl } from './topology-state.js';
 
 const words = (item) => M.wordsOf(item, nt);
 
-const mayAsk = () => canAdminWrite() && document.body.dataset.editable === '1';
+const mayAsk = mayEditPage;
 
 const N = {
   el: null,

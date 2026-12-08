@@ -105,8 +105,6 @@ export const CATALOGUE = [
 
 export const entry = (id) => CATALOGUE.find((c) => c.id === id) || null;
 export const built = (c) => c.how !== 'later';
-export const inBrowser = (c) => ['connector', 'source', 'switch', 'path'].includes(c.how);
-
 export function stateOf(c, facts = {}) {
   if (c.how === 'later') return 'later';
   if (c.how === 'env') return 'env';

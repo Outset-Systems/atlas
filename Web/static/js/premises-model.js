@@ -1,9 +1,11 @@
 
 import { inRack, rackList } from './rack-model.js';
+import { hashGet, hashWith } from './region-model.js';
 
 export const LEVELS = ['site', 'building', 'floor', 'room', 'desk'];
 const RANK = new Map(LEVELS.map((l, i) => [l, i]));
 const fold = (name) => String(name ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'room';
 const byName = (a, b) => String(a.name || a.id).localeCompare(String(b.name || b.id), undefined,
   { numeric: true, sensitivity: 'base' });
 
@@ -207,7 +209,6 @@ export function fromLocations(data, siteName = 'Home', fallback = '') {
   for (const r of racks) note(r.location || fallback);
   for (const n of nodes) if (n.location) note(n.location);
   if (!names.size) return [];
-  const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'room';
   const site = slug(siteName) || 'site';
   const used = new Set([site, ...racks.map((r) => r.id), ...nodes.map((n) => n.id)]);
   const idOf = new Map();
@@ -236,32 +237,8 @@ export function fromLocations(data, siteName = 'Home', fallback = '') {
 
 
 const HASH_KEY = 'premise';
-const hashParts = (hash) => String(hash || '').replace(/^#/, '').split('&').filter(Boolean);
-const keyOf = (part) => part.split('=')[0];
-
-export function premiseFromHash(hash) {
-  for (const part of hashParts(hash)) {
-    if (keyOf(part) !== HASH_KEY || !part.includes('=')) continue;
-    let id;
-    try { id = decodeURIComponent(part.slice(part.indexOf('=') + 1)); } catch { return null; }
-    id = id.trim();
-    return id && id.length <= 200 ? id : null;
-  }
-  return null;
-}
-
-export function hashWithPremise(hash, id) {
-  const mine = id ? `${HASH_KEY}=${encodeURIComponent(id)}` : null;
-  const out = [];
-  let placed = false;
-  for (const part of hashParts(hash)) {
-    if (keyOf(part) !== HASH_KEY) { out.push(part); continue; }
-    if (!placed && mine) out.push(mine);
-    placed = true;
-  }
-  if (!placed && mine) out.push(mine);
-  return out.join('&');
-}
+export const premiseFromHash = (hash) => hashGet(hash, HASH_KEY);
+export const hashWithPremise = (hash, id) => hashWith(hash, HASH_KEY, id);
 
 
 export const ROOM_DEVICES = Object.freeze(new Set(['laptop', 'desktop', 'kiosk', 'printer', 'scanner',
@@ -451,7 +428,6 @@ export function roomOps(data, owner, name, level, rect, targets = []) {
   const want = LEVELS.includes(level) ? level : 'room';
   const rank = Math.max(LEVELS.indexOf(want), ix.rank(owner) + 1);
   if (rank >= LEVELS.length) return [];
-  const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'room';
   const used = new Set([...ix.byId.keys()]);
   let id = `${owner}-${slug(name)}`;
   for (let n = 2; used.has(id); n++) id = `${owner}-${slug(name)}-${n}`;

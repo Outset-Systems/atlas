@@ -55,17 +55,22 @@ function addSettingsEntry() {
   block.innerHTML =
     '<div class="sp-sub">RECORDS <span class="sp-sub-plain">· everything else on the map</span></div>' +
     '<div class="sp-hint">Under RECORDS in the ATLAS menu, or press E. Every change is recorded and can be undone there.</div>';
+  doors.append(block);
+  addSetupEntry();
+}
+
+function addSetupEntry() {
+  const sec = document.getElementById('med-setup');
+  const acts = document.getElementById('med-setup-acts');
+  if (!sec || !acts) return;
   const first = document.createElement('button');
-  first.className = 'sp-btn';
+  first.className = 'sp-btn sp-btn-go';
   first.type = 'button';
-  first.textContent = 'Guided setup';
+  first.textContent = 'Open guided setup';
   first.title = 'Six steps: name, your lab, connect, review, alerts, finish. It opens where you left it';
   first.addEventListener('click', (e) => { e.stopPropagation(); openWizard(); });
-  const row = document.createElement('div');
-  row.className = 'sp-actions';
-  row.append(first);
-  block.append(row);
-  doors.append(block);
+  acts.append(first);
+  sec.hidden = false;
 }
 
 function addMenuEntry() {

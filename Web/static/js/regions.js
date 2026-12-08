@@ -1,6 +1,6 @@
 
 import { A, REDUCED, $, esc, canAdminWrite, DRAG_END } from './config.js';
-import { planFor, regionChanged, premiseBoxes, paintPremiseBoxes, useRegions, revealPlace, drawnPlansNow, planRooms, walkedByPremises } from './premises.js';
+import { planFor, regionChanged, premiseBoxes, paintPremiseBoxes, useRegions, revealPlace, drawnPlansNow, planRooms, walkedByPremises, replaceHash } from './premises.js';
 import * as M from './region-model.js';
 import { regionKey, describe } from './keys-model.js';
 import { chosenStyle, ownLook, refreshStyle, styleName } from './table.js';
@@ -616,13 +616,7 @@ A.pinDrag = function pinDrag(e, mk, n) {
   for (const t of DRAG_END) mk.addEventListener(t, up);
 };
 
-function writeHash(id) {
-  try {
-    const next = M.hashWithRegion(location.hash, id);
-    if (next === location.hash.replace(/^#/, '')) return;
-    history.replaceState(history.state, '', location.pathname + location.search + (next ? '#' + next : ''));
-  } catch {   }
-}
+function writeHash(id) { replaceHash(M.hashWithRegion(location.hash, id)); }
 
 async function goTo(id) {
   if (!id) { if (level) await leaveTo(null); return; }

@@ -1,5 +1,5 @@
 
-import { canAdminWrite, HEALTH_DOT } from './config.js';
+import { mayEditPage, HEALTH_DOT } from './config.js';
 import * as R from './roster-model.js';
 
 export const STATES = ['healthy', 'degraded', 'down', 'maintenance', 'slumbering', 'unknown', 'unmanaged'];
@@ -58,7 +58,7 @@ export const shared = { formEl: null, formFor: '', pendingWhileBusy: false };
 export const hooks = {};
 
 export const phone = () => document.body.classList.contains('phone');
-export const mayWrite = () => canAdminWrite() && document.body.dataset.editable === '1';
+export const mayWrite = mayEditPage;
 export const menuOn = (kind, id) => S.menu?.kind === kind && S.menu.id === id;
 export const dim = '<span class="nv-dim">—</span>';
 export const blank = (v) => v === null || v === undefined || v === '';

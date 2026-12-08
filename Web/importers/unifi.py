@@ -16,6 +16,7 @@ _GROUPS = {"ugw": "Gateways", "udm": "Gateways", "uxg": "Gateways", "usw": "Swit
            "uap": "Access points"}
 _ROLES = {"Gateways": "Gateway", "Switches": "Switch", "Access points": "Access point",
           "Power": "Power distribution"}
+_DEVICES = {"Gateways": "router", "Switches": "switch", "Access points": "ap"}
 
 
 _LAN = ("corporate", "guest", "vlan-only")
@@ -259,9 +260,9 @@ class _Reading:
         state = "online" if d.get("state") == 1 else "offline"
         self.rows.append(review.place(key, group, name, "network",
                                       f"{_ROLES.get(group, 'UniFi device')} · from UniFi",
-                                      ip=ip, also=also, mac=mac, hw=hw,
+                                      ip=ip, also=also, mac=mac, hw=hw, device=_DEVICES.get(group, ""),
                                       detail=" · ".join(b for b in bits + [drawing, state] if b)))
-        self.adds(key, name, mac=mac, hw=hw)
+        self.adds(key, name, mac=mac, hw=hw, device=_DEVICES.get(group, ""))
         self._uplinks(key, d)
         for p in ports:
             self._port(mac, key, name, p)

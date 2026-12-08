@@ -414,6 +414,17 @@ export async function removePlace(id) {
   if (entry) await confirmDelete('nodes', entry, { id });
 }
 
+export async function editPremise(id) {
+  await openDesk('premises');
+  const entry = (Editor.data?.premises || []).find((p) => p.id === id);
+  if (entry) drawForm('premises', entry, { id });
+}
+export async function removePremise(id) {
+  await openDesk('premises');
+  const entry = (Editor.data?.premises || []).find((p) => p.id === id);
+  if (entry) await confirmDelete('premises', entry, { id });
+}
+
 export function closeDesk() {
   if (!root) return;
   root.classList.remove('open');

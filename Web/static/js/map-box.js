@@ -1,5 +1,5 @@
 
-import { A, CFG, $, esc, canAdminWrite } from './config.js';
+import { A, CFG, $, esc, mayEditMap } from './config.js';
 import { premiseIndex, premiseOfPlan, roomOps } from './premises-model.js';
 import { unproject } from './project.js';
 import { clampRect } from './region-model.js';
@@ -10,7 +10,7 @@ const WHY = 'Off here: it needs an admin, on an Atlas that takes changes.';
 const MIN_PX = 14;
 
 const fallback = () => CFG.THEME?.text?.rack_location || '';
-const mayWrite = () => canAdminWrite() && Boolean(A.editorReady?.());
+const mayWrite = mayEditMap;
 
 let layer = null;
 let rectEl = null;

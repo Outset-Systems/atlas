@@ -1,12 +1,12 @@
 import io
-import json
 import logging
 import math
 import re
 import threading
+import time
 import urllib.parse
-import urllib.request
 
+import outbound
 import settings
 
 log = logging.getLogger("atlas.data.worldsurvey")
@@ -15,7 +15,8 @@ NOMINATIM = "https://nominatim.openstreetmap.org/search"
 OVERPASS = "https://overpass-api.de/api/interpreter"
 USER_AGENT = f"atlas/{settings.APP_VERSION} (+https://outset.systems)"
 
-TIMEOUT_S = 15
+GEOCODE_TIMEOUT_S = 12
+OVERPASS_TIMEOUT_S = 75
 MAX_BYTES = 8 * 1024 * 1024
 RADIUS_M = 380
 CANVAS = 2048
@@ -32,26 +33,12 @@ class SurveyError(ValueError):
     pass
 
 
-class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *a, **k):
-        return None
-
-
-_OPENER = urllib.request.build_opener(_NoRedirect)
-
-
-def _fetch(url, fail, data=None):
-    req = urllib.request.Request(url, data=data, headers={
-        "User-Agent": USER_AGENT,
-        "Accept": "application/json",
-    })
+def _fetch(url, fail, data=None, timeout=GEOCODE_TIMEOUT_S):
     try:
-        with _OPENER.open(req, timeout=TIMEOUT_S) as resp:
-            blob = resp.read(MAX_BYTES + 1)
-        if len(blob) > MAX_BYTES:
-            raise SurveyError("the survey came back larger than expected — "
-                              "try a more specific address")
-        return json.loads(blob.decode("utf-8"))
+        return outbound.get_json_bounded(
+            url, max_bytes=MAX_BYTES, timeout=timeout, user_agent=USER_AGENT, data=data,
+            too_large=SurveyError("the survey came back larger than expected — "
+                                  "try a more specific address"))
     except SurveyError:
         raise
     except Exception as e:
@@ -59,28 +46,60 @@ def _fetch(url, fail, data=None):
         raise SurveyError(fail)
 
 
-def geocode(query):
+_COUNTRY_OK = re.compile(r"^[a-z]{2}\Z")
+
+
+def geocode(query, country=None):
+    return _geocode(query, country, NOMINATIM)
+
+
+def _geocode(query, country, endpoint):
     q = (query or "").strip()
     if not _QUERY_OK.match(q):
         raise SurveyError("give an address or a zip code — letters, digits "
                           "and ordinary punctuation")
-    url = NOMINATIM + "?" + urllib.parse.urlencode(
-        {"q": q, "format": "jsonv2", "limit": 1})
-    rows = _fetch(url, "the gazetteer would not answer — try again shortly")
+    cc = (country or "").strip().lower()
+    tries = ([cc] if _COUNTRY_OK.match(cc) else []) + [""]
+    rows = []
+    for i, code in enumerate(tries):
+        if i:
+            time.sleep(1.1)
+        params = {"q": q, "format": "jsonv2", "limit": 1}
+        if code:
+            params["countrycodes"] = code
+        sep = "&" if urllib.parse.urlsplit(endpoint).query else "?"
+        rows = _fetch(endpoint + sep + urllib.parse.urlencode(params),
+                      "the gazetteer would not answer — try again shortly")
+        if rows:
+            break
     if not rows:
         raise SurveyError(f"nowhere called {q!r} could be found")
     row = rows[0]
     return float(row["lat"]), float(row["lon"]), row.get("display_name", q)
 
 
+def locate(query, country=None):
+    import addresslookup
+    endpoint = addresslookup.service() or NOMINATIM
+    if not _survey_lock.acquire(blocking=False):
+        raise SurveyError("a survey is already underway — let it finish")
+    try:
+        lat, lon, display = (geocode(query, country) if endpoint == NOMINATIM
+                             else _geocode(query, country, endpoint))
+    finally:
+        _survey_lock.release()
+    return round(lat, 6), round(lon, 6), display
+
+
 def fetch_osm(lat, lon, radius=RADIUS_M):
-    ql = (f"[out:json][timeout:{TIMEOUT_S - 2}];"
+    ql = (f"[out:json][timeout:{OVERPASS_TIMEOUT_S - 5}];"
           f"(way[\"building\"](around:{radius},{lat},{lon});"
           f"way[\"highway\"](around:{radius},{lat},{lon}););"
           f"out geom {MAX_ELEMENTS};")
     return _fetch(OVERPASS,
                   "the surveyors' guild would not answer — try again shortly",
-                  data=urllib.parse.urlencode({"data": ql}).encode())
+                  data=urllib.parse.urlencode({"data": ql}).encode(),
+                  timeout=OVERPASS_TIMEOUT_S)
 
 
 def _height_of(tags):
@@ -196,12 +215,12 @@ def render_iso(buildings, roads, canvas=CANVAS):
     return out.getvalue()
 
 
-def survey(query):
+def survey(query, country=None):
     if not _survey_lock.acquire(blocking=False):
         raise SurveyError("a survey is already underway — let it finish")
     query = (query or "").strip()
     try:
-        lat, lon, display = geocode(query)
+        lat, lon, display = geocode(query, country)
         data = fetch_osm(lat, lon)
         buildings, roads = parse_elements(data, lat, lon)
         if not buildings:

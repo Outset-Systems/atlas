@@ -1,8 +1,5 @@
 
-import { CARD_W, CARD_H, vlanLabel } from './topology-model.js';
-
-const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
-const words = (v) => (typeof v === 'string' ? v.trim() : (typeof v === 'number' && Number.isFinite(v) ? String(v) : ''));
+import { CARD_W, CARD_H, isObj, vlanLabel, words } from './topology-model.js';
 
 export const LANE_GAP = 14;
 export const MONO_ADVANCE = 0.6;

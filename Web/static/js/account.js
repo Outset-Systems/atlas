@@ -1,5 +1,5 @@
 
-import { A, CFG, $, esc, themeText, WRITE_HEADERS, postJSON, readJSON } from './config.js';
+import { A, CFG, $, esc, themeText, WRITE_HEADERS, postJSON, readJSON, getJSON } from './config.js';
 import { renderConnections } from './connections.js';
 
 function renderAccount() {
@@ -249,11 +249,7 @@ const REALM_FIELDS = [
 
 async function readIntegrations() {
   if (!CFG.AUTH.admin) return null;
-  try {
-    const r = await fetch('api/v2/admin/integrations', { headers: { 'Accept': 'application/json' } });
-    if (!r.ok) throw new Error(String(r.status));
-    return await r.json();
-  } catch { return null; }
+  try { return await getJSON('api/v2/admin/integrations'); } catch { return null; }
 }
 
 async function renderRealm(pending = readIntegrations()) {
@@ -302,9 +298,7 @@ async function renderDeployment() {
   if (el.hidden) return;
   let d;
   try {
-    const r = await fetch('api/v2/admin/deployment', { headers: { 'Accept': 'application/json' } });
-    if (!r.ok) throw new Error(String(r.status));
-    d = await r.json();
+    d = await getJSON('api/v2/admin/deployment');
   } catch { el.hidden = true; return; }
   const SRC = { settings: 'set here', environment: 'from the deployment', default: 'default' };
   const rows = (d.knobs || []).map((k) =>
@@ -461,9 +455,7 @@ async function renderDirectory() {
   }
   let cfg;
   try {
-    const r = await fetch('api/v2/admin/auth', { headers: { 'Accept': 'application/json' } });
-    if (!r.ok) throw new Error(String(r.status));
-    cfg = await r.json();
+    cfg = await getJSON('api/v2/admin/auth');
   } catch { el.hidden = true; return; }
   el.hidden = false;
   const rows = DIR_FIELDS.map(([key, label, hint]) =>

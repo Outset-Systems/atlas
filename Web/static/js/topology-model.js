@@ -12,10 +12,10 @@ export const INFRA_STUBS = ['internet', 'switch', 'patch'];
 export const LAYERS = ['cable', 'route', 'parent'];
 
 
-const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
-const rows = (v) => (Array.isArray(v) ? v.filter(isObj) : []);
+export const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+export const rows = (v) => (Array.isArray(v) ? v.filter(isObj) : []);
 const okId = (v) => typeof v === 'string' && v !== '';
-const words = (v) => (typeof v === 'string' ? v.trim() : (typeof v === 'number' && Number.isFinite(v) ? String(v) : ''));
+export const words = (v) => (typeof v === 'string' ? v.trim() : (typeof v === 'number' && Number.isFinite(v) ? String(v) : ''));
 const NO_ADDRESS = new Set(['', '\u2014', '-', '\u2013']);
 
 export function vlanNumber(value) {

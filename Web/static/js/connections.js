@@ -1,5 +1,5 @@
 
-import { A, CFG, $, esc } from './config.js';
+import { A, CFG, $, esc, getJSON } from './config.js';
 import { bindNote, fromWords, kindNote, readLine, readsHead, setups } from './connections-model.js';
 import { post, reviewSystem } from './connection-review.js';
 import { folds } from './fold.js';
@@ -193,9 +193,7 @@ export async function renderConnections() {
   if (el.hidden) return;
   let tok, con;
   try {
-    const [a, b] = await Promise.all([fetch('api/v2/admin/tokens'), fetch('api/v2/admin/connections')]);
-    if (!a.ok || !b.ok) throw new Error('refused');
-    [tok, con] = [await a.json(), await b.json()];
+    [tok, con] = await Promise.all([getJSON('api/v2/admin/tokens'), getJSON('api/v2/admin/connections')]);
   } catch { el.hidden = true; return; }
 
   const access = tok.access || { on: true, locked: false };
@@ -287,9 +285,7 @@ export async function renderConnections() {
       b.setAttribute('aria-expanded', 'true');
       box.textContent = 'Reading the log…';
       try {
-        const r = await fetch(`api/v2/admin/tokens/reads?token=${encodeURIComponent(b.dataset.reads)}&limit=50`);
-        if (!r.ok) throw new Error('refused');
-        const j = await r.json();
+        const j = await getJSON(`api/v2/admin/tokens/reads?token=${encodeURIComponent(b.dataset.reads)}&limit=50`);
         box.innerHTML = `${esc(readsHead(j.reads, j.keep_days, b.dataset.name))}
           ${j.reads.length ? `<pre class="con-code">${j.reads.map((row) => esc(readLine(row))).join('\n')}</pre>` : ''}`;
       } catch { box.textContent = 'The log could not be read.'; }

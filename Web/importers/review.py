@@ -37,13 +37,15 @@ def _candidate(key, shape, group, name, **rest):
 
 
 def place(key, group, name, kind, role, *, ip="—", hw="", parent=None, scroll=None, detail=None,
-          also=(), mac=""):
+          also=(), mac="", device=""):
     row = _candidate(key, "place", group, name, kind=kind, role=clean(role), ip=ip, hw=clean(hw),
                      parent=parent, detail=clean(hw if detail is None else detail))
     if also:
         row["also"] = [a for a in also if _real_ip(a)]
     if mac:
         row["mac"] = clean(mac, 17)
+    if device:
+        row["device"] = clean(device)
     if isinstance(scroll, str) and scroll.strip():
         row["scroll"] = clean(scroll, 400)
     return row
@@ -65,7 +67,7 @@ def port(key, group, name, parent, *, kind="rj45", speed="", vlan=None, poe=Fals
                       vlan=vlan, poe=bool(poe), detail=clean(detail), peer=clean(peer))
 
 
-FACT_FIELDS = {"place": ("mac", "hw"), "port": ("peer", "speed")}
+FACT_FIELDS = {"place": ("mac", "hw", "device"), "port": ("peer", "speed")}
 
 
 def fact(key, group, name, parent, adds, *, port=None):
@@ -736,6 +738,8 @@ def _drafts(places, by_key, scratch, label, fallback):
             node["scroll"] = row["scroll"]
         if row.get("mac"):
             node["mac"] = row["mac"]
+        if row.get("device"):
+            node["device"] = row["device"]
         if row.get("monitors"):
             node["monitors"] = list(row["monitors"])
         drafts.append(node)

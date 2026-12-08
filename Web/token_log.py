@@ -12,8 +12,8 @@ from flask import g, has_request_context, request
 
 import envnames
 import settings
-from filelock import exclusive, lock_for
 from jsonio import iso_utc
+from jsonl_log import CappedLog
 
 log = logging.getLogger("atlas.api.token_log")
 
@@ -32,7 +32,6 @@ WORKER = secrets.token_hex(3)
 
 _WORD = re.compile(r"[A-Za-z0-9_.\-]+")
 _state = threading.Lock()
-_pruned_at = 0.0
 _seen = {"path": None, "offset": 0, "rows": deque()}
 
 
@@ -48,6 +47,11 @@ def keep_days():
         log.warning("%s=%r is not a number of days; keeping %d", DAYS_ENV, raw, DEFAULT_DAYS)
         return DEFAULT_DAYS
     return days if days >= 1 else DEFAULT_DAYS
+
+
+_LOG = CappedLog(what="token read log", log=log, stamp_of=lambda row: row.get("t"),
+                 keep_days=lambda: keep_days(), max_rows=MAX_ROWS, tail_bytes=TAIL_BYTES,
+                 prune_every_s=PRUNE_EVERY_S, lock_wait_s=LOCK_WAIT_S)
 
 
 def note(**fields):
@@ -132,89 +136,17 @@ def record(rec, kind, ip, resp, refused=None):
 
 
 def _append(row):
-    target = path()
-    line = json.dumps(row, separators=(",", ":")) + "\n"
-    with exclusive(lock_for(target), timeout=LOCK_WAIT_S):
-        fresh = not os.path.exists(target)
-        with open(target, "a", encoding="utf-8", newline="\n") as fh:
-            fh.write(line)
-        if fresh:
-            try:
-                os.chmod(target, 0o600)
-            except OSError:
-                pass
-        _prune_if_due(target)
-
-
-def _prune_if_due(target, force=False):
-    global _pruned_at
-    now = time.time()
-    if not force and now - _pruned_at < PRUNE_EVERY_S:
-        return
-    _pruned_at = now
-    cutoff = now - keep_days() * 86400
-    if not force and not _worth_pruning(target, cutoff):
-        return
-    with open(target, encoding="utf-8") as fh:
-        lines = fh.readlines()
-    kept = [ln for ln in lines if _stamp(ln) >= cutoff][-MAX_ROWS:]
-    if len(kept) == len(lines):
-        return
-    tmp = f"{target}.{os.getpid()}.tmp"
-    with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
-        fh.writelines(kept)
-    try:
-        os.chmod(tmp, 0o600)
-    except OSError:
-        pass
-    os.replace(tmp, target)
-    log.info("token read log pruned: %d of %d lines kept", len(kept), len(lines))
-
-
-def _worth_pruning(target, cutoff):
-    try:
-        if os.path.getsize(target) > MAX_ROWS * 300:
-            return True
-        with open(target, encoding="utf-8") as fh:
-            return _stamp(fh.readline()) < cutoff
-    except OSError:
-        return False
-
-
-def _stamp(line):
-    try:
-        return float(json.loads(line).get("t") or 0)
-    except (ValueError, AttributeError, TypeError):
-        return 0.0
+    _LOG.append(path(), row)
 
 
 def prune():
-    target = path()
-    if os.path.exists(target):
-        with exclusive(lock_for(target), timeout=LOCK_WAIT_S):
-            _prune_if_due(target, force=True)
-
-
-def _tail(target, limit_bytes):
-    try:
-        size = os.path.getsize(target)
-        with open(target, "rb") as fh:
-            if size > limit_bytes:
-                fh.seek(size - limit_bytes)
-                fh.readline()
-            return fh.read().decode("utf-8", "replace").split("\n")
-    except OSError:
-        return []
+    _LOG.prune(path(), force=True)
 
 
 def rows(token=None, limit=200):
     out = []
-    for line in reversed(_tail(path(), TAIL_BYTES)):
-        try:
-            row = json.loads(line)
-        except ValueError:
-            continue
-        if not isinstance(row, dict) or (token and row.get("token") != token):
+    for row in _LOG.newest_first(path()):
+        if token and row.get("token") != token:
             continue
         row.pop("w", None)
         out.append(row)

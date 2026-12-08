@@ -1,5 +1,5 @@
 
-import { A, $, REDUCED, canAdminWrite, themeText } from './config.js';
+import { A, $, REDUCED, mayEditPage, themeText } from './config.js';
 import {
   ADMIN_VIEWS, ALIASES, PHONE_MEDIA, allowedView, namesCharts, openingView, opensAtCharts,
   parsePlace, parseView, readStored, swipeStep, wantsPhone, withView, writeStored,
@@ -8,7 +8,7 @@ import {
 const query = new URLSearchParams(location.search);
 const param = query.get('view');
 const place = parsePlace(query.get('place'));
-const ADMIN = canAdminWrite() && document.body.dataset.editable === '1';
+const ADMIN = mayEditPage();
 const screenIsPhone = matchMedia(PHONE_MEDIA).matches;
 let store = null;
 try { store = localStorage; } catch {   }
@@ -256,8 +256,6 @@ A.setView = function setView(name, { remember = false } = {}) {
   if (atCharts && next === 'overview' && !layered(next)) { holdMiddle = false; holdCharts = true; A.toCharts({ smooth: false }); }
   if (remember && !A.PHONE) writeStored(store, next);
 };
-
-A.setDeck = (on, opts) => A.setView(on ? 'overview' : 'map', opts);
 
 A.deckTop = () => {
   if (frame(A.VIEW)) { holdMiddle = false; toMiddle({ smooth: true }); return; }

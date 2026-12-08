@@ -1,7 +1,7 @@
 
-import { A, $, esc, themeText, canAdminWrite } from './config.js';
+import { A, $, esc, themeText, mayEditPage } from './config.js';
 
-const mayWrite = () => canAdminWrite() && document.body.dataset.editable === '1';
+const mayWrite = mayEditPage;
 import { makeScene } from './scene.js';
 import { sceneShell, nodeDetail } from './scene-shell.js';
 import { folds, keepFocus } from './fold.js';

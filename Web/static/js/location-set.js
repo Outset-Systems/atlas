@@ -1,9 +1,9 @@
 
-import { A, CFG, canAdminWrite, esc } from './config.js';
+import { A, CFG, mayEditPage, esc } from './config.js';
 import { knownLocations, locationOps, locationTarget } from './location-set-model.js';
 import { premiseScope } from './premises.js';
 
-export const mayLocate = () => canAdminWrite() && document.body.dataset.editable === '1';
+export const mayLocate = mayEditPage;
 export const LOCATE_WHY = 'Off here: setting a location needs an admin, on an Atlas that takes changes.';
 
 const fallback = () => CFG.THEME?.text?.rack_location || '';

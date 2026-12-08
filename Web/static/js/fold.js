@@ -1,6 +1,6 @@
 
 import { esc } from './config.js';
-import { choose, isOpen, readFolds, writeFolds } from './fold-model.js';
+import { choose, flip, isOpen, readFolds, writeFolds } from './fold-model.js';
 
 const storage = () => { try { return window.localStorage; } catch { return null; } };
 
@@ -34,9 +34,9 @@ export function folds(page) {
 
   function press(headEl) {
     const key = headEl.dataset.fold;
-    const value = headEl.getAttribute('aria-expanded') !== 'true';
-    set(key, value);
-    show(headEl, value);
+    state = flip({ ...fresh(), [key]: headEl.getAttribute('aria-expanded') === 'true' }, key);
+    writeFolds(storage(), page, state);
+    show(headEl, state[key]);
   }
 
   function all(container, value) {

@@ -147,16 +147,20 @@ function ruleHTML(r) {
     </li>`;
 }
 
+function doorsHTML(doors) {
+  if (!doors.length) return '';
+  return `<div class="al-also"><p class="al-quiet">${esc(t('alerts_panel_also'))}</p><ul class="al-also-list">${doors.map((d) =>
+    `<li><button type="button" class="dsk-btn dsk-btn-sm" data-act="go" data-kind="${d.kind}" data-id="${esc(d.id)}">` +
+    `${esc(M.targetPhrase(d, A.DATA, t))} · ${esc(d.n === 1 ? t('alerts_panel_one') : t('alerts_panel_many', { n: d.n }))}</button></li>`).join('')}</ul></div>`;
+}
+
 function alsoServiceHTML() {
   const rules = body().doc.rules;
   const doors = list(A.DATA?.collections)
     .filter((c) => c && typeof c.id === 'string' && list(c.services).includes(S.target.id))
     .map((c) => ({ kind: 'collection', id: c.id, n: M.rulesOn(rules, 'collection', c.id).length }))
     .filter((d) => d.n);
-  if (!doors.length) return '';
-  return `<div class="al-also"><p class="al-quiet">${esc(t('alerts_panel_also'))}</p><ul class="al-also-list">${doors.map((d) =>
-    `<li><button type="button" class="dsk-btn dsk-btn-sm" data-act="go" data-kind="${d.kind}" data-id="${esc(d.id)}">` +
-    `${esc(M.targetPhrase(d, A.DATA, t))} · ${esc(d.n === 1 ? t('alerts_panel_one') : t('alerts_panel_many', { n: d.n }))}</button></li>`).join('')}</ul></div>`;
+  return doorsHTML(doors);
 }
 
 function alsoHTML() {
@@ -167,10 +171,7 @@ function alsoHTML() {
     ...cover.collections.map((c) => ({ kind: 'collection', id: c.id, n: c.rules.length })),
     ...(cover.network.length ? [{ kind: 'network', id: row.zone, n: cover.network.length }] : []),
   ];
-  if (!doors.length) return '';
-  return `<div class="al-also"><p class="al-quiet">${esc(t('alerts_panel_also'))}</p><ul class="al-also-list">${doors.map((d) =>
-    `<li><button type="button" class="dsk-btn dsk-btn-sm" data-act="go" data-kind="${d.kind}" data-id="${esc(d.id)}">` +
-    `${esc(M.targetPhrase(d, A.DATA, t))} · ${esc(d.n === 1 ? t('alerts_panel_one') : t('alerts_panel_many', { n: d.n }))}</button></li>`).join('')}</ul></div>`;
+  return doorsHTML(doors);
 }
 
 function placeRow(id) {

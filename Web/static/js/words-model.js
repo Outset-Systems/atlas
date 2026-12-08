@@ -62,3 +62,24 @@ export function readMode(store) {
 export function writeMode(store, mode) {
   try { store?.setItem(KEY, mode); } catch {   }
 }
+
+
+export function ago(ms, { seconds = false } = {}) {
+  const s = Math.max(0, Math.round((Number(ms) || 0) / 1000));
+  if (s < 60) return seconds ? `${s}s ago` : 'just now';
+  if (s < 3600) return `${Math.round(s / 60)}m ago`;
+  if (s < 86400) return `${Math.round(s / 3600)}h ago`;
+  return `${Math.round(s / 86400)}d ago`;
+}
+
+export function agoSince(iso, now = Date.now(), opts) {
+  const at = Date.parse(iso);
+  if (!iso || Number.isNaN(at)) return '';
+  return ago(now - at, opts);
+}
+
+export const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+export function fill(text, vars = {}) {
+  return String(text ?? '').replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
+}

@@ -451,7 +451,9 @@ Under `/api/v2` (every path in this table has that prefix):
 | `GET /admin/saved-maps`; `POST /admin/saved-maps`, `/admin/saved-maps/<id>/open`; `DELETE /admin/saved-maps/<id>` | admin | Saved maps: the whole map kept under a name (`{"name": ...}`; the same name again replaces it, 24 are kept). Opening one puts it in the live map's place as one revision, so `revert` brings back the map that was up; `expect` (the stamp) refuses it if the map has moved on. The pictures and the places' spots on a picture are not part of a saved map. |
 | `GET` and `POST /admin/maintenance`; `POST /admin/events/<id>/ack` | admin | Repair windows, and acknowledging an event. |
 | `GET /admin/discovery`; `POST /admin/discovery/scan`, `/leases`, `/connection`, `/decide`, `/as-nodes`; `POST /admin/import/csv` | admin | Found devices waiting to be charted: scans, lease files, a connected system's list, and the CSV import. |
-| `GET` and `POST /admin/map-art`; `POST /admin/map-art/survey`, `/admin/map-art/<name>/layout`; `DELETE /admin/map-art/<name>` | admin | Map pictures: list, upload, build one from OpenStreetMap, save a style's layout, remove. |
+| `GET` and `POST /admin/map-art`; `POST /admin/map-art/survey`, `/admin/map-art/<name>/layout`; `DELETE /admin/map-art/<name>` | admin | Map pictures: list, upload, draw one from OpenStreetMap (`{"query", "country"?}`; `country` is two letters, the country a bare zip code is looked for in first), save a style's layout, remove. |
+| `POST /admin/locate` | admin | Where an address or a zip code is: `{"query", "country"?}` → `{"lat", "lon", "found"}`, asked on the press of the map editor's Build map or Find of the service `ATLAS_ADDRESS_LOOKUP` names, else OpenStreetMap's Nominatim. Only the lookup: the site is saved through `/admin/ops`. 422 with one sentence when nothing is found. |
+| `POST /admin/world-tiles` | admin | Fetch the streets round every placed site (the stored coordinates; the body is not read) into this Atlas's own tile file, from the Protomaps daily build of OpenStreetMap; tiles already held are kept and not fetched again. → `{"sites", "left_out", "tiles", "fetched", "bytes", "build", "v"}`. 409 when `ATLAS_WORLD_TILES` names the operator's own file or the data store is not files; 422 with one sentence when no site is placed or the source did not answer. |
 | `GET /admin/starters`; `POST /admin/starters/<id>` | admin | The starting maps, and beginning an empty Atlas from one. |
 | `GET` and `POST /admin/auth`; `POST /admin/auth/test` | admin | Directory sign-in settings, and a test of them. |
 | `GET` and `POST /admin/integrations`; `POST /admin/integrations/test`; `GET /admin/deployment` | admin | The live sources, a test of each, and the read-only list of every setting. |
@@ -465,7 +467,7 @@ At the root of the site, with no prefix:
 |---|---|---|
 | `GET /api/status`, `GET /api/manifest` | anyone | The same answers as `/api/v2/health` and `/api/v2/manifest`. |
 | `GET /` | viewer | The map page. |
-| `GET /world-tiles` | admin, or anyone on an Atlas with no sign-in | The world map's tile file (`ATLAS_WORLD_TILES`), read in byte ranges; 404 when none is set. |
+| `GET /world-tiles` | admin, or anyone on an Atlas with no sign-in | The world map's tile file (`ATLAS_WORLD_TILES`, else the one the map editor fetched), read in byte ranges; 404 when there is none. |
 | `GET /map-art/<name>` | viewer | A map picture. |
 | `GET /report/<name>` | admin | A staged report as a page. A viewer who is not an admin gets a 403 page. |
 | `GET /auth/login`, `/auth/oidc/start`, `/auth/oidc/callback` | anyone | The sign-in page and the single sign-on round trip. |

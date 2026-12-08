@@ -1,5 +1,5 @@
 
-import { A, $, esc, canAdminWrite } from './config.js';
+import { A, $, esc, mayEditMap } from './config.js';
 import { clampRect, dragRect, rectOnScreen } from './region-model.js';
 import { frameRegions } from './regions.js';
 
@@ -18,7 +18,7 @@ let pending = new Map();
 const on = () => Boolean(box?.checked);
 const tilted = () => document.body.classList.contains('tilted');
 const overWorld = () => document.body.classList.contains('world-open');
-const mayWrite = () => canAdminWrite() && Boolean(A.editorReady?.());
+const mayWrite = mayEditMap;
 
 function reason() {
   if (!mayWrite()) return 'Off here: it needs an admin, on an Atlas that takes changes.';

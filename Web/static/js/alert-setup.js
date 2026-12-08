@@ -473,7 +473,7 @@ async function removeDestination(id) {
 async function sendTest(id) {
   S.tests[id] = { pending: true };
   draw();
-  const r = await Store.postJSON(`${Store.API}/destinations/${encodeURIComponent(id)}/test`, {});
+  const r = await Store.send(`${Store.API}/destinations/${encodeURIComponent(id)}/test`, {});
   S.tests[id] = r.ok && r.body?.outcome
     ? { text: M.testLine(r.body, t), tone: M.outcomeTone(r.body.outcome) }
     : { text: r.why, tone: 'down' };

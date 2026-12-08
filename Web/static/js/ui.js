@@ -464,8 +464,8 @@ function mapEditor(open) {
   dispatchEvent(new CustomEvent('atlas:map-editor', { detail: { open } }));
 }
 
-const viewMenu = $('view-menu') || document.createElement('div');
-const viewMore = $('view-more') || document.createElement('button');
+const viewMenu = $('view-menu');
+const viewMore = $('view-more');
 const sceneHome = $('scene-home');
 const viewItems = () => [...viewMenu.querySelectorAll('[role="menuitem"]')].filter((b) => !b.hidden && b.getClientRects().length);
 const inViewChrome = (el) => !!el && (viewMenu.contains(el) || sceneHome.contains(el));
@@ -644,7 +644,7 @@ var sourcesTimer = 0;
 
 const FOLD_KEY = 'atlas-sp-folds';
 const getFolds = () => { try { return JSON.parse(localStorage.getItem(FOLD_KEY) || '{}'); } catch { return {}; } };
-const FOLD_DEFAULT_OPEN = new Set(['account', 'table']);
+const FOLD_DEFAULT_OPEN = new Set(['account', 'table', 'ground', 'pictures']);
 const FOLD_PANELS = ['settings-panel', 'map-editor-body'];
 if (A.PHONE) {
   const words = document.querySelector('#map-editor-body .sp-sec[data-sec="words"]');
@@ -655,6 +655,7 @@ function applyFolds() {
   const folds = getFolds();
   for (const sec of document.querySelectorAll(':is(#settings-panel, #map-editor-body) .sp-sec')) {
     if (sec.classList.contains('sp-fixed')) continue;
+    if (sec.dataset.fold === 'auto') continue;
     const key = sec.dataset.sec;
     const closed = Object.hasOwn(folds, key)
       ? Boolean(folds[key])
@@ -667,6 +668,7 @@ for (const id of FOLD_PANELS) $(id)?.addEventListener('click', (e) => {
   const sec = head?.closest('.sp-sec');
   if (!sec || !sec.dataset.sec || sec.classList.contains('sp-fixed')) return;
   const closed = sec.classList.toggle('closed');
+  if (sec.dataset.fold === 'auto') return;
   if (!closed && sec._load) { const f = sec._load; sec._load = null; f(); }
   const folds = getFolds();
   folds[sec.dataset.sec] = closed;

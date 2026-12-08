@@ -40,10 +40,11 @@ def map_art_upload():
 @admin_bp.route("/map-art/survey", methods=["POST"])
 @write_required
 def map_art_survey():
-    q = _body().get("query") or ""
+    body = _body()
+    q = body.get("query") or ""
     import worldsurvey
     try:
-        name, display = worldsurvey.survey(q)
+        name, display = worldsurvey.survey(q, _country(body))
     except worldsurvey.SurveyError as e:
         return jsonify({"error": str(e)}), 422
     except Exception as e:
@@ -52,6 +53,51 @@ def map_art_survey():
     log.info("v2: survey render %s stored by %s", name, actor())
     return jsonify({"ok": True, "name": name, "surveyed": display,
                     "images": mapart.available()})
+
+
+def _country(body):
+    cc = body.get("country")
+    return cc if isinstance(cc, str) and len(cc) == 2 and cc.isalpha() and cc.isascii() else None
+
+
+@admin_bp.route("/locate", methods=["POST"])
+@write_required
+def locate():
+    body = _body()
+    q = body.get("query") or ""
+    import worldsurvey
+    try:
+        lat, lon, display = worldsurvey.locate(q, _country(body))
+    except worldsurvey.SurveyError as e:
+        return jsonify({"error": str(e)}), 422
+    except Exception as e:
+        log.error("v2: locate failed: %s", e, exc_info=True)
+        return jsonify({"error": "the lookup failed — see the server log"}), 502
+    log.info("v2: a place was looked up by %s", actor())
+    return jsonify({"ok": True, "lat": lat, "lon": lon, "found": display})
+
+
+@admin_bp.route("/world-tiles", methods=["POST"])
+@write_required
+def world_tiles_fetch():
+    from context import atlas
+    ctx = atlas()
+    import worldtiles
+    refusal = worldtiles.refusal(ctx.config, ctx.backend)
+    if refusal:
+        return jsonify({"error": refusal}), 409
+    try:
+        data, _, _ = ctx.dataset()
+        out = ctx.config.LOADED_WORLD_TILES
+        summary = worldtiles.cut(data, out)
+    except worldtiles.TilesError as e:
+        return jsonify({"error": str(e)}), 422
+    except Exception as e:
+        log.error("v2: fetching streets failed: %s", e, exc_info=True)
+        return jsonify({"error": "fetching streets failed — see the server log"}), 502
+    log.info("v2: streets round %d sites fetched by %s (%d new tiles)",
+             summary["sites"], actor(), summary["fetched"])
+    return jsonify({"ok": True, **summary, "v": worldtiles.version(out)})
 
 
 @admin_bp.route("/map-art/<name>/layout", methods=["POST"])

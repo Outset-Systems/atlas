@@ -1,5 +1,5 @@
 
-import { WRITE_HEADERS, getJSON, readJSON } from './config.js';
+import { getJSON, sendJSON } from './config.js';
 import * as M from './alerts-model.js';
 
 export const API = 'api/v2/admin/alerts';
@@ -26,12 +26,9 @@ export function normalise(body) {
   };
 }
 
-export { getJSON };
-
-export async function postJSON(url, payload) {
-  const res = await fetch(url, { method: 'POST', headers: WRITE_HEADERS, body: JSON.stringify(payload ?? {}) });
-  const body = await readJSON(res);
-  return { ok: res.ok, status: res.status, body, why: body?.error || `${res.status} ${res.statusText}` };
+export async function send(url, payload) {
+  const r = await sendJSON(url, payload ?? {});
+  return { ...r, why: r.body.error || `${r.status}` };
 }
 
 export const ALERTS = { body: null, error: '' };
@@ -78,7 +75,7 @@ export async function save(change) {
   }
   if (said === false) return { ok: true, status: 0, body: null, why: '', unchanged: true };
   doc.destinations = list(doc.destinations).map(({ secret_bound: _bound, ...d }) => d);
-  const r = await postJSON(API, { doc, expect: ALERTS.body.stamp });
+  const r = await send(API, { doc, expect: ALERTS.body.stamp });
   if (r.ok || r.status === 409 || r.status === 403) await read({ fresh: true });
   return r;
 }

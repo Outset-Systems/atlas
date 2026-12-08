@@ -1,0 +1,235 @@
+
+import { A, $, esc, mayEditMap, themeText } from './config.js';
+import { LEVELS, fromLocations, premiseIndex } from './premises-model.js';
+import {
+  FIELDS, LEVEL_WORDS, childLevel, parentsFor, premiseOps, problemOf, rowsOf, standsAlone,
+} from './premises-edit-model.js';
+
+const WHY = 'Off here: it needs an admin, on an Atlas that takes changes.';
+const PLURAL = { site: 'sites', building: 'buildings', floor: 'floors', room: 'rooms', desk: 'desks' };
+const KIND_WORDS = {
+  '': 'None', office: 'Office', cubicle: 'Cubicle', conference: 'Conference room', idf: 'IDF (wiring closet)',
+  mdf: 'MDF (main wiring room)', 'server-room': 'Server room', print: 'Print room', storage: 'Storage', other: 'Other',
+};
+const KINDS = Object.keys(KIND_WORDS);
+
+const can = mayEditMap;
+const editor = () => import('./editor/index.js').then((m) => m.Editor);
+
+let form = null;
+
+export function drawPremises() {
+  const tree = $('med-prem-tree');
+  if (!tree) return;
+  const rows = rowsOf(A.DATA);
+  const ok = can();
+  const tally = LEVELS.map((l) => [l, rows.filter(({ p }) => p.level === l).length]).filter(([, n]) => n);
+  $('med-prem-count').textContent = tally.length
+    ? `· ${tally.map(([l, n]) => `${n} ${n === 1 ? l : PLURAL[l]}`).join(' · ')}`
+    : '· sites, buildings, floors, rooms';
+  tree.innerHTML = rows.length ? rows.map(({ p, depth }) => {
+    const add = childLevel(p.level);
+    const name = esc(p.name || p.id);
+    const kind = p.kind ? ` · ${esc(KIND_WORDS[p.kind] || p.kind)}` : '';
+    const where = p.level === 'site' && Number.isFinite(Number(p.lat)) && p.lat !== '' && p.lat !== null ? ' · on the 3D map' : '';
+    return `<div class="med-prem-row${form?.editing === p.id ? ' on' : ''}" role="listitem" style="--med-depth:${Math.min(depth, 4)}">` +
+      `<button type="button" class="med-prem-name" data-prem-edit="${esc(p.id)}"${ok ? '' : ' disabled'} title="${ok ? `Change ${name}` : WHY}">${name}</button>` +
+      `<span class="med-prem-level">${esc(p.level || '')}${kind}${where}</span>` +
+      (add ? `<button type="button" class="med-prem-plus" data-prem-add="${esc(p.id)}"${ok ? '' : ' disabled'} ` +
+        `title="Add a ${add} inside ${name}" aria-label="Add a ${add} inside ${name}">+</button>` : '') +
+      '</div>';
+  }).join('') : '<div class="sp-hint">This map has no premises yet. Start with a site: a place with an address, such as a home or an office.</div>';
+  $('med-prem-add').disabled = !ok;
+  $('med-prem-edit').disabled = !ok;
+  const offer = ok && fromLocations(A.DATA, 'Home', themeText('rack_location', '')).length > 0;
+  $('med-prem-from').hidden = !offer;
+  $('med-prem-why').textContent = ok ? '' : WHY;
+  $('med-prem-why').hidden = ok;
+  if (!ok && form) closeForm();
+}
+
+
+function levelsInside(parentId) {
+  if (!parentId) return ['site'];
+  const p = premiseIndex(A.DATA).byId.get(parentId);
+  const r = LEVELS.indexOf(p?.level);
+  return r < 0 ? [] : LEVELS.slice(r + 1);
+}
+
+function fillParents(level, chosen) {
+  const sel = $('med-prem-parent');
+  const rows = parentsFor(A.DATA, level, form?.editing || '');
+  sel.innerHTML = (standsAlone(level) ? '<option value="">Nothing: it stands alone</option>' : '') +
+    rows.map(({ p, depth }) => `<option value="${esc(p.id)}">${' '.repeat(depth)}${esc(p.name || p.id)} (${esc(p.level)})</option>`).join('');
+  if ([...sel.options].some((o) => o.value === chosen)) sel.value = chosen;
+  $('med-prem-parent-wrap').hidden = standsAlone(level) && !rows.length;
+  if (!standsAlone(level) && !rows.length) {
+    say(`A ${level} stands inside something broader, and this map has nothing it can stand in yet. Add a site first.`);
+  }
+}
+
+function showFields(level) {
+  const want = new Set(FIELDS[level] || []);
+  $('med-prem-address-wrap').hidden = !want.has('address');
+  $('med-prem-order-wrap').hidden = !want.has('order');
+  $('med-prem-kind-wrap').hidden = !want.has('kind');
+}
+
+function say(text) { $('med-prem-say').textContent = text || ''; }
+
+function openForm({ editing = '', level = 'site', parent = '' } = {}) {
+  const ix = premiseIndex(A.DATA);
+  const was = editing ? ix.byId.get(editing) : null;
+  form = { editing, located: null };
+  const lvl = was ? was.level : level;
+  const levelSel = $('med-prem-level');
+  const offered = was ? LEVELS : (parent ? levelsInside(parent) : ['site', ...LEVELS.slice(1)]);
+  levelSel.innerHTML = offered.map((l) => `<option value="${l}">${LEVEL_WORDS[l]}</option>`).join('');
+  levelSel.value = offered.includes(lvl) ? lvl : offered[0];
+  $('med-prem-kind').innerHTML = KINDS.map((k) => `<option value="${k}">${esc(KIND_WORDS[k])}</option>`).join('');
+  $('med-prem-name').value = was ? String(was.name || '') : '';
+  $('med-prem-address').value = was ? String(was.address || '') : '';
+  $('med-prem-order').value = was && Number.isFinite(was.order) ? String(was.order) : '';
+  $('med-prem-kind').value = was && KINDS.includes(was.kind) ? was.kind : '';
+  $('med-prem-found').textContent = was && was.level === 'site' && Number.isFinite(Number(was.lat)) && was.lat !== null && was.lat !== ''
+    ? `On the 3D map at ${Number(was.lat).toFixed(4)}, ${Number(was.lon).toFixed(4)}. Find again to move it.`
+    : 'Find gives it its place on the 3D map.';
+  $('med-prem-form-h').textContent = was
+    ? `Changing ${was.name || was.id}`
+    : parent ? `Adding inside ${ix.byId.get(parent)?.name || parent}` : 'Adding a site';
+  $('med-prem-more-row').hidden = !was;
+  say('');
+  fillParents(levelSel.value, was ? (was.parent || '') : parent);
+  showFields(levelSel.value);
+  $('med-prem-form').hidden = false;
+  $('med-prem-acts').hidden = true;
+  drawPremises();
+  $('med-prem-name').focus();
+}
+
+function closeForm() {
+  form = null;
+  $('med-prem-form').hidden = true;
+  $('med-prem-acts').hidden = false;
+  drawPremises();
+}
+
+function readForm() {
+  const level = $('med-prem-level').value;
+  const out = { level, name: $('med-prem-name').value, parent: $('med-prem-parent').value || '' };
+  if ((FIELDS[level] || []).includes('address')) out.address = $('med-prem-address').value;
+  if ((FIELDS[level] || []).includes('order')) out.order = $('med-prem-order').value.trim();
+  if ((FIELDS[level] || []).includes('kind')) out.kind = $('med-prem-kind').value;
+  if (level === 'site' && form?.located) { out.lat = form.located.lat; out.lon = form.located.lon; }
+  return out;
+}
+
+async function save() {
+  if (!form) return;
+  const btn = $('med-prem-save');
+  const values = readForm();
+  const Editor = await editor();
+  try { await Editor.load(); } catch (err) { say(`Not saved: ${err.message || err}`); return; }
+  const problem = problemOf(Editor.data, values, form.editing);
+  if (problem) { say(problem); return; }
+  const op = premiseOps(Editor.data, values, form.editing);
+  if (!op) { closeForm(); return; }
+  btn.disabled = true;
+  try {
+    const name = op.body.name || values.name.trim();
+    await Editor.apply([op], form.editing
+      ? `the premise ${form.editing} changed (MAP EDITOR, PREMISES)`
+      : `a ${values.level} ${name} added (MAP EDITOR, PREMISES)`);
+    A.showToast?.(form.editing ? `${name || 'It'} is changed.` : `${name} is added.`);
+    closeForm();
+  } catch (err) {
+    say(`Not saved: ${err.message || err}`);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function find() {
+  const btn = $('med-prem-find');
+  const query = $('med-prem-address').value.trim();
+  if (!query) { $('med-prem-address').focus(); return; }
+  btn.disabled = true;
+  $('med-prem-found').textContent = 'Looking…';
+  try {
+    const j = await (await editor()).locate(query);
+    if (form) form.located = { lat: Number(j.lat), lon: Number(j.lon) };
+    $('med-prem-found').textContent = `Found: ${j.found}. Save puts the site there on the 3D map.`;
+  } catch (err) {
+    $('med-prem-found').textContent = `Not found: ${err.message || err}`;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function toDesk(fn) {
+  const id = form?.editing;
+  if (!id) return;
+  const panel = await import('./editor/panel.js');
+  dispatchEvent(new CustomEvent('atlas:map-editor', { detail: { open: false } }));
+  closeForm();
+  panel[fn](id);
+}
+
+
+$('med-prem-tree')?.addEventListener('click', (e) => {
+  const edit = e.target.closest('[data-prem-edit]')?.dataset.premEdit;
+  const add = e.target.closest('[data-prem-add]')?.dataset.premAdd;
+  if (edit) openForm({ editing: edit });
+  else if (add) {
+    const p = premiseIndex(A.DATA).byId.get(add);
+    openForm({ level: childLevel(p?.level) || 'room', parent: add });
+  }
+});
+$('med-prem-add')?.addEventListener('click', () => { if (can()) openForm({ level: 'site' }); });
+$('med-prem-level')?.addEventListener('change', () => {
+  const level = $('med-prem-level').value;
+  say('');
+  fillParents(level, $('med-prem-parent').value);
+  showFields(level);
+});
+$('med-prem-save')?.addEventListener('click', save);
+$('med-prem-cancel')?.addEventListener('click', closeForm);
+$('med-prem-find')?.addEventListener('click', find);
+$('med-prem-address')?.addEventListener('input', () => { if (form) form.located = null; });
+$('med-prem-more')?.addEventListener('click', () => toDesk('editPremise'));
+$('med-prem-remove')?.addEventListener('click', () => toDesk('removePremise'));
+$('med-prem-form')?.addEventListener('keydown', (e) => {
+  e.stopPropagation();
+  if (e.key === 'Escape') { e.preventDefault(); closeForm(); }
+  else if (e.key === 'Enter' && e.target.matches('input')) {
+    e.preventDefault();
+    if (e.target.id === 'med-prem-address') find(); else save();
+  }
+});
+
+$('med-prem-make')?.addEventListener('click', async () => {
+  const go = $('med-prem-make');
+  const site = $('med-prem-site').value.trim().replace(/\s+/g, ' ');
+  if (!site) { $('med-prem-site').focus(); return; }
+  go.disabled = true;
+  try {
+    const Editor = await editor();
+    await Editor.load();
+    const ops = fromLocations(Editor.data, site, themeText('rack_location', ''));
+    if (!ops.length) { A.showToast?.('Nothing to make: the map already has premises, or names no location.'); return; }
+    await Editor.apply(ops, 'premises made from the locations (MAP EDITOR)');
+    A.showToast?.(`Made ${ops.filter((o) => o.section === 'premises').length} premises.`);
+  } catch (err) {
+    A.showToast?.(`Not saved: ${err.message || err}`);
+  } finally {
+    go.disabled = false;
+    drawPremises();
+  }
+});
+$('med-prem-edit')?.addEventListener('click', async () => {
+  if ($('med-prem-edit').disabled) return;
+  const { openDesk } = await import('./editor/panel.js');
+  dispatchEvent(new CustomEvent('atlas:map-editor', { detail: { open: false } }));
+  openDesk('premises');
+});
+addEventListener('atlas:data', () => { if ($('map-drawer')?.classList.contains('open')) drawPremises(); });

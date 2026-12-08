@@ -6,7 +6,7 @@ import time
 import settings
 
 from engines.base import (
-    DEGRADED, DOWN, HEALTHY, MAINTENANCE, NODE_STATES, STONE_STATES, _Adapter, _TIMEOUT,
+    DEGRADED, DOWN, HEALTHY, MAINTENANCE, _Adapter, _TIMEOUT,
     _VALID_STATES, _VALID_STONE_STATES, _coerce_feed, _read_secret, monitor_map,
 )
 from engines.checks import (
@@ -23,10 +23,8 @@ from engines.places import (
 from engines.prometheus import PrometheusAdapter, _prometheus_adapter
 import engines.authority as authority
 from engines.registry import builders as _registered_builders, find as _registered
-from engines.relay import (
-    RELAY_MAX_AGE, RelayAdapter, relay_age_seconds,
-)
-import engines.runtime as runtime
+from engines.relay import RelayAdapter
+import engines.runtime
 from engines.static import StaticFileAdapter
 from engines.unifi import (
     UniFiAdapter, _unifi_adapter, unifi_places,

@@ -1,9 +1,5 @@
 
-import { CARD_H, CARD_W, buildGraph } from './topology-model.js';
-
-const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
-const rows = (v) => (Array.isArray(v) ? v.filter(isObj) : []);
-const text = (v) => (typeof v === 'string' ? v.trim() : (typeof v === 'number' && Number.isFinite(v) ? String(v) : ''));
+import { CARD_H, CARD_W, buildGraph, isObj, rows, words as text } from './topology-model.js';
 
 export const LIMIT = 1000000;
 export const ID_MAX = 48;

@@ -5,6 +5,7 @@ import { obsidianHref } from './card-model.js';
 import { swipeStep } from './views-model.js';
 import { chartData, depthsNatives, skyNatives } from './chronicle.js';
 import { overviewLayered } from './views.js';
+import { clock } from './alert-forms.js';
 
 const POLL_MS = 30000;
 let ticks = 0;
@@ -316,7 +317,6 @@ function awaitLamps() {
   }, 500);
 }
 
-const clock = (ms) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
 function draw() {
   root = root || $('overview-body');

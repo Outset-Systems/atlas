@@ -90,9 +90,7 @@ function readEvents() {
   if (eventsInflight) return eventsInflight;
   eventsInflight = (async () => {
     try {
-      const res = await fetch('api/v2/events?limit=200', { cache: 'no-store' });
-      if (!res.ok) throw new Error(String(res.status));
-      const body = await res.json();
+      const body = await getJSON('api/v2/events?limit=200');
       S.events = Array.isArray(body?.events) ? body.events : [];
       S.eventsError = false;
     } catch {
@@ -110,9 +108,7 @@ function readShadow() {
   if (shadowInflight) return shadowInflight;
   shadowInflight = (async () => {
     try {
-      const res = await fetch('api/v2/admin/shadow', { cache: 'no-store' });
-      if (!res.ok) throw new Error(String(res.status));
-      S.shadow = await res.json();
+      S.shadow = await getJSON('api/v2/admin/shadow');
     } catch {
       S.shadow = { failed: true };
     }

@@ -9,6 +9,7 @@ import mapart
 import redaction
 import reports
 import settings
+import worldtiles
 from context import atlas
 from security import is_admin
 
@@ -22,13 +23,16 @@ def index():
     title = _realm_title()
     seeded = atlas().reader.seeded()
     style = _default_style()
+    tiles = _world_tiles()
     return render_template(
         "index.html",
         editable=settings.writes_enabled() and is_admin(),
         seeded=seeded,
         demo=not seeded and settings.FALLBACK == "bundled",
         client_config=_client_config(style),
-        world_tiles=bool(_world_tiles()),
+        world_tiles=bool(tiles),
+        world_tiles_v=worldtiles.version(tiles) if tiles else "",
+        streets_fetch=not worldtiles.refusal(settings, atlas().backend),
         ground=_ground(),
         map_image=_map_image(style),
         realm_title=title,

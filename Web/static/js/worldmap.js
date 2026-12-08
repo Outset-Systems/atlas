@@ -12,12 +12,19 @@ import { serviceEntries } from './world-model.js';
 import { mountGround } from './worldmap-ground.js';
 import { HIDDEN_KEY, TILE_LAYERS, hiddenFrom } from './rail-model.js';
 import { overviewLayered } from './views.js';
+import { mayEditMap, stateOf } from './config.js';
 
 const layer = $('world-map');
 try { localStorage.removeItem('atlas.world'); } catch {   }
 
-const stateOf = (id) => A.signalsFeed?.nodes?.[id]?.state || null;
 const DOT = { down: 'h-down', degraded: 'h-degraded' };
+const dotFor = (state) => (state && DOT[state] ? `<span class="svc-health ${DOT[state]}" aria-hidden="true"></span>` : '');
+function siteWhat(s) {
+  const what = [`${s.count} ${s.count === 1 ? 'place' : 'places'}`];
+  if (s.buildings > 1) what.unshift(`${s.buildings} buildings`);
+  if (s.trouble) what.push(`${s.trouble} in trouble`);
+  return what;
+}
 
 let read = { data: null, ix: null, where: null, via: null };
 function tree() {
@@ -61,10 +68,6 @@ function blocksOf(ix, s) {
     if (hit && hit.key === JSON.stringify(f.properties.pick || null)) mine.set(f.properties.id, hit.shape);
   }
   return realBlocks(blocks, mine);
-}
-function loneHead(ix, s) {
-  const blocks = blocksOf(ix, s);
-  return blocks.length === 1 && blocks[0].properties.id !== s.id ? blockHead(blocks[0]) : null;
 }
 const siteOfBuilding = (id) => (id ? lineage(tree().ix, id)[0] || '' : '');
 function shutCard() { if (cardHere) { cardHere = false; A.closeCard?.(); } openItem = ''; }
@@ -276,7 +279,8 @@ function startGround() {
   groundTried = true;
   setTimeout(() => { if (!ground && !groundFailed) { groundLate = true; paint(); } }, GROUND_WAIT_MS);
   mountGround(groundHost, {
-    tilesUrl: document.body.dataset.worldTiles === '1' ? 'world-tiles' : '',
+    tilesUrl: document.body.dataset.worldTiles === '1'
+      ? `world-tiles${document.body.dataset.worldTilesV ? `?v=${encodeURIComponent(document.body.dataset.worldTilesV)}` : ''}` : '',
     on: {
       open: (id) => {
         if (id === HOME_SITE) { enterHome(); return; }
@@ -289,8 +293,6 @@ function startGround() {
         sheetFor(id);
         if (inside !== id) enterBuilding(id);
       },
-      site: (id) => { shutCard(); openPremise(id, { exact: true }); },
-      named: siteInBand,
       again: (site) => { if (site === atSite) { foldSite(); } },
       stop: (site) => {
         if (site !== atSite) {
@@ -334,7 +336,7 @@ function fanFor(site, style = '') {
   const { items, more } = headlineOf(ix, where, A.DATA?.nodes, site.id, via);
   const rows = items.map((n) => {
     const st = stateOf(n.id);
-    const dot = st && DOT[st] ? `<span class="svc-health ${DOT[st]}" aria-hidden="true"></span>` : '<span class="wm-fan-dot" aria-hidden="true"></span>';
+    const dot = dotFor(st) || '<span class="wm-fan-dot" aria-hidden="true"></span>';
     return `<button type="button" class="wm-fan-item" data-fan-node="${esc(n.id)}">${dot}` +
       `<span class="wm-fan-name">${esc(n.name || n.id)}</span>` +
       `<span class="wm-fan-what">${esc(String(n.device || n.role || '').replace(/-/g, ' '))}</span></button>`;
@@ -401,10 +403,8 @@ function paint() {
     : `<text x="${innerWidth - 8}" y="${(l.at - 4).toFixed(1)}" text-anchor="end">${esc(degreeLabel('lat', l.deg))}</text>`)).join('');
   const marks = sites.map((s) => {
     const p = at.get(s.id);
-    const what = [`${s.count} ${s.count === 1 ? 'place' : 'places'}`];
-    if (s.buildings > 1) what.unshift(`${s.buildings} buildings`);
-    if (s.trouble) what.push(`${s.trouble} in trouble`);
-    const dot = s.worst ? `<span class="svc-health ${DOT[s.worst]}" aria-hidden="true"></span>` : '';
+    const what = siteWhat(s);
+    const dot = dotFor(s.worst);
     return `<button type="button" class="wm-site wm-${side.get(s.id)}${s.worst ? ` wm-${s.worst}` : ''}" data-site="${esc(s.id)}"` +
       ` style="left:${p.x.toFixed(1)}px;top:${p.y.toFixed(1)}px"` +
       ` title="${esc(s.address || s.name)}" aria-expanded="${fanned === s.id}"` +
@@ -449,14 +449,11 @@ function paint() {
     ground.resize();
     const watch = watchNow();
     ground.update(sites.map((s) => {
-      const what = [`${s.count} ${s.count === 1 ? 'place' : 'places'}`];
-      if (s.buildings > 1) what.unshift(`${s.buildings} buildings`);
-      if (s.trouble) what.push(`${s.trouble} in trouble`);
+      const what = siteWhat(s);
       return { ...s, what: what.join(' · '), say: `${s.name}: ${what.join(', ')}. Press to go down to it.`,
         watch: s.implied ? '' : siteWatch(watch, ix, where, s.id),
-        dot: s.worst ? `<span class="svc-health ${DOT[s.worst]}" aria-hidden="true"></span>` : '',
-        direct: Boolean(s.implied), blocks: s.implied ? [] : blocksOf(ix, s), frame: siteFrame(s, sites),
-        ...(!s.implied && loneHead(ix, s) ? { crown: loneHead(ix, s) } : {}) };
+        dot: dotFor(s.worst),
+        direct: Boolean(s.implied), blocks: s.implied ? [] : blocksOf(ix, s), frame: siteFrame(s, sites) };
     }), siteBounds(sites));
     if (inside && ground.at() !== siteOfBuilding(inside)) {
       if (sites.some((x) => x.id === siteOfBuilding(inside))) { ground.toSite(siteOfBuilding(inside)); return; }
@@ -595,7 +592,7 @@ function footBuildings() {
 }
 function paintFoot() {
   if (!foot.pick) return;
-  const may = canAdminWrite() && Boolean(A.editorReady?.());
+  const may = mayEditMap();
   const list = !layer.hidden && ground ? footBuildings() : [];
   const ready = may && list.length > 0;
   if (footTools) footTools.hidden = !ready;

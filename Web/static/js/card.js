@@ -1,5 +1,5 @@
 
-import { A, CFG, $, esc, host, glassAttrs, svcKey, zoneById, nodeById, FALLBACK_HUE, canAdminWrite, themeText } from './config.js';
+import { A, CFG, $, esc, host, glassAttrs, svcKey, zoneById, nodeById, FALLBACK_HUE, canAdminWrite, themeText, getJSON, mayEditPage } from './config.js';
 import { lineage, premiseIndex, premiseOf } from './premises-model.js';
 import { openPremise } from './premises.js';
 import { mayLocate, setLocation } from './location-set.js';
@@ -407,8 +407,7 @@ function loadPulse(n, info) {
   vitals.innerHTML = '';
   vitals.dataset.node = n.id;
   if (n.spark) {
-    fetch(`api/v2/vitals/${encodeURIComponent(n.id)}`, { cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : null))
+    getJSON(`api/v2/vitals/${encodeURIComponent(n.id)}`)
       .then((v) => {
         if (!v || vitals.dataset.node !== n.id || !A.cardOpen()) return;
         if (v.now?.cpu == null && v.now?.ram == null) return;
@@ -447,7 +446,7 @@ A.openCard = function openCard(n) {
 };
 
 const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.3 4.6 12.9a4.9 4.9 0 0 1 6.9-6.9l.5.5.5-.5a4.9 4.9 0 0 1 6.9 6.9z"/></svg>';
-const mayFavour = () => canAdminWrite() && document.body.dataset.editable === '1';
+const mayFavour = mayEditPage;
 function heartRefusal() {
   const lookOnly = document.body.dataset.demo === '1' || Boolean(CFG.AUTH?.admin);
   return lookOnly

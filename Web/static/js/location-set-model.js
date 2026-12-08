@@ -1,9 +1,8 @@
 
-import { whereabouts } from './locations-model.js';
+import { clean, whereabouts } from './locations-model.js';
 import { premiseNamed, premisePaths } from './premises-model.js';
 import { rackList } from './rack-model.js';
 
-const clean = (name) => String(name ?? '').trim().replace(/\s+/g, ' ');
 const listOf = (v) => (Array.isArray(v) ? v : []);
 
 export const IMPLIED_RACK = { id: 'rack-a', name: 'Rack A' };

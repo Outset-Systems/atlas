@@ -2,7 +2,7 @@
 import { A, esc } from './config.js';
 import * as M from './topology-model.js';
 import * as Geo from './topology-geometry.js';
-import { T, t, stubWords } from './topology-state.js';
+import { T, t, stubWords, zones } from './topology-state.js';
 import { watcherWords } from './nodes-cells.js';
 import { t as nodesWord } from './nodes-text.js';
 
@@ -89,7 +89,6 @@ function nodeOf(id) {
   }
   return nodeMap.get(id) || null;
 }
-export const zones = () => (Array.isArray(T.data?.zones) ? T.data.zones : []);
 const HEX = /^#[0-9a-f]{3,8}$/i;
 function zoneHue(zoneId) {
   if (zonesFor !== T.data) {

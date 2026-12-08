@@ -1,4 +1,6 @@
 
+import { plural } from './words-model.js';
+
 export const INTENT_WORD = {
   public: 'public', internal: 'internal', vpn: 'vpn', unset: 'not decided', outside: 'not ours',
 };
@@ -38,8 +40,6 @@ export function intentMark(entry) {
 }
 
 export const SOON_DAYS = 14;
-
-function plural(n, one, many = `${one}s`) { return `${n} ${n === 1 ? one : many}`; }
 
 export function usesLabel(row) {
   if (!row?.uses?.length) return row?.wildcard ? 'a wildcard certificate' : 'certificate only';

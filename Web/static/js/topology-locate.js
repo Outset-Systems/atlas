@@ -1,9 +1,9 @@
 
-import { A, canAdminWrite } from './config.js';
+import { A, mayEditPage } from './config.js';
 import { T, t, addTool } from './topology-state.js';
 import { setLocation } from './location-set.js';
 
-const mayAsk = () => canAdminWrite() && document.body.dataset.editable === '1';
+const mayAsk = mayEditPage;
 
 let removeTool = null;
 

@@ -1,4 +1,6 @@
 
+import { fill } from './words-model.js';
+
 export const ALERTS_TEXT = {
   alerts_loading: 'Reading the alerts…',
   alerts_failed: 'The alerts could not be read: {why}',
@@ -184,9 +186,7 @@ export const ALERTS_TEXT = {
   annals_sent: 'sent to {to}',
 };
 
-export function fill(text, vars = {}) {
-  return String(text ?? '').replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
-}
+export { fill };
 
 export const plainT = (key, vars) => fill(ALERTS_TEXT[key] ?? key, vars);
 

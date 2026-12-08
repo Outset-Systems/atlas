@@ -29,8 +29,11 @@ Every picture is in [the README](../README.md); every setting is in
 - **Edit in the browser.** There is a form for every field and an undo for
   the last 50 changes; every change is validated and recorded. The map editor
   changes how the map looks: its ground, a network's colour, a place's marker,
-  and a box you draw on the map to make a room or a rack its own zoom map. An
-  empty Atlas can also begin from a starting map. **Saved maps:** the map
+  and a box you draw on the map to make a room or a rack its own zoom map. Its
+  Build map stands a site on the 3D map from a zip code or an address and
+  fetches the streets and buildings round it for the 3D map to draw, and its
+  PREMISES section builds the tree of sites, buildings, floors and rooms in
+  place. An empty Atlas can also begin from a starting map. **Saved maps:** the map
   editor keeps the whole map under a name (up to 24), and opening one is a
   single recorded change you can undo. On the `db` backend, NetBox
   and nmap importers also run from the command line.

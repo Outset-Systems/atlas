@@ -450,13 +450,6 @@ body.world-open #first-survey { z-index: 930; }
 }
 
 
-#annals {
-  position: fixed; inset: 0; z-index: 985;
-  display: flex; align-items: center; justify-content: center;
-  padding: calc(var(--crown-clear) + 1vh) 3vw 4vh; background: rgba(6,5,3,0.7);
-  opacity: 0; pointer-events: none; transition: opacity 200ms ease;
-}
-#annals.open { opacity: 1; pointer-events: auto; }
 #annals .ldg-panel { transform: translateY(10px); }
 #annals.open .ldg-panel { transform: translateY(0); }
 #annals .ldg-list { flex-direction: column; flex-wrap: nowrap; gap: 0; }

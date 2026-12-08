@@ -1,5 +1,6 @@
 
 import { serviceKey } from './alerts-model.js';
+import { isObj } from './topology-model.js';
 
 export const KINDS = ['place', 'service', 'collection'];
 
@@ -168,7 +169,6 @@ export const CHECK_TYPES = ['http', 'tcp', 'dns', 'keyword', 'json'];
 
 export const CHECK_FIELDS = ['check', 'check_host', 'check_port', 'check_expect', 'check_every'];
 
-const isObj = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 const httpURL = (v) => typeof v === 'string' && /^https?:\/\//i.test(v.trim());
 
 export function monitorMap(data) {

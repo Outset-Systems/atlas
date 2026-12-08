@@ -21,6 +21,15 @@ async function call(path, options) {
   return body;
 }
 
+export function viewerCountry() {
+  const langs = [...(navigator.languages || []), navigator.language || ''];
+  for (const l of langs) {
+    const m = /^[a-z]{2,3}-([a-z]{2})$/i.exec(String(l));
+    if (m) return m[1].toLowerCase();
+  }
+  return '';
+}
+
 const post = (path, payload) =>
   call(path, { method: 'POST', headers: WRITE_HEADERS, body: JSON.stringify(payload ?? {}) });
 
@@ -148,7 +157,13 @@ export const Editor = {
     return postFile('map-art', form);
   },
   surveyMapArt(query) {
-    return post('map-art/survey', { query });
+    return post('map-art/survey', { query, country: viewerCountry() });
+  },
+  locate(query) {
+    return post('locate', { query, country: viewerCountry() });
+  },
+  fetchStreets() {
+    return post('world-tiles', {});
   },
   deleteMapArt(name) {
     return call(`map-art/${encodeURIComponent(name)}`,

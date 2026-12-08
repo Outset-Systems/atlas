@@ -16,14 +16,6 @@
   display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px;
   padding-bottom: 12px; border-bottom: 1px solid var(--ink-line);
 }
-.tp-title {
-  margin: 0; font-family: 'Cinzel', serif; font-weight: 700; font-size: 0.9rem;
-  letter-spacing: 0.3em; color: var(--gilt);
-}
-.tp-sub {
-  margin: 0; font-family: 'IM Fell English', 'Alegreya Sans', serif; font-style: italic;
-  font-size: 0.9rem; color: var(--text-dim);
-}
 .tp-find { margin-left: auto; display: flex; align-items: center; gap: 8px; }
 .tp-find-input {
   width: 260px; padding: 5px 10px; border-radius: 4px;
@@ -302,8 +294,6 @@ body.phone .tp-panel.open { display: block; }
 .tp-dx-sum:focus-visible { outline: 2px solid var(--gilt); outline-offset: 2px; }
 .tp-dx-sum.tp-dx-up { color: var(--sem-up); }
 .tp-dx-sum.tp-dx-down { color: var(--sem-down); }
-.tp-dx-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
-.tp-dx-step { padding: 1px 0 1px 8px; border-left: 2px solid var(--ink-line); overflow-wrap: anywhere; }
 .tp-dx-step.tp-dx-up { color: var(--text); }
 .tp-dx-step.tp-dx-down { color: var(--sem-down); }
 .tp-dx-step.tp-dx-broke { border-left-color: var(--sem-down); font-weight: 700; }

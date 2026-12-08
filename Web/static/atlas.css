@@ -1507,6 +1507,32 @@ body.editor-right .mbx-say { left: calc(50% - 169px); }
 .med-names .sp-hint:empty { display: none; }   
 .med-names .sp-actions { margin-top: 2px; }
 .med-names .rel-add-field { flex: none; }
+.med-build, .med-build-found, .med-prem-form { display: flex; flex-direction: column; gap: 10px; }
+.med-build { margin-top: 12px; }
+.med-build[hidden], .med-build-found[hidden], .med-prem-form[hidden], #med-prem-address-wrap[hidden] { display: none; }
+.med-build .rel-add-field, .med-prem-form .rel-add-field { flex: none; }
+.med-build .sp-hint, .med-prem-form .sp-hint { margin-top: 0; }
+.med-build-found { padding: 10px 12px; border: 1px solid var(--ink-line); border-radius: 4px; }
+.med-build-where { color: var(--text); }
+.med-prem-tree { display: flex; flex-direction: column; gap: 2px; max-height: 320px; overflow-y: auto; margin-bottom: 10px;
+  scrollbar-width: thin; scrollbar-color: var(--ink-line) transparent; }
+.med-prem-row { display: flex; align-items: center; gap: 8px; padding: 3px 4px 3px calc(4px + var(--med-depth, 0) * 14px);
+  border-radius: 4px; }
+.med-prem-row.on { background: rgba(var(--gilt-rgb), 0.10); }
+.med-prem-name { flex: 0 1 auto; min-width: 0; background: none; border: 0; padding: 2px 0; font: inherit; font-size: 0.95rem;
+  color: var(--text); text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.med-prem-name:hover:not(:disabled), .med-prem-name:focus-visible { color: var(--gilt-bright); }
+.med-prem-name:disabled { cursor: default; }
+.med-prem-level { flex: 1 1 0; min-width: 0; font-size: 0.72rem; color: var(--text-dim); white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; }
+.med-prem-plus { flex: none; width: 22px; height: 22px; padding: 0; border: 1px solid var(--ink-line); border-radius: 4px;
+  background: none; color: var(--text-dim); font: 600 0.9rem/1 'JetBrains Mono', monospace; cursor: pointer; }
+.med-prem-plus:hover:not(:disabled), .med-prem-plus:focus-visible { color: var(--gilt-bright); border-color: var(--gilt); }
+.med-prem-plus:disabled { opacity: 0.4; cursor: default; }
+.med-prem-form { padding: 10px 12px; margin-bottom: 10px; border: 1px solid var(--ink-line); border-radius: 4px; }
+.med-prem-form-h { font-family: 'Cinzel', serif; font-size: 0.72rem; letter-spacing: 0.22em; text-transform: uppercase; color: var(--text-dim); }
+#med-prem-from { margin-top: 12px; }
+@media (prefers-reduced-motion: reduce) { .med-prem-name, .med-prem-plus { transition: none; } }
 .med-gap { margin-top: 12px; }
 #map-drawer .sp-group-name .sp-sub-plain { font-weight: 400; letter-spacing: 0.02em; }
 .sp-row input.med-swatch {
@@ -2247,13 +2273,13 @@ body.constellation .card-split .cs-on { display: inline; }
   font-family: 'Alegreya Sans', sans-serif; font-size: 0.92rem;
 }
 
-#ledger, #calendar, #seals, #renewals, #stones, #tribute, #reliquary, #accounts, #trust, #settings {
+#ledger, #calendar, #seals, #renewals, #stones, #tribute, #reliquary, #accounts, #trust, #settings, #annals {
   position: fixed; inset: 0; z-index: 985;
   display: flex; align-items: center; justify-content: center;
   padding: calc(var(--crown-clear) + 1vh) 3vw 4vh; background: rgba(6,5,3,0.7);
   opacity: 0; pointer-events: none; transition: opacity 200ms ease;
 }
-#ledger.open, #calendar.open, #seals.open, #renewals.open, #stones.open, #tribute.open, #reliquary.open, #accounts.open, #trust.open, #settings.open { opacity: 1; pointer-events: auto; }
+#ledger.open, #calendar.open, #seals.open, #renewals.open, #stones.open, #tribute.open, #reliquary.open, #accounts.open, #trust.open, #settings.open, #annals.open { opacity: 1; pointer-events: auto; }
 .ldg-panel {
   display: flex; flex-direction: column;
   width: min(880px, 96vw); max-height: calc(100vh - var(--crown-clear) - 6vh);
@@ -2494,8 +2520,6 @@ button.trb-place:hover { color: var(--gilt-bright); }
 .rel-detail-epi { font-family: 'JetBrains Mono', monospace; font-size: 0.62rem; letter-spacing: 0.1em; color: var(--text-dim); text-transform: uppercase; }
 .rel-detail-name { font-family: 'Cinzel', serif; font-weight: 700; font-size: 1.2rem; letter-spacing: 0.06em; color: var(--text); margin: 4px 0 8px; }
 .rel-detail-lore { font-family: 'Alegreya Sans', sans-serif; font-size: 0.92rem; line-height: 1.5; color: var(--text-dim); margin-bottom: 12px; }
-.rel-detail-data { display: flex; flex-direction: column; gap: 4px; font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; color: var(--text-dim); font-variant-numeric: tabular-nums; }
-.rel-detail-desc { color: var(--text); }
 .rel-detail-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .rel-map-btn {
   margin-top: 14px; background: var(--discover); color: #D9CDAF; border: none;
@@ -3141,8 +3165,6 @@ body:not(.drawer-open) #path.pth-narrow .pth-panel { left: 2vw; right: 2vw; }
 }
 .rel-remove.armed { background: var(--sem-down); color: var(--surface); }
 #reliquary.editing .rel-remove { display: block; }
-.rel-rear-seat { position: relative; display: flex; min-width: 0; max-width: 100%; }
-.rel-rear-seat > .rel-remove { top: -8px; right: -8px; }
 
 .rel-head .rel-close { margin-left: 12px; }
 .rel-racks { margin-left: 12px; flex-wrap: wrap; }
@@ -4299,13 +4321,6 @@ body.pre:is(.world-first, .world-open) .world-map { visibility: visible; z-index
   font: 600 12px/1.3 'Cinzel', serif; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text);
 }
 .wm-block:is(:hover, :focus-visible) { color: var(--gilt-bright); border-color: var(--gilt); }
-.wm-over {
-  padding: 3px 9px; border-radius: 8px; cursor: pointer; white-space: nowrap;
-  background: var(--crumb-glass); border: 1px solid rgba(var(--gilt-rgb), 0.5); box-shadow: var(--crumb-shadow);
-  font: 600 11px/1.3 'Cinzel', serif; letter-spacing: 0.14em; text-transform: uppercase; color: var(--gilt);
-}
-.wm-over:is(:hover, :focus-visible) { color: var(--gilt-bright); border-color: var(--gilt); }
-.wm-over[hidden] { display: none; }
 .wm-core {
   display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 0; margin: 0;
   background: none; border: 0; cursor: pointer; color: var(--text);

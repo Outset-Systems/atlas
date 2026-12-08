@@ -1,4 +1,6 @@
 
+import { agoSince } from './words-model.js';
+
 const VOICE_OF_STATE = { lit: 'speaking', stirred: 'stirred', quiet: 'silent' };
 const RANK = { speaking: 0, stirred: 1, unheard: 1.5, silent: 2 };
 
@@ -57,16 +59,7 @@ export function byFamily(rows) {
   return out;
 }
 
-export function ago(iso, now = Date.now()) {
-  if (!iso) return null;
-  const t = Date.parse(iso);
-  if (Number.isNaN(t)) return null;
-  const s = Math.max(0, Math.round((now - t) / 1000));
-  if (s < 60) return `${s}s ago`;
-  if (s < 3600) return `${Math.round(s / 60)}m ago`;
-  if (s < 86400) return `${Math.round(s / 3600)}h ago`;
-  return `${Math.round(s / 86400)}d ago`;
-}
+export const ago = (iso, now = Date.now()) => agoSince(iso, now, { seconds: true }) || null;
 
 const SOURCE_WORD = { opencanary: 'OpenCanary', canarytokens: 'Canarytokens',
                       generic: 'webhook', decoys: 'the decoy feed' };

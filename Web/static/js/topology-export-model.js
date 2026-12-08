@@ -1,7 +1,7 @@
 
 import { serviceKey } from './alerts-model.js';
+import { isObj } from './topology-model.js';
 
-const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const list = (v) => (Array.isArray(v) ? v : []);
 const words = (v) => (typeof v === 'string' ? v.trim() : '');
 const pad2 = (n) => String(n).padStart(2, '0');

@@ -28,12 +28,19 @@ sign-in), bound to `127.0.0.1` only, with its data in a named Docker volume.
   `http://localhost` works (in Chrome and Firefox). Anything else needs TLS in
   front, see [Put it behind a reverse proxy](#put-it-behind-a-reverse-proxy).
 
-The app needs no outbound internet access to run. Three optional features
+The app needs no outbound internet access to run. A few optional features
 reach out, and only when you use them: the real-world map survey asks
 OpenStreetMap services for map data, an address lookup asks the service you
-name in `ATLAS_ADDRESS_LOOKUP`, and whois asks public whois servers. The world
-map asks no outside map service: it draws streets only from a tile file you
-give it (`ATLAS_WORLD_TILES`), and plain ground without one.
+name in `ATLAS_ADDRESS_LOOKUP`, the map editor's Build map and Find ask that
+same service (or, with none named, OpenStreetMap's Nominatim) where a zip code
+or an address is, and whois asks public whois servers. The world
+map's streets come from one tile file Atlas serves itself, so a viewer's
+browser asks no outside map service: either a file you give it
+(`ATLAS_WORLD_TILES`), or one the map editor fetches when an admin presses
+Build map or Fetch streets. That fetch reads the tiles round each placed site
+from the Protomaps daily build of OpenStreetMap (`build.protomaps.com`,
+`build-metadata.protomaps.dev`), which tells that host roughly where your
+sites are. With neither, the world map stands on plain ground.
 
 ## Start it
 

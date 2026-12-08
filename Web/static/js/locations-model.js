@@ -3,7 +3,7 @@ import { inRack, isEmpty, rackList } from './rack-model.js';
 import { ROOM_DEVICES, lineage, premiseIndex, premiseOf, rackPremises } from './premises-model.js';
 
 export const locKey = (name) => String(name ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
-const clean = (name) => String(name ?? '').trim().replace(/\s+/g, ' ');
+export const clean = (name) => String(name ?? '').trim().replace(/\s+/g, ' ');
 
 export function whereabouts(data, fallback = '') {
   const d = data && typeof data === 'object' ? data : {};

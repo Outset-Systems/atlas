@@ -356,13 +356,12 @@ export function dragRect(rect, handle, dx, dy, min = 2) {
 }
 
 
-const HASH_KEY = 'region';
 const hashParts = (hash) => String(hash ?? '').replace(/^#/, '').split('&').filter(Boolean);
 const keyOf = (part) => { const i = part.indexOf('='); return i < 0 ? part : part.slice(0, i); };
 
-export function regionFromHash(hash) {
+export function hashGet(hash, key) {
   for (const part of hashParts(hash)) {
-    if (keyOf(part) !== HASH_KEY || !part.includes('=')) continue;
+    if (keyOf(part) !== key || !part.includes('=')) continue;
     let id;
     try { id = decodeURIComponent(part.slice(part.indexOf('=') + 1)); } catch { return null; }
     id = id.trim();
@@ -371,15 +370,19 @@ export function regionFromHash(hash) {
   return null;
 }
 
-export function hashWithRegion(hash, id) {
-  const mine = id ? `${HASH_KEY}=${encodeURIComponent(id)}` : null;
+export function hashWith(hash, key, id) {
+  const mine = id ? `${key}=${encodeURIComponent(id)}` : null;
   const out = [];
   let placed = false;
   for (const part of hashParts(hash)) {
-    if (keyOf(part) !== HASH_KEY) { out.push(part); continue; }
+    if (keyOf(part) !== key) { out.push(part); continue; }
     if (!placed && mine) out.push(mine);
     placed = true;
   }
   if (!placed && mine) out.push(mine);
   return out.join('&');
 }
+
+const HASH_KEY = 'region';
+export const regionFromHash = (hash) => hashGet(hash, HASH_KEY);
+export const hashWithRegion = (hash, id) => hashWith(hash, HASH_KEY, id);
