@@ -337,6 +337,17 @@
       "y": 11.0,
       "w": 21.0,
       "h": 42.0
+    },
+    {
+      "id": "fh-show-closet",
+      "name": "Closet",
+      "level": "room",
+      "kind": "idf",
+      "parent": "fh-show-ground",
+      "x": 65.2,
+      "y": 11.0,
+      "w": 6.4,
+      "h": 15.0
     }
   ],
   "nodes": [
@@ -1037,7 +1048,7 @@
       "y": 54.0,
       "ip": "172.28.150.1",
       "device": "router",
-      "premise": "fh-yard-main",
+      "premise": "fh-yard-bay",
       "role": "Router · tunnel to headquarters",
       "lore": "The yard's only way home. When it drops, the gate log waits and catches up.",
       "hw": "MikroTik hEX S · 256 MB",
@@ -1066,7 +1077,7 @@
       "y": 63.0,
       "ip": "172.28.150.2",
       "device": "switch",
-      "premise": "fh-yard-main",
+      "premise": "fh-yard-bay",
       "role": "Switch · 8 ports",
       "lore": "Eight ports, five in use.",
       "hw": "8× 1GbE · PoE",
@@ -1084,7 +1095,7 @@
       "y": 58.0,
       "ip": "172.28.150.10",
       "device": "server",
-      "premise": "fh-yard-main",
+      "premise": "fh-yard-bay",
       "role": "Small server · the gate log",
       "lore": "Keeps the gate log and a copy of the camera's last week.",
       "hw": "Mini PC · 4 cores · 8 GB",
@@ -1157,7 +1168,7 @@
       "y": 54.0,
       "ip": "172.28.160.1",
       "device": "router",
-      "premise": "fh-show-shop",
+      "premise": "fh-show-closet",
       "role": "Router · tunnel to headquarters",
       "lore": "The showroom's tunnel to headquarters. The till needs it for stock, not for sales.",
       "hw": "MikroTik hEX S · 256 MB",
@@ -1186,7 +1197,7 @@
       "y": 63.0,
       "ip": "172.28.160.2",
       "device": "switch",
-      "premise": "fh-show-shop",
+      "premise": "fh-show-closet",
       "role": "Switch · 8 ports",
       "lore": "Eight ports, five in use.",
       "hw": "8× 1GbE · PoE",
@@ -1204,7 +1215,7 @@
       "y": 58.0,
       "ip": "172.28.160.10",
       "device": "server",
-      "premise": "fh-show-shop",
+      "premise": "fh-show-closet",
       "role": "Small server · stock and orders",
       "lore": "Holds the stock list so the till still works when the tunnel is down.",
       "hw": "Mini PC · 4 cores · 8 GB",
@@ -1592,6 +1603,16 @@
       "id": "rack-shop",
       "name": "Bench rack",
       "location": "Workshop"
+    },
+    {
+      "id": "rack-yard",
+      "name": "Bay cabinet",
+      "premise": "fh-yard-bay"
+    },
+    {
+      "id": "rack-showroom",
+      "name": "Closet rack",
+      "premise": "fh-show-closet"
     }
   ],
   "rack": [
@@ -1658,6 +1679,54 @@
       "name": "Spare Mini",
       "node": "spare-mini",
       "desc": "A space saved for it."
+    },
+    {
+      "rack": "rack-yard",
+      "u": "U3",
+      "size": 1,
+      "name": "Yard Gateway",
+      "node": "yard-gateway",
+      "desc": "Top shelf, by the fibre box."
+    },
+    {
+      "rack": "rack-yard",
+      "u": "U2",
+      "size": 1,
+      "name": "Yard Switch",
+      "node": "yard-switch",
+      "desc": "Middle shelf, five cables in."
+    },
+    {
+      "rack": "rack-yard",
+      "u": "U1",
+      "size": 1,
+      "name": "Yard Box",
+      "node": "yard-box",
+      "desc": "Bottom shelf, out of the sawdust."
+    },
+    {
+      "rack": "rack-showroom",
+      "u": "U3",
+      "size": 1,
+      "name": "Showroom Gateway",
+      "node": "showroom-gateway",
+      "desc": "Top shelf."
+    },
+    {
+      "rack": "rack-showroom",
+      "u": "U2",
+      "size": 1,
+      "name": "Showroom Switch",
+      "node": "showroom-switch",
+      "desc": "Under the gateway."
+    },
+    {
+      "rack": "rack-showroom",
+      "u": "U1",
+      "size": 1,
+      "name": "Shop Box",
+      "node": "showroom-box",
+      "desc": "On the floor shelf, behind a grille."
     }
   ],
   "vms": [
@@ -2046,6 +2115,18 @@
         "yard-camera": {
           "x": 42.0,
           "y": 88.0
+        },
+        "yard-gateway": {
+          "x": 51.5,
+          "y": 25.2
+        },
+        "yard-switch": {
+          "x": 51.5,
+          "y": 30.8
+        },
+        "yard-box": {
+          "x": 51.5,
+          "y": 36.5
         }
       }
     },
@@ -2075,6 +2156,18 @@
         "showroom-laptop": {
           "x": 40.5,
           "y": 18.0
+        },
+        "showroom-gateway": {
+          "x": 67.2,
+          "y": 15.5
+        },
+        "showroom-switch": {
+          "x": 67.2,
+          "y": 19.5
+        },
+        "showroom-box": {
+          "x": 67.2,
+          "y": 23.5
         }
       }
     }

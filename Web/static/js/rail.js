@@ -113,9 +113,19 @@ function bindFlag(btn) {
 
 let hiddenLayers = hiddenFrom(read(HIDDEN_KEY));
 const shownLayers = shownFrom(read(SHOWN_KEY));
-const dressShown = () => { for (const id of Object.keys(SHOWN_LAYERS)) body.classList.toggle(`show-${id}`, shownLayers.has(id)); };
+const dressShown = (offered = null) => {
+  for (const id of Object.keys(SHOWN_LAYERS)) {
+    const on = shownLayers.has(id) && (!offered || offered.has(id));
+    if (body.classList.contains(`show-${id}`) === on) continue;
+    body.classList.toggle(`show-${id}`, on);
+    if (offered) dispatchEvent(new CustomEvent('atlas:devices', { detail: { id, on } }));
+  }
+};
 dressShown();
-const where = () => ({ map: body.classList.contains('world-open') ? 'street' : 'picture', tiles: body.dataset.worldTiles === '1' });
+const where = () => ({
+  map: body.classList.contains('world-open') ? 'street' : 'picture', tiles: body.dataset.worldTiles === '1',
+  devices: A.DATA ? new Set((A.DATA.nodes || []).map((n) => n && n.device).filter(Boolean)) : undefined,
+});
 const pick = () => document.documentElement.dataset.schemePick || 'auto';
 function isOn(id) {
   if (id === 'watch') return body.classList.contains('decoys-on');
@@ -219,6 +229,7 @@ function openMenu(btn) {
 
 function paintLayers() {
   const offered = groupsFor(where());
+  dressShown(new Set(offered.flatMap((g) => g.layers.map((l) => l.id))));
   let total = 0;
   for (const btn of groupBtns) {
     const gid = btn.dataset.group;
@@ -295,7 +306,21 @@ if (onRail() && nav) {
   const net = $('btn-net');
   if (net) new MutationObserver(queue).observe(net, { attributes: true, attributeFilter: ['class'] });
   addEventListener('atlas:world', queue);
+  addEventListener('atlas:data', queue);
   addEventListener('atlas:view', queue);
   paintLayers();
   queue();
+
+  const tail = $('band-tail');
+  const markHead = () => {
+    if (!tail || body.classList.contains('drawer-open')) return;
+    if (document.documentElement.dataset.band !== 'folded') return;
+    if (body.classList.contains('deck') || body.classList.contains('overview-up')) return;
+    const y = Math.round(tail.getBoundingClientRect().top);
+    if (y > 0) body.style.setProperty('--rail-head-y', `${y}px`);
+  };
+  new ResizeObserver(markHead).observe(nav);
+  addEventListener('resize', markHead);
+  new MutationObserver(markHead).observe(document.documentElement, { attributes: true, attributeFilter: ['data-band', 'data-sides'] });
+  markHead();
 }

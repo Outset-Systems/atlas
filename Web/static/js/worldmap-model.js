@@ -488,6 +488,26 @@ export function siteCore(index, where, nodes, routes, siteId, sites = [], also =
   return { items, inner, wan };
 }
 
+const NOT_FROM_ABOVE = new Set(['laptop', 'desktop', 'phone']);
+const fromAbove = (n) => n.kind !== 'vm' && !NOT_FROM_ABOVE.has(n.device)
+  && !(!n.device && typeof n.origin === 'string' && n.origin.startsWith('unifi:client/'));
+export function buildingItems(index, where, nodes, routes, buildingId, core = []) {
+  const tier = new Map((core || []).map((n) => [n.id, n.tier]));
+  const items = (Array.isArray(nodes) ? nodes : [])
+    .filter((n) => n && typeof n.id === 'string' && (fromAbove(n) || (tier.has(n.id) && n.kind !== 'vm'))
+      && under(index, where.get(n.id), buildingId))
+    .map((n) => ({ id: n.id, name: n.name || n.id, device: n.device || '', role: n.role || '', tier: tier.has(n.id) ? tier.get(n.id) : 3 }))
+    .sort((a, b) => a.tier - b.tier || a.name.localeCompare(b.name));
+  const held = new Set(items.map((n) => n.id));
+  const inner = [], seen = new Set();
+  for (const r of Array.isArray(routes) ? routes : []) {
+    if (!r || r.kind === 'telemetry' || !held.has(r.from) || !held.has(r.to) || r.from === r.to) continue;
+    const key = [r.from, r.to].sort().join('\u0000');
+    if (!seen.has(key)) { seen.add(key); inner.push([r.from, r.to]); }
+  }
+  return { items, inner };
+}
+
 export function coreLayout(site, items, view = SITE_VIEW) {
   const mpp = (156543.03392 * Math.cos((site.lat * Math.PI) / 180)) / 2 ** view.zoom;
   const b = (view.bearing * Math.PI) / 180;

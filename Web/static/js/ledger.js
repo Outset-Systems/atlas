@@ -31,6 +31,11 @@ function summaryHTML(prefixes, charted) {
   const ifaces = (A.DATA.interfaces || []);
   const byDevice = {};
   for (const i of ifaces) (byDevice[i.device] ||= []).push(i);
+  for (const [device, list] of Object.entries(byDevice)) {
+    if (list.some((i) => i.kind === 'power')) delete byDevice[device];
+  }
+  const portOrder = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+  for (const list of Object.values(byDevice)) list.sort((a, b) => portOrder.compare(String(a.name), String(b.name)));
 
   const ports = Object.keys(byDevice).length
     ? Object.entries(byDevice).filter(([device]) => level.holds(device)).map(([device, list]) => {

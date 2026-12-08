@@ -60,7 +60,9 @@ Every picture is in [the README](../README.md); every setting is in
 - **Filters on the map.** Among the map's tools: THREATS draws your
   tripwires where they stand, NETWORK the routes between places, TERRAIN the
   ground under the map, PRINTERS where the printers are, and WI-FI each
-  access point with a circle round its building for its reach.
+  access point with a circle round its building for its reach. PRINTERS and
+  WI-FI are only there when some place on the map is a printer or an
+  access point (its `device`).
 - **Overview.** What wants attention, drawn over the live map: places by
   state, what is down and what depends on it, what went down in the last 30
   days, unacknowledged events, and your favourite services.

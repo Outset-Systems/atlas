@@ -83,6 +83,7 @@ function renderRackNav() {
   for (const id of ['rel-view', 'rel-edit', 'rel-add']) $(id)?.toggleAttribute('hidden', !here || (id !== 'rel-view' && view3d));
   if (!here) openAddBox(false);
   paintWrites();
+  $('reliquary')?.classList.toggle('one-rack', racks.length === 1);
   const nav = $('rel-racks');
   if (!nav) return;
   nav.hidden = racks.length < 2;

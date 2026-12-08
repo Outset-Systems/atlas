@@ -55,10 +55,13 @@ export function hiddenFrom(stored) {
 
 export const chromeFor = ({ phone = false } = {}) => (phone ? 'band' : 'rail');
 
-const offered = (layer, { map, tiles }) =>
-  layer.on === 'any'
-  || (layer.on === 'picture' && map === 'picture')
-  || (layer.on === 'tiles' && map === 'street' && !!tiles);
+const hasDevices = (layer, devices) =>
+  !(layer.id in SHOWN_LAYERS) || !(devices instanceof Set) || SHOWN_LAYERS[layer.id].some((d) => devices.has(d));
+const offered = (layer, { map, tiles, devices }) =>
+  hasDevices(layer, devices) && (
+    layer.on === 'any'
+    || (layer.on === 'picture' && map === 'picture')
+    || (layer.on === 'tiles' && map === 'street' && !!tiles));
 
 export function groupsFor(where) {
   return GROUPS.map((g) => ({ ...g, layers: g.layers.filter((l) => offered(l, where)) }))

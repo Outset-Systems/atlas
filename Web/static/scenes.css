@@ -34,6 +34,11 @@ body.chrome-rail :is(.ldg-head, .trb-head) { align-items: center; padding: 16px 
   flex: 1 1 auto; min-height: 0; padding: 0; gap: 0; overflow: hidden;
   display: grid; grid-template-columns: 220px minmax(0, 1fr) 300px;
 }
+@media (min-width: 1100px) {
+  #reliquary.one-rack .rel-body { grid-template-columns: 220px minmax(460px, 1fr) minmax(300px, 2fr); }
+  #ledger .scn-body.one-block:not(.no-filter) { grid-template-columns: 220px minmax(380px, 1fr) minmax(300px, 2fr); }
+  #ledger .scn-body.one-block.no-filter { grid-template-columns: minmax(380px, 1fr) minmax(300px, 2fr); }
+}
 
 .rel-tree {
   border-right: 1px solid var(--ink-line); padding: 16px 12px; overflow-y: auto;

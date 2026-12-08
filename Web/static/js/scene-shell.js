@@ -126,6 +126,7 @@ export function sceneShell(root, { rows, describe, byKey = null, filter = null, 
       const bs = blocks();
       if (chosen && !bs.some((b) => blockName(b) === chosen)) chosen = '';
       for (const b of bs) b.classList.toggle('scn-hidden', Boolean(chosen) && blockName(b) !== chosen);
+      body.classList.toggle('one-block', Boolean(chosen) || bs.length === 1);
       groups = bs.length > 1
         ? [{ items: [{ key: '', name: allLabel, on: !chosen }, ...bs.map((b) => ({ key: blockName(b), name: said(blockName(b)), count: blockCount(b), on: blockName(b) === chosen }))] }]
         : [];

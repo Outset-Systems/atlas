@@ -170,6 +170,11 @@ body.chrome-rail.drawer-open #index-drawer { right: 18px; }
 :root[data-band="folded"] body.chrome-rail:not(.drawer-open):not(.deck):not(.overview-up) #scenes-list .band-tail .idx-search-wrap {
   background: var(--bar-glass-firm); border-radius: 6px 0 0 6px; flex: none;
 }
+:root[data-band="folded"] body.chrome-rail:not(.deck):not(.overview-up) {
+  --head-y: clamp(18px, var(--rail-head-y, 18px), calc(100vh - 12px - 420px - 43px));
+}
+:root[data-band="folded"] body.chrome-rail.drawer-open:not(.deck):not(.overview-up) #scenes-list .band-tail { top: var(--head-y); }
+:root[data-band="folded"] body.chrome-rail:not(.deck):not(.overview-up) #index-drawer { top: calc(var(--head-y) + 43px); }
 :root[data-band="folded"] body.chrome-rail .floor-stack {
   left: calc(var(--tools-left) + 68px); top: var(--tools-top); bottom: 18px; margin-block: auto; height: fit-content;
   max-height: calc(100vh - var(--tools-top) - 36px);
@@ -317,6 +322,7 @@ body.chrome-rail.overview-up :is(#ledger, #calendar, #seals, #renewals, #stones,
 :root[data-shell="rails"] body.pre :is(.ov-panel, .ov-band-sheet, #scenes-list, #first-survey) { opacity: 0; pointer-events: none; }
 
 :root:is([data-band], :not([data-band])) body.chrome-rail.overview-up { --tools-top: 98px; }
+:root:is([data-band], :not([data-band])) body.chrome-rail.overview-up { --rail-top: 88px; }
 
 :root:not([data-sides="swapped"]) body.chrome-rail.editor-open:not(.editor-right) #map-drawer { left: 18px; }
 :root:not([data-sides="swapped"]) body.chrome-rail.editor-open:not(.editor-right) :is(.zoom-stack, .floor-stack, .premise-bar, #first-survey.fs-demo) { transform: translateX(330px); }
