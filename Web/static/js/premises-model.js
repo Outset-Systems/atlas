@@ -152,6 +152,20 @@ export function premiseOf(data, index = premiseIndex(data)) {
   return out;
 }
 
+export function atTheOnlySite(index, where, nodes) {
+  const sites = index.tops.filter((p) => p.level === 'site');
+  if (sites.length !== 1 || index.tops.length !== 1) return where;
+  const loose = (Array.isArray(nodes) ? nodes : []).filter((n) => n && typeof n.id === 'string' && !where.has(n.id));
+  if (!loose.length) return where;
+  const out = new Map(where);
+  for (const n of loose) out.set(n.id, sites[0].id);
+  return out;
+}
+
+export function standsAt(data, index = premiseIndex(data)) {
+  return atTheOnlySite(index, premiseOf(data, index), data?.nodes);
+}
+
 export function ownHolders(where) {
   return new Set(where.values());
 }

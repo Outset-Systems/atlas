@@ -105,6 +105,7 @@ function settle() {
 }
 
 const BAND_OF = { up: 'chronicle', down: 'abyss' };
+const bandable = () => overviewLayered() || document.body.classList.contains('wm-above');
 const bandSheet = document.createElement('section');
 bandSheet.className = 'ov-band-sheet';
 bandSheet.hidden = true;
@@ -116,7 +117,7 @@ bandShut.textContent = '\u00d7';
 document.body.append(bandSheet);
 let band = '', bandAt = 0, bandPush = 0;
 function showBand(which) {
-  const want = BAND_OF[which] && overviewLayered() && $(BAND_OF[which]) ? which : '';
+  const want = BAND_OF[which] && bandable() && $(BAND_OF[which]) ? which : '';
   if (want === band) return;
   if (band) { const id = BAND_OF[band]; seats.get(id)?.replaceWith($(id)); seats.delete(id); }
   band = want;
@@ -148,11 +149,11 @@ for (const [which, label] of [['up', `↑ ${themeText('sky', 'the sky')}`], ['do
 }
 addEventListener('atlas:band', (e) => showBand(e.detail?.which || ''));
 addEventListener('atlas:view', () => showBand(''));
-new MutationObserver(() => { if (band && document.body.classList.contains('scene-open')) showBand(''); })
+new MutationObserver(() => { if (band && (document.body.classList.contains('scene-open') || !bandable())) showBand(''); })
   .observe(document.body, { attributes: true, attributeFilter: ['class'] });
-addEventListener('keydown', (e) => { if (e.key === 'Escape' && band) { e.stopPropagation(); showBand(''); } }, true);
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && band) { e.stopImmediatePropagation(); showBand(''); } }, true);
 addEventListener('wheel', (e) => {
-  if (!overviewLayered() || e.ctrlKey || !e.deltaY || document.body.classList.contains('scene-open')) return;
+  if (!bandable() || e.ctrlKey || !e.deltaY || document.body.classList.contains('scene-open')) return;
   const el = e.target instanceof Element ? e.target : null;
   if (band) {
     if (!el?.closest('.ov-band-sheet')) return;

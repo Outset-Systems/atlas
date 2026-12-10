@@ -1,6 +1,6 @@
 
 import { clean, whereabouts } from './locations-model.js';
-import { lineage, premiseIndex, premiseNamed, premiseOf, premisePaths } from './premises-model.js';
+import { lineage, premiseIndex, premiseNamed, premiseOf, premisePaths, standsAt } from './premises-model.js';
 import { rackList } from './rack-model.js';
 
 const listOf = (v) => (Array.isArray(v) ? v : []);
@@ -149,4 +149,29 @@ export function standOps(data, choice, premiseId) {
   let id = IMPLIED_RACK.id;
   for (let n = 2; taken.has(id); n++) id = `${IMPLIED_RACK.id}-${n}`;
   return [{ op: 'insert', section: 'racks', body: { id, name: t.name || IMPLIED_RACK.name, premise: premiseId } }];
+}
+
+export function looseToSite(data, siteId) {
+  const d = data && typeof data === 'object' ? data : {};
+  const ix = premiseIndex(d);
+  if (!ix.byId.has(siteId)) return { count: 0, ops: [] };
+  const where = standsAt(d, ix);
+  const ops = [], sent = new Set();
+  let count = 0;
+  for (const n of listOf(d.nodes)) {
+    if (!n || typeof n.id !== 'string' || where.has(n.id)) continue;
+    const choice = standChoices(d, '', n.id);
+    if (!choice || choice.target.kind === 'none') continue;
+    count += 1;
+    const key = `${choice.target.kind}:${choice.target.id}`;
+    if (sent.has(key)) continue;
+    sent.add(key);
+    for (const op of standOps(d, { ...choice, current: '' }, siteId)) {
+      if (op.body && op.body.location === null) {
+        const { location, ...keep } = op.body;
+        ops.push({ ...op, body: keep });
+      } else ops.push(op);
+    }
+  }
+  return { count, ops };
 }

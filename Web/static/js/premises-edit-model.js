@@ -59,6 +59,35 @@ export function childLevel(level) {
 const slug = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-')
   .replace(/^-+|-+$/g, '').slice(0, 40);
 
+const STREET_WORD = /(?:^|[\s.])(?:street|avenue|road|lane|drive|court|boulevard|terrace|parkway|highway|rue|via|calle|avenida|rua)(?=$|[\s.,])|\p{L}*(?:straße|strasse|weg|gasse|platz|allee|straat|laan|gracht|plein|kade)(?=$|[\s.,\d])/iu;
+export function isStreet(q) {
+  const first = String(q ?? '').split(',')[0].trim();
+  if (!/\d/.test(first)) return false;
+  if (/^\d{1,6}[a-z]?(?:-\d+)?\s+\p{L}[\p{L}'.-]*\s+\p{L}/iu.test(first)) return true;
+  return STREET_WORD.test(first);
+}
+
+export const isCoordinates = (q) => /^\s*-?\d{1,3}(?:\.\d+)?\s*,\s*-?\d{1,3}(?:\.\d+)?\s*$/.test(String(q ?? ''));
+
+export const FAR_KM = 5;
+const EARTH_KM = 6371.0088;
+const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : NaN);
+export function moveOf(site, to) {
+  const [la1, lo1, la2, lo2] = [num(site?.lat), num(site?.lon), num(to?.lat), num(to?.lon)];
+  if ([la1, lo1, la2, lo2].some(Number.isNaN) || (la1 === 0 && lo1 === 0)) return null;
+  const r = Math.PI / 180;
+  const a = Math.sin(((la2 - la1) * r) / 2) ** 2
+    + Math.cos(la1 * r) * Math.cos(la2 * r) * Math.sin(((lo2 - lo1) * r) / 2) ** 2;
+  const km = 2 * EARTH_KM * Math.asin(Math.min(1, Math.sqrt(a)));
+  return { km, far: km > FAR_KM, words: distanceWords(km) };
+}
+export function distanceWords(km) {
+  if (!Number.isFinite(km) || km < 0) return '';
+  if (km < 1) return `${Math.round((km * 1000) / 10) * 10} m`;
+  if (km < 10) return `${km.toFixed(1)} km`;
+  return `${Math.round(km).toLocaleString('en-US')} km`;
+}
+
 export function newId(data, name, parent = '') {
   const used = new Set(premiseIndex(data).byId.keys());
   const own = slug(name) || 'premise';

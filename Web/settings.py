@@ -12,7 +12,7 @@ APP_KEY = "atlas"
 
 APP_NAME = _theme.T["app_name"]
 APP_BRAND = os.environ.get("ATLAS_BRAND", "").strip() or "The Atlas"
-APP_VERSION = "0.2.0-dev.95"
+APP_VERSION = "0.2.0-dev.96"
 ACCENT_COLOR = "#C9A554"
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -274,7 +274,8 @@ def diagnose_outside():
 def auth_config():
     mode = auth_mode()
     out = {"mode": mode, "user": "", "admin": False, "mfa": False,
-           "session": "", "source": "", "emblem": "", "canSignOut": False}
+           "session": "", "source": "", "emblem": "", "canSignOut": False,
+           "passkeys": False, "passkeyHost": "", "passkeyCount": 0, "mfaRequired": False}
     if mode == "standalone":
         return out
     try:
@@ -289,6 +290,13 @@ def auth_config():
             out["source"] = (acc or {}).get("source", "")
             out["emblem"] = (acc or {}).get("emblem", "")
             out["canSignOut"] = out["session"] == "atlas"
+            out["mfaRequired"] = bool(acc and atlas_auth.mfa_policy_applies(acc))
+            if out["canSignOut"]:
+                import passkeys
+                out["passkeys"] = passkeys.for_account(acc)
+                out["passkeyHost"] = passkeys.rp_id() if out["passkeys"] else ""
+                out["passkeyCount"] = (passkeys.accounts_count(acc)
+                                       if out["passkeys"] else 0)
     except Exception:
         log.warning("auth_config: could not resolve the viewer", exc_info=True)
     return out

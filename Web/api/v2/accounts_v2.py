@@ -174,8 +174,15 @@ def api_login():
     outcome = atlas_auth.finish_primary_login(acc, source, ip)
     if outcome == "mfa":
         return jsonify({"ok": True, "mfa_required": True})
+    if outcome == "passkey":
+        return jsonify({"ok": False, "passkey_required": True, "error":
+                        "This account signs in with its passkey."}), 401
     if outcome == "enroll":
-        return jsonify({"ok": True, "mfa_setup_required": True})
+        import passkeys
+        body = {"ok": True, "mfa_setup_required": True}
+        if passkeys.for_account(acc):
+            body["passkey_enroll"] = True
+        return jsonify(body)
     return jsonify({"ok": True, "mfa_required": False,
                     "is_admin": bool(acc.get("is_admin"))})
 
@@ -326,13 +333,18 @@ def api_change_password():
         accounts.record_failure(acc["username"], ip)
         return jsonify({"ok": False, "error": "Current password is wrong."}), 401
     try:
-        accounts.set_password(acc["username"], _text(data, "new"))
+        gone = accounts.set_password(acc["username"], _text(data, "new"))
     except ValueError as exc:
         return jsonify({"ok": False, "error": str(exc)}), 400
     fresh = accounts.get_user(acc["username"])
     atlas_auth.establish_session(fresh)
-    accounts.audit("password_changed", acc["username"], atlas_auth.client_ip())
-    return jsonify({"ok": True})
+    enroll = bool(gone and not fresh.get("mfa_enabled") and atlas_auth.mfa_policy_applies(fresh))
+    if enroll:
+        session["_mfa_enroll"] = 1
+    accounts.audit("password_changed", acc["username"], atlas_auth.client_ip(),
+                   (f"passkeys removed: {gone}" if gone else "")
+                   + ("; second factor owed" if enroll else ""))
+    return jsonify({"ok": True, "passkeysRemoved": gone, "mfaSetupRequired": enroll})
 
 
 @auth_bp.route("/me/emblem", methods=["POST"])
@@ -350,5 +362,6 @@ def api_me_emblem():
 
 
 from . import accounts_admin
+from . import passkeys_v2
 
 bp.register_blueprint(auth_bp)

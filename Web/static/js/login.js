@@ -60,7 +60,7 @@ if (loginForm) loginForm.addEventListener('submit', function (e) {
   }).then(function (r) {
     if (!r.body.ok) { btn.disabled = false; return fail(r.body.error || 'Sign-in failed.'); }
     if (r.body.mfa_required) return show('mfa');
-    if (r.body.mfa_setup_required) return startEnroll();
+    if (r.body.mfa_setup_required) return startEnroll(r.body.passkey_enroll);
     window.location = NEXT;
   }).catch(function () { btn.disabled = false; fail(NO_ANSWER); });
 });
@@ -74,7 +74,9 @@ document.getElementById('f-mfa').addEventListener('submit', function (e) {
     }).catch(function () { fail(NO_ANSWER); });
 });
 
-function startEnroll() {
+function startEnroll(passkeyToo) {
+  var pk = document.getElementById('pk-enroll');
+  if (pk) pk.hidden = !(passkeyToo && PASSKEYS_HERE);
   var again = function (msg) { enableLogin(); fail(msg); };
   post('/api/v2/auth/mfa/setup').then(function (r) {
     if (!r.body.ok) return again(r.body.error || 'Could not begin enrollment.');
@@ -102,5 +104,51 @@ document.getElementById('b-done').addEventListener('click', function () {
   window.location = NEXT;
 });
 
+var PK = window.AtlasPasskey;
+var PASSKEYS_HERE = !!(_cfg.passkeys && PK && PK.supported(_cfg.passkey_host));
+
+function expect(r, fallback) {
+  if (r.status !== 200 || r.body.ok === false) throw new Error(r.body.error || fallback);
+  return r.body;
+}
+
+var pkSignin = document.getElementById('pk-signin');
+if (pkSignin && PASSKEYS_HERE) {
+  pkSignin.hidden = false;
+  var pkBtn = document.getElementById('b-passkey');
+  pkBtn.addEventListener('click', function () {
+    pkBtn.disabled = true;
+    err.style.display = 'none';
+    post('/api/v2/auth/passkey/options').then(function (r) {
+      return PK.signIn(expect(r, 'Passkeys are not available.'));
+    }).then(function (credential) {
+      return post('/api/v2/auth/passkey/verify', { credential: credential });
+    }).then(function (r) {
+      expect(r, 'That passkey did not sign you in.');
+      window.location = NEXT;
+    }).catch(function (e) {
+      pkBtn.disabled = false;
+      fail(e instanceof TypeError ? NO_ANSWER : PK.reason(e));
+    });
+  });
+}
+
+var pkEnrollBtn = document.getElementById('b-pk-enroll');
+if (pkEnrollBtn && PK) pkEnrollBtn.addEventListener('click', function () {
+  pkEnrollBtn.disabled = true;
+  err.style.display = 'none';
+  post('/api/v2/auth/passkey/register/options', { name: 'Passkey' }).then(function (r) {
+    return PK.register(expect(r, 'Could not begin.'));
+  }).then(function (credential) {
+    return post('/api/v2/auth/passkey/register/verify', { credential: credential });
+  }).then(function (r) {
+    expect(r, 'That passkey could not be added.');
+    window.location = NEXT;
+  }).catch(function (e) {
+    pkEnrollBtn.disabled = false;
+    fail(e instanceof TypeError ? NO_ANSWER : PK.reason(e));
+  });
+});
+
 if (_cfg.step === 'mfa') show('mfa');
-else if (_cfg.step === 'enroll') startEnroll();
+else if (_cfg.step === 'enroll') startEnroll(_cfg.passkey_enroll);

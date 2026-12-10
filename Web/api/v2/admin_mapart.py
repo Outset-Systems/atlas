@@ -97,8 +97,8 @@ def world_tiles_fetch():
     except Exception as e:
         log.error("v2: fetching streets failed: %s", e, exc_info=True)
         return jsonify({"error": "fetching streets failed — see the server log"}), 502
-    log.info("v2: streets round %d sites fetched by %s (%d new tiles)",
-             summary["sites"], actor(), summary["fetched"])
+    log.info("v2: streets round %d sites fetched by %s (%d new tiles, buildings %s)",
+             summary["sites"], actor(), summary["fetched"], summary.get("buildings") or "the street map's own")
     return jsonify({"ok": True, **summary, "v": worldtiles.version(out)})
 
 

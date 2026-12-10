@@ -132,6 +132,45 @@ You can also manage accounts from the command line inside the container:
 `python cli.py user-add <name> --admin`, `user-list`, `user-passwd`,
 `user-mod` (promote, deactivate, reset MFA) and `user-del`.
 
+### Passkeys (local accounts)
+
+A local account can sign in with a passkey (WebAuthn): the sign-in page shows
+"Sign in with a passkey", and Settings › Account › Passkeys lists, adds and
+removes them. The device checks the person (fingerprint, face or device PIN)
+every time, so a passkey sign-in counts as two factors: it skips the TOTP
+code and satisfies `ATLAS_MFA_REQUIRED`. An account that must enroll a second
+factor may add a passkey instead of TOTP. Once an account whose policy
+requires a second factor has a passkey and no TOTP, its password alone no
+longer signs it in.
+
+- Passkeys need `ATLAS_PUBLIC_URL` set to the `https://` address people
+  actually use, for example `https://atlas.example.com/` or
+  `https://atlas.example.com/atlas/` (a sub-path is fine: a passkey belongs
+  to the host name). They are off when it is unset, is `http://` (accepted
+  for `localhost` only), or names an IP address; a browser that reaches the
+  Atlas by any other name is not offered one. Changing the host name later
+  strands every passkey made under the old one.
+- Local accounts only. LDAP and single sign-on accounts keep signing in
+  through their directory, which is checked at every sign-in; Atlas cannot
+  ask the directory about an account without its password, so a passkey
+  would outlive a disabled directory account.
+- Adding or removing a passkey asks for the password (and a current code
+  when TOTP is on) every time. An account holds at most 10. Removing one
+  ends the account's other sessions. A new password (the account page, or
+  `user-passwd`) removes every passkey; add yours again after. An admin's
+  "Reset MFA" (or `user-mod --reset-mfa`) removes them too.
+- Passkey sign-ins share the password form's throttle and audit log.
+- The way back for an account locked out of its passkey (device lost, or
+  the host name changed): an admin's "Reset MFA" or
+  `python cli.py user-mod <name> --reset-mfa` removes its passkeys, and the
+  password signs in again (where `ATLAS_MFA_REQUIRED` applies, it leads to
+  enrolling a second factor first). Setting `ATLAS_PASSKEYS=0` lets the
+  password through the same way for every account, without removing them.
+
+| Variable | Default | What it does | Secret | Settings screen |
+|---|---|---|---|---|
+| `ATLAS_PASSKEYS` | (on) | `0` (or any no word) turns passkeys off even where `ATLAS_PUBLIC_URL` allows them. A word that is neither yes nor no also turns them off, and is logged. Read live. | no | no |
+
 ### LDAP (directory sign-in)
 
 The Atlas binds to the directory as the user signing in. There is no service
@@ -535,7 +574,7 @@ is switched on is not sent; the digest's count covers that.
 | `ATLAS_ALERTS` | (unset) | `1` lets alerts send. Off, NODES and Settings › Alerts say how to turn them on and save nothing. | no | no |
 | `ATLAS_ALERT_HOSTS` | (unset) | The hosts a destination may name, as `host:port`, comma separated, for example `ntfy.example.internal:443,gotify.example.internal:8080`. An admin can only send to a host listed here. Loopback, link-local, multicast and unspecified addresses, the cloud metadata addresses (`fd00:ec2::254`, `100.100.100.200`, `192.0.0.192`), Atlas's own address and the addresses this machine's name resolves to are refused even when listed. The name is resolved once per send, given up after 3 seconds, and the connection goes to that address. Empty, nothing is sent. | no | no |
 | `ATLAS_ALERT_SECRET_<NAME>` | (unset) | A destination's key, named in Settings › Alerts by `<NAME>` alone (`NTFY_LAB` reads `ATLAS_ALERT_SECRET_NTFY_LAB`). Sent as `Authorization: Bearer` to ntfy and a webhook, as `X-Gotify-Key` to Gotify, and as the end of a Discord webhook's path (the token). Atlas never stores it, shows it or logs it, and sends it only to the address it was named for: change the address and the admin names the secret again. The prefix the app reads is `ATLAS_ALERT_SECRET_`. | yes, `ATLAS_ALERT_SECRET_<NAME>_FILE` | no |
-| `ATLAS_PUBLIC_URL` | (unset) | The address people reach this Atlas by, for example `https://atlas.example.internal/`. A message links to `<address>?place=<id>`. Atlas cannot know its own address behind a proxy, so unset, messages carry no link. | no | no |
+| `ATLAS_PUBLIC_URL` | (unset) | The address people reach this Atlas by, for example `https://atlas.example.internal/`. A message links to `<address>?place=<id>`. Atlas cannot know its own address behind a proxy, so unset, messages carry no link. Passkeys are bound to its host name and are offered only when it is an `https://` address (see Passkeys). | no | no |
 | `ATLAS_ALERTS_FILE` | `<data dir>/alerts.json` | The rules, the digest and the destinations (secrets by name only). Written from NODES (rules) and Settings › Alerts (the rest). Never exported and never shown to a token. | no | no |
 | `ATLAS_ALERTS_STATE` | `<data dir>/alerts-state.json` | The poll's own record for alerts: the last event handled, rules waiting out their minutes, the rate limit and the last digest day. Written under a lock so two workers send once. | no | no |
 | `ATLAS_ALERT_LOG` | `<data dir>/alert-deliveries.jsonl` | One line per send: when, the rule's id, the destination's name, the events, and how it went (delivered, refused with the HTTP status, unreachable, blocked). Never a message's words or a secret. Mode 0600, kept 90 days, read by admins at `GET /api/v2/admin/alerts/deliveries`. | no | no |

@@ -1,6 +1,6 @@
 
 import { A, CFG, $, esc, host, glassAttrs, svcKey, zoneById, nodeById, FALLBACK_HUE, canAdminWrite, themeText, getJSON, mayEditPage } from './config.js';
-import { lineage, premiseIndex, premiseOf } from './premises-model.js';
+import { lineage, premiseIndex, standsAt } from './premises-model.js';
 import { openPremise } from './premises.js';
 import { mayLocate, setLocation } from './location-set.js';
 import { say } from './words.js';
@@ -343,7 +343,7 @@ let standsRead = { data: null, ix: null, where: null };
 function premiseLine(id) {
   if (standsRead.data !== A.DATA) {
     const ix = premiseIndex(A.DATA);
-    standsRead = { data: A.DATA, ix, where: ix.size ? premiseOf(A.DATA, ix) : new Map() };
+    standsRead = { data: A.DATA, ix, where: ix.size ? standsAt(A.DATA, ix) : new Map() };
   }
   const at = standsRead.where.get(id);
   if (!at) return null;

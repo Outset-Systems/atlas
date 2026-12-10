@@ -105,6 +105,26 @@ def init_db():
                 detail   TEXT NOT NULL DEFAULT ''
             )
         """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS passkeys (
+                id            INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id       INTEGER NOT NULL,
+                credential_id TEXT NOT NULL UNIQUE,
+                public_key    BLOB NOT NULL,
+                sign_count    INTEGER NOT NULL DEFAULT 0,
+                name          TEXT NOT NULL DEFAULT '',
+                backed_up     INTEGER NOT NULL DEFAULT 0,
+                created       TEXT NOT NULL,
+                last_used     TEXT
+            )
+        """)
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_passkeys_user ON passkeys (user_id)")
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS passkey_challenges (
+                challenge TEXT PRIMARY KEY,
+                ts        REAL NOT NULL
+            )
+        """)
         _migrate(conn)
         conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_external_id "
                      "ON users (external_id) WHERE external_id IS NOT NULL")
@@ -207,7 +227,8 @@ def list_users():
     with _connect() as conn:
         rows = conn.execute(
             "SELECT username, display_name, email, source, groups_csv, is_admin, "
-            "active, mfa_enabled, emblem, created, last_login "
+            "active, mfa_enabled, emblem, created, last_login, "
+            "(SELECT COUNT(*) FROM passkeys p WHERE p.user_id = users.id) AS passkeys "
             "FROM users ORDER BY created ASC").fetchall()
         return [dict(r) for r in rows]
 
@@ -369,12 +390,15 @@ def set_password(username, new_password):
     acc = get_user(username)
     if not acc or acc["source"] != "local":
         raise ValueError("No such local account.")
+    init_db()
     with _connect() as conn:
         conn.execute(
             "UPDATE users SET password_hash = ?, session_epoch = session_epoch + 1 "
             "WHERE username = ?",
             (generate_password_hash(new_password), _norm(username)))
+        gone = conn.execute("DELETE FROM passkeys WHERE user_id = ?", (acc["id"],)).rowcount
         conn.commit()
+    return gone
 
 
 def touch_login(username):
@@ -434,9 +458,13 @@ def set_emblem(username, emblem):
 
 def delete_user(username):
     username = _norm(username)
+    init_db()
     with _connect() as conn:
+        row = conn.execute("SELECT id FROM users WHERE username = ?", (username,)).fetchone()
         _guarded(conn, "DELETE FROM users WHERE username = ?", (username,), username)
         conn.execute("DELETE FROM mfa_backup_codes WHERE username = ?", (username,))
+        if row:
+            conn.execute("DELETE FROM passkeys WHERE user_id = ?", (row["id"],))
         conn.commit()
 
 
@@ -585,6 +613,108 @@ def verify_mfa_or_backup(username, code):
     return verify_mfa_code(username, code) or consume_backup_code(username, code)
 
 
+def reset_second_factors(username):
+    disable_mfa(username)
+    acc = get_user(username)
+    if acc:
+        delete_passkeys(acc["id"])
+
+
+
+def get_user_by_id(user_id):
+    init_db()
+    with _connect() as conn:
+        row = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+        return dict(row) if row else None
+
+
+def list_passkeys(user_id):
+    init_db()
+    with _connect() as conn:
+        rows = conn.execute(
+            "SELECT id, credential_id, name, backed_up, created, last_used "
+            "FROM passkeys WHERE user_id = ? ORDER BY id", (user_id,)).fetchall()
+        return [dict(r) for r in rows]
+
+
+def count_passkeys(user_id):
+    init_db()
+    with _connect() as conn:
+        return conn.execute("SELECT COUNT(*) AS n FROM passkeys WHERE user_id = ?",
+                            (user_id,)).fetchone()["n"]
+
+
+def get_passkey(credential_id):
+    init_db()
+    with _connect() as conn:
+        row = conn.execute("SELECT * FROM passkeys WHERE credential_id = ?",
+                           (credential_id,)).fetchone()
+        return dict(row) if row else None
+
+
+def add_passkey(user_id, *, credential_id, public_key, sign_count, name,
+                backed_up, limit):
+    init_db()
+    with _connect() as conn:
+        try:
+            cur = conn.execute(
+                "INSERT INTO passkeys (user_id, credential_id, public_key, sign_count, "
+                "name, backed_up, created) "
+                "SELECT ?, ?, ?, ?, ?, ?, ? "
+                "WHERE (SELECT COUNT(*) FROM passkeys WHERE user_id = ?) < ?",
+                (user_id, credential_id, sqlite3.Binary(public_key), int(sign_count or 0),
+                 (name or "").strip()[:64] or "Passkey", 1 if backed_up else 0, _now(),
+                 user_id, int(limit)))
+        except sqlite3.IntegrityError:
+            raise ValueError("That passkey is already registered.") from None
+        conn.commit()
+    if cur.rowcount != 1:
+        raise ValueError(f"An account holds at most {limit} passkeys.")
+
+
+def touch_passkey(passkey_id, sign_count, backed_up):
+    with _connect() as conn:
+        conn.execute(
+            "UPDATE passkeys SET sign_count = ?, backed_up = ?, last_used = ? WHERE id = ?",
+            (int(sign_count or 0), 1 if backed_up else 0, _now(), passkey_id))
+        conn.commit()
+
+
+def remove_passkey(user_id, passkey_id):
+    with _connect() as conn:
+        cur = conn.execute("DELETE FROM passkeys WHERE id = ? AND user_id = ?",
+                           (passkey_id, user_id))
+        if cur.rowcount == 1:
+            conn.execute("UPDATE users SET session_epoch = session_epoch + 1 WHERE id = ?",
+                         (user_id,))
+        conn.commit()
+    return cur.rowcount == 1
+
+
+def delete_passkeys(user_id):
+    init_db()
+    with _connect() as conn:
+        conn.execute("DELETE FROM passkeys WHERE user_id = ?", (user_id,))
+        conn.commit()
+
+
+def use_challenge(challenge, ttl):
+    if not challenge:
+        return False
+    init_db()
+    now = time.time()
+    with _connect() as conn:
+        conn.execute("DELETE FROM passkey_challenges WHERE ts < ?", (now - ttl,))
+        try:
+            conn.execute("INSERT INTO passkey_challenges (challenge, ts) VALUES (?, ?)",
+                         (challenge, now))
+        except sqlite3.IntegrityError:
+            conn.commit()
+            return False
+        conn.commit()
+    return True
+
+
 
 THROTTLE_USER_MAX = settings.LOGIN_MAX_USER
 THROTTLE_IP_MAX = settings.LOGIN_MAX_IP
@@ -605,7 +735,7 @@ def throttled(username, ip):
     cutoff = now - THROTTLE_WINDOW_S
     with _connect() as conn:
         conn.execute("DELETE FROM login_throttle WHERE ts < ?", (cutoff - 3600,))
-        n_user = conn.execute(
+        n_user = 0 if username is None else conn.execute(
             "SELECT COUNT(*) AS n FROM login_throttle WHERE key = ? AND ts > ?",
             (_user_key(username), cutoff)).fetchone()["n"]
         n_ip = conn.execute(
@@ -619,8 +749,9 @@ def record_failure(username, ip):
     init_db()
     now = time.time()
     with _connect() as conn:
-        conn.execute("INSERT INTO login_throttle (key, ts) VALUES (?, ?)",
-                     (_user_key(username), now))
+        if username is not None:
+            conn.execute("INSERT INTO login_throttle (key, ts) VALUES (?, ?)",
+                         (_user_key(username), now))
         conn.execute("INSERT INTO login_throttle (key, ts) VALUES (?, ?)",
                      (_ip_key(ip), now))
         conn.commit()

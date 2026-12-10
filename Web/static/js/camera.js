@@ -3,7 +3,7 @@ import { A, CFG, REDUCED, $ } from './config.js';
 import { unproject } from './project.js';
 import * as model from './camera-model.js';
 import { mapKey, describe } from './keys-model.js';
-import { groundOf } from './worldmap-model.js';
+import { groundSeen } from './worldmap-model.js';
 
 const viewport = $('viewport');
 const stage = $('stage');
@@ -15,7 +15,7 @@ const _cardCss = getComputedStyle(document.documentElement);
 const _cardPx = (name) => parseFloat(_cardCss.getPropertyValue(name)) || 0;
 
 let voidDepth = CFG.VOID_DEPTH, skyNorth = CFG.SKY_NORTH;
-const railsOnWorld = () => CFG.THEME.shell === 'rails' && groundOf(A.DATA) === 'world';
+const railsOnWorld = () => CFG.THEME.shell === 'rails' && groundSeen(A.DATA) === 'world';
 function measureWorld() {
   const abyss = $('abyss'), sky = $('chronicle');
   if (!A.MAPH) return;

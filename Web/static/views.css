@@ -905,7 +905,7 @@ body.phone :is(.nv-head, .tp-head) .view-close { display: none; }
 @media (prefers-reduced-motion: reduce) { .ov-band-sheet { animation: none; } }
 
 .ov-band-edge { display: none; }
-body.chrome-rail.overview-up:not(.ov-band-up):not(.scene-open):not(.pre) .ov-band-edge {
+body.chrome-rail:is(.overview-up, .wm-above):not(.ov-band-up):not(.scene-open):not(.pre) .ov-band-edge {
   display: block; position: fixed; z-index: 989; left: 50%; transform: translateX(-50%);
   min-width: 240px; height: 18px; padding: 0 22px; box-sizing: border-box;
   font: 700 0.58rem/17px 'Cinzel', serif; letter-spacing: 0.24em; text-transform: uppercase; white-space: nowrap;

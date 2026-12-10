@@ -99,7 +99,7 @@ def build(data, feed, admin, stamp, now=None):
     upcoming = _upcoming(windows, data)
     mode_since = _mode_since(windows, data)
     import premises as premises_mod
-    stands = premises_mod.where_each(data)
+    stands = premises_mod.stands(data)
     shows_via = premises_mod.shows_by_collection(data)
     paths = {}
     premise_rows = [{"id": p.get("id"), "name": p.get("name"), "level": p.get("level"),

@@ -332,8 +332,13 @@ def dependents():
 
 @admin_bp.route("/revisions")
 def revisions():
-    return jsonify({"revisions": atlas().store.revisions(limit=_count("limit", 25, 200)),
-                    "kept": ds.KEEP_REVISIONS})
+    store = atlas().store
+    try:
+        stamp = store.stamp()
+    except ds.RejectedError:
+        stamp = None
+    return jsonify({"revisions": store.revisions(limit=_count("limit", 25, 200)),
+                    "kept": ds.KEEP_REVISIONS, "stamp": stamp})
 
 
 @admin_bp.route("/revisions/<int:revision_id>/revert", methods=["POST"])

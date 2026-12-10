@@ -53,11 +53,17 @@ def login_page():
         return redirect(nxt)
     oidc_backend.warn_if_misconfigured()
     sso = oidc_backend.enabled()
+    import passkeys
+    passkey_on = passkeys.enabled()
+    pending = accounts.get_user(session["user"]) if (
+        step == "enroll" and session.get("user")) else None
     return render_template(
         "login.html", next=nxt, step=step if step in _STEPS else "",
         error=_SSO_ERRORS.get(request.args.get("error", ""), ""),
         sso=sso, sso_label=oidc_backend.label() if sso else "",
-        passwords=bool(ldap_backend.backends()) or not sso)
+        passwords=bool(ldap_backend.backends()) or not sso,
+        passkeys=passkey_on, passkey_host=passkeys.rp_id() if passkey_on else "",
+        passkey_enroll=passkeys.for_account(pending))
 
 
 def _sso_failed(code, next_path="/"):

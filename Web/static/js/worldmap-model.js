@@ -31,6 +31,7 @@ export function worldSites(index, where, nodes, stateOf = () => null) {
   return out;
 }
 
+
 export const HOME_SITE = '~home';
 const ZONE_SPOTS = {
   'America/New_York': [40.71, -74.01], 'America/Denver': [39.74, -104.99],
@@ -107,6 +108,22 @@ export const GROUNDS = ['world', 'picture'];
 export function groundOf(data) {
   const said = data?.meta?.ground;
   return GROUNDS.includes(said) ? said : 'world';
+}
+
+export const GROUND_KEY = 'atlas.ground';
+export function groundSeen(data, store) {
+  let choice = null;
+  try { choice = (store === undefined ? globalThis.localStorage : store)?.getItem(GROUND_KEY); } catch {   }
+  return GROUNDS.includes(choice) ? choice : groundOf(data);
+}
+export const GROUND_COOKIE = 'atlas_ground';
+export function groundCookie(store, { path = '/', secure = false } = {}) {
+  let choice = null;
+  try { choice = (store === undefined ? globalThis.localStorage : store)?.getItem(GROUND_KEY); } catch {   }
+  const folder = path.slice(0, path.lastIndexOf('/') + 1) || '/';
+  const tail = `; path=${folder}; SameSite=Lax${secure ? '; Secure' : ''}`;
+  return GROUNDS.includes(choice) ? `${GROUND_COOKIE}=${choice}; max-age=31536000${tail}`
+    : `${GROUND_COOKIE}=; max-age=0${tail}`;
 }
 
 export function worldApplies(sites, ground = 'world') {
@@ -442,15 +459,34 @@ const CORE_TIER = { router: 0, firewall: 0, switch: 1, server: 2, storage: 2 };
 const CORE_MAX = 12;
 const OUT_KINDS = new Set(['wan', 'edge']);
 
+const GUESS_WORDS = [
+  [/\bfirewall\b/, 'firewall'], [/\b(router|gateway)\b/, 'router'], [/\bswitch\b/, 'switch'],
+  [/\b(nas|san|storage)\b/, 'storage'],
+];
+export function deviceGuess(n) {
+  if (!n || n.device || n.kind === 'vm') return '';
+  const words = String(n.role || '').toLowerCase();
+  for (const [re, device] of GUESS_WORDS) if (re.test(words)) return device;
+  return n.kind === 'physical' ? 'server' : '';
+}
+
 export function siteCore(index, where, nodes, routes, siteId, sites = [], also = null) {
   const list = (Array.isArray(nodes) ? nodes : []).filter((n) => n && typeof n.id === 'string');
   const byId = new Map(list.map((n) => [n.id, n]));
   const inSite = (id) => under(index, where.get(id), siteId);
-  const tierOf = (n) => (n.device in CORE_TIER ? CORE_TIER[n.device] : n.headline === true ? 1 : -1);
-  const asItem = (n, tier) => ({ id: n.id, name: n.name || n.id, device: n.device || '', role: n.role || '', tier });
+  const tierOf = (n) => {
+    if (n.device in CORE_TIER) return CORE_TIER[n.device];
+    if (n.headline === true) return 1;
+    const guess = deviceGuess(n);
+    return guess in CORE_TIER ? CORE_TIER[guess] : -1;
+  };
+  const asItem = (n, tier) => {
+    const guess = n.device in CORE_TIER || n.headline === true ? '' : deviceGuess(n);
+    return { id: n.id, name: n.name || n.id, device: n.device || '', role: n.role || '', tier, ...(guess ? { guess } : {}) };
+  };
   const core = list.filter((n) => inSite(n.id) && tierOf(n) >= 0)
     .map((n) => asItem(n, tierOf(n)))
-    .sort((a, b) => a.tier - b.tier || a.name.localeCompare(b.name))
+    .sort((a, b) => a.tier - b.tier || Boolean(a.guess) - Boolean(b.guess) || a.name.localeCompare(b.name))
     .slice(0, CORE_MAX);
   const had = new Set(core.map((n) => n.id));
   const extra = also && also.size
@@ -489,12 +525,13 @@ export function siteCore(index, where, nodes, routes, siteId, sites = [], also =
 }
 
 const NOT_FROM_ABOVE = new Set(['laptop', 'desktop', 'phone']);
-const fromAbove = (n) => n.kind !== 'vm' && !NOT_FROM_ABOVE.has(n.device)
+const notAMachine = (n) => n.kind === 'vm' || (n.kind === 'network' && !n.device);
+const fromAbove = (n) => !notAMachine(n) && !NOT_FROM_ABOVE.has(n.device)
   && !(!n.device && typeof n.origin === 'string' && n.origin.startsWith('unifi:client/'));
 export function buildingItems(index, where, nodes, routes, buildingId, core = []) {
   const tier = new Map((core || []).map((n) => [n.id, n.tier]));
   const items = (Array.isArray(nodes) ? nodes : [])
-    .filter((n) => n && typeof n.id === 'string' && (fromAbove(n) || (tier.has(n.id) && n.kind !== 'vm'))
+    .filter((n) => n && typeof n.id === 'string' && (fromAbove(n) || (tier.has(n.id) && !notAMachine(n)))
       && under(index, where.get(n.id), buildingId))
     .map((n) => ({ id: n.id, name: n.name || n.id, device: n.device || '', role: n.role || '', tier: tier.has(n.id) ? tier.get(n.id) : 3 }))
     .sort((a, b) => a.tier - b.tier || a.name.localeCompare(b.name));

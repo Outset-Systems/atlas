@@ -2,7 +2,7 @@
 import { A, $, esc, canAdminWrite, stateOf } from './config.js';
 import {
   boxesOn, crumbLabel, crumbs, descend, hashWithPremise, hiddenAt, leaveTo, lineage, ownHolders,
-  planSpots, premiseFromHash, premiseIndex, premiseOf, premiseOfPlan, schematic, under,
+  planSpots, premiseFromHash, premiseIndex, premiseOfPlan, schematic, standsAt, under,
   floorStack, floorStep, boxFor, boxStop, castAt, manySites, showsByCollection, levelOf, drawnPlans, DRAWN,
   menuRows,
 } from './premises-model.js';
@@ -26,7 +26,7 @@ let read = { data: null, ix: null, where: null, own: null, via: null, drawn: [] 
 function tree() {
   if (read.data !== A.DATA) {
     const ix = premiseIndex(A.DATA);
-    const where = premiseOf(A.DATA, ix);
+    const where = standsAt(A.DATA, ix);
     read = { data: A.DATA, ix, where, own: ownHolders(where), via: showsByCollection(A.DATA),
       drawn: ix.size ? drawnPlans(A.DATA, ix) : [] };
   }

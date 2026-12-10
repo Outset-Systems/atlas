@@ -136,20 +136,32 @@ def mfa_policy_applies(acc):
     return True
 
 
-def finish_primary_login(acc, source, ip, idp_mfa=False):
+def finish_primary_login(acc, source, ip, idp_mfa=False, strong=False):
     import accounts
     username = acc["username"]
+    if strong:
+        accounts.clear_failures(username)
+        establish_session(acc)
+        accounts.touch_login(username)
+        accounts.audit("login_ok", username, ip, source)
+        return "ok"
     if acc.get("mfa_enabled"):
         session.clear()
         session["_mfa_user"] = username
         session["_mfa_started"] = time.time()
         return "mfa"
-    accounts.clear_failures(username)
     if mfa_policy_applies(acc) and not idp_mfa:
+        import passkeys
+        if acc.get("source") == "local" and passkeys.counts_as_second_factor(acc):
+            session.clear()
+            accounts.audit("login_refused", username, ip, source + ": passkey required")
+            return "passkey"
+        accounts.clear_failures(username)
         establish_session(acc)
         session["_mfa_enroll"] = 1
         accounts.audit("login_ok", username, ip, source + " (enrollment forced)")
         return "enroll"
+    accounts.clear_failures(username)
     establish_session(acc)
     accounts.touch_login(username)
     accounts.audit("login_ok", username, ip, source + (" (provider mfa)" if idp_mfa else ""))

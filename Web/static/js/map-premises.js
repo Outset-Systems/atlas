@@ -17,6 +17,8 @@ const can = mayEditMap;
 const editor = () => import('./editor/index.js').then((m) => m.Editor);
 
 let form = null;
+let places = [];
+function clearPlaces() { places = []; $('med-prem-match-wrap').hidden = true; }
 
 export function drawPremises() {
   const tree = $('med-prem-tree');
@@ -81,8 +83,7 @@ function openForm({ editing = '', level = 'site', parent = '' } = {}) {
   const ix = premiseIndex(A.DATA);
   const was = editing ? ix.byId.get(editing) : null;
   form = { editing, located: null };
-  places = [];
-  $('med-prem-match-wrap').hidden = true;
+  clearPlaces();
   const lvl = was ? was.level : level;
   const levelSel = $('med-prem-level');
   const offered = was ? LEVELS : (parent ? levelsInside(parent) : ['site', ...LEVELS.slice(1)]);
@@ -161,7 +162,6 @@ export function paintPlaces(select, wrap, places, picked = 0) {
   wrap.hidden = places.length < 2;
 }
 
-let places = [];
 function pickPlace(i) {
   const m = places[i];
   if (!m) return;
@@ -174,8 +174,7 @@ async function find() {
   const query = $('med-prem-address').value.trim();
   if (!query) { $('med-prem-address').focus(); return; }
   btn.disabled = true;
-  places = [];
-  $('med-prem-match-wrap').hidden = true;
+  clearPlaces();
   $('med-prem-found').textContent = 'Looking…';
   try {
     places = placesOf(await (await editor()).locate(query), query);
@@ -219,8 +218,7 @@ $('med-prem-cancel')?.addEventListener('click', closeForm);
 $('med-prem-find')?.addEventListener('click', find);
 $('med-prem-address')?.addEventListener('input', () => {
   if (form) form.located = null;
-  places = [];
-  $('med-prem-match-wrap').hidden = true;
+  clearPlaces();
 });
 $('med-prem-match')?.addEventListener('change', (e) => pickPlace(Number(e.target.value)));
 $('med-prem-more')?.addEventListener('click', () => toDesk('editPremise'));

@@ -1,6 +1,6 @@
 
 import { inRack, isEmpty, rackList } from './rack-model.js';
-import { ROOM_DEVICES, lineage, premiseIndex, premiseOf, rackPremises } from './premises-model.js';
+import { ROOM_DEVICES, lineage, premiseIndex, rackPremises, standsAt } from './premises-model.js';
 
 export const locKey = (name) => String(name ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
 export const clean = (name) => String(name ?? '').trim().replace(/\s+/g, ' ');
@@ -12,7 +12,7 @@ export function whereabouts(data, fallback = '') {
   const list = [];
   const byKey = new Map();
   const ix = premiseIndex(d);
-  const inPremise = ix.size ? premiseOf(d, ix) : new Map();
+  const inPremise = ix.size ? standsAt(d, ix) : new Map();
   const rackIn = ix.size ? rackPremises(d, ix) : new Map();
   const atPremise = (pid) => {
     const key = `@${pid}`;

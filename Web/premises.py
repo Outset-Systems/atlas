@@ -178,3 +178,25 @@ def where_each(data):
         if host and host in out:
             out[gid] = out[host]
     return out
+
+
+def at_the_only_site(data, where):
+    rows = [p for p in _entries(data) if isinstance(p.get("id"), str) and p.get("id")]
+    ids = {p["id"] for p in rows}
+    tops = [p for p in rows
+            if not (isinstance(p.get("parent"), str) and p["parent"] in ids and p["parent"] != p["id"])]
+    if len(tops) != 1 or tops[0].get("level") != "site":
+        return where
+    site = tops[0]["id"]
+    loose = [n["id"] for n in data.get("nodes") or []
+             if isinstance(n, dict) and isinstance(n.get("id"), str) and n["id"] not in where]
+    if not loose:
+        return where
+    out = dict(where)
+    for nid in loose:
+        out[nid] = site
+    return out
+
+
+def stands(data):
+    return at_the_only_site(data, where_each(data))

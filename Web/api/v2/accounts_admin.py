@@ -128,7 +128,7 @@ def api_user_reset_mfa(username):
         refusal = _reauth_refusal(me, _body())
         if refusal:
             return refusal
-    accounts.disable_mfa(username)
+    accounts.reset_second_factors(username)
     if username == me["username"]:
         atlas_auth.establish_session(accounts.get_user(username))
     accounts.audit("mfa_reset", username, atlas_auth.client_ip(),

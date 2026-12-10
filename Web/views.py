@@ -2,7 +2,7 @@ import html
 import logging
 import os
 
-from flask import Blueprint, jsonify, make_response, render_template, send_file
+from flask import Blueprint, jsonify, make_response, render_template, request, send_file
 
 import demoreports
 import mapart
@@ -32,6 +32,7 @@ def index():
         client_config=_client_config(style),
         world_tiles=bool(tiles),
         world_tiles_v=worldtiles.version(tiles) if tiles else "",
+        world_buildings=worldtiles.buildings_of(tiles) if tiles else "",
         streets_fetch=not worldtiles.refusal(settings, atlas().backend),
         ground=_ground(),
         map_image=_map_image(style),
@@ -49,7 +50,13 @@ def ground_of(data):
     return said if said in GROUNDS else "world"
 
 
+GROUND_COOKIE = "atlas_ground"
+
+
 def _ground():
+    seen = request.cookies.get(GROUND_COOKIE)
+    if seen in GROUNDS:
+        return seen
     try:
         data, _, _ = atlas().dataset()
     except (OSError, ValueError):

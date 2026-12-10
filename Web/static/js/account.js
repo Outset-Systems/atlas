@@ -20,7 +20,10 @@ function renderAccount() {
     a.mode === 'accounts' && a.mfa ? '<span class="acct-badge acct-badge-quiet">MFA</span>' : '',
   ].join('');
   const note = a.canSignOut
-    ? (a.mfa ? 'Two-factor sign-in is on for this account.' : 'Two-factor sign-in is off for this account.')
+    ? (a.mfa ? 'Two-factor sign-in is on for this account.'
+       : a.passkeyCount && a.mfaRequired ? 'This account signs in with a passkey (two factors in one).'
+       : a.passkeyCount ? 'This account has a passkey; its password still signs in on its own. Turn on two-factor to cover the password too.'
+       : 'Two-factor sign-in is off for this account.')
     : `Signed in through ${themeText('hub_name', 'the Hub')}. Sign out there.`;
   const hubOut = CFG.HUB_URL
     ? `<a class="sp-btn" href="${esc(CFG.HUB_URL)}/logout">Sign out at the Hub</a>` : '';
@@ -43,17 +46,29 @@ function renderAccount() {
          <div class="sp-actions"><button class="sp-btn" id="pw-save" type="button">Change password</button></div>
        </details>`
     : '';
+  const pkForm = a.canSignOut && a.source === 'local' && a.passkeys
+    ? `<details class="acct-pw" id="acct-pk"><summary class="sp-hint">Passkeys</summary>
+         <div id="pk-list"><div class="sp-hint">…</div></div>
+         <input class="dir-input" id="pk-name" placeholder="name for a new passkey (laptop, phone)" maxlength="64" autocomplete="off" spellcheck="false">
+         <input class="dir-input" id="pk-current" type="password" placeholder="current password" autocomplete="current-password">
+         ${a.mfa ? `<input class="dir-input" id="pk-code" inputmode="numeric" placeholder="authenticator code, with the password" autocomplete="one-time-code">` : ''}
+         <div class="sp-actions"><button class="sp-btn" id="pk-add" type="button">Add a passkey</button></div>
+         <div class="sp-hint" id="pk-where" hidden>Passkeys work at ${esc(a.passkeyHost || '')} only. Open the Atlas there to add one.</div>
+       </details>`
+    : '';
   el.innerHTML =
     `<button class="sp-sub" type="button">ACCOUNT <span class="sp-sub-plain">· your sign-in</span></button>
      <div class="sp-sec-body">
      <div class="acct-row">${a.emblem ? `<span class="acct-worn">${esc(a.emblem)}</span>` : ''}<span class="acct-name">${who}</span>${badges}</div>
-     <div class="acct-note">${note}</div>` + picker + pwForm +
+     <div class="acct-note">${note}</div>` + picker + pwForm + pkForm +
     (a.canSignOut
       ? `<div class="sp-actions"><button class="sp-btn sp-btn-warn" id="acct-signout">Sign out</button></div>`
       : otherDoor) +
     `</div>`;
   if (a.canSignOut) $('acct-signout')?.addEventListener('click', signOut);
   $('pw-save')?.addEventListener('click', changePassword);
+  $('acct-pk')?.addEventListener('toggle', (e) => { if (e.target.open) loadPasskeys(); });
+  $('pk-add')?.addEventListener('click', addPasskey);
   $('acct-emblems')?.addEventListener('click', async (e) => {
     const btn = e.target.closest('.acct-emb');
     if (!btn) return;
@@ -83,13 +98,84 @@ async function changePassword() {
   if (next !== again) { A.showToast?.('The new passwords do not match.'); return; }
   btn.disabled = true;
   try {
-    await authPost('api/v2/auth/password', { current, new: next });
+    const r = await authPost('api/v2/auth/password', { current, new: next });
     for (const id of ['pw-current', 'pw-new', 'pw-again']) $(id).value = '';
     btn.closest('details').open = false;
-    A.showToast?.('Password changed.');
+    const gone = (r && r.passkeysRemoved) || 0;
+    A.showToast?.(gone ? `Password changed. ${gone === 1 ? 'Your passkey was' : gone + ' passkeys were'} removed; add ${gone === 1 ? 'it' : 'them'} again.`
+                       : 'Password changed.');
+    if (r && r.mfaSetupRequired) { location.href = 'auth/login?step=enroll'; return; }
+    if (gone) loadPasskeys();
   } catch (err) {
     A.showToast?.(err.message || 'the password did not change');
   } finally {
+    btn.disabled = false;
+  }
+}
+
+
+async function passkeyKit() {
+  await import('./passkey.js');
+  return window.AtlasPasskey;
+}
+
+function passkeyProof() {
+  return { current: $('pk-current')?.value || '', code: $('pk-code')?.value || '' };
+}
+
+function clearPasskeyProof() {
+  for (const id of ['pk-current', 'pk-code', 'pk-name']) { const f = $(id); if (f) f.value = ''; }
+}
+
+async function loadPasskeys() {
+  const box = $('pk-list');
+  if (!box) return;
+  const kit = await passkeyKit().catch(() => null);
+  const here = !!(kit && kit.supported(CFG.AUTH.passkeyHost));
+  if ($('pk-add')) $('pk-add').disabled = !here;
+  if ($('pk-where')) $('pk-where').hidden = here;
+  let keys = [];
+  try { keys = (await authApi('api/v2/auth/passkey/list')).passkeys || []; }
+  catch { box.innerHTML = `<div class="sp-hint">The passkeys could not be loaded.</div>`; return; }
+  box.innerHTML = keys.length
+    ? keys.map((k) =>
+        `<div class="usr-row"><div class="usr-id"><span class="usr-name">${esc(k.name || 'Passkey')}</span>` +
+        `<span class="acct-badge acct-badge-quiet" title="${esc(k.created || '')}">ADDED ${esc(stampLocal(k.created).slice(0, 10))}</span>` +
+        (k.last_used ? `<span class="acct-badge acct-badge-quiet" title="${esc(k.last_used)}">USED ${esc(stampLocal(k.last_used).slice(0, 10))}</span>` : '') +
+        `</div><div class="usr-acts"><button class="sp-btn sp-btn-warn pk-rm" data-id="${Number(k.id)}" type="button">Remove</button></div></div>`).join('')
+    : `<div class="sp-hint">No passkeys yet. A passkey signs you in with this device's fingerprint, face or PIN, and needs no password or code.</div>`;
+  box.querySelectorAll('.pk-rm').forEach((b) => b.addEventListener('click', () => removePasskey(b)));
+}
+
+async function addPasskey() {
+  const btn = $('pk-add');
+  btn.disabled = true;
+  let kit = null;
+  try {
+    kit = await passkeyKit();
+    const opts = await authPost('api/v2/auth/passkey/register/options',
+      { ...passkeyProof(), name: $('pk-name')?.value.trim() || '' });
+    const credential = await kit.register(opts);
+    await authPost('api/v2/auth/passkey/register/verify', { credential });
+    clearPasskeyProof();
+    A.showToast?.('Passkey added.');
+    loadPasskeys();
+  } catch (err) {
+    A.showToast?.(kit ? kit.reason(err) : (err.message || 'the passkey was not added'));
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function removePasskey(btn) {
+  btn.disabled = true;
+  try {
+    await authPost('api/v2/auth/passkey/remove', { ...passkeyProof(), id: Number(btn.dataset.id) });
+    clearPasskeyProof();
+    A.showToast?.('Passkey removed. Other sessions of this account have ended.');
+    loadPasskeys();
+  } catch (err) {
+    A.showToast?.(err.message || 'the passkey was not removed');
     btn.disabled = false;
   }
 }
@@ -149,13 +235,14 @@ async function loadUsers() {
     const chips =
       (u.is_admin ? `<span class="acct-badge">ADMIN</span>` : '') +
       `<span class="acct-badge acct-badge-quiet">${u.source === 'ldap' ? 'AD' : u.source === 'oidc' ? 'SSO' : 'LOCAL'}</span>` +
-      (u.mfa_enabled ? `<span class="acct-badge acct-badge-quiet">MFA</span>` : '');
+      (u.mfa_enabled ? `<span class="acct-badge acct-badge-quiet">MFA</span>` : '') +
+      (u.passkeys ? `<span class="acct-badge acct-badge-quiet">PASSKEY${u.passkeys > 1 ? 'S' : ''}</span>` : '');
     const self = u.username === me;
     const acts = self ? `<span class="usr-self">you</span>` :
       `<button class="sp-btn usr-act" data-u="${esc(u.username)}" data-act="active" data-on="${u.active ? 0 : 1}">${u.active ? 'Block' : 'Unblock'}</button>` +
       (u.source === 'ldap' || u.source === 'oidc' ? '' :
         `<button class="sp-btn usr-act" data-u="${esc(u.username)}" data-act="admin" data-on="${u.is_admin ? 0 : 1}">${u.is_admin ? 'Demote' : 'Make admin'}</button>`) +
-      (u.mfa_enabled ? `<button class="sp-btn usr-act" data-u="${esc(u.username)}" data-act="reset-mfa">Reset MFA</button>` : '');
+      (u.mfa_enabled || u.passkeys ? `<button class="sp-btn usr-act" data-u="${esc(u.username)}" data-act="reset-mfa">Reset MFA</button>` : '');
     return `<div class="usr-row${u.active ? '' : ' usr-blocked'}">` +
       `<div class="usr-id">${u.emblem ? `<span class="acct-worn">${esc(u.emblem)}</span>` : ''}` +
       `<span class="usr-name">${esc(u.username)}</span>${chips}</div>` +

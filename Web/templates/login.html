@@ -85,6 +85,7 @@
   .or { display:flex; align-items:center; gap:10px; margin:20px 0 4px;
     color:var(--text-dim); font-size:0.85rem; }
   .or::before, .or::after { content:''; flex:1; border-top:1px solid var(--ink-line); }
+  #pk-signin .or + button { margin-top:12px; }
   .stage { display:none; }
   .stage.lit { display:block; }
   .hint { color:var(--text-dim); font-size:0.88rem; margin-top:14px; }
@@ -127,6 +128,12 @@
         <button type="submit" id="b-login">Enter the realm</button>
       </form>
       {% endif %}
+      {% if passkeys %}
+      <div id="pk-signin" hidden>
+        {% if sso or passwords %}<div class="or"><span>or</span></div>{% endif %}
+        <button type="button" id="b-passkey">Sign in with a passkey</button>
+      </div>
+      {% endif %}
     </div>
 
     <div class="stage" id="stage-mfa">
@@ -151,6 +158,14 @@
         <input id="ec" inputmode="numeric" autocomplete="one-time-code" required>
         <button type="submit">Bind the sigil</button>
       </form>
+      {% if passkeys %}
+      <div id="pk-enroll" hidden>
+        <div class="or"><span>or</span></div>
+        <div class="hint">Make a passkey on this device your second factor
+          instead: the device checks it is you (fingerprint, face or PIN).</div>
+        <button type="button" id="b-pk-enroll">Add a passkey</button>
+      </div>
+      {% endif %}
     </div>
 
     <div class="stage" id="stage-codes">
@@ -163,7 +178,8 @@
   </div>
 </div>
 
-<script type="application/json" id="login-config">{{ {"next": next, "step": step} | tojson }}</script>
+<script type="application/json" id="login-config">{{ {"next": next, "step": step, "passkeys": passkeys, "passkey_host": passkey_host, "passkey_enroll": passkey_enroll} | tojson }}</script>
+{% if passkeys %}<script src="{{ url_for('static', filename='js/passkey.js') }}?v={{ v }}"></script>{% endif %}
 <script src="{{ url_for('static', filename='js/login.js') }}?v={{ v }}"></script>
 </body>
 </html>

@@ -2,10 +2,10 @@
 import { A, $, esc, canAdminWrite, getJSON, sendJSON, mayEditMap } from './config.js';
 import { boxContext, setZoomMapShown, zoomMaps } from './regions.js';
 import { premiseIndex, premiseOfPlan } from './premises-model.js';
-import { newId } from './premises-edit-model.js';
+import { isCoordinates, isStreet, moveOf, newId } from './premises-edit-model.js';
 import { drawPremises, paintPlaces, placesOf } from './map-premises.js';
 import './map-stand.js';
-import { GROUNDS, groundOf } from './worldmap-model.js';
+import { GROUND_KEY, GROUNDS, groundCookie, groundOf, groundSeen } from './worldmap-model.js';
 import { REMEMBER, remembered } from './editor/wizard-model.js';
 
 const drawer = $('map-drawer');
@@ -32,6 +32,7 @@ export function toggleMapEditor(open) {
     drawSetup({ fold: true });
     drawGround();
     drawSaved();
+    drawUndo();
     drawZoomMaps();
     drawNames();
     drawPremises();
@@ -44,6 +45,24 @@ export function toggleMapEditor(open) {
   else if (drawer.contains(document.activeElement)) document.activeElement.blur();
   dispatchEvent(new CustomEvent('atlas:map-editor-state', { detail: { open: will } }));
   return will;
+}
+
+async function saveToMap(build, { button = null, say = null } = {}) {
+  if (button) button.disabled = true;
+  try {
+    const { Editor } = await import('./editor/index.js');
+    await Editor.load();
+    const plan = build(Editor.data);
+    if (typeof plan === 'string') { if (say) say.textContent = plan; return null; }
+    if (!plan || !plan.ops?.length) return null;
+    await Editor.apply(plan.ops, plan.note || '');
+    return true;
+  } catch (err) {
+    if (say) say.textContent = `Not saved: ${err.message || err}`;
+    return false;
+  } finally {
+    if (button) button.disabled = false;
+  }
 }
 
 const GROUND_SAY = $('med-ground-say')?.textContent || '';
@@ -69,26 +88,42 @@ function drawGround() {
   }
   const pictures = $('med-pictures');
   if (pictures) pictures.hidden = now !== 'picture';
+  const mine = $('med-ground-mine');
+  if (mine) {
+    const seen = groundSeen(A.DATA);
+    mine.checked = seen === 'world';
+    const tag = $('med-ground-mine-tag');
+    if (tag) tag.hidden = seen === now;
+  }
 }
+function keepGroundCookie() {
+  document.cookie = groundCookie(undefined, { path: location.pathname, secure: location.protocol === 'https:' });
+}
+keepGroundCookie();
+function seeGround(want) {
+  if (!GROUNDS.includes(want)) return;
+  try { localStorage.setItem(GROUND_KEY, want); } catch {   }
+  keepGroundCookie();
+  drawGround();
+  dispatchEvent(new CustomEvent('atlas:ground-seen'));
+}
+$('med-ground-mine')?.addEventListener('change', (e) => seeGround(e.target.checked ? 'world' : 'picture'));
+addEventListener('atlas:see-ground', (e) => seeGround(e.detail?.ground));
 $('med-ground')?.addEventListener('change', async () => {
   const pick = $('med-ground');
   const say = $('med-ground-say');
   const next = pick.querySelector('input[type="radio"]:checked')?.value;
   if (!GROUNDS.includes(next) || next === groundOf(A.DATA)) return;
   for (const box of pick.querySelectorAll('input[type="radio"]')) box.disabled = true;
-  try {
-    const { Editor } = await import('./editor/index.js');
-    await Editor.load();
-    await Editor.apply([{ op: 'upsert', section: 'meta', body: { ground: next } }],
-      `the map stands on ${next === 'world' ? 'the world' : 'a picture'} (MAP EDITOR)`);
+  const saved = await saveToMap(() => ({ ops: [{ op: 'upsert', section: 'meta', body: { ground: next } }],
+    note: `the map stands on ${next === 'world' ? 'the world' : 'a picture'} (MAP EDITOR)` }), { say });
+  if (saved) {
+    keepGroundCookie();
     A.showToast?.(next === 'world' ? 'The map stands on the world.' : 'The map stands on its picture.');
-  } catch (err) {
-    say.textContent = `Not saved: ${err.message || err}`;
-  } finally {
-    drawGround();
   }
+  drawGround();
 });
-addEventListener('atlas:data', () => { if (mapEditorOpen()) { drawGround(); drawSaved(); drawSetup(); } });
+addEventListener('atlas:data', () => { if (mapEditorOpen()) { drawGround(); drawSaved(); drawSetup(); drawUndo(); } });
 
 export function setupRan(data = A.DATA) {
   let text = '';
@@ -115,19 +150,42 @@ function drawSetup({ fold = false } = {}) {
 const NEW_SITE = '+new';
 let found = null;
 let places = [];
-const isStreet = (q) => /\d/.test(q) && /\p{L}{3,}/u.test(q);
 function sitesOf(data = A.DATA) {
   return (Array.isArray(data?.premises) ? data.premises : []).filter((p) => p && p.level === 'site' && p.id);
 }
+const SAVE_WORDS = $('med-build-save')?.textContent || 'Save site here';
+let farAsked = '';
+function moveNow() {
+  const pick = $('med-build-site');
+  if (!found || !pick || pick.value === NEW_SITE) return null;
+  const site = sitesOf().find((p) => p.id === pick.value);
+  const move = site ? moveOf(site, found) : null;
+  return move ? { site, move, key: `${site.id}|${found.lat},${found.lon}` } : null;
+}
+function unask() {
+  const was = farAsked;
+  farAsked = '';
+  const save = $('med-build-save');
+  if (save) save.textContent = SAVE_WORDS;
+  if (was && $('med-build-say')) $('med-build-say').textContent = BUILD_SAY;
+}
 function paintWhere() {
-  $('med-build-where').textContent = `Found: ${found.found} (${found.lat.toFixed(4)}, ${found.lon.toFixed(4)}).`;
+  const pick = $('med-build-site');
+  const at = `Found: ${found.found} (${found.lat.toFixed(4)}, ${found.lon.toFixed(4)}).`;
+  const far = moveNow();
+  const site = pick && pick.value !== NEW_SITE ? sitesOf().find((p) => p.id === pick.value) : null;
+  const then = far && far.move.km < 0.01 ? ` Saving keeps ${far.site.name || far.site.id} where it stands.`
+    : far ? ` Saving moves ${far.site.name || far.site.id} ${far.move.words}${far.move.far ? ', which is far: Save asks again first' : ''}.`
+    : site ? ` Saving stands ${site.name || site.id} on the map for the first time.`
+    : pick && !$('med-build-site-wrap')?.hidden ? ' Saving makes a new site here.' : ' Saving makes this map\'s first site here.';
+  $('med-build-where').textContent = at + then;
 }
 function paintFound() {
   const box = $('med-build-found');
   if (!box) return;
+  unask();
   box.hidden = !found;
   if (!found) return;
-  paintWhere();
   paintPlaces($('med-build-match'), $('med-build-match-wrap'), places, places.indexOf(found));
   const sites = sitesOf();
   const pick = $('med-build-site');
@@ -137,8 +195,9 @@ function paintFound() {
   pick.value = unplaced ? unplaced.id : NEW_SITE;
   $('med-build-site-wrap').hidden = !sites.length;
   const paintName = () => { $('med-build-name-wrap').hidden = pick.value !== NEW_SITE; };
-  pick.onchange = paintName;
+  pick.onchange = () => { unask(); paintName(); paintWhere(); };
   paintName();
+  paintWhere();
 }
 async function runBuild() {
   const q = $('med-build-q');
@@ -168,45 +227,47 @@ async function runBuild() {
 }
 async function saveBuild() {
   if (!found) return;
-  const save = $('med-build-save');
   const say = $('med-build-say');
-  save.disabled = true;
-  try {
-    const { Editor } = await import('./editor/index.js');
-    await Editor.load();
-    const pick = $('med-build-site');
-    const sites = sitesOf(Editor.data);
-    const at = { lat: found.lat, lon: found.lon, address: found.query };
-    let id, note;
+  const far = moveNow();
+  if (far?.move.far && farAsked !== far.key) {
+    farAsked = far.key;
+    $('med-build-save').textContent = `Press again to move it ${far.move.words}`;
+    say.textContent = `That moves ${far.site.name || far.site.id} ${far.move.words} from where it stands now. `
+      + 'If that is the place, press Save again; else pick another, or Cancel.';
+    return;
+  }
+  unask();
+  const pick = $('med-build-site');
+  let id = '';
+  const saved = await saveToMap((data) => {
+    const sites = sitesOf(data);
+    const at = { lat: found.lat, lon: found.lon, ...(isCoordinates(found.query) ? {} : { address: found.query }) };
     if (sites.length && pick.value !== NEW_SITE && sites.some((p) => p.id === pick.value)) {
       id = pick.value;
       const had = String(sites.find((p) => p.id === id)?.address || '').trim();
       const body = had && !isStreet(found.query) ? { lat: at.lat, lon: at.lon } : at;
-      note = `the site ${id} stands at ${found.query} (MAP EDITOR, Build map)`;
-      await Editor.apply([{ op: 'upsert', section: 'premises', id, body }], note);
-    } else {
-      const name = ($('med-build-name').value || '').trim().replace(/\s+/g, ' ') || 'Home';
-      id = newId(Editor.data, name);
-      note = `a site ${name} at ${found.query} (MAP EDITOR, Build map)`;
-      await Editor.apply([{ op: 'insert', section: 'premises', body: { id, name, level: 'site', ...at } }], note);
+      return { ops: [{ op: 'upsert', section: 'premises', id, body }],
+        note: `the site ${id} stands at ${found.query} (MAP EDITOR, Build map)` };
     }
-    A.showToast?.('The site stands there now, for everyone.');
-    found = null;
-    places = [];
-    $('med-build-q').value = '';
-    paintFound();
-    say.textContent = BUILD_SAY;
-    if (streetsFetch() && await fetchStreets(id, $('med-streets-say'))) return;
-    setTimeout(() => dispatchEvent(new CustomEvent('atlas:site-crumb', { detail: { id }, cancelable: true })), 400);
-  } catch (err) {
-    say.textContent = `Not saved: ${err.message || err}`;
-  } finally {
-    save.disabled = false;
-  }
+    const name = ($('med-build-name').value || '').trim().replace(/\s+/g, ' ') || 'Home';
+    id = newId(data, name);
+    return { ops: [{ op: 'insert', section: 'premises', body: { id, name, level: 'site', ...at } }],
+      note: `a site ${name} at ${found.query} (MAP EDITOR, Build map)` };
+  }, { button: $('med-build-save'), say });
+  if (!saved) return;
+  A.showToast?.('The site stands there now, for everyone.');
+  found = null;
+  places = [];
+  $('med-build-q').value = '';
+  paintFound();
+  say.textContent = BUILD_SAY;
+  if (streetsFetch() && await fetchStreets(id, $('med-streets-say'))) return;
+  setTimeout(() => dispatchEvent(new CustomEvent('atlas:site-crumb', { detail: { id }, cancelable: true })), 400);
 }
 const FLY_KEY = 'atlas.flyTo';
+const SAID_KEY = 'atlas.streetsSaid';
 const streetsFetch = () => document.body.dataset.streetsFetch === '1';
-const STREETS_HAVE = 'The 3D map draws the streets round the sites they were fetched for. '
+const STREETS_HAVE = 'The 3D map draws the streets and buildings round the sites they were fetched for. '
   + 'Fetch streets adds any site stood since.';
 const STREETS_NONE = 'No streets yet: the sites stand on plain ground. Fetch streets gets them '
   + 'round every site that has a place on the map.';
@@ -230,9 +291,13 @@ async function fetchStreets(id, say) {
   say.textContent = 'Fetching the streets round every site… (about ten seconds a site)';
   try {
     const { Editor } = await import('./editor/index.js');
-    await Editor.fetchStreets();
-    say.textContent = 'Streets fetched. Loading the 3D map again…';
-    try { if (id) sessionStorage.setItem(FLY_KEY, id); } catch {   }
+    const got = await Editor.fetchStreets();
+    const houses = typeof got?.houses_say === 'string' ? got.houses_say : '';
+    say.textContent = `Streets fetched.${houses ? ` ${houses}` : ''} Loading the 3D map again…`;
+    try {
+      if (id) sessionStorage.setItem(FLY_KEY, id);
+      if (houses) sessionStorage.setItem(SAID_KEY, houses);
+    } catch {   }
     location.reload();
     return true;
   } catch (err) {
@@ -257,6 +322,9 @@ $('med-streets-go')?.addEventListener('click', async () => {
     };
     addEventListener('atlas:data', () => setTimeout(() => ask(30), 600), { once: true });
   }
+  let said = '';
+  try { said = sessionStorage.getItem(SAID_KEY) || ''; sessionStorage.removeItem(SAID_KEY); } catch {   }
+  if (said) addEventListener('atlas:data', () => setTimeout(() => A.showToast?.(said), 900), { once: true });
 }
 const BUILD_SAY = $('med-build-say')?.textContent || '';
 $('med-build-go')?.addEventListener('click', runBuild);
@@ -268,6 +336,7 @@ $('med-build-save')?.addEventListener('click', saveBuild);
 $('med-build-cancel')?.addEventListener('click', () => { found = null; places = []; paintFound(); });
 $('med-build-match')?.addEventListener('change', (e) => {
   found = places[Number(e.target.value)] || found;
+  unask();
   paintWhere();
 });
 
@@ -340,6 +409,65 @@ $('med-saved-list')?.addEventListener('click', async (e) => {
   if (!res.ok) { paintSaved(`Not deleted: ${(res.body.problems || [res.body.error]).filter(Boolean).join(' ') || res.status}`); return; }
   await drawSaved();
   paintSaved(`Deleted “${row?.name || del}”.`);
+});
+
+const UNDO_ARM_MS = 5000;
+let undoLast = null, undoStamp = null, undoArmed = 0;
+function undoWhat(rev) {
+  const what = rev.note || (Array.isArray(rev.summary) ? rev.summary.join(' · ') : '') || 'a change';
+  const d = new Date(rev.at);
+  const when = Number.isNaN(d.getTime()) ? '' : d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  return `Last: ${what}${rev.actor ? `, by ${rev.actor}` : ''}${when ? `, ${when}` : ''}.`;
+}
+function paintUndo(msg = '') {
+  const what = $('med-undo-what'), go = $('med-undo-go'), say = $('med-undo-say');
+  if (!what || !go || !say) return;
+  const armed = undoArmed > Date.now();
+  if (!undoLast) what.textContent = 'Nothing has been changed on this map yet.';
+  else what.textContent = undoWhat(undoLast);
+  go.disabled = !undoLast || !undoLast.revertable;
+  go.textContent = armed ? 'Press again to undo it' : 'Undo the last change';
+  say.textContent = msg || (undoLast && !undoLast.revertable
+    ? 'Its copy of the map from before has been pruned, so it can no longer be undone here.'
+    : 'The undo is recorded as a change of its own, so it can be undone too.');
+}
+async function drawUndo() {
+  const sec = $('med-undo-sec');
+  if (!sec) return;
+  const can = mayEditMap();
+  sec.hidden = !can;
+  if (!can) return;
+  try {
+    const got = await getJSON('api/v2/admin/revisions?limit=1');
+    undoLast = (got.revisions || [])[0] || null;
+    undoStamp = got.stamp || null;
+    paintUndo();
+  } catch (err) {
+    undoLast = null;
+    paintUndo(`The change log could not be read: ${err.message || err}`);
+  }
+}
+$('med-undo-go')?.addEventListener('click', async (e) => {
+  if (!undoLast?.revertable) return;
+  if (undoArmed <= Date.now()) {
+    undoArmed = Date.now() + UNDO_ARM_MS;
+    paintUndo(`Press again within five seconds to take back: ${undoWhat(undoLast).replace(/^Last: /, '')}`);
+    setTimeout(() => { if (undoArmed && undoArmed <= Date.now()) { undoArmed = 0; paintUndo(); } }, UNDO_ARM_MS + 50);
+    return;
+  }
+  undoArmed = 0;
+  const btn = e.currentTarget;
+  btn.disabled = true;
+  try {
+    const { Editor } = await import('./editor/index.js');
+    await Editor.revert(undoLast.id, undoStamp);
+    A.showToast?.('The last change is undone.');
+  } catch (err) {
+    paintUndo(`Not undone: ${err.message || err}`);
+    btn.disabled = false;
+    return;
+  }
+  await drawUndo();
 });
 
 
@@ -497,35 +625,30 @@ async function drawNames() {
   } catch {   }
 }
 $('med-names-save')?.addEventListener('click', async () => {
-  const go = $('med-names-save');
   const say = $('med-names-say');
-  go.disabled = true;
-  try {
-    const { Editor } = await import('./editor/index.js');
-    await Editor.load();
-    const zones = Array.isArray(Editor.data?.zones) ? Editor.data.zones : [];
+  const title = $('med-title').value.trim().replace(/\s+/g, ' ');
+  let retitled = false;
+  const saved = await saveToMap((data) => {
+    const zones = Array.isArray(data?.zones) ? data.zones : [];
     const ops = [];
-    const title = $('med-title').value.trim().replace(/\s+/g, ' ');
-    if (!title) { say.textContent = 'A name cannot be blank.'; $('med-title').focus(); return; }
-    if (title !== String(Editor.data?.meta?.title || '')) ops.push({ op: 'upsert', section: 'meta', body: { title } });
+    if (!title) { $('med-title').focus(); return 'A name cannot be blank.'; }
+    if (title !== String(data?.meta?.title || '')) ops.push({ op: 'upsert', section: 'meta', body: { title } });
     for (const [id, zone] of NAMED) {
       const z = zones.find((x) => x && x.id === zone);
       const name = $(id).value.trim().replace(/\s+/g, ' ');
       if (!z || $(id).disabled) continue;
-      if (!name) { say.textContent = 'A name cannot be blank.'; $(id).focus(); return; }
+      if (!name) { $(id).focus(); return 'A name cannot be blank.'; }
       if (name !== z.name) ops.push({ op: 'upsert', section: 'zones', id: zone, body: { name } });
     }
-    if (!ops.length) { say.textContent = 'Nothing changed.'; return; }
-    await Editor.apply(ops, 'the names of the map, the sky and the depths (MAP EDITOR)');
-    if (!A.styleLabel && ops.some((o) => o.section === 'meta')) document.title = title;
-    say.textContent = NAMES_SAY;
-    A.showToast?.('The names are saved.');
-    drawNames();
-  } catch (err) {
-    say.textContent = `Not saved: ${err.message || err}`;
-  } finally {
-    go.disabled = false;
-  }
+    if (!ops.length) return 'Nothing changed.';
+    retitled = ops.some((o) => o.section === 'meta');
+    return { ops, note: 'the names of the map, the sky and the depths (MAP EDITOR)' };
+  }, { button: $('med-names-save'), say });
+  if (!saved) return;
+  if (!A.styleLabel && retitled) document.title = title;
+  say.textContent = NAMES_SAY;
+  A.showToast?.('The names are saved.');
+  drawNames();
 });
 
 addEventListener('atlas:view', (e) => { if (e.detail?.view !== 'map') toggleMapEditor(false); });

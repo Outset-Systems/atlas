@@ -17,7 +17,7 @@
 {% if theme.stylesheet %}<link rel="stylesheet" href="static/themes/{{ theme.stylesheet }}?v={{ v }}">
 {% endif %}<link rel="preload" as="image" href="{{ map_image }}" fetchpriority="high">
 </head>
-<body class="pre{{ ' world-first' if ground == 'world' else '' }}" data-editable="{{ '1' if editable else '0' }}" data-seeded="{{ '1' if seeded else '0' }}" data-demo="{{ '1' if demo else '0' }}" data-world-tiles="{{ '1' if world_tiles else '0' }}" data-world-tiles-v="{{ world_tiles_v }}" data-streets-fetch="{{ '1' if streets_fetch else '0' }}">
+<body class="pre{{ ' world-first' if ground == 'world' else '' }}" data-editable="{{ '1' if editable else '0' }}" data-seeded="{{ '1' if seeded else '0' }}" data-demo="{{ '1' if demo else '0' }}" data-world-tiles="{{ '1' if world_tiles else '0' }}" data-world-tiles-v="{{ world_tiles_v }}" data-world-buildings="{{ world_buildings }}" data-streets-fetch="{{ '1' if streets_fetch else '0' }}">
 
 <div id="veil">
 {% if theme.shell == 'rails' %}
@@ -322,11 +322,23 @@
       <div class="sp-sec" data-sec="ground">
         <button class="sp-sub" type="button">THE MAP STANDS ON <span class="sp-sub-plain" id="med-ground-head">· the world or a picture</span></button>
         <div class="sp-sec-body">
-          <div class="sp-scheme" id="med-ground" role="radiogroup" aria-label="The map stands on">
-            <label class="sp-scheme-opt"><input type="radio" name="med-ground" value="world"> <span>3D map</span></label>
-            <label class="sp-scheme-opt"><input type="radio" name="med-ground" value="picture"> <span>2D map</span></label>
+          <div class="med-ground-pair">
+            <div class="med-ground-cell">
+              <div class="med-ground-who" id="med-ground-who">EVERYONE</div>
+              <div class="sp-scheme" id="med-ground" role="radiogroup" aria-label="The map stands on, for everyone" aria-describedby="med-ground-who">
+                <label class="sp-scheme-opt"><input type="radio" name="med-ground" value="world"> <span>3D map</span></label>
+                <label class="sp-scheme-opt"><input type="radio" name="med-ground" value="picture"> <span>2D map</span></label>
+              </div>
+            </div>
+            <div class="med-ground-cell">
+              <div class="med-ground-who">THIS BROWSER</div>
+              <label class="sp-row med-ground-mine-row">
+                <span class="med-zoom-name">Show the 3D map<span class="med-zoom-tag" id="med-ground-mine-tag" hidden> not the map's own</span></span>
+                <input type="checkbox" id="med-ground-mine" aria-label="Show the 3D map in this browser">
+              </label>
+            </div>
           </div>
-          <div class="sp-hint" id="med-ground-say">The 3D map is the world: each site stands where its coordinates are, and it needs no picture. The 2D map is a picture of your own, below.</div>
+          <div class="sp-hint" id="med-ground-say">The 3D map is the world: each site stands where its coordinates are, and it needs no picture. The 2D map is a picture of your own, below. The box is this browser's alone: it shows or hides the 3D map here, and leaves the map's own as it is.</div>
           <div class="med-build" id="med-build" hidden>
             <div class="sp-actions spm-survey-row">
               <input class="dir-input spm-grow" id="med-build-q" type="text" autocomplete="off" spellcheck="false"
@@ -346,11 +358,15 @@
                 <button class="sp-btn" id="med-build-cancel" type="button">Cancel</button>
               </div>
             </div>
-            <div class="sp-hint" id="med-build-say">A zip code or an address is looked up (on OpenStreetMap, or the lookup service this Atlas names in ATLAS_ADDRESS_LOOKUP), a site of this map is stood there, and the streets and buildings round it are fetched from OpenStreetMap's map tiles (Protomaps) for the 3D map to draw.</div>
+            <div class="sp-hint" id="med-build-say">A zip code or an address is looked up (on OpenStreetMap, or the lookup service this Atlas names in ATLAS_ADDRESS_LOOKUP), a site of this map is stood there, and the streets round it are fetched from OpenStreetMap's map tiles (Protomaps), with the buildings' outlines from the Overture Maps Foundation's open buildings file, for the 3D map to draw.</div>
             <div class="sp-actions" id="med-streets" hidden>
               <button class="sp-btn" id="med-streets-go" type="button">Fetch streets</button>
             </div>
             <div class="sp-hint" id="med-streets-say" hidden></div>
+            <div class="sp-actions" id="med-pick" hidden>
+              <button class="sp-btn" id="med-pick-go" type="button" disabled>Pick the building</button>
+            </div>
+            <div class="sp-hint" id="med-pick-say" hidden></div>
           </div>
         </div>
       </div>
@@ -565,6 +581,16 @@
             </div>
           </div>
           <div class="sp-hint" id="med-prem-why" hidden></div>
+        </div>
+      </div>
+      <div class="sp-sec" data-sec="undo" id="med-undo-sec" hidden>
+        <button class="sp-sub" type="button">THE LAST CHANGE <span class="sp-sub-plain">· undo it</span></button>
+        <div class="sp-sec-body">
+          <div class="sp-hint" id="med-undo-what" role="status"></div>
+          <div class="sp-actions">
+            <button class="sp-btn sp-btn-warn" id="med-undo-go" type="button">Undo the last change</button>
+          </div>
+          <div class="sp-hint" id="med-undo-say" role="status"></div>
         </div>
       </div>
       <div class="med-doors" id="med-doors"></div>

@@ -7,6 +7,7 @@ import threading
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
+import worldbuildings
 from outbound import NO_REDIRECT_OPENER
 
 log = logging.getLogger("atlas.data.worldtiles")
@@ -19,6 +20,7 @@ MAX_ZOOM = 15
 MAX_SITES = 24
 MAX_FILE_BYTES = 64 * 1024 * 1024
 MAX_READ_BYTES = 4 * 1024 * 1024
+OVERTURE_READ_BYTES = 16 * 1024 * 1024
 TIMEOUT_S = 20
 THREADS = 6
 LAYERS = frozenset({"earth", "water", "roads", "buildings", "places"})
@@ -72,7 +74,10 @@ def latest_build():
 def remote_bytes(key):
     if not _BUILD_KEY.match(key):
         raise TilesError("That build's name is not one Atlas reads.")
-    url = BUILD_URL.format(key=key)
+    return range_reader(BUILD_URL.format(key=key))
+
+
+def range_reader(url, max_read=MAX_READ_BYTES, who="The street map's source"):
     cache, guard = {}, threading.Lock()
 
     def get_bytes(offset, length):
@@ -80,14 +85,14 @@ def remote_bytes(key):
         with guard:
             if k in cache:
                 return cache[k]
-        if length <= 0 or length > MAX_READ_BYTES:
-            raise TilesError("The street map's source asked for a read Atlas will not make.")
+        if length <= 0 or length > max_read:
+            raise TilesError(f"{who} asked for a read Atlas will not make.")
         with _open(url, {"Range": f"bytes={offset}-{offset + length - 1}"}) as resp:
             if resp.status != 206:
-                raise TilesError("The street map's source did not answer a part of its file.")
+                raise TilesError(f"{who} did not answer a part of its file.")
             body = resp.read(length + 1)
         if len(body) != length:
-            raise TilesError("The street map's source sent a part of the wrong size.")
+            raise TilesError(f"{who} sent a part of the wrong size.")
         with guard:
             cache[k] = body
         return body
@@ -199,7 +204,8 @@ def _cut_locked(points, left_out, want, out, source):
     header = held[0] if held else None
     metadata = held[1] if held else None
     key = (metadata or {}).get("atlas:build", "")
-    fetched = 0
+    buildings = (metadata or {}).get("atlas:buildings", "")
+    fetched, new = 0, set()
 
     if missing:
         if source:
@@ -221,6 +227,7 @@ def _cut_locked(points, left_out, want, out, source):
                        or header.get("tile_compression") != fresh_header.get("tile_compression")):
             have = {}
             missing = sorted(want)
+            buildings = ""
         header, metadata = fresh_header, fresh_metadata
         maxzoom = int(fresh_header.get("max_zoom", MAX_ZOOM))
         missing = [t for t in missing if tileid_to_zxy(t)[0] <= maxzoom]
@@ -233,6 +240,7 @@ def _cut_locked(points, left_out, want, out, source):
                 for tile_id, body in pool.map(one, missing):
                     if body is not None:
                         have[tile_id] = bytes(body)
+                        new.add(tile_id)
                         fetched += 1
         except TilesError:
             raise
@@ -243,17 +251,47 @@ def _cut_locked(points, left_out, want, out, source):
 
     if not have:
         raise TilesError("The street map's source holds nothing round these sites.")
+
+    houses, houses_say, merged = worldbuildings.put_in(
+        have, new, header, buildings, open_url=lambda url, headers=None: _open(url, headers),
+        reader_for=lambda url: range_reader(url, max_read=OVERTURE_READ_BYTES, who="Overture's buildings file"),
+        max_bytes=MAX_FILE_BYTES)
+    swapped = merged is not None
+    if swapped:
+        have, buildings = merged
+    elif houses_say and fetched and buildings:
+        buildings = f"{buildings.split(' ')[0]} (in part)"
     size = sum(len(b) for b in have.values())
     if size > MAX_FILE_BYTES:
         raise TilesError("The streets round every site would make too big a file. "
                          "Fewer sites, or the operator's own tile file (ATLAS_WORLD_TILES).")
 
-    if fetched or not held or _bounds_of(header) != _e7(bounds(points)):
-        _write(out, header, dict(metadata, **{"atlas:build": key}), have, points)
-    log.info("worldtiles: %d sites, %d tiles (%d fetched), %d bytes, build %s",
-             len(points), len(have), fetched, size, key)
+    if fetched or swapped or not held or _bounds_of(header) != _e7(bounds(points)):
+        _write(out, header, dict(metadata, **{"atlas:build": key, "atlas:buildings": buildings}), have, points)
+    log.info("worldtiles: %d sites, %d tiles (%d fetched), %d bytes, build %s, buildings %s (%s put in)",
+             len(points), len(have), fetched, size, key, buildings or "none", houses)
     return {"sites": len(points), "left_out": left_out, "tiles": len(have),
-            "fetched": fetched, "bytes": os.path.getsize(out), "build": key}
+            "fetched": fetched, "bytes": os.path.getsize(out), "build": key,
+            "buildings": buildings, "houses": houses, "houses_say": houses_say}
+
+
+_BUILDINGS_SEEN = {}
+
+
+def buildings_of(path):
+    v = version(path)
+    if not v:
+        return ""
+    if _BUILDINGS_SEEN.get(path, ("", ""))[0] == v:
+        return _BUILDINGS_SEEN[path][1]
+    from pmtiles.reader import MmapSource, Reader
+    try:
+        with open(path, "rb") as f:
+            got = str(Reader(MmapSource(f)).metadata().get("atlas:buildings") or "")
+    except Exception:
+        got = ""
+    _BUILDINGS_SEEN[path] = (v, got)
+    return got
 
 
 def _e7(b):

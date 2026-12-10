@@ -401,12 +401,13 @@ def cmd_user_passwd(args):
     if pw is None:
         return 2
     try:
-        accounts.set_password(args.username, pw)
+        gone = accounts.set_password(args.username, pw)
     except ValueError as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
     accounts.audit("password_changed", args.username, detail="atlasctl")
-    print(f"password set for {args.username} (existing sessions invalidated)")
+    print(f"password set for {args.username} (existing sessions invalidated"
+          + (f", {gone} passkey(s) removed)" if gone else ")"))
     return 0
 
 
@@ -439,7 +440,7 @@ def cmd_user_mod(args):
             return 2
         accounts.audit("user_active", args.username, detail="atlasctl")
     if args.reset_mfa:
-        accounts.disable_mfa(args.username)
+        accounts.reset_second_factors(args.username)
         accounts.audit("mfa_reset", args.username, detail="atlasctl")
     u = accounts.get_user(args.username)
     print(f"{u['username']}: admin={bool(u['is_admin'])} active={bool(u['active'])} "
