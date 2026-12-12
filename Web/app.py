@@ -151,9 +151,18 @@ def _build_context():
     )
 
 
+def _pin_passkey_handles(app):
+    try:
+        import passkeys
+        passkeys.pin_legacy_handles(app.secret_key)
+    except Exception:
+        log.warning("passkeys: could not pin user handles at start", exc_info=True)
+
+
 def _install_gate(app):
     if atlas_auth.sessions_enabled():
         _configure_sessions(app)
+        _pin_passkey_handles(app)
     app.config["METRICS_ENABLED"] = metrics.init_app(app)
     session_gate = atlas_auth.require_atlas_auth(
         exempt_paths=list(api_v2.EXEMPT_PATHS) + [metrics.METRICS_PATH],

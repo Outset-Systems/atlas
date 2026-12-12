@@ -143,7 +143,7 @@
                placeholder="TOTP or backup code" required>
         <button type="submit">Verify</button>
       </form>
-      <div class="hint">The code from your authenticator app, or one of your
+      <div class="hint" id="mfa-hint">The code from your authenticator app, or one of your
         saved backup codes.</div>
     </div>
 
@@ -171,7 +171,7 @@
     <div class="stage" id="stage-codes">
       <div class="hint" style="margin-top:0">Keep these one-time backup codes
         somewhere safe — they are shown exactly once, and each opens the gate
-        one time if the authenticator is lost.</div>
+        one time if your authenticator app or passkey is lost.</div>
       <div class="codes" id="codes"></div>
       <button id="b-done">Continue to the map</button>
     </div>

@@ -135,13 +135,13 @@ You can also manage accounts from the command line inside the container:
 ### Passkeys (local accounts)
 
 A local account can sign in with a passkey (WebAuthn): the sign-in page shows
-"Sign in with a passkey", and Settings › Account & access › Account › Passkeys lists, adds and
+"Sign in with a passkey", and Settings › Account & access › Sign-in & security › Passkeys lists, adds and
 removes them. The device checks the person (fingerprint, face or device PIN)
 every time, so a passkey sign-in counts as two factors: it skips the TOTP
 code and satisfies `ATLAS_MFA_REQUIRED`. An account that must enroll a second
 factor may add a passkey instead of TOTP. Once an account whose policy
 requires a second factor has a passkey and no TOTP, its password alone no
-longer signs it in.
+longer signs it in: the password then leads to a backup code instead.
 
 - Passkeys need `ATLAS_PUBLIC_URL` set to the `https://` address people
   actually use, for example `https://atlas.example.com/` or
@@ -154,11 +154,23 @@ longer signs it in.
   through their directory, which is checked at every sign-in; Atlas cannot
   ask the directory about an account without its password, so a passkey
   would outlive a disabled directory account.
-- Adding or removing a passkey asks for the password (and a current code
-  when TOTP is on) every time. An account holds at most 10. Removing one
-  ends the account's other sessions. A new password (the account page, or
-  `user-passwd`) removes every passkey; add yours again after. An admin's
-  "Reset MFA" (or `user-mod --reset-mfa`) removes them too.
+- Adding a passkey hands out 10 one-time backup codes when the account has
+  none yet, so a lost device does not need an admin. Settings › Account &
+  access › Sign-in & security shows how many are left and makes new ones.
+- Changes to your sign-in (adding or removing a passkey, the authenticator
+  app, new backup codes) ask you to confirm it is you: tap a passkey, or
+  type the password (and a current code when TOTP is on). A passkey
+  confirmation lasts five minutes. An account holds at most 10 passkeys.
+  Removing one ends the account's other sessions.
+- Changing your own password in Settings keeps your passkeys and ends your
+  other sessions. `user-passwd` on the command line is a recovery tool and
+  still removes every passkey, as do an admin's "Reset MFA" and
+  `user-mod --reset-mfa`.
+- Each account's passkey user handle is stored with the account. Passkeys
+  made before Atlas stored it used a value derived from the session secret;
+  it is pinned at start-up, so rotating `ATLAS_SECRET_KEY` afterwards does
+  not strand them. Start this version once with the old secret before you
+  rotate it.
 - Passkey sign-ins share the password form's throttle and audit log.
 - The way back for an account locked out of its passkey (device lost, or
   the host name changed): an admin's "Reset MFA" or

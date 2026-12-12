@@ -59,11 +59,31 @@ if (loginForm) loginForm.addEventListener('submit', function (e) {
     password: document.getElementById('p').value
   }).then(function (r) {
     if (!r.body.ok) { btn.disabled = false; return fail(r.body.error || 'Sign-in failed.'); }
-    if (r.body.mfa_required) return show('mfa');
+    if (r.body.mfa_required) return showMfa(!!r.body.backup_only);
     if (r.body.mfa_setup_required) return startEnroll(r.body.passkey_enroll);
     window.location = NEXT;
   }).catch(function () { btn.disabled = false; fail(NO_ANSWER); });
 });
+
+function showMfa(backupOnly) {
+  var hint = document.getElementById('mfa-hint');
+  var input = document.getElementById('c');
+  if (hint && backupOnly) {
+    hint.textContent = 'This account signs in with a passkey. Without it, use one of ' +
+      'the backup codes you saved when you added it. Each code works once.';
+  }
+  if (input && backupOnly) { input.placeholder = 'backup code'; input.removeAttribute('inputmode'); }
+  show('mfa');
+}
+
+function showCodes(codes) {
+  var box = document.getElementById('codes');
+  box.innerHTML = '';
+  codes.forEach(function (c) {
+    var d = document.createElement('div'); d.textContent = c; box.appendChild(d);
+  });
+  show('codes');
+}
 
 document.getElementById('f-mfa').addEventListener('submit', function (e) {
   e.preventDefault();
@@ -91,12 +111,7 @@ document.getElementById('f-enroll').addEventListener('submit', function (e) {
   post('/api/v2/auth/mfa/confirm', { code: document.getElementById('ec').value })
     .then(function (r) {
       if (!r.body.ok) return fail(r.body.error || 'Incorrect code.');
-      var box = document.getElementById('codes');
-      box.innerHTML = '';
-      (r.body.backup_codes || []).forEach(function (c) {
-        var d = document.createElement('div'); d.textContent = c; box.appendChild(d);
-      });
-      show('codes');
+      showCodes(r.body.backup_codes || []);
     }).catch(function () { fail(NO_ANSWER); });
 });
 
@@ -142,7 +157,8 @@ if (pkEnrollBtn && PK) pkEnrollBtn.addEventListener('click', function () {
   }).then(function (credential) {
     return post('/api/v2/auth/passkey/register/verify', { credential: credential });
   }).then(function (r) {
-    expect(r, 'That passkey could not be added.');
+    var body = expect(r, 'That passkey could not be added.');
+    if (body.backup_codes && body.backup_codes.length) return showCodes(body.backup_codes);
     window.location = NEXT;
   }).catch(function (e) {
     pkEnrollBtn.disabled = false;
@@ -150,5 +166,5 @@ if (pkEnrollBtn && PK) pkEnrollBtn.addEventListener('click', function () {
   });
 });
 
-if (_cfg.step === 'mfa') show('mfa');
+if (_cfg.step === 'mfa') showMfa(false);
 else if (_cfg.step === 'enroll') startEnroll(_cfg.passkey_enroll);

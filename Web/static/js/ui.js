@@ -644,7 +644,7 @@ var sourcesTimer = 0;
 
 const FOLD_KEY = 'atlas-sp-folds';
 const getFolds = () => { try { return JSON.parse(localStorage.getItem(FOLD_KEY) || '{}'); } catch { return {}; } };
-const FOLD_DEFAULT_OPEN = new Set(['account', 'table', 'ground', 'pictures']);
+const FOLD_DEFAULT_OPEN = new Set(['account', 'security', 'table', 'ground', 'pictures']);
 const FOLD_PANELS = ['settings-panel', 'map-editor-body'];
 if (A.PHONE) {
   const words = document.querySelector('#map-editor-body .sp-sec[data-sec="words"]');

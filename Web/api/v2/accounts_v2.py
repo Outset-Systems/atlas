@@ -85,8 +85,11 @@ def _mfa_subject():
 def _reauth_refusal(acc, data):
     import accounts
     import ldap_backend
+    import passkeys
     username = acc["username"]
     ip = atlas_auth.client_ip()
+    if acc.get("source") == "local" and passkeys.stepped_up(session, acc):
+        return None
     if acc.get("mfa_enabled"):
         code = _text(data, "code").strip()
         if not code:
@@ -174,6 +177,8 @@ def api_login():
     outcome = atlas_auth.finish_primary_login(acc, source, ip)
     if outcome == "mfa":
         return jsonify({"ok": True, "mfa_required": True})
+    if outcome == "backup":
+        return jsonify({"ok": True, "mfa_required": True, "backup_only": True})
     if outcome == "passkey":
         return jsonify({"ok": False, "passkey_required": True, "error":
                         "This account signs in with its passkey."}), 401
@@ -239,6 +244,7 @@ def api_me():
         return jsonify({"authenticated": False})
     return jsonify({"authenticated": True, "username": acc["username"],
                     "display_name": acc.get("display_name") or acc["username"],
+                    "email": acc.get("email") or "",
                     "source": acc.get("source"),
                     "is_admin": bool(acc.get("is_admin")),
                     "mfa_enabled": bool(acc.get("mfa_enabled")),
@@ -299,17 +305,20 @@ def api_mfa_confirm():
 @session_required
 def api_mfa_disable():
     import accounts
+    import passkeys
     acc = atlas_auth.current_account()
-    if atlas_auth.mfa_policy_applies(acc):
+    has_passkey = passkeys.counts_as_second_factor(acc)
+    if atlas_auth.mfa_policy_applies(acc) and not has_passkey:
         return jsonify({"ok": False, "error":
-                        "MFA is required on this instance (ATLAS_MFA_REQUIRED)."}), 403
+                        "This Atlas requires a second factor (ATLAS_MFA_REQUIRED). "
+                        "Add a passkey before turning the authenticator app off."}), 403
     ip = atlas_auth.client_ip()
     if accounts.throttled(acc["username"], ip):
         return _too_many()
     refusal = _reauth_refusal(acc, _body())
     if refusal:
         return refusal
-    accounts.disable_mfa(acc["username"])
+    accounts.disable_mfa(acc["username"], keep_backup_codes=has_passkey)
     fresh = accounts.get_user(acc["username"])
     atlas_auth.establish_session(fresh)
     accounts.audit("mfa_disabled", acc["username"], atlas_auth.client_ip())
@@ -333,7 +342,7 @@ def api_change_password():
         accounts.record_failure(acc["username"], ip)
         return jsonify({"ok": False, "error": "Current password is wrong."}), 401
     try:
-        gone = accounts.set_password(acc["username"], _text(data, "new"))
+        gone = accounts.set_password(acc["username"], _text(data, "new"), keep_passkeys=True)
     except ValueError as exc:
         return jsonify({"ok": False, "error": str(exc)}), 400
     fresh = accounts.get_user(acc["username"])
@@ -345,6 +354,90 @@ def api_change_password():
                    (f"passkeys removed: {gone}" if gone else "")
                    + ("; second factor owed" if enroll else ""))
     return jsonify({"ok": True, "passkeysRemoved": gone, "mfaSetupRequired": enroll})
+
+
+EMAIL_LIMIT = 254
+
+
+@auth_bp.route("/me/security")
+@session_required
+def api_me_security():
+    import accounts
+    import passkeys
+    acc = atlas_auth.current_account()
+    local = acc.get("source") == "local"
+    keys = passkeys.accounts_count(acc)
+    return jsonify({
+        "ok": True, "source": acc.get("source"), "local": local,
+        "password": bool(local and acc.get("password_hash")),
+        "mfa_enabled": bool(acc.get("mfa_enabled")),
+        "mfa_required": atlas_auth.mfa_policy_applies(acc),
+        "backup_codes_left": accounts.count_backup_codes(acc["username"]),
+        "backup_codes_total": accounts.BACKUP_CODE_COUNT,
+        "passkeys_on": passkeys.for_account(acc), "passkeys": keys,
+        "confirmed": bool(local and passkeys.stepped_up(session, acc)),
+    })
+
+
+@auth_bp.route("/me/profile", methods=["POST"])
+@same_origin_required
+@session_required
+def api_me_profile():
+    import accounts
+    acc = atlas_auth.current_account()
+    if acc.get("source") != "local":
+        return jsonify({"ok": False, "error":
+                        "This account's name and email come from its directory."}), 400
+    data = _body()
+    display_name = _text(data, "display_name", NAME_LIMIT).strip()
+    email = _text(data, "email", EMAIL_LIMIT + 1).strip()
+    if len(email) > EMAIL_LIMIT or (email and ("@" not in email or any(c.isspace() for c in email))):
+        return jsonify({"ok": False, "error": "That does not look like an email address."}), 400
+    accounts.set_profile(acc["username"], display_name=display_name or acc["username"],
+                         email=email)
+    accounts.audit("profile_changed", acc["username"], atlas_auth.client_ip())
+    return jsonify({"ok": True, "display_name": display_name or acc["username"], "email": email})
+
+
+@auth_bp.route("/mfa/backup-codes", methods=["POST"])
+@same_origin_required
+@session_required
+def api_mfa_backup_codes():
+    import accounts
+    import passkeys
+    acc = atlas_auth.current_account()
+    if not (acc.get("mfa_enabled") or passkeys.counts_as_second_factor(acc)):
+        return jsonify({"ok": False, "error":
+                        "Backup codes go with an authenticator app or a passkey. "
+                        "Set one up first."}), 400
+    ip = atlas_auth.client_ip()
+    if accounts.throttled(acc["username"], ip):
+        return _too_many()
+    refusal = _reauth_refusal(acc, _body())
+    if refusal:
+        return refusal
+    codes = accounts.generate_backup_codes(acc["username"])
+    accounts.audit("backup_codes_renewed", acc["username"], ip)
+    return jsonify({"ok": True, "backup_codes": codes})
+
+
+@auth_bp.route("/sessions/end-others", methods=["POST"])
+@same_origin_required
+@session_required
+def api_end_other_sessions():
+    import accounts
+    import passkeys
+    acc = atlas_auth.current_account()
+    stepped = passkeys.stepped_up(session, acc)
+    started = session.get("_start")
+    accounts.bump_session_epoch(acc["username"])
+    atlas_auth.establish_session(accounts.get_user(acc["username"]))
+    if started:
+        session["_start"] = started
+    if stepped:
+        passkeys.step_up(session, acc)
+    accounts.audit("sessions_ended", acc["username"], atlas_auth.client_ip())
+    return jsonify({"ok": True})
 
 
 @auth_bp.route("/me/emblem", methods=["POST"])

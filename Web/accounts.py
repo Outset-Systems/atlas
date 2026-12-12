@@ -154,6 +154,8 @@ def _migrate(conn):
         _add_column(conn, "mfa_last_step", "INTEGER")
     if "external_id" not in cols:
         _add_column(conn, "external_id", "TEXT")
+    if "webauthn_handle" not in cols:
+        _add_column(conn, "webauthn_handle", "TEXT")
     _backfill_utc_stamps(conn)
     _migrated = True
 
@@ -385,7 +387,7 @@ def verify_password(username, password):
     return acc if usable and matches else None
 
 
-def set_password(username, new_password):
+def set_password(username, new_password, *, keep_passkeys=False):
     _check_password(new_password)
     acc = get_user(username)
     if not acc or acc["source"] != "local":
@@ -396,9 +398,19 @@ def set_password(username, new_password):
             "UPDATE users SET password_hash = ?, session_epoch = session_epoch + 1 "
             "WHERE username = ?",
             (generate_password_hash(new_password), _norm(username)))
-        gone = conn.execute("DELETE FROM passkeys WHERE user_id = ?", (acc["id"],)).rowcount
+        gone = 0
+        if not keep_passkeys:
+            gone = conn.execute("DELETE FROM passkeys WHERE user_id = ?", (acc["id"],)).rowcount
         conn.commit()
     return gone
+
+
+def set_profile(username, *, display_name, email):
+    init_db()
+    with _connect() as conn:
+        conn.execute("UPDATE users SET display_name = ?, email = ? WHERE username = ?",
+                     (display_name, email, _norm(username)))
+        conn.commit()
 
 
 def touch_login(username):
@@ -543,15 +555,31 @@ def confirm_mfa(username, code):
     return generate_backup_codes(username)
 
 
-def disable_mfa(username):
+def disable_mfa(username, *, keep_backup_codes=False):
     with _connect() as conn:
         conn.execute(
             "UPDATE users SET mfa_enabled = 0, mfa_secret = NULL, "
             "mfa_pending_secret = NULL, mfa_last_step = NULL, "
             "session_epoch = session_epoch + 1 "
             "WHERE username = ?", (_norm(username),))
-        conn.execute("DELETE FROM mfa_backup_codes WHERE username = ?",
-                     (_norm(username),))
+        if not keep_backup_codes:
+            conn.execute("DELETE FROM mfa_backup_codes WHERE username = ?",
+                         (_norm(username),))
+        conn.commit()
+
+
+def count_backup_codes(username):
+    init_db()
+    with _connect() as conn:
+        return conn.execute(
+            "SELECT COUNT(*) AS n FROM mfa_backup_codes WHERE username = ? AND used = 0",
+            (_norm(username),)).fetchone()["n"]
+
+
+def delete_backup_codes(username):
+    init_db()
+    with _connect() as conn:
+        conn.execute("DELETE FROM mfa_backup_codes WHERE username = ?", (_norm(username),))
         conn.commit()
 
 
@@ -689,6 +717,29 @@ def remove_passkey(user_id, passkey_id):
                          (user_id,))
         conn.commit()
     return cur.rowcount == 1
+
+
+def webauthn_handle(user_id, fallback):
+    """The account's WebAuthn user handle, pinned on first use so it never moves."""
+    from webauthn.helpers import base64url_to_bytes, bytes_to_base64url
+    init_db()
+    with _connect() as conn:
+        conn.execute("UPDATE users SET webauthn_handle = ? "
+                     "WHERE id = ? AND webauthn_handle IS NULL",
+                     (bytes_to_base64url(fallback), user_id))
+        conn.commit()
+        row = conn.execute("SELECT webauthn_handle FROM users WHERE id = ?",
+                           (user_id,)).fetchone()
+    return base64url_to_bytes(row["webauthn_handle"]) if row and row["webauthn_handle"] else fallback
+
+
+def users_with_unpinned_passkeys():
+    init_db()
+    with _connect() as conn:
+        rows = conn.execute(
+            "SELECT DISTINCT u.id FROM users u JOIN passkeys p ON p.user_id = u.id "
+            "WHERE u.webauthn_handle IS NULL").fetchall()
+    return [r["id"] for r in rows]
 
 
 def delete_passkeys(user_id):
