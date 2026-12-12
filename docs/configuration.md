@@ -135,7 +135,7 @@ You can also manage accounts from the command line inside the container:
 ### Passkeys (local accounts)
 
 A local account can sign in with a passkey (WebAuthn): the sign-in page shows
-"Sign in with a passkey", and Settings › Account › Passkeys lists, adds and
+"Sign in with a passkey", and Settings › Account & access › Account › Passkeys lists, adds and
 removes them. The device checks the person (fingerprint, face or device PIN)
 every time, so a passkey sign-in counts as two factors: it skips the TOTP
 code and satisfies `ATLAS_MFA_REQUIRED`. An account that must enroll a second
