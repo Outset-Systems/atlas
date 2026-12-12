@@ -614,6 +614,7 @@ addEventListener('atlas:site-crumb', (e) => {
   const id = String(e.detail?.id || '');
   if (!ground || groundFailed || A.PHONE || groundSeen(A.DATA) !== 'world') return;
   const { ix } = tree();
+  if (ix.byId.get(id)?.level === 'floor') { shutCard(); lingerToPlan(); return; }
   if (ix.byId.get(id)?.level !== 'site') return;
   e.preventDefault();
   openPremise('', { exact: true });
