@@ -229,7 +229,25 @@ export async function mountGround(host, { tilesUrl = '', overture = false, on = 
   }
   const marks = new Map();
   let size = { w: host.clientWidth, h: host.clientHeight };
+  let blind = false;
   const move = (opts) => (REDUCED ? map.jumpTo(opts) : map.flyTo({ ...opts, duration: 1100, essential: true }));
+
+  function looked(id) {
+    const s = sites.find((x) => x.id === id);
+    const picked = (s?.blocks || []).filter((f) => f.properties.pick);
+    return !tilesUrl || !picked.length || sought.has(id) || far.has(id) || picked.every((f) => f.properties.real != null);
+  }
+
+  function room() {
+    const w = host.clientWidth, h = host.clientHeight;
+    const canvas = map.getCanvas();
+    if (w && h && (canvas.clientWidth !== w || canvas.clientHeight !== h)) {
+      framing = true;
+      try { map.resize(); } finally { framing = false; }
+      size = { w, h };
+    }
+    return { w, h };
+  }
 
   function toAll(jump = false) {
     at = '';
@@ -239,8 +257,9 @@ export async function mountGround(host, { tilesUrl = '', overture = false, on = 
     for (const mk of marks.values()) mk.getElement().classList.remove('wm-here');
     for (const l of labels) l.remove();
     labels = [];
+    if (!host.clientWidth || !host.clientHeight) blind = true;
     if (bounds) {
-      const w = host.clientWidth, h = host.clientHeight;
+      const { w, h } = room();
       const padding = { top: Math.min(170, h * 0.25), bottom: Math.min(120, h * 0.18),
         left: Math.min(160, w * 0.15), right: Math.min(300, w * 0.28) };
       map.setMinZoom(0);
@@ -261,6 +280,7 @@ export async function mountGround(host, { tilesUrl = '', overture = false, on = 
     for (const [sid, mk] of marks) mk.getElement().classList.toggle('wm-here', sid === id);
     frameKey = s.frame ? JSON.stringify(s.frame) : '';
     stopZoom = s.frame?.zoom || SITE_ZOOM;
+    room();
     const to = { center: s.frame?.center || [s.lon, s.lat], zoom: stopZoom, pitch: SITE_PITCH, bearing: SITE_BEARING };
     faced = SITE_BEARING;
     if (jump) map.jumpTo(to); else { move(to); if (!REDUCED) aim = { pitch: SITE_PITCH, bearing: SITE_BEARING }; }
@@ -271,7 +291,7 @@ export async function mountGround(host, { tilesUrl = '', overture = false, on = 
 
   function nameBlocks(s) {
     for (const l of labels) l.remove();
-    labels = (s.blocks || []).filter((f) => f.properties.id !== s.id).map((f) => {
+    labels = (looked(s.id) ? s.blocks || [] : []).filter((f) => f.properties.id !== s.id).map((f) => {
       const ring = f.geometry.coordinates[0];
       const el = document.createElement('button');
       el.type = 'button'; el.className = 'wm-block';
@@ -439,17 +459,12 @@ export async function mountGround(host, { tilesUrl = '', overture = false, on = 
 
   return {
     at: () => at,
+    looked,
     toAll, toSite,
     toBox(ring) {
       if (!Array.isArray(ring) || ring.length < 4) return;
       const lons = ring.map((q) => q[0]), lats = ring.map((q) => q[1]);
-      const w = host.clientWidth, h = host.clientHeight;
-      const canvas = map.getCanvas();
-      if (w && h && (canvas.clientWidth !== w || canvas.clientHeight !== h)) {
-        framing = true;
-        try { map.resize(); } finally { framing = false; }
-        size = { w, h };
-      }
+      const { w, h } = room();
       const padding = { top: Math.min(150, h * 0.2), bottom: Math.min(110, h * 0.15),
         left: Math.min(140, w * 0.12), right: Math.min(160, w * 0.14) };
       map.fitBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]],
@@ -595,7 +610,7 @@ export async function mountGround(host, { tilesUrl = '', overture = false, on = 
         up();
       };
     },
-    core(spec, pick) {
+    core(spec, pick, { still = false } = {}) {
       const key = spec ? JSON.stringify(spec) : '';
       if (key === coreKey) return;
       hideCore();
@@ -603,6 +618,7 @@ export async function mountGround(host, { tilesUrl = '', overture = false, on = 
       coreKey = key;
       const fk = spec.frame ? JSON.stringify(spec.frame) : '';
       if (at && fk && fk !== frameKey && byTurn && Math.abs(map.getZoom() - stopZoom) > 0.3) frameKey = fk;
+      if (at && fk && fk !== frameKey && still && !map.isMoving()) frameKey = fk;
       if (at && fk && fk !== frameKey) {
         frameKey = fk;
         const f = spec.frame;
@@ -678,11 +694,15 @@ export async function mountGround(host, { tilesUrl = '', overture = false, on = 
     },
     resize() {
       const w = host.clientWidth, h = host.clientHeight;
-      if (!w || !h || (w === size.w && h === size.h)) return;
+      const canvas = map.getCanvas();
+      const stale = blind && Boolean(w && h) && (canvas.clientWidth !== w || canvas.clientHeight !== h);
+      if (w && h) blind = false;
+      if (!w || !h || (!stale && w === size.w && h === size.h)) return;
       const fresh = !size.w;
       size = { w, h };
-      map.resize();
-      if (!at && !fresh) toAll();
+      framing = true;
+      try { map.resize(); } finally { framing = false; }
+      if (!at && !fresh) toAll(stale);
     },
     destroy() { hideCore(); for (const l of labels) l.remove(); for (const mk of marks.values()) mk.remove(); map.remove(); },
   };

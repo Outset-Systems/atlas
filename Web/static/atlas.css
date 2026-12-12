@@ -4377,6 +4377,7 @@ body.phone .chron-buttons, body.phone .abyss-buttons { gap: 8px; margin-top: 12p
 
 .world-map { position: fixed; inset: 0; z-index: 920; background: var(--abyss); overflow: hidden; }
 .world-map[hidden] { display: none; }
+.world-map[hidden].wm-linger { display: block !important; pointer-events: none; }
 body.pre .world-map { visibility: hidden; }
 body.deck .world-map { display: none; }
 .wm-ground { position: absolute; inset: 0; }

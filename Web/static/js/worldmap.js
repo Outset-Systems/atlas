@@ -122,7 +122,20 @@ function buildingAgain() {
   const floor = (ix.children.get(inside) || []).find((p) => p.level === 'floor');
   if (!floor) { leaveBuilding(); return; }
   shutCard();
+  lingerToPlan();
   openPremise(floor.id, { exact: true });
+}
+let lingerTick = 0;
+function lingerToPlan() {
+  if (!layer || layer.hidden) return;
+  layer.classList.add('wm-linger');
+  const since = Date.now();
+  clearInterval(lingerTick);
+  lingerTick = setInterval(() => {
+    if (!document.body.classList.contains('region-open') && Date.now() - since < 2000) return;
+    clearInterval(lingerTick); lingerTick = 0;
+    layer.classList.remove('wm-linger');
+  }, 40);
 }
 let cardFade = 0, fadeEnd = null;
 function dressCard(on) {
@@ -197,6 +210,15 @@ function siteWatch(watch, ix, where, siteId) {
 }
 function netHues() {
   return new Map((A.DATA?.zones || []).filter((z) => z && z.id).map((z) => [z.id, z.net_hue || z.hue || '']));
+}
+const HOLD_MS = 8000;
+let heldAt = '', heldSince = 0, holdTick = 0;
+function holdTree() {
+  if (!ground || !atSite || ground.looked(atSite)) { heldAt = ''; return false; }
+  if (heldAt !== atSite) { heldAt = atSite; heldSince = Date.now(); }
+  if (Date.now() - heldSince > HOLD_MS) return false;
+  if (!holdTick) holdTick = setTimeout(() => { holdTick = 0; paint(); }, 150);
+  return true;
 }
 function coreSpec(sites) {
   if (!ground || !atSite || unfolded !== atSite) return null;
@@ -542,8 +564,9 @@ function paint() {
       if (sites.some((x) => x.id === siteOfBuilding(inside))) { ground.toSite(siteOfBuilding(inside)); return; }
       inside = ''; boxed = '';
     }
-    const spec = coreSpec(sites);
-    ground.core(spec, pressTree);
+    const waited = Boolean(atSite) && heldAt === atSite;
+    const spec = holdTree() ? null : coreSpec(sites);
+    ground.core(spec, pressTree, { still: waited });
     if (inside && spec?.box && boxed !== inside) { boxed = inside; ground.toBox(spec.box); }
     const spot = new Map(sites.map((s) => [s.id, [s.lon, s.lat]]));
     ground.links(joined.map((l) => [spot.get(l.a), spot.get(l.b)]).filter((l) => l[0] && l[1]));
