@@ -1,7 +1,8 @@
 
 import { A, REDUCED, $, esc, canAdminWrite, DRAG_END } from './config.js';
-import { planFor, regionChanged, premiseBoxes, paintPremiseBoxes, useRegions, revealPlace, drawnPlansNow, planRooms, walkedByPremises, replaceHash } from './premises.js';
+import { planFor, regionChanged, premiseBoxes, paintPremiseBoxes, useRegions, revealPlace, drawnPlansNow, planRooms, walkedByPremises, replaceHash, planInBuilding } from './premises.js';
 import * as M from './region-model.js';
+import { groundSeen } from './worldmap-model.js';
 import { regionKey, describe } from './keys-model.js';
 import { chosenStyle, ownLook, refreshStyle, styleName } from './table.js';
 
@@ -358,6 +359,7 @@ function buildLocator(r) {
   locBox.style.width = r.w + '%';
   locBox.style.height = r.h + '%';
   locator.setAttribute('aria-label', `Back to ${parent ? parent.name : baseTitle()}`);
+  locator.hidden = !parent && groundSeen(A.DATA) === 'world' && planInBuilding(r.id);
 }
 
 function say(text) { announce.textContent = ''; requestAnimationFrame(() => { announce.textContent = text; }); }

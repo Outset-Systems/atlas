@@ -7,6 +7,7 @@ import {
   menuRows,
 } from './premises-model.js';
 import { floorKey, describe } from './keys-model.js';
+import { groundOf } from './worldmap-model.js';
 
 const SCOPE_KEY = 'atlas.premise';
 const bar = $('premise-bar');
@@ -244,10 +245,17 @@ export function regionChanged(entered, left) {
   if (following || Date.now() - goingTop < 4000) { paint(); return; }
   const owner = premiseOfPlan(ix, left);
   if (owner && at && under(ix, at, owner)) {
+    if (!dispatchEvent(new CustomEvent('atlas:premise-out', { cancelable: true, detail: { id: owner } }))) return;
     const to = leaveTo(ix, own, owner) || '';
     setScopeQuietly(to);
     if (to && planAbove(to)) setTimeout(() => { if (premiseScope() === to && !regionOpen()) followPlan(to); }, 700);
   } else paint();
+}
+
+export function planInBuilding(regionId) {
+  const { ix } = tree();
+  const owner = premiseOfPlan(ix, regionId);
+  return Boolean(owner) && lineage(ix, owner).some((x) => x !== owner && ix.byId.get(x)?.level === 'building');
 }
 
 function setScopeQuietly(id) {
@@ -555,6 +563,7 @@ function paintSheet() {
   const { ix, where, via } = tree();
   const cl = document.body.classList;
   const everySite = !at && ix.size > 0 && manySites(ix) && !cl.contains('world-open') && !regionOpen() &&
+    groundOf(A.DATA) !== 'world' &&
     !cl.contains('in-sky') && !cl.contains('depths') && !A.cardOpen?.() && !A.PHONE;
   if (sheetAt && sheetAt !== at) sheetAt = '';
   const on = A.VIEW === 'map' &&

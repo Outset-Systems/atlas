@@ -444,6 +444,12 @@ export async function mountGround(host, { tilesUrl = '', overture = false, on = 
       if (!Array.isArray(ring) || ring.length < 4) return;
       const lons = ring.map((q) => q[0]), lats = ring.map((q) => q[1]);
       const w = host.clientWidth, h = host.clientHeight;
+      const canvas = map.getCanvas();
+      if (w && h && (canvas.clientWidth !== w || canvas.clientHeight !== h)) {
+        framing = true;
+        try { map.resize(); } finally { framing = false; }
+        size = { w, h };
+      }
       const padding = { top: Math.min(150, h * 0.2), bottom: Math.min(110, h * 0.15),
         left: Math.min(140, w * 0.12), right: Math.min(160, w * 0.14) };
       map.fitBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]],

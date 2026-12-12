@@ -50,7 +50,7 @@ let inHome = false;
 let cardHere = false;
 function showCard(n) { cardHere = true; A.openCard?.(n); }
 let openBuildings = new Set(), openItem = '';
-let inside = '', boxed = '', converting = false;
+let inside = '', boxed = '', converting = false, wantSite = '';
 const REAL_KEY = 'atlas.world.real';
 const found = new Map();
 try {
@@ -118,13 +118,11 @@ function leaveBuilding() {
 }
 function buildingAgain() {
   if (!inside) return;
-  const site = siteOfBuilding(inside);
+  const { ix } = tree();
+  const floor = (ix.children.get(inside) || []).find((p) => p.level === 'floor');
+  if (!floor) { leaveBuilding(); return; }
   shutCard();
-  inside = ''; boxed = '';
-  openBuildings = new Set();
-  facing = SITE_VIEW.bearing;
-  if (ground && site) ground.toSite(site, true);
-  dispatchEvent(new CustomEvent('atlas:see-ground', { detail: { ground: 'picture' } }));
+  openPremise(floor.id, { exact: true });
 }
 let cardFade = 0, fadeEnd = null;
 function dressCard(on) {
@@ -434,6 +432,15 @@ function paint() {
     enterBuilding(scope);
     return;
   }
+  if (can && scope && !converting && !groundFailed && !A.inRegion?.() &&
+      ix.byId.get(scope)?.level === 'site' && buildingsUnder(ix, scope).length && real.some((x) => x.id === scope)) {
+    converting = true;
+    try { openPremise('', { exact: true }); } finally { converting = false; }
+    fanned = ''; inHome = false;
+    if (!ground || ground.at() !== scope) { arrive(scope); atSite = ''; wantSite = scope; }
+    paint();
+    return;
+  }
   if (cardHere && !A.cardOpen?.()) { cardHere = false; openItem = ''; }
   standHome(can && home ? home.name : '', inHome);
   const on = can && !inHome && !premiseScope() && !A.inRegion?.() &&
@@ -527,6 +534,10 @@ function paint() {
         dot: dotFor(s.worst),
         direct: Boolean(s.implied), blocks: s.implied ? [] : blocksOf(ix, s), frame: siteFrame(s, sites) };
     }), siteBounds(sites));
+    if (wantSite) {
+      const to = wantSite; wantSite = '';
+      if (ground.at() !== to && sites.some((x) => x.id === to)) { ground.toSite(to); return; }
+    }
     if (inside && ground.at() !== siteOfBuilding(inside)) {
       if (sites.some((x) => x.id === siteOfBuilding(inside))) { ground.toSite(siteOfBuilding(inside)); return; }
       inside = ''; boxed = '';
