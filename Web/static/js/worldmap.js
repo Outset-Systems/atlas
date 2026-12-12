@@ -116,6 +116,16 @@ function leaveBuilding() {
   if (ground && site) ground.toSite(site);
   paint();
 }
+function buildingAgain() {
+  if (!inside) return;
+  const site = siteOfBuilding(inside);
+  shutCard();
+  inside = ''; boxed = '';
+  openBuildings = new Set();
+  facing = SITE_VIEW.bearing;
+  if (ground && site) ground.toSite(site, true);
+  dispatchEvent(new CustomEvent('atlas:see-ground', { detail: { ground: 'picture' } }));
+}
 let cardFade = 0, fadeEnd = null;
 function dressCard(on) {
   const cl = document.body.classList;
@@ -279,7 +289,7 @@ function siteFrame(s, sites) {
   return siteTree(s, sites, { open: new Set(), item: '' }, {}, siteView(s)).frame;
 }
 function pressTree(kind, id) {
-  if (kind === 'building') { if (inside === id) leaveBuilding(); else enterBuilding(id); return; }
+  if (kind === 'building') { if (inside === id) buildingAgain(); else enterBuilding(id); return; }
   if (kind !== 'item') return;
   if (openItem === id) { shutCard(); paint(); return; }
   const n = (A.DATA?.nodes || []).find((x) => x && x.id === id);
@@ -312,7 +322,7 @@ function startGround() {
     on: {
       open: (id) => {
         if (id === HOME_SITE) { enterHome(); return; }
-        if (tree().ix.byId.get(id)?.level === 'building') { if (inside === id) leaveBuilding(); else enterBuilding(id); return; }
+        if (tree().ix.byId.get(id)?.level === 'building') { if (inside === id) buildingAgain(); else enterBuilding(id); return; }
         if (siteFromAbove(id)) return;
         openPremise(id, { exact: false });
       },
