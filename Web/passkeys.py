@@ -3,6 +3,7 @@ import hmac
 import ipaddress
 import json
 import logging
+import secrets
 import time
 from urllib.parse import urlparse
 
@@ -17,6 +18,9 @@ NAME_MAX = 64
 
 SIGN_IN = "_pk_auth"
 REGISTER = "_pk_reg"
+CONFIRM = "_pk_confirm"
+STEP_UP = "_pk_stepup"
+STEP_UP_S = 5 * 60
 
 _warned = set()
 
@@ -106,11 +110,32 @@ def counts_as_second_factor(acc):
     return for_account(acc) and accounts.count_passkeys(acc["id"]) > 0
 
 
-def user_handle(user_id, secret):
+def legacy_user_handle(user_id, secret):
     key = secret
     if isinstance(key, str):
         key = key.encode()
     return hmac.new(key, f"atlas-passkey:{user_id}".encode(), hashlib.sha256).digest()
+
+
+def user_handle(user_id, secret):
+    """The handle stored with the account. Passkeys made before handles were
+    stored used an HMAC of the session secret; that value is pinned the first
+    time it is needed, so rotating the secret later does not strand them."""
+    import accounts
+    fallback = (legacy_user_handle(user_id, secret) if accounts.count_passkeys(user_id)
+                else secrets.token_bytes(32))
+    return accounts.webauthn_handle(user_id, fallback)
+
+
+def pin_legacy_handles(secret):
+    import accounts
+    pinned = 0
+    for user_id in accounts.users_with_unpinned_passkeys():
+        accounts.webauthn_handle(user_id, legacy_user_handle(user_id, secret))
+        pinned += 1
+    if pinned:
+        log.info("passkeys: pinned the user handle of %d account(s)", pinned)
+    return pinned
 
 
 
@@ -175,6 +200,33 @@ def verify_sign_in(credential, entry, key, acc, secret):
             raise Refused("user handle names another account")
     return checked
 
+
+
+def confirm_options(acc, store):
+    import accounts
+    from webauthn import generate_authentication_options
+    from webauthn.helpers import base64url_to_bytes
+    from webauthn.helpers.structs import (PublicKeyCredentialDescriptor,
+                                          UserVerificationRequirement)
+    held = accounts.list_passkeys(acc["id"])
+    if not held:
+        raise Refused("no passkeys")
+    opts = generate_authentication_options(
+        rp_id=rp_id(), user_verification=UserVerificationRequirement.REQUIRED,
+        allow_credentials=[PublicKeyCredentialDescriptor(id=base64url_to_bytes(k["credential_id"]))
+                           for k in held])
+    _stash(store, CONFIRM, opts.challenge, uid=acc["id"])
+    return _options(opts)
+
+
+def stepped_up(store, acc):
+    mark = store.get(STEP_UP)
+    return (isinstance(mark, dict) and acc and mark.get("uid") == acc.get("id")
+            and time.time() - float(mark.get("at") or 0) <= STEP_UP_S)
+
+
+def step_up(store, acc):
+    store[STEP_UP] = {"uid": acc["id"], "at": time.time()}
 
 
 def registration_options(acc, store, secret, name=""):

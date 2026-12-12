@@ -143,11 +143,15 @@ def api_passkey_register_verify():
     except ValueError as exc:
         return jsonify({"ok": False, "error": str(exc)}), 400
     accounts.audit("passkey_added", acc["username"], ip, name[:64])
+    codes = []
+    if not accounts.count_backup_codes(acc["username"]):
+        codes = accounts.generate_backup_codes(acc["username"])
+        accounts.audit("backup_codes_renewed", acc["username"], ip, "with a first passkey")
     if enrolling:
         session.pop("_mfa_enroll", None)
         atlas_auth.establish_session(accounts.get_user(acc["username"]))
         accounts.touch_login(acc["username"])
-    return jsonify({"ok": True})
+    return jsonify({"ok": True, "backup_codes": codes})
 
 
 
@@ -200,10 +204,68 @@ def api_passkey_remove():
             return jsonify({"ok": False, "error":
                             "This passkey is the account's second factor, and this Atlas "
                             "requires one (ATLAS_MFA_REQUIRED). Add another first."}), 403
+    import passkeys
+    stepped = passkeys.stepped_up(session, acc)
     accounts.remove_passkey(acc["id"], wanted)
+    if len(keys) <= 1 and not acc.get("mfa_enabled"):
+        accounts.delete_backup_codes(acc["username"])
     started = session.get("_start")
     atlas_auth.establish_session(accounts.get_user(acc["username"]))
     if started:
         session["_start"] = started
+    if stepped and len(keys) > 1:
+        passkeys.step_up(session, acc)
     accounts.audit("passkey_removed", acc["username"], ip, target["name"][:64])
     return jsonify({"ok": True})
+
+
+
+@auth_bp.route("/passkey/confirm/options", methods=["POST"])
+@same_origin_required
+@session_required
+def api_passkey_confirm_options():
+    import accounts
+    import passkeys
+    if not passkeys.enabled():
+        return _off()
+    acc = atlas_auth.current_account()
+    if not passkeys.for_account(acc):
+        return jsonify({"ok": False, "error": _LOCAL_ONLY}), 403
+    if accounts.throttled(acc["username"], atlas_auth.client_ip()):
+        return _too_many()
+    try:
+        return jsonify(passkeys.confirm_options(acc, session))
+    except passkeys.Refused:
+        return jsonify({"ok": False, "error": "This account has no passkey yet."}), 400
+
+
+@auth_bp.route("/passkey/confirm", methods=["POST"])
+@same_origin_required
+@session_required
+def api_passkey_confirm():
+    import accounts
+    import passkeys
+    if not passkeys.enabled():
+        return _off()
+    acc = atlas_auth.current_account()
+    ip = atlas_auth.client_ip()
+    if accounts.throttled(acc["username"], ip):
+        return _too_many()
+    entry = passkeys.take(session, passkeys.CONFIRM)
+    if entry and entry.get("uid") != acc["id"]:
+        entry = None
+    cred = _body().get("credential")
+    cred_id = str(cred.get("id") or "")[:1400] if isinstance(cred, dict) else ""
+    key = accounts.get_passkey(cred_id) if cred_id else None
+    if key and key["user_id"] != acc["id"]:
+        key = None
+    try:
+        checked = passkeys.verify_sign_in(cred, entry, key, acc, current_app.secret_key)
+    except passkeys.Refused as exc:
+        accounts.record_failure(acc["username"], ip)
+        accounts.audit("confirm_fail", acc["username"], ip, f"passkey: {exc}")
+        return jsonify({"ok": False, "error": "That passkey did not confirm it is you."}), 401
+    accounts.touch_passkey(key["id"], checked.new_sign_count, checked.credential_backed_up)
+    passkeys.step_up(session, acc)
+    accounts.audit("confirm_ok", acc["username"], ip, "passkey")
+    return jsonify({"ok": True, "for_seconds": passkeys.STEP_UP_S})

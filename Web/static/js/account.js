@@ -2,73 +2,47 @@
 import { A, CFG, $, esc, themeText, WRITE_HEADERS, postJSON, readJSON, getJSON } from './config.js';
 import { renderConnections } from './connections.js';
 
+const SOURCE_WORD = { ldap: 'VIA AD', oidc: 'VIA SSO', local: 'LOCAL ACCOUNT' };
+
 function renderAccount() {
+  renderProfile();
+  renderSecurity();
+  renderSessions();
+}
+
+function renderProfile() {
   const el = $('sp-account');
   if (!el) return;
   const a = CFG.AUTH || {};
   if (!a.mode || a.mode === 'standalone') { el.hidden = true; return; }
   el.hidden = false;
   const who = esc(a.user || 'unknown');
-  const via = a.session === 'hub' ? 'VIA THE HUB'
-            : a.source === 'ldap' ? 'VIA AD'
-            : a.source === 'oidc' ? 'VIA SSO'
-            : a.source === 'local' ? 'LOCAL ACCOUNT'
-            : '';
+  const via = a.session === 'hub' ? 'VIA THE HUB' : (SOURCE_WORD[a.source] || '');
   const badges = [
     a.admin ? '<span class="acct-badge">ADMIN</span>' : '',
     via ? `<span class="acct-badge acct-badge-quiet">${via}</span>` : '',
-    a.mode === 'accounts' && a.mfa ? '<span class="acct-badge acct-badge-quiet">MFA</span>' : '',
   ].join('');
-  const note = a.canSignOut
-    ? (a.mfa ? 'Two-factor sign-in is on for this account.'
-       : a.passkeyCount && a.mfaRequired ? 'This account signs in with a passkey (two factors in one).'
-       : a.passkeyCount ? 'This account has a passkey; its password still signs in on its own. Turn on two-factor to cover the password too.'
-       : 'Two-factor sign-in is off for this account.')
-    : `Signed in through ${themeText('hub_name', 'the Hub')}. Sign out there.`;
-  const hubOut = CFG.HUB_URL
-    ? `<a class="sp-btn" href="${esc(CFG.HUB_URL)}/logout">Sign out at the Hub</a>` : '';
-  const doors = !a.canSignOut
-    ? hubOut + (a.mode === 'hybrid'
-        ? `<a class="sp-btn" href="auth/login">Sign in to the Atlas</a>` : '')
-    : '';
-  const otherDoor = doors ? `<div class="sp-actions">${doors}</div>` : '';
   const picker = a.canSignOut
-    ? `<div class="acct-emblems" id="acct-emblems">` +
+    ? `<div class="sp-hint">Emblem, worn beside your name</div><div class="acct-emblems" id="acct-emblems">` +
       EMBLEMS.map(e => `<button class="acct-emb${a.emblem === e ? ' on' : ''}" data-emblem="${e}">${e}</button>`).join('') +
       `<button class="acct-emb acct-emb-clear${a.emblem ? '' : ' on'}" data-emblem="" title="No emblem">·</button>` +
       `</div>`
     : '';
-  const pwForm = a.canSignOut && a.source === 'local'
-    ? `<details class="acct-pw"><summary class="sp-hint">Change password</summary>
-         <input class="dir-input" id="pw-current" type="password" placeholder="current password" autocomplete="current-password">
-         <input class="dir-input" id="pw-new" type="password" placeholder="new password" autocomplete="new-password">
-         <input class="dir-input" id="pw-again" type="password" placeholder="new password, again" autocomplete="new-password">
-         <div class="sp-actions"><button class="sp-btn" id="pw-save" type="button">Change password</button></div>
+  const details = a.canSignOut && a.source === 'local'
+    ? `<details class="acct-pw" id="acct-profile"><summary class="sp-hint">Name and email</summary>
+         <input class="dir-input" id="prof-name" placeholder="display name" maxlength="120" autocomplete="name">
+         <input class="dir-input" id="prof-email" type="email" placeholder="email (optional)" maxlength="254" autocomplete="email">
+         <div class="sp-actions"><button class="sp-btn" id="prof-save" type="button">Save</button></div>
        </details>`
-    : '';
-  const pkForm = a.canSignOut && a.source === 'local' && a.passkeys
-    ? `<details class="acct-pw" id="acct-pk"><summary class="sp-hint">Passkeys</summary>
-         <div id="pk-list"><div class="sp-hint">…</div></div>
-         <input class="dir-input" id="pk-name" placeholder="name for a new passkey (laptop, phone)" maxlength="64" autocomplete="off" spellcheck="false">
-         <input class="dir-input" id="pk-current" type="password" placeholder="current password" autocomplete="current-password">
-         ${a.mfa ? `<input class="dir-input" id="pk-code" inputmode="numeric" placeholder="authenticator code, with the password" autocomplete="one-time-code">` : ''}
-         <div class="sp-actions"><button class="sp-btn" id="pk-add" type="button">Add a passkey</button></div>
-         <div class="sp-hint" id="pk-where" hidden>Passkeys work at ${esc(a.passkeyHost || '')} only. Open the Atlas there to add one.</div>
-       </details>`
-    : '';
+    : a.canSignOut ? `<div class="sp-hint">Your name and email come from your ${a.source === 'oidc' ? 'single sign-on provider' : 'directory'}.</div>` : '';
   el.innerHTML =
-    `<button class="sp-sub" type="button">ACCOUNT <span class="sp-sub-plain">· your sign-in</span></button>
+    `<button class="sp-sub" type="button">PROFILE <span class="sp-sub-plain">· who you are here</span></button>
      <div class="sp-sec-body">
-     <div class="acct-row">${a.emblem ? `<span class="acct-worn">${esc(a.emblem)}</span>` : ''}<span class="acct-name">${who}</span>${badges}</div>
-     <div class="acct-note">${note}</div>` + picker + pwForm + pkForm +
-    (a.canSignOut
-      ? `<div class="sp-actions"><button class="sp-btn sp-btn-warn" id="acct-signout">Sign out</button></div>`
-      : otherDoor) +
-    `</div>`;
-  if (a.canSignOut) $('acct-signout')?.addEventListener('click', signOut);
-  $('pw-save')?.addEventListener('click', changePassword);
-  $('acct-pk')?.addEventListener('toggle', (e) => { if (e.target.open) loadPasskeys(); });
-  $('pk-add')?.addEventListener('click', addPasskey);
+     <div class="acct-row">${a.emblem ? `<span class="acct-worn">${esc(a.emblem)}</span>` : ''}<span class="acct-name">${who}</span>${badges}</div>` +
+    (a.canSignOut ? '' : `<div class="acct-note">Signed in through ${esc(themeText('hub_name', 'the Hub'))}.</div>`) +
+    details + picker + `</div>`;
+  $('acct-profile')?.addEventListener('toggle', (e) => { if (e.target.open) loadProfile(); });
+  $('prof-save')?.addEventListener('click', saveProfile);
   $('acct-emblems')?.addEventListener('click', async (e) => {
     const btn = e.target.closest('.acct-emb');
     if (!btn) return;
@@ -91,6 +65,203 @@ function renderAccount() {
   A.applySettingsFolds?.();
 }
 
+async function loadProfile() {
+  try {
+    const me = await authApi('api/v2/auth/me');
+    if ($('prof-name')) $('prof-name').value = me.display_name || '';
+    if ($('prof-email')) $('prof-email').value = me.email || '';
+  } catch { /* the fields stay empty */ }
+}
+
+async function saveProfile() {
+  const btn = $('prof-save');
+  btn.disabled = true;
+  try {
+    await authPost('api/v2/auth/me/profile', {
+      display_name: $('prof-name').value.trim(), email: $('prof-email').value.trim() });
+    A.showToast?.('Saved.');
+  } catch (err) {
+    A.showToast?.(err.message || 'that did not save');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+
+let SEC = null;
+
+function securitySummary(s) {
+  if (s.mfa_enabled) return 'Two-factor sign-in is on: your password needs a code from your authenticator app.';
+  if (s.passkeys && s.mfa_required) return 'You sign in with a passkey, which counts as two factors. Your password alone does not sign you in.';
+  if (s.passkeys) return 'You can sign in with a passkey. Your password still signs in on its own; turn on the authenticator app to cover it too.';
+  if (s.mfa_required) return 'This Atlas requires a second factor. Add a passkey or turn on the authenticator app.';
+  return 'Two-factor sign-in is off. A passkey or the authenticator app makes your account much harder to take over.';
+}
+
+function confirmHTML(s, a) {
+  if (s.confirmed) {
+    return `<div class="acct-confirm acct-confirmed" id="sec-confirm"><div class="acct-note">Confirmed. The changes below need nothing more for a few minutes.</div></div>`;
+  }
+  const canPasskey = s.passkeys_on && s.passkeys > 0;
+  const proof = s.source === 'oidc'
+    ? `<div class="sp-hint">Single sign-on accounts confirm by signing in again; you will be asked when a change needs it.</div>`
+    : `<input class="dir-input" id="sec-current" type="password" placeholder="current password" autocomplete="current-password">` +
+      (s.mfa_enabled ? `<input class="dir-input" id="sec-code" inputmode="numeric" placeholder="authenticator code" autocomplete="one-time-code">` : '');
+  return `<div class="acct-confirm" id="sec-confirm">
+      <div class="sp-hint">Changes below ask you to confirm it is you${canPasskey ? ': use a passkey, or type your password' : ''}${s.mfa_enabled && !canPasskey ? ' and a code' : ''}.</div>
+      ${canPasskey ? `<div class="sp-actions"><button class="sp-btn sp-btn-go" id="sec-pk-confirm" type="button">Confirm with a passkey</button></div>` : ''}
+      ${proof}
+    </div>`;
+}
+
+async function renderSecurity() {
+  const el = $('sp-security');
+  if (!el) return;
+  const a = CFG.AUTH || {};
+  if (!a.mode || a.mode === 'standalone' || !a.canSignOut) { el.hidden = true; return; }
+  el.hidden = false;
+  if (!el.innerHTML) {
+    el.innerHTML = `<button class="sp-sub" type="button">SIGN-IN &amp; SECURITY <span class="sp-sub-plain">· password, passkeys, two-factor</span></button>
+      <div class="sp-sec-body"><div class="sp-hint">…</div></div>`;
+    A.applySettingsFolds?.();
+  }
+  const keepOpen = new Set([...el.querySelectorAll('details[open]')].map((d) => d.id));
+  try { SEC = await authApi('api/v2/auth/me/security'); }
+  catch { el.querySelector('.sp-sec-body').innerHTML = `<div class="sp-hint">Your sign-in settings could not be loaded.</div>`; return; }
+  const s = SEC;
+  CFG.AUTH.mfa = s.mfa_enabled;
+  CFG.AUTH.passkeyCount = s.passkeys;
+  const pwForm = s.local
+    ? `<details class="acct-pw" id="sec-pw"><summary class="sp-hint">Password</summary>
+         <input class="dir-input" id="pw-current" type="password" placeholder="current password" autocomplete="current-password">
+         <input class="dir-input" id="pw-new" type="password" placeholder="new password" autocomplete="new-password">
+         <input class="dir-input" id="pw-again" type="password" placeholder="new password, again" autocomplete="new-password">
+         <div class="sp-hint">Changing it ends your other sessions. Your passkeys stay.</div>
+         <div class="sp-actions"><button class="sp-btn" id="pw-save" type="button">Change password</button></div>
+       </details>`
+    : `<div class="sp-hint">Your password is managed by your ${s.source === 'oidc' ? 'single sign-on provider' : 'directory'}.</div>`;
+  const pkForm = s.passkeys_on
+    ? `<details class="acct-pw" id="acct-pk"><summary class="sp-hint">Passkeys <span class="sp-sub-plain">· ${s.passkeys || 'none yet'}</span></summary>
+         <div id="pk-list"><div class="sp-hint">…</div></div>
+         <input class="dir-input" id="pk-name" placeholder="name for a new passkey (laptop, phone)" maxlength="64" autocomplete="off" spellcheck="false">
+         <div class="sp-actions"><button class="sp-btn" id="pk-add" type="button">Add a passkey</button></div>
+         <div class="sp-hint" id="pk-where" hidden>Passkeys work at ${esc(a.passkeyHost || '')} only. Open the Atlas there to add one.</div>
+       </details>`
+    : '';
+  const totpForm = `<details class="acct-pw" id="sec-totp"><summary class="sp-hint">Authenticator app <span class="sp-sub-plain">· ${s.mfa_enabled ? 'on' : 'off'}</span></summary>
+       <div id="totp-body">${s.mfa_enabled
+         ? `<div class="sp-hint">Sign-in with your password asks for a code from the app.</div>
+            <div class="sp-actions"><button class="sp-btn" id="totp-start" type="button">Move to a new app</button>
+            <button class="sp-btn sp-btn-warn" id="totp-off" type="button">Turn off</button></div>`
+         : `<div class="sp-hint">Scan a code with an app such as your phone's password manager, then type the code it shows.</div>
+            <div class="sp-actions"><button class="sp-btn" id="totp-start" type="button">Set up the authenticator app</button></div>`}</div>
+     </details>`;
+  const hasFactor = s.mfa_enabled || s.passkeys > 0;
+  const codesForm = `<details class="acct-pw" id="sec-codes"><summary class="sp-hint">Backup codes <span class="sp-sub-plain">· ${hasFactor ? `${s.backup_codes_left} of ${s.backup_codes_total} left` : 'none'}</span></summary>
+       <div id="codes-body">${hasFactor
+         ? `<div class="sp-hint">Each code signs you in once if you lose your authenticator app or passkey. Making new codes cancels the old ones.</div>
+            <div class="sp-actions"><button class="sp-btn" id="codes-new" type="button">Make new codes</button></div>`
+         : `<div class="sp-hint">You get backup codes when you add a passkey or turn on the authenticator app.</div>`}</div>
+     </details>`;
+  el.querySelector('.sp-sec-body').innerHTML =
+    `<div class="acct-note">${securitySummary(s)}</div>` + confirmHTML(s, a) + pwForm + pkForm + totpForm + codesForm;
+  for (const id of keepOpen) { const d = $(id); if (d) d.open = true; }
+  $('sec-pk-confirm')?.addEventListener('click', confirmWithPasskey);
+  $('pw-save')?.addEventListener('click', changePassword);
+  $('acct-pk')?.addEventListener('toggle', (e) => { if (e.target.open) loadPasskeys(); });
+  if ($('acct-pk')?.open) loadPasskeys();
+  $('pk-add')?.addEventListener('click', addPasskey);
+  $('totp-start')?.addEventListener('click', startTotp);
+  $('totp-off')?.addEventListener('click', turnOffTotp);
+  $('codes-new')?.addEventListener('click', renewCodes);
+}
+
+function renderSessions() {
+  const el = $('sp-sessions');
+  if (!el) return;
+  const a = CFG.AUTH || {};
+  if (!a.mode || a.mode === 'standalone') { el.hidden = true; return; }
+  el.hidden = false;
+  const hubOut = CFG.HUB_URL
+    ? `<a class="sp-btn" href="${esc(CFG.HUB_URL)}/logout">Sign out at the Hub</a>` : '';
+  const body = a.canSignOut
+    ? `<div class="sp-hint">Sign out here, or end every other session of your account, on any device, if you think one was left signed in.</div>
+       <div class="sp-actions"><button class="sp-btn sp-btn-warn" id="acct-signout" type="button">Sign out</button>
+       <button class="sp-btn" id="acct-end-others" type="button">Sign out everywhere else</button></div>`
+    : `<div class="sp-hint">You are signed in through ${esc(themeText('hub_name', 'the Hub'))}. Sign out there.</div>` +
+      ((hubOut || a.mode === 'hybrid')
+        ? `<div class="sp-actions">${hubOut}${a.mode === 'hybrid' ? `<a class="sp-btn" href="auth/login">Sign in to the Atlas</a>` : ''}</div>` : '');
+  el.innerHTML =
+    `<button class="sp-sub" type="button">SESSIONS <span class="sp-sub-plain">· where you are signed in</span></button>
+     <div class="sp-sec-body">${body}</div>`;
+  $('acct-signout')?.addEventListener('click', signOut);
+  $('acct-end-others')?.addEventListener('click', endOtherSessions);
+  A.applySettingsFolds?.();
+}
+
+async function endOtherSessions() {
+  const btn = $('acct-end-others');
+  btn.disabled = true;
+  try {
+    await authPost('api/v2/auth/sessions/end-others');
+    A.showToast?.('Every other session of your account has ended.');
+  } catch (err) {
+    A.showToast?.(err.message || 'the other sessions did not end');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function proof() {
+  return { current: $('sec-current')?.value || '', code: $('sec-code')?.value || '' };
+}
+
+function clearProof() {
+  for (const id of ['sec-current', 'sec-code']) { const f = $(id); if (f) f.value = ''; }
+}
+
+async function passkeyKit() {
+  await import('./passkey.js');
+  return window.AtlasPasskey;
+}
+
+async function confirmWithPasskey() {
+  const btn = $('sec-pk-confirm');
+  btn.disabled = true;
+  let kit = null;
+  try {
+    kit = await passkeyKit();
+    if (!kit.supported(CFG.AUTH.passkeyHost)) throw new Error(`Passkeys work at ${CFG.AUTH.passkeyHost} only.`);
+    const opts = await authPost('api/v2/auth/passkey/confirm/options');
+    const credential = await kit.signIn(opts);
+    await authPost('api/v2/auth/passkey/confirm', { credential });
+    await renderSecurity();
+  } catch (err) {
+    A.showToast?.(kit && err && err.name ? kit.reason(err) : (err.message || 'that did not confirm it is you'));
+    btn.disabled = false;
+  }
+}
+
+function codesHTML(codes) {
+  return `<div class="acct-note">Save these somewhere safe, away from this device. They are shown once, and each signs you in one time.</div>
+    <div class="acct-codes">${codes.map((c) => `<code>${esc(c)}</code>`).join('')}</div>
+    <div class="sp-actions"><button class="sp-btn" id="codes-copy" type="button">Copy</button>
+    <button class="sp-btn sp-btn-go" id="codes-done" type="button">I have saved them</button></div>`;
+}
+
+function showCodes(codes) {
+  const det = $('sec-codes');
+  if (!det || !codes || !codes.length) return;
+  det.open = true;
+  $('codes-body').innerHTML = codesHTML(codes);
+  $('codes-copy')?.addEventListener('click', () => {
+    navigator.clipboard?.writeText(codes.join('\n')).then(
+      () => A.showToast?.('Copied.'), () => A.showToast?.('Copy them by hand.'));
+  });
+  $('codes-done')?.addEventListener('click', () => renderSecurity());
+  det.scrollIntoView?.({ block: 'nearest' });
+}
+
 async function changePassword() {
   const btn = $('pw-save');
   const current = $('pw-current').value, next = $('pw-new').value, again = $('pw-again').value;
@@ -101,30 +272,14 @@ async function changePassword() {
     const r = await authPost('api/v2/auth/password', { current, new: next });
     for (const id of ['pw-current', 'pw-new', 'pw-again']) $(id).value = '';
     btn.closest('details').open = false;
-    const gone = (r && r.passkeysRemoved) || 0;
-    A.showToast?.(gone ? `Password changed. ${gone === 1 ? 'Your passkey was' : gone + ' passkeys were'} removed; add ${gone === 1 ? 'it' : 'them'} again.`
-                       : 'Password changed.');
+    A.showToast?.('Password changed. Your other sessions have ended.');
     if (r && r.mfaSetupRequired) { location.href = 'auth/login?step=enroll'; return; }
-    if (gone) loadPasskeys();
+    renderSecurity();
   } catch (err) {
     A.showToast?.(err.message || 'the password did not change');
   } finally {
     btn.disabled = false;
   }
-}
-
-
-async function passkeyKit() {
-  await import('./passkey.js');
-  return window.AtlasPasskey;
-}
-
-function passkeyProof() {
-  return { current: $('pk-current')?.value || '', code: $('pk-code')?.value || '' };
-}
-
-function clearPasskeyProof() {
-  for (const id of ['pk-current', 'pk-code', 'pk-name']) { const f = $(id); if (f) f.value = ''; }
 }
 
 async function loadPasskeys() {
@@ -142,6 +297,8 @@ async function loadPasskeys() {
         `<div class="usr-row"><div class="usr-id"><span class="usr-name">${esc(k.name || 'Passkey')}</span>` +
         `<span class="acct-badge acct-badge-quiet" title="${esc(k.created || '')}">ADDED ${esc(stampLocal(k.created).slice(0, 10))}</span>` +
         (k.last_used ? `<span class="acct-badge acct-badge-quiet" title="${esc(k.last_used)}">USED ${esc(stampLocal(k.last_used).slice(0, 10))}</span>` : '') +
+        (k.backed_up ? `<span class="acct-badge acct-badge-quiet" title="Synced by its password manager or platform, so it also works on your other devices">SYNCED</span>`
+                     : `<span class="acct-badge acct-badge-quiet" title="Kept on one device or security key only">ONE DEVICE</span>`) +
         `</div><div class="usr-acts"><button class="sp-btn sp-btn-warn pk-rm" data-id="${Number(k.id)}" type="button">Remove</button></div></div>`).join('')
     : `<div class="sp-hint">No passkeys yet. A passkey signs you in with this device's fingerprint, face or PIN, and needs no password or code.</div>`;
   box.querySelectorAll('.pk-rm').forEach((b) => b.addEventListener('click', () => removePasskey(b)));
@@ -154,28 +311,92 @@ async function addPasskey() {
   try {
     kit = await passkeyKit();
     const opts = await authPost('api/v2/auth/passkey/register/options',
-      { ...passkeyProof(), name: $('pk-name')?.value.trim() || '' });
+      { ...proof(), name: $('pk-name')?.value.trim() || '' });
     const credential = await kit.register(opts);
-    await authPost('api/v2/auth/passkey/register/verify', { credential });
-    clearPasskeyProof();
+    const r = await authPost('api/v2/auth/passkey/register/verify', { credential });
+    clearProof();
     A.showToast?.('Passkey added.');
-    loadPasskeys();
+    await renderSecurity();
+    if (r && r.backup_codes && r.backup_codes.length) showCodes(r.backup_codes);
   } catch (err) {
-    A.showToast?.(kit ? kit.reason(err) : (err.message || 'the passkey was not added'));
+    A.showToast?.(kit && err && err.name && err.name !== 'Error' ? kit.reason(err) : (err.message || 'the passkey was not added'));
   } finally {
-    btn.disabled = false;
+    if ($('pk-add')) $('pk-add').disabled = false;
   }
 }
 
 async function removePasskey(btn) {
   btn.disabled = true;
   try {
-    await authPost('api/v2/auth/passkey/remove', { ...passkeyProof(), id: Number(btn.dataset.id) });
-    clearPasskeyProof();
+    await authPost('api/v2/auth/passkey/remove', { ...proof(), id: Number(btn.dataset.id) });
+    clearProof();
     A.showToast?.('Passkey removed. Other sessions of this account have ended.');
-    loadPasskeys();
+    renderSecurity();
   } catch (err) {
     A.showToast?.(err.message || 'the passkey was not removed');
+    btn.disabled = false;
+  }
+}
+
+async function startTotp() {
+  const btn = $('totp-start');
+  btn.disabled = true;
+  try {
+    const r = await authPost('api/v2/auth/mfa/setup', proof());
+    clearProof();
+    $('totp-body').innerHTML =
+      `<div class="sp-hint">Scan this with your authenticator app, or type the key by hand.</div>
+       <div class="acct-qr">${r.qr_svg}</div>
+       <div class="acct-secret"><code>${esc(r.secret)}</code></div>
+       <input class="dir-input" id="totp-code" inputmode="numeric" placeholder="the code the app shows" autocomplete="one-time-code">
+       <div class="sp-actions"><button class="sp-btn sp-btn-go" id="totp-confirm" type="button">Turn on</button>
+       <button class="sp-btn" id="totp-cancel" type="button">Cancel</button></div>`;
+    $('totp-confirm').addEventListener('click', confirmTotp);
+    $('totp-cancel').addEventListener('click', () => renderSecurity());
+    $('totp-code').focus();
+  } catch (err) {
+    A.showToast?.(err.message || 'the authenticator app could not be set up');
+    btn.disabled = false;
+  }
+}
+
+async function confirmTotp() {
+  const btn = $('totp-confirm');
+  btn.disabled = true;
+  try {
+    const r = await authPost('api/v2/auth/mfa/confirm', { code: $('totp-code').value.trim() });
+    A.showToast?.('The authenticator app is on.');
+    await renderSecurity();
+    showCodes(r.backup_codes || []);
+  } catch (err) {
+    A.showToast?.(err.message || 'that code did not match');
+    btn.disabled = false;
+  }
+}
+
+async function turnOffTotp() {
+  const btn = $('totp-off');
+  btn.disabled = true;
+  try {
+    await authPost('api/v2/auth/mfa/disable', proof());
+    clearProof();
+    A.showToast?.('The authenticator app is off. Other sessions of this account have ended.');
+    renderSecurity();
+  } catch (err) {
+    A.showToast?.(err.message || 'the authenticator app is still on');
+    btn.disabled = false;
+  }
+}
+
+async function renewCodes() {
+  const btn = $('codes-new');
+  btn.disabled = true;
+  try {
+    const r = await authPost('api/v2/auth/mfa/backup-codes', proof());
+    clearProof();
+    showCodes(r.backup_codes || []);
+  } catch (err) {
+    A.showToast?.(err.message || 'no new codes were made');
     btn.disabled = false;
   }
 }

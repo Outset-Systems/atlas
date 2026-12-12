@@ -154,6 +154,10 @@ def finish_primary_login(acc, source, ip, idp_mfa=False, strong=False):
         import passkeys
         if acc.get("source") == "local" and passkeys.counts_as_second_factor(acc):
             session.clear()
+            if accounts.count_backup_codes(username):
+                session["_mfa_user"] = username
+                session["_mfa_started"] = time.time()
+                return "backup"
             accounts.audit("login_refused", username, ip, source + ": passkey required")
             return "passkey"
         accounts.clear_failures(username)
