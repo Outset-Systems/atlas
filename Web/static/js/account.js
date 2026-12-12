@@ -373,7 +373,7 @@ async function loadUsers() {
       `<input class="dir-input" id="usr-new-pass" type="password" placeholder="password" autocomplete="new-password">` +
       `<label class="usr-new-admin"><input type="checkbox" id="usr-new-admin"> admin</label>` +
       `<button class="sp-btn sp-btn-go" id="usr-create">Create</button>` +
-    `</div>` +
+    `</div><div class="usr-ask" id="usr-new-ask"></div>` +
     `<div class="sp-hint">Local accounts only. Directory users sign in with their directory ` +
     `password and appear here after their first sign-in. A blocked user cannot sign in either way.</div>`;
   body.querySelectorAll('.usr-manage').forEach((b) => b.addEventListener('click', () => {
@@ -397,29 +397,32 @@ async function loadUsers() {
       });
       return;
     }
-    if (act === 'delete' && !b.classList.contains('armed')) {
-      b.classList.add('armed');
-      b.textContent = `Press again to delete ${u}`;
-      setTimeout(() => { if (b.isConnected) { b.classList.remove('armed'); b.textContent = 'Delete'; } }, 5000);
-      return;
-    }
-    try {
-      if (act === 'delete') await authApi(path, { method: 'DELETE', headers: WRITE_HEADERS });
-      else if (act === 'reset-mfa') await authPost(`${path}/reset-mfa`);
-      else await authPost(`${path}/${act}`, { on: b.dataset.on === '1' });
-      loadUsers(); refreshSigninsIfOpen();
-    } catch (e) { A.showToast?.(e.message); }
+    const on = b.dataset.on === '1';
+    const what = {
+      active: on ? [`Unblock ${u}`, 'Unblock'] : [`Block ${u}: it cannot sign in, and its sessions end`, 'Block', true],
+      admin: on ? [`Make ${u} an admin`, 'Make admin'] : [`Take admin from ${u}`, 'Demote', true],
+      'reset-mfa': [`Reset ${u}'s authenticator and passkeys`, 'Reset MFA', true],
+      delete: [`Delete ${u}. This cannot be undone.`, `Delete ${u}`, true],
+    }[act];
+    askProof(b.closest('.usr-menu').querySelector('.usr-ask'), {
+      title: what[0], go: what[1], warn: what[2],
+      run: async ({ current, code }) => {
+        const proof = JSON.stringify({ current, code, on });
+        await authApi(`${path}/${act}`, { method: 'POST', headers: WRITE_HEADERS, body: proof });
+        loadUsers(); refreshSigninsIfOpen();
+      },
+    });
   }));
-  $('usr-create')?.addEventListener('click', async () => {
-    try {
-      await authPost('api/v2/auth/users', {
-        username: $('usr-new-name').value.trim(),
-        password: $('usr-new-pass').value,
-        is_admin: $('usr-new-admin').checked,
-      });
-      A.showToast?.('The account is written.');
-      loadUsers(); refreshSigninsIfOpen();
-    } catch (e) { A.showToast?.(e.message); }
+  $('usr-create')?.addEventListener('click', () => {
+    const username = $('usr-new-name').value.trim(), password = $('usr-new-pass').value, is_admin = $('usr-new-admin').checked;
+    askProof($('usr-new-ask'), {
+      title: `Create ${username || 'the account'}${is_admin ? ' as an admin' : ''}`, go: 'Create',
+      run: async ({ current, code }) => {
+        await authPost('api/v2/auth/users', { username, password, is_admin, current, code });
+        A.showToast?.('The account is written.');
+        loadUsers(); refreshSigninsIfOpen();
+      },
+    });
   });
 }
 

@@ -1093,7 +1093,6 @@ a.sp-btn { text-decoration: none; text-align: center; display: block; }
 .usr-menu[hidden] { display: none; }
 .usr-ask { flex-basis: 100%; }
 .usr-ask:empty { display: none; }
-.usr-act.armed { background: rgba(var(--down-rgb), 0.18); font-weight: 700; }
 .aud-list { max-height: 260px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
 .aud-row {
   display: flex; gap: 8px; font-family: 'JetBrains Mono', monospace;

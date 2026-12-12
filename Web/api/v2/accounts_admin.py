@@ -8,6 +8,18 @@ from .accounts_v2 import (_name, _reauth_refusal, _too_many, admin_required, aut
 
 
 
+def _admin_proof(target):
+    import accounts
+    me = atlas_auth.current_account()
+    ip = atlas_auth.client_ip()
+    if accounts.throttled(me["username"], ip):
+        return _too_many()
+    refusal = _reauth_refusal(me, _body())
+    if refusal:
+        accounts.audit("admin_proof_refused", target, ip, "by " + me["username"])
+    return refusal
+
+
 @auth_bp.route("/users")
 @admin_required
 def api_users():
@@ -21,12 +33,26 @@ def api_users():
 def api_users_create():
     import accounts
     data = _body()
+    name = _name(_text(data, "username", NAME_LIMIT))
+    try:
+        if not accounts.valid_username(name):
+            raise ValueError("Usernames are lowercase letters, digits, . _ @ -")
+        accounts._check_password(_text(data, "password"))
+        if accounts.get_user(name):
+            raise ValueError("That username already exists.")
+        groups = _texts(data, "groups")
+        accounts._clean_groups(groups)
+    except ValueError as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 400
+    refusal = _admin_proof(name)
+    if refusal:
+        return refusal
     try:
         acc = accounts.create_local_user(
             _text(data, "username", NAME_LIMIT), _text(data, "password"),
             display_name=_text(data, "display_name"),
             email=_text(data, "email"),
-            groups=_texts(data, "groups"),
+            groups=groups,
             is_admin=bool(data.get("is_admin")))
     except ValueError as exc:
         return jsonify({"ok": False, "error": str(exc)}), 400
@@ -67,6 +93,9 @@ def api_user_admin(username):
     blocked = _admin_target_guard(username, demoting=not on)
     if blocked:
         return blocked
+    refusal = _admin_proof(username)
+    if refusal:
+        return refusal
     try:
         accounts.set_admin(username, on)
     except accounts.LastAdminError as exc:
@@ -86,6 +115,9 @@ def api_user_active(username):
     blocked = _admin_target_guard(username, deactivating=not on)
     if blocked:
         return blocked
+    refusal = _admin_proof(username)
+    if refusal:
+        return refusal
     try:
         accounts.set_active(username, on)
     except accounts.LastAdminError as exc:
@@ -101,6 +133,18 @@ def api_user_active(username):
 def api_user_groups(username):
     import accounts
     groups = _texts(_body(), "groups")
+    acc = accounts.get_user(_name(username))
+    if not acc:
+        return jsonify({"ok": False, "error": "No such account."}), 404
+    try:
+        if acc["source"] != "local":
+            raise ValueError("Groups can only be assigned on local accounts.")
+        accounts._clean_groups(groups)
+    except ValueError as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 400
+    refusal = _admin_proof(_name(username))
+    if refusal:
+        return refusal
     try:
         accounts.set_groups(_name(username), groups)
     except ValueError as exc:
@@ -126,6 +170,10 @@ def api_user_reset_mfa(username):
         if accounts.throttled(username, atlas_auth.client_ip()):
             return _too_many()
         refusal = _reauth_refusal(me, _body())
+        if refusal:
+            return refusal
+    else:
+        refusal = _admin_proof(username)
         if refusal:
             return refusal
     accounts.reset_second_factors(username)
@@ -173,6 +221,7 @@ def api_user_password(username):
     return jsonify({"ok": True, "passkeysRemoved": gone})
 
 
+@auth_bp.route("/users/<username>/delete", methods=["POST"], endpoint="api_user_delete_post")
 @auth_bp.route("/users/<username>", methods=["DELETE"])
 @same_origin_required
 @admin_required
@@ -182,6 +231,9 @@ def api_user_delete(username):
     blocked = _admin_target_guard(username, deactivating=True)
     if blocked:
         return blocked
+    refusal = _admin_proof(username)
+    if refusal:
+        return refusal
     try:
         accounts.delete_user(username)
     except accounts.LastAdminError as exc:

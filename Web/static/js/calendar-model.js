@@ -327,6 +327,94 @@ export function tally(rites) {
   return t;
 }
 
+
+const ORDINAL = { '1st': 1, first: 1, '2nd': 2, second: 2, '3rd': 3, third: 3, '4th': 4, fourth: 4, last: -1 };
+
+export function monthlyOn(rite, date) {
+  const s = String(rite?.when ?? '').toLowerCase();
+  const nth = /\b(1st|2nd|3rd|4th|first|second|third|fourth|last)\s+(sun|mon|tue|wed|thu|fri|sat)[a-z]*\b/.exec(s);
+  if (nth) {
+    if (date.getUTCDay() !== DAY_INDEX[nth[2]]) return false;
+    const n = ORDINAL[nth[1]];
+    const d = date.getUTCDate();
+    if (n === -1) {
+      const len = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
+      return d + 7 > len;
+    }
+    return Math.ceil(d / 7) === n;
+  }
+  const dom = /\b(\d{1,2})(?:st|nd|rd|th)\b/.exec(s);
+  if (dom && +dom[1] >= 1 && +dom[1] <= 31) return date.getUTCDate() === +dom[1];
+  return null;
+}
+
+function turnsOn(lane, date) {
+  if (lane.ghost) return monthlyOn(lane.rite, date) === true;
+  return lane.days.has(date.getUTCDay());
+}
+
+const DAY_MS = 86400000;
+const utcMidnight = (d) => Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+
+export function lastRunAt(lane, now = new Date()) {
+  if (!lane.blocks.length) return null;
+  const t = now.getTime(), day0 = utcMidnight(now);
+  for (let back = 0; back <= 35; back++) {
+    const date = new Date(day0 - back * DAY_MS);
+    if (!turnsOn(lane, date)) continue;
+    let best = null;
+    for (const b of lane.blocks) {
+      const at = date.getTime() + b.start * 60000;
+      if (at <= t && (best === null || at > best)) best = at;
+    }
+    if (best !== null) return best;
+  }
+  return null;
+}
+
+export function placeOf(rite, nodes) {
+  const node = riteNode(rite, nodes);
+  if (node) return String(node.name || node.id);
+  const said = String(rite?.host ?? '').trim();
+  if (!said || /^none\b/i.test(said)) return 'No place';
+  if (/\bguests?\b/i.test(said)) return 'Guests';
+  const first = said.split(/\s+[·•(—–-]\s*|\s*\(/)[0].trim();
+  const named = riteNode({ host: first }, nodes);
+  return named ? String(named.name || named.id) : (first || 'No place');
+}
+
+export function weekRuns(rites, monday, now = new Date()) {
+  const all = (rites || []).filter(Boolean);
+  const lanes = all.map((r, i) => laneOf(r, i));
+  const lastOf = new Map(lanes.map((l) => [l.key, lastRunAt(l, now)]));
+  const runs = [];
+  const m0 = utcMidnight(monday);
+  for (let i = 0; i < 7; i++) {
+    const date = new Date(m0 + i * DAY_MS);
+    const view = layoutDay(all, { dow: date.getUTCDay() });
+    for (const lane of view.lanes) {
+      const blocks = lane.ghost ? (monthlyOn(lane.rite, date) === true ? lane.blocks : []) : lane.today;
+      for (const b of blocks) {
+        const at = date.getTime() + b.start * 60000;
+        const meets = view.hits.filter((h) => h.at >= b.start && h.at < b.end && h.lanes.includes(lane.name))
+          .flatMap((h) => h.lanes.filter((n) => n !== lane.name));
+        runs.push({
+          key: lane.key, day: i, start: b.start, end: b.end, at, hourly: lane.hourly,
+          when: at > now.getTime() ? 'ahead' : at === lastOf.get(lane.key) ? 'last' : 'past',
+          meets: [...new Set(meets)],
+        });
+      }
+    }
+  }
+  runs.sort((a, b) => a.at - b.at || a.key.localeCompare(b.key));
+  return {
+    lanes, runs,
+    steady: lanes.filter((l) => l.every),
+    unclocked: lanes.filter((l) => !l.blocks.length && !l.every),
+    unread: lanes.filter((l) => l.ghost && monthlyOn(l.rite, new Date(m0)) === null),
+  };
+}
+
 export function nextParts(next, now) {
   return {
     clock: fmtClock(next.start),
