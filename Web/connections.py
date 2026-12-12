@@ -60,9 +60,8 @@ def ready(key, creds):
 
 
 def saved(key):
-    if key in _RELAYED:
-        return "", [], False
-    return (integrations.get(field(key, "url")[0]), credentials(key, integrations.get),
+    urls = field(key, "url")
+    return (integrations.get(urls[0]) if urls else "", credentials(key, integrations.get),
             insecure(key, integrations.get))
 
 
@@ -87,10 +86,12 @@ def _with_monitors(rows, notes):
 
 def _asking(key, url, creds, ask):
     base = (url or "").rstrip("/")
-    if not base:
-        return False, "No URL to ask."
-    if not ready(key, creds):
-        return False, "No credential to ask with."
+    relayed_here = key in _RELAYED
+    if not relayed_here:
+        if not base:
+            return False, "No URL to ask."
+        if not ready(key, creds):
+            return False, "No credential to ask with."
     try:
         return True, ask(base)
     except _Refused as e:
@@ -99,30 +100,17 @@ def _asking(key, url, creds, ask):
         return False, "The certificate was not trusted. If it is self-signed, tick the box."
     except requests.exceptions.RequestException as e:
         return False, f"Did not answer: {e.__class__.__name__}."
-    except (ValueError, AttributeError, TypeError):
+    except (ValueError, AttributeError, TypeError, KeyError):
+        if relayed_here:
+            return False, "The relay's last report could not be read. Wait for its next one."
         return False, "It answered, but not in a way this Atlas understands. Is that the right URL?"
 
 
-def _reported(ask):
-    try:
-        return True, ask()
-    except _Refused as e:
-        return False, str(e)
-    except (ValueError, AttributeError, TypeError, KeyError):
-        return False, "The relay's last report could not be read. Wait for its next one."
-
-
 def probe(key, url, creds, insecure=False):
-    if key in _RELAYED:
-        return _reported(_RELAYED[key].probe)
     return _asking(key, url, creds, lambda base: _PROBES[key](base, creds, not insecure))
 
 
 def survey(key, url, creds, insecure=False):
-    if key in _RELAYED:
-        ok, answer = _reported(_RELAYED[key].survey)
-        return (True, _with_monitors(*answer)) if ok else (False, answer)
-
     def ask(base):
         rows, notes = _SURVEYS[key](base, creds, not insecure)
         return (rows, notes) if key == "kuma" else _with_monitors(rows, notes)

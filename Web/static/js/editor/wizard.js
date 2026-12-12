@@ -795,10 +795,11 @@ STEP_DRAW.review = async function stepReview() {
         total += main;
         const line = el('div', 'dsk-notice', esc(`${view.name}: added ${main}${rest ? `, with ${plural(rest, 'port or link', 'ports and links')}` : ''}. `));
         if (result.revision != null) {
+          const after = Editor.stamp;
           const undo = button('Undo', '', async () => {
             undo.disabled = true;
             try {
-              await Editor.revert(result.revision);
+              await Editor.revert(result.revision, after);
               line.textContent = `${view.name}: undone. The map is as it was before it.`;
             } catch (err) { undo.disabled = false; fail(err); }
           });

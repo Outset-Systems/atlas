@@ -1,6 +1,7 @@
 
 import { serviceKey } from './alerts-model.js';
 import { isObj } from './topology-model.js';
+import { daysLeft } from './topology-export-model.js';
 
 export const KINDS = ['place', 'service', 'collection'];
 
@@ -214,8 +215,6 @@ export function checkAsk(kind, data, id, opts = {}) {
   return ask === true && o.on === false ? 'off' : ask;
 }
 
-const DAY = 86400000;
-
 export function answerLine(answer, now = Date.now()) {
   const a = isObj(answer) ? answer : {};
   const asked = Date.parse(a.asked_at);
@@ -226,10 +225,8 @@ export function answerLine(answer, now = Date.now()) {
   if (Number.isInteger(a.ms) && a.ms >= 0 && said !== 'unknown') parts.push({ key: 'nodes_asked_ms', vars: { ms: a.ms } });
   if (typeof a.error === 'string' && a.error) parts.push({ key: 'nodes_asked_error', vars: { why: a.error } });
   if (Number.isInteger(a.status) && a.error) parts.push({ key: 'nodes_asked_status', vars: { status: a.status } });
-  const expires = isObj(a.tls) && typeof a.tls.expires === 'string' ? Date.parse(`${a.tls.expires.slice(0, 10)}T00:00:00Z`) : NaN;
-  if (!Number.isNaN(expires)) {
-    const today = Date.parse(`${new Date(now).toISOString().slice(0, 10)}T00:00:00Z`);
-    const n = Math.round((expires - today) / DAY);
+  const n = isObj(a.tls) && typeof a.tls.expires === 'string' ? daysLeft(a.tls.expires.slice(0, 10), now) : null;
+  if (n !== null) {
     parts.push(n < 0 ? { key: 'nodes_asked_cert_lapsed' }
       : n === 1 ? { key: 'nodes_asked_cert_1day' } : { key: 'nodes_asked_cert_days', vars: { n } });
   }

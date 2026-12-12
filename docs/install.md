@@ -237,9 +237,10 @@ failover clusters and SCVMM are not built.
    docker compose -f compose.public.yaml exec atlas python cli.py hyperv-load /tmp/hyperv.json
    ```
 
-   On the experimental `db` backend with `ATLAS_INGEST_ENABLED=1`, the relay
-   pushes it itself every six hours instead, with a token from
-   `python cli.py token-issue` ([relay setup](../relay/README.md#setup)).
+   Or let the relay push it itself every six hours: set `ATLAS_INGEST_ENABLED=1`,
+   make a relay token under Settings, Connections ("A relay on another network"),
+   and put it in the relay's token file ([relay setup](../relay/README.md#setup)).
+   On the experimental `db` backend the token comes from `python cli.py token-issue`.
 4. **Review it** under Settings, Connections, Hyper-V, Review: each host and
    virtual machine is listed beside what the map already has, with how old
    the snapshot is, and nothing is added until you tick it.

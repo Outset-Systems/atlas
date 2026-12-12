@@ -161,7 +161,10 @@ export async function mountGround(host, { tilesUrl = '', overture = false, on = 
 
   let sites = [], labels = [], at = '', bounds = null, first = true;
   let stopZoom = SITE_ZOOM;
+  let faced = SITE_BEARING;
   let coreMarks = [], coreKey = '', frameKey = '';
+  let aim = null, framing = false, byTurn = false;
+  map.on('moveend', () => { if (!framing) aim = null; });
   let noded = new Set();
   const shade = () => { for (const l of labels) l.getElement().hidden = noded.has(l.getElement().dataset.id); };
   function standWans() {
@@ -259,7 +262,8 @@ export async function mountGround(host, { tilesUrl = '', overture = false, on = 
     frameKey = s.frame ? JSON.stringify(s.frame) : '';
     stopZoom = s.frame?.zoom || SITE_ZOOM;
     const to = { center: s.frame?.center || [s.lon, s.lat], zoom: stopZoom, pitch: SITE_PITCH, bearing: SITE_BEARING };
-    if (jump) map.jumpTo(to); else move(to);
+    faced = SITE_BEARING;
+    if (jump) map.jumpTo(to); else { move(to); if (!REDUCED) aim = { pitch: SITE_PITCH, bearing: SITE_BEARING }; }
     nameBlocks(s);
     on.stop?.(id);
   }
@@ -378,13 +382,13 @@ export async function mountGround(host, { tilesUrl = '', overture = false, on = 
   }
   if (tilesUrl) map.on('click', 'own-real', (e) => { const p = realOf.get(e.features?.[0]?.id); if (p) pressBlock(p, e); });
   map.on('moveend', () => { if (!turnFrom && coreMarks.some((mk) => mk.wanLine)) standWans(); });
-  let faced = SITE_BEARING;
   map.on('moveend', () => {
-    if (turnFrom) return;
+    if (turnFrom || framing || aim) return;
     const b = map.getBearing();
     if (Math.abs(((b - faced + 540) % 360) - 180) < 4) return;
     faced = b;
-    on.turned?.(Math.round(b * 10) / 10);
+    byTurn = true;
+    try { on.turned?.(Math.round(b * 10) / 10); } finally { byTurn = false; }
   });
 
   let turning = false, turnFrom = null, drawing = false;
@@ -592,13 +596,19 @@ export async function mountGround(host, { tilesUrl = '', overture = false, on = 
       if (!spec) return;
       coreKey = key;
       const fk = spec.frame ? JSON.stringify(spec.frame) : '';
+      if (at && fk && fk !== frameKey && byTurn && Math.abs(map.getZoom() - stopZoom) > 0.3) frameKey = fk;
       if (at && fk && fk !== frameKey) {
         frameKey = fk;
         const f = spec.frame;
         stopZoom = f.zoom;
-        const to = { center: f.focus || f.center, offset: f.offset || [0, 0], zoom: f.zoom, pitch: map.getPitch(), bearing: map.getBearing() };
-        map.easeTo({ ...to, duration: REDUCED ? 0 : 700, essential: true });
-        const tilted = Math.abs(map.getPitch() - SITE_PITCH) > 8;
+        const going = aim;
+        const to = { center: f.focus || f.center, offset: f.offset || [0, 0], zoom: f.zoom,
+          pitch: going ? going.pitch : map.getPitch(), bearing: going ? going.bearing : map.getBearing() };
+        framing = true;
+        try { map.easeTo({ ...to, duration: REDUCED ? 0 : going ? 1100 : 700, essential: true }); }
+        finally { framing = false; }
+        aim = going && map.isMoving() ? going : null;
+        const tilted = !going && Math.abs(map.getPitch() - SITE_PITCH) > 8;
         if (tilted) {
           const mine = key;
           const later = () => { if (coreKey === mine) refit(f.offset || [0, 0]); };

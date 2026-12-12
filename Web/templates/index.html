@@ -176,7 +176,6 @@
   </button>
   <button class="chrome" id="btn-rotate" title="Turn the map: drag to turn it (or Ctrl+drag)" aria-label="Turn the map" aria-pressed="false"><svg class="ci-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.05-4.95"/><path d="M19 4.5v3.5h-3.5"/></svg></button>
   <button class="chrome" id="btn-fit" title="Show every site" aria-label="Show every site"><svg class="ci-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9V5h4M19 9V5h-4M5 15v4h4M19 15v4h-4"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/></svg></button>
-  <button class="chrome" id="btn-overview" title="{{ theme.text.view_overview|capitalize }}: the state of everything, over the map" aria-label="{{ theme.text.view_overview|capitalize }}" aria-pressed="false"><svg class="ci-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="7" height="14" rx="1.5"/><rect x="14" y="5" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="5" rx="1.5"/></svg></button>
   <span class="tool-groups" id="tool-groups" role="group" aria-label="Layers on the map">
     <button class="chrome rail-group" type="button" title="Threats: tripwires drawn where they stand" data-group="threats" aria-haspopup="menu" aria-expanded="false">{{ rail_icon('threats') }}<span class="scene-name">THREATS</span><span class="rail-count" aria-hidden="true"></span></button>
     <button class="chrome rail-group" type="button" title="Network: the routes between places" data-group="network" aria-haspopup="menu" aria-expanded="false">{{ rail_icon('network') }}<span class="scene-name">NETWORK</span><span class="rail-count" aria-hidden="true"></span></button>
@@ -212,6 +211,7 @@
     <button class="scene-more" id="view-more" type="button" aria-haspopup="menu" aria-expanded="false"
             aria-controls="view-menu" title="{{ theme.text.views }}" aria-label="{{ theme.text.views }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button>
   </span>
+  <button class="scene scene-view" id="btn-overview" type="button" title="{{ theme.text.view_overview|capitalize }}: the state of everything, over the map" aria-label="{{ theme.text.view_overview|capitalize }}" aria-pressed="false">{{ rail_icon('overview') }}<span class="scene-name">{{ theme.text.view_overview|upper }}</span></button>
   <button class="scene" data-scene="rack">{{ rail_icon('rack') }}<span class="scene-name">HARDWARE</span></button>
   <button class="scene" data-scene="path">{{ rail_icon('path') }}<span class="scene-name">TOPOLOGY</span></button>
   <button class="scene" data-scene="ledger">{{ rail_icon('ledger') }}<span class="scene-name">ADDRESSES</span></button>
@@ -1003,13 +1003,32 @@
   <div class="ldg-panel" role="dialog" aria-label="Settings">
     <div class="ldg-head">
       <span class="ldg-title">SETTINGS</span>
-      <span class="ldg-sub">your account, the connections and admin</span>
+      <span class="ldg-sub" id="set-who"></span>
       <button class="ldg-close" id="set-close" title="Close (Esc)">&times;</button>
     </div>
+    <div class="drawer-tabs set-tabs" id="set-tabs" role="tablist" aria-label="Settings groups">
+      <button class="set-tab" type="button" role="tab" data-tab="accounts">ACCOUNTS</button>
+      <button class="set-tab" type="button" role="tab" data-tab="you">YOU</button>
+      <button class="set-tab" type="button" role="tab" data-tab="connections">CONNECTIONS</button>
+      <button class="set-tab" type="button" role="tab" data-tab="server">SERVER</button>
+    </div>
+    <div class="idx-search-wrap set-search-wrap">
+      <span class="idx-search-glyph" aria-hidden="true">⌕</span>
+      <input id="set-search" type="text" autocomplete="off" spellcheck="false"
+             placeholder="Search settings…" aria-label="Search settings">
+      <button id="set-search-clear" class="idx-search-clear" type="button" title="Clear" hidden>×</button>
+    </div>
+    <div class="sp-hint set-none" id="set-none" role="status" hidden>No setting matches those words.</div>
     <div id="settings-panel">
-      <div class="sp-group" data-group="you">
-      <div class="sp-group-name">YOU</div>
+      <div class="sp-group" data-group="accounts">
+      <div class="sp-group-name">ACCOUNTS <span class="sp-sub-plain">· who signs in, and how</span></div>
       <div class="sp-account sp-sec" id="sp-account" data-sec="account" hidden></div>
+      <div class="sp-sec" id="sp-users" data-sec="users" hidden></div>
+      <div class="sp-sec" id="sp-signins" data-sec="signins" hidden></div>
+      <div class="sp-directory sp-sec" id="sp-directory" data-sec="directory" hidden></div>
+      </div>
+      <div class="sp-group" data-group="you">
+      <div class="sp-group-name">YOU <span class="sp-sub-plain">· saved in this browser</span></div>
       <div class="sp-sec sp-fixed" data-sec="colours">
         <div class="sp-sub">{{ theme.text.colours }} <span class="sp-sub-plain">· {{ theme.text.colours_sub }}</span></div>
         <div class="sp-sec-body">
@@ -1043,12 +1062,9 @@
           <div class="sp-sources" id="sp-sources"></div>
         </div>
       </div>
-      <div class="sp-directory sp-sec" id="sp-directory" data-sec="directory" hidden></div>
       </div>
-      <div class="sp-group" data-group="admin">
-      <div class="sp-group-name">ADMIN</div>
-      <div class="sp-sec" id="sp-users" data-sec="users" hidden></div>
-      <div class="sp-sec" id="sp-signins" data-sec="signins" hidden></div>
+      <div class="sp-group" data-group="server">
+      <div class="sp-group-name">SERVER <span class="sp-sub-plain">· this Atlas's own settings</span></div>
       <div class="sp-sec" id="sp-realm" data-sec="realm" hidden></div>
       <div class="sp-sec" id="sp-deployment" data-sec="deployment" hidden></div>
       </div>

@@ -607,12 +607,14 @@ const settingsScene = makeScene({
   build: () => {
     A.renderSettingsSections();
     renderSources();
+    paintSettingsWho();
     clearInterval(sourcesTimer);
     sourcesTimer = setInterval(renderSources, 5000);
     dispatchEvent(new CustomEvent('atlas:settings', { detail: { open: true } }));
   },
   onClose: () => {
     clearInterval(sourcesTimer);
+    searchSettings('');
     dispatchEvent(new CustomEvent('atlas:settings', { detail: { open: false } }));
   },
 });
@@ -625,15 +627,20 @@ function renderSources() {
   const el = $('sp-sources');
   if (!el) return;
   const src = A.signalsSources;
+  const sec = el.closest('.sp-sec');
   if (!src) {
     el.innerHTML = '<span class="sp-src sp-src-silent">no feed: nothing is reporting</span>';
+    setRowState(sec, 'nothing reporting', '');
     return;
   }
   const names = Object.keys(src);
   if (!names.length) {
     el.innerHTML = '<span class="sp-src sp-src-silent">no sources configured</span>';
+    setRowState(sec, 'none configured', '');
     return;
   }
+  const ok = names.filter((n) => src[n] === 'ok').length;
+  setRowState(sec, `${ok} of ${names.length} reporting`, ok === names.length ? 'up' : 'warn');
   const age = A.signalsAt ? ago(Date.now() - A.signalsAt) : '';
   el.innerHTML =
     names.map((n) => `<span class="sp-src sp-src-${src[n] === 'ok' ? 'ok' : 'silent'}">${esc(n)}</span>`).join('') +
@@ -653,15 +660,21 @@ if (A.PHONE) {
 }
 function applyFolds() {
   const folds = getFolds();
+  const openIn = new Set();
   for (const sec of document.querySelectorAll(':is(#settings-panel, #map-editor-body) .sp-sec')) {
     if (sec.classList.contains('sp-fixed')) continue;
     if (sec.dataset.fold === 'auto') continue;
     const key = sec.dataset.sec;
-    const closed = Object.hasOwn(folds, key)
+    let closed = Object.hasOwn(folds, key)
       ? Boolean(folds[key])
       : !FOLD_DEFAULT_OPEN.has(key);
+    if (!closed && sec.closest('#settings-panel') && !sec.hidden) {
+      if (openIn.has(sec.parentElement)) closed = true;
+      else openIn.add(sec.parentElement);
+    }
     sec.classList.toggle('closed', closed);
   }
+  syncSettingsDrawer();
 }
 for (const id of FOLD_PANELS) $(id)?.addEventListener('click', (e) => {
   const head = e.target.closest('.sp-sub');
@@ -672,9 +685,110 @@ for (const id of FOLD_PANELS) $(id)?.addEventListener('click', (e) => {
   if (!closed && sec._load) { const f = sec._load; sec._load = null; f(); }
   const folds = getFolds();
   folds[sec.dataset.sec] = closed;
+  if (!closed && sec.closest('#settings-panel')) {
+    for (const other of sec.parentElement.querySelectorAll(':scope > .sp-sec')) {
+      if (other === sec || !other.dataset.sec || other.classList.contains('sp-fixed') || other.dataset.fold === 'auto') continue;
+      other.classList.add('closed');
+      folds[other.dataset.sec] = true;
+    }
+  }
   try { localStorage.setItem(FOLD_KEY, JSON.stringify(folds)); } catch {   }
 });
 A.applySettingsFolds = applyFolds;
+
+const SET_TAB_KEY = 'atlas-sp-tab';
+const setPanel = $('settings-panel');
+const setTabs = $('set-tabs');
+const setGroups = () => [...(setPanel?.querySelectorAll(':scope > .sp-group') || [])];
+const groupHolds = (g) => [...g.querySelectorAll(':scope > .sp-sec')].some((s) => !s.hidden);
+let setTab = '';
+try { setTab = localStorage.getItem(SET_TAB_KEY) || ''; } catch {   }
+
+function pickSettingsTab(name, keep) {
+  setTab = name;
+  if (keep) { try { localStorage.setItem(SET_TAB_KEY, name); } catch {   } }
+  syncSettingsDrawer();
+}
+
+function syncSettingsDrawer() {
+  if (!setPanel || !setTabs) return;
+  const live = setGroups().filter(groupHolds).map((g) => g.dataset.group);
+  const on = live.includes(setTab) ? setTab : live[0] || '';
+  for (const g of setGroups()) g.classList.toggle('tab-on', g.dataset.group === on);
+  for (const t of setTabs.querySelectorAll('.set-tab')) {
+    const mine = t.dataset.tab === on;
+    t.classList.toggle('gone', !live.includes(t.dataset.tab));
+    t.classList.toggle('active', mine);
+    t.setAttribute('aria-selected', mine ? 'true' : 'false');
+  }
+  setTabs.classList.toggle('lone', live.length < 2);
+  paintRowStates();
+}
+
+function setRowState(sec, text, dot) {
+  if (!sec) return;
+  if (text) sec.dataset.state = text; else delete sec.dataset.state;
+  if (dot) sec.dataset.dot = dot; else delete sec.dataset.dot;
+  paintRowStates();
+}
+A.setSettingsRowState = (id, text, dot) => setRowState($(id), text, dot);
+
+function paintRowStates() {
+  for (const sec of setPanel?.querySelectorAll('.sp-sec') || []) {
+    const head = sec.querySelector(':scope > .sp-sub');
+    if (!head) continue;
+    const plain = head.querySelector(':scope > .sp-sub-plain');
+    if (plain && /^·\s/.test(plain.textContent)) plain.textContent = plain.textContent.replace(/^·\s+/, '');
+    let state = head.querySelector(':scope > .sp-state');
+    const text = sec.dataset.state || '';
+    head.classList.toggle('has-state', Boolean(text));
+    if (!text) { state?.remove(); continue; }
+    if (!state) { state = document.createElement('span'); state.className = 'sp-state'; head.append(state); }
+    if (state.textContent !== text) state.textContent = text;
+  }
+}
+
+function paintBrowserRows() {
+  const pick = setPanel?.querySelector('input[name="sp-scheme"]:checked');
+  setRowState(setPanel?.querySelector('[data-sec="colours"]'), pick?.parentElement.textContent.trim() || '', '');
+  const seek = $('sp-searxng');
+  setRowState(setPanel?.querySelector('[data-sec="seeking"]'), seek ? (seek.checked ? 'on' : 'off') : '', '');
+}
+
+function paintSettingsWho() {
+  const el = $('set-who');
+  const a = CFG.AUTH || {};
+  if (el) el.textContent = a.user && a.mode && a.mode !== 'standalone' ? `${a.user}${a.admin ? ' · admin' : ''}` : '';
+  paintBrowserRows();
+}
+
+function searchSettings(words) {
+  const box = $('set-search');
+  if (!setPanel || !box) return;
+  if (box.value !== words) box.value = words;
+  const q = words.trim().toLowerCase();
+  let hits = 0;
+  for (const sec of setPanel.querySelectorAll('.sp-sec')) {
+    const hit = !q || sec.textContent.toLowerCase().includes(q);
+    sec.classList.toggle('no-hit', !hit);
+    if (hit && !sec.hidden) hits += 1;
+  }
+  setPanel.classList.toggle('searching', Boolean(q));
+  setTabs?.classList.toggle('searching', Boolean(q));
+  $('set-search-clear').hidden = !q;
+  $('set-none').hidden = !q || hits > 0;
+}
+
+setTabs?.addEventListener('click', (e) => {
+  const tab = e.target.closest('.set-tab');
+  if (!tab) return;
+  searchSettings('');
+  pickSettingsTab(tab.dataset.tab, true);
+});
+$('set-search')?.addEventListener('input', (e) => searchSettings(e.target.value));
+$('set-search-clear')?.addEventListener('click', () => { searchSettings(''); $('set-search')?.focus(); });
+setPanel?.addEventListener('change', () => setTimeout(paintBrowserRows, 0));
+
 applyFolds();
 
 const spSearXNG = $('sp-searxng');

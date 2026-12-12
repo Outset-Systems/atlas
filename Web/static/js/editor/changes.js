@@ -8,7 +8,7 @@ import { VIRTUAL, desk, notice, problemList, run } from './desk-kit.js';
 export async function drawChanges(still = () => true) {
   desk.setHead(VIRTUAL.changes.label, VIRTUAL.changes.lore);
   desk.body.innerHTML = '';
-  const { revisions, kept } = await Editor.revisions();
+  const { revisions, kept, stamp } = await Editor.revisions();
   if (!still()) return;
   if (!revisions.length) {
     desk.body.append(notice('Nothing has been changed in the map editor yet.'));
@@ -31,7 +31,7 @@ export async function drawChanges(still = () => true) {
       undo.addEventListener('click', async () => {
         undo.disabled = true;
         try {
-          await run(() => Editor.revert(rev.id), 'The map is back to how it was.');
+          await run(() => Editor.revert(rev.id, stamp), 'The map is back to how it was.');
           desk.show('changes');
         } catch (err) {
           desk.body.prepend(problemList(err));

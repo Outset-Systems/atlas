@@ -33,7 +33,9 @@ MAX_NAME = 64
 LIFETIMES = (30, 90, 365, None)
 DEFAULT_DAYS = 90
 FULL, CLOUD = "full", "cloud"
-PROFILES = (FULL, CLOUD)
+RELAY = "relay"
+PROFILES = (FULL, CLOUD, RELAY)
+RELAY_ONLY_SENDS = "This token is a relay's: it sends what the relay read, and reads nothing."
 CLOUD_LIFETIMES = (7, 30)
 CLOUD_DEFAULT_DAYS = 30
 CLOUD_ONLY_MCP = ("This token is for a cloud tool, so it reads through the MCP endpoint only. "
@@ -129,6 +131,8 @@ def set_access(on, actor):
 def profile_of(rec):
     if "profile" not in rec:
         return FULL
+    if rec.get("profile") == RELAY:
+        return RELAY
     return FULL if rec.get("profile") == FULL else CLOUD
 
 
@@ -218,12 +222,12 @@ def issue(name, days, actor, profile=FULL, networks=None):
     if len(name) > MAX_NAME:
         raise ValueError(f"Keep the name under {MAX_NAME} characters.")
     if profile not in PROFILES:
-        raise ValueError("A token is either full or cloud.")
+        raise ValueError("A token is full, cloud or relay.")
     if days not in lifetimes(profile)[0]:
         if profile == CLOUD:
             raise ValueError("A cloud token lasts 7 or 30 days.")
         raise ValueError("That is not one of the offered lifetimes.")
-    if not access()["on"]:
+    if profile != RELAY and not access()["on"]:
         raise ValueError("Agent access is off. Turn it on first, then create the token.")
     with exclusive(_lock_path()):
         tokens = _load()
@@ -285,6 +289,17 @@ def authenticate(raw):
                 return None
             return rec
     return None
+
+
+def relay(raw, ip):
+    rec = authenticate(raw)
+    if rec is None or profile_of(rec) != RELAY:
+        return None, "unknown"
+    if not allowed_from(rec, ip):
+        log.warning("relay token %s (%s) refused from %s: outside its networks", rec["id"], rec.get("name"), ip)
+        return None, "outside"
+    _touch(rec)
+    return rec, None
 
 
 def _allow(tid):
@@ -383,6 +398,8 @@ def gate():
     if not allowed_from(rec, ip):
         log.warning("api token %s (%s) refused from %s: outside its networks", rec["id"], rec.get("name"), ip)
         return _turned_away(rec, 403, OUTSIDE, "outside its networks")
+    if profile_of(rec) == RELAY:
+        return _turned_away(rec, 403, RELAY_ONLY_SENDS, "a relay token on a read route")
     if path != MCP_PATH and profile_of(rec) == CLOUD:
         return _turned_away(rec, 403, CLOUD_ONLY_MCP, "a cloud token on a read route")
     if path != MCP_PATH and request.method not in ("GET", "HEAD"):

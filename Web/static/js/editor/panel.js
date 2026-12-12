@@ -225,6 +225,7 @@ function drawForm(key, entry, ref) {
       checked ? 'info' : 'warn'));
   }
   bodyEl.append(errors, form.el);
+  watch(form);
   if (key === 'regions') seatRegionView(form);
 
   const bar = el('div', 'dsk-formbar');
@@ -260,6 +261,7 @@ function drawObjectForm(key, section) {
   const errors = el('div', 'dsk-form-errors');
   bodyEl.append(el('div', 'dsk-bar', `<span class="dsk-bar-sub">${esc(section.subtitle)}</span>`),
                 errors, form.el);
+  watch(form);
   const bar = el('div', 'dsk-formbar');
   const save = el('button', 'dsk-btn dsk-btn-go', 'Save');
   save.addEventListener('click', async () => {
@@ -343,8 +345,15 @@ async function confirmDelete(key, entry, ref) {
 
 let showing = 0;
 
+let unsaved = false;
+function watch(form) {
+  unsaved = false;
+  for (const kind of ['input', 'change']) form.el.addEventListener(kind, () => { unsaved = true; });
+}
+
 async function show(key) {
   const mine = ++showing;
+  unsaved = false;
   const still = () => mine === showing;
   desk.active = key;
   drawSidebar();
@@ -388,6 +397,13 @@ export async function openDesk(sectionKey) {
       bodyEl.append(problemList(err));
       return;
     }
+  } else if (unsaved && !sectionKey) {
+    if (!bodyEl.querySelector('.dsk-kept')) {
+      const kept = notice('This form was closed with changes that are not saved. They are still here.', 'info');
+      kept.classList.add('dsk-kept');
+      bodyEl.prepend(kept);
+    }
+    return;
   } else {
     await Editor.reload();
   }

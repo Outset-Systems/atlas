@@ -16,19 +16,19 @@ SNAPSHOT_RING = 10
 
 
 def enabled():
-    if not settings.INGEST_ENABLED:
-        return False
-    if settings.DATA_BACKEND != "db":
-        log.warning("ATLAS_INGEST_ENABLED=1 ignored: ingest needs ATLAS_DATA_BACKEND=db")
-        return False
-    return True
+    return bool(settings.INGEST_ENABLED)
+
+
+def writes_rows():
+    return settings.DATA_BACKEND == "db"
 
 
 def announce(url_prefix):
     log.warning(
         "SECURITY: relay ingest is ENABLED at %s/* — these endpoints bypass the Hub "
-        "session gate and trust per-site bearer tokens alone. Issue tokens with "
-        "`python cli.py token-issue`, revoke with `python cli.py token-revoke`.", url_prefix)
+        "session gate and trust bearer tokens alone. On the db backend issue them with "
+        "`python cli.py token-issue` and revoke with `token-revoke`; on the file backend "
+        "make and revoke a relay token under Settings, Connections.", url_prefix)
 
 
 MAX_TRACKED = 4096
@@ -71,10 +71,20 @@ def _bearer():
     return security.bearer_token(request) or None
 
 
-def authenticate():
-    from store import session_scope
-    from store.tokens import verify_token
+def _file_token(token):
+    import api_tokens
+    import atlas_auth
+    rec, why = api_tokens.relay(token, atlas_auth.client_ip())
+    if why == "outside":
+        return jsonify({"error": "this token only works from the networks it was bound to"}), 403
+    if rec is None:
+        log.warning("ingest: unknown token from %s", request.remote_addr)
+        return jsonify({"error": "unknown token"}), 401
+    g.site_slug, g.token_id = settings.SITE_SLUG, rec["id"]
+    return None
 
+
+def authenticate():
     token = _bearer()
     if not token:
         return jsonify({"error": "missing bearer token"}), 401
@@ -83,6 +93,16 @@ def authenticate():
     if length is not None and length > MAX_BYTES:
         return jsonify({"error": f"payload too large (max {MAX_BYTES} bytes)"}), 413
 
+    if not writes_rows():
+        refusal = _file_token(token)
+        if refusal:
+            return refusal
+        if not limiter.hit(g.token_id):
+            return jsonify({"error": f"rate limit: {RATE_LIMIT} requests/minute"}), 429
+        return None
+
+    from store import session_scope
+    from store.tokens import verify_token
     with session_scope() as session:
         site, row, err = verify_token(session, token, scope="ingest")
         if err == "unknown":

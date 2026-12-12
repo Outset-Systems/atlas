@@ -21,6 +21,16 @@ def whole_map_required(view):
     return guarded
 
 
+def revoke_required(view):
+    @wraps(view)
+    def guarded(*args, **kwargs):
+        refusal = security.write_refusal(revoking=True)
+        if refusal:
+            return refusal
+        return view(*args, **kwargs)
+    return guarded
+
+
 def write_required(view):
     @wraps(view)
     def guarded(*args, **kwargs):

@@ -28,6 +28,9 @@ def target_kind(kind):
     return OLD_TARGET_KINDS.get(kind, kind) if isinstance(kind, str) else kind
 MAX_RULES = 100
 TIMER_FAULTS = 3
+UNSEEN_KEEP_S = 3600
+SEND_TRIES = 3
+SEND_AGAIN_S = 60
 MAX_DESTINATIONS = 20
 MAX_FOR_MINUTES = 1440
 MAX_TIMERS = 500
@@ -703,6 +706,20 @@ class _Run:
         self.deliver("fold", dest, message, events_covered, folded=n)
 
 
+def _send_again(state, timers, outcome, now):
+    if outcome != "unreachable":
+        return
+
+    def key(t):
+        return (t.get("kind"), t.get("rule"), t.get("target"), t.get("event"))
+    held = {key(t) for t in state["timers"]}
+    for t in timers:
+        tries = (t.get("tries") if isinstance(t.get("tries"), int) else 0) + 1
+        if tries < SEND_TRIES and key(t) not in held:
+            held.add(key(t))
+            state["timers"].append({**t, "tries": tries, "due": now + SEND_AGAIN_S * tries})
+
+
 def _idle():
     if not os.path.exists(settings.ALERTS_STATE_PATH):
         return
@@ -848,7 +865,13 @@ def _tick_locked(run, doc, feed, data, now, ctx):
                 key = t.get("target")
                 sinfo = svc_states.get(key) if isinstance(svc_states.get(key), dict) else {}
                 event = annals.get(t.get("event")) or {}
-                if key not in services or sinfo.get("state") != t.get("state"):
+                if key not in services:
+                    continue
+                if "state" not in sinfo:
+                    if now - t["due"] < UNSEEN_KEEP_S:
+                        pending.append(t)
+                    continue
+                if sinfo.get("state") != t.get("state"):
                     continue
                 if event.get("ack") or key in svc_under:
                     continue
@@ -866,7 +889,13 @@ def _tick_locked(run, doc, feed, data, now, ctx):
             info = nodes.get(t.get("target")) or {}
             info = info if isinstance(info, dict) else {}
             event = annals.get(t.get("event")) or {}
-            if t.get("target") not in places or info.get("state") != t.get("state"):
+            if t.get("target") not in places:
+                continue
+            if "state" not in info:
+                if now - t["due"] < UNSEEN_KEEP_S:
+                    pending.append(t)
+                continue
+            if info.get("state") != t.get("state"):
                 continue
             if event.get("ack"):
                 continue
@@ -903,8 +932,9 @@ def _tick_locked(run, doc, feed, data, now, ctx):
         key = (pid, rule["destination"])
         m = messages.setdefault(key, {"subject": pid, "state": t["state"], "rule": rule,
                                       "event": annals.get(t.get("event")), "events": [],
-                                      "behind": root if root in places else None})
+                                      "timers": [], "behind": root if root in places else None})
         m["events"].append(t.get("event"))
+        m["timers"].append(t)
     waiting = {(t.get("rule"), t.get("target")) for t in pending if is_node(t)}
     for root, root_rules, t in folded_into:
         root_event = max((e for e in annals.values()
@@ -919,8 +949,9 @@ def _tick_locked(run, doc, feed, data, now, ctx):
                 m = messages[key] = {
                     "subject": root, "rule": rule, "event": root_event, "behind": None,
                     "state": (nodes.get(root) or {}).get("state") if isinstance(nodes.get(root), dict) else None,
-                    "events": []}
+                    "events": [], "timers": []}
             m["events"].append(t.get("event"))
+            m["timers"].append(t)
 
     try:
         edges = declared_edges(view) if messages else {}
@@ -939,12 +970,15 @@ def _tick_locked(run, doc, feed, data, now, ctx):
                 run.failed(m["rule"]["id"], dests[dest_id], m["events"],
                            "the message could not be put together")
                 continue
-            run.deliver(m["rule"]["id"], dests[dest_id], message, m["events"])
+            _send_again(state, m["timers"],
+                        run.deliver(m["rule"]["id"], dests[dest_id], message, m["events"]), now)
     svc_messages = {}
     for rule, t in due_services:
         m = svc_messages.setdefault((t["target"], rule["destination"]), {
-            "rule": rule, "state": t["state"], "event": annals.get(t.get("event")), "events": []})
+            "rule": rule, "state": t["state"], "event": annals.get(t.get("event")), "events": [],
+            "timers": []})
         m["events"].append(t.get("event"))
+        m["timers"].append(t)
     for (key, dest_id), m in sorted(svc_messages.items()):
         try:
             message = compose_service(key, m["state"], m["event"], view, services)
@@ -952,7 +986,8 @@ def _tick_locked(run, doc, feed, data, now, ctx):
             log.warning("alerts: could not compose a message: %s", type(e).__name__, exc_info=True)
             run.failed(m["rule"]["id"], dests[dest_id], m["events"], "the message could not be put together")
             continue
-        run.deliver(m["rule"]["id"], dests[dest_id], message, m["events"])
+        _send_again(state, m["timers"],
+                    run.deliver(m["rule"]["id"], dests[dest_id], message, m["events"]), now)
 
     trips = doc.get("tripwires") if isinstance(doc.get("tripwires"), dict) else {}
     if trips.get("enabled") is True and isinstance(trips.get("destination"), str) \

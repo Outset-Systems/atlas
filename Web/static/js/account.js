@@ -38,37 +38,22 @@ function renderAccount() {
       `<button class="acct-emb acct-emb-clear${a.emblem ? '' : ' on'}" data-emblem="" title="No emblem">·</button>` +
       `</div>`
     : '';
-  const pwForm = a.canSignOut && a.source === 'local'
-    ? `<details class="acct-pw"><summary class="sp-hint">Change password</summary>
-         <input class="dir-input" id="pw-current" type="password" placeholder="current password" autocomplete="current-password">
-         <input class="dir-input" id="pw-new" type="password" placeholder="new password" autocomplete="new-password">
-         <input class="dir-input" id="pw-again" type="password" placeholder="new password, again" autocomplete="new-password">
-         <div class="sp-actions"><button class="sp-btn" id="pw-save" type="button">Change password</button></div>
-       </details>`
-    : '';
-  const pkForm = a.canSignOut && a.source === 'local' && a.passkeys
-    ? `<details class="acct-pw" id="acct-pk"><summary class="sp-hint">Passkeys</summary>
-         <div id="pk-list"><div class="sp-hint">…</div></div>
-         <input class="dir-input" id="pk-name" placeholder="name for a new passkey (laptop, phone)" maxlength="64" autocomplete="off" spellcheck="false">
-         <input class="dir-input" id="pk-current" type="password" placeholder="current password" autocomplete="current-password">
-         ${a.mfa ? `<input class="dir-input" id="pk-code" inputmode="numeric" placeholder="authenticator code, with the password" autocomplete="one-time-code">` : ''}
-         <div class="sp-actions"><button class="sp-btn" id="pk-add" type="button">Add a passkey</button></div>
-         <div class="sp-hint" id="pk-where" hidden>Passkeys work at ${esc(a.passkeyHost || '')} only. Open the Atlas there to add one.</div>
-       </details>`
-    : '';
+  const signin = a.canSignOut ? signInList(a) : '';
   el.innerHTML =
     `<button class="sp-sub" type="button">ACCOUNT <span class="sp-sub-plain">· your sign-in</span></button>
      <div class="sp-sec-body">
      <div class="acct-row">${a.emblem ? `<span class="acct-worn">${esc(a.emblem)}</span>` : ''}<span class="acct-name">${who}</span>${badges}</div>
-     <div class="acct-note">${note}</div>` + picker + pwForm + pkForm +
+     <div class="acct-note">${note}</div>` + picker + signin +
     (a.canSignOut
-      ? `<div class="sp-actions"><button class="sp-btn sp-btn-warn" id="acct-signout">Sign out</button></div>`
+      ? `<div class="sp-actions"><button class="sp-btn sp-btn-warn" id="acct-signout">Sign out</button>` +
+        `<button class="sp-btn sp-btn-warn" id="acct-signout-all" type="button" title="Ends every session of this account, in every browser, this one too">Sign out everywhere</button></div>`
       : otherDoor) +
     `</div>`;
   if (a.canSignOut) $('acct-signout')?.addEventListener('click', signOut);
-  $('pw-save')?.addEventListener('click', changePassword);
-  $('acct-pk')?.addEventListener('toggle', (e) => { if (e.target.open) loadPasskeys(); });
-  $('pk-add')?.addEventListener('click', addPasskey);
+  $('acct-signout-all')?.addEventListener('click', signOutEverywhere);
+  $('acct-signin')?.addEventListener('click', signInPress);
+  paintEnrolment();
+  if ($('pk-list')) loadPasskeys();
   $('acct-emblems')?.addEventListener('click', async (e) => {
     const btn = e.target.closest('.acct-emb');
     if (!btn) return;
@@ -88,43 +73,183 @@ function renderAccount() {
       }
     } catch (err) { A.showToast?.(err.message || 'the mark did not take'); }
   });
+  paintAccountState();
   A.applySettingsFolds?.();
 }
 
-async function changePassword() {
-  const btn = $('pw-save');
-  const current = $('pw-current').value, next = $('pw-new').value, again = $('pw-again').value;
-  if (!current || !next) { A.showToast?.('Both the current and the new password are needed.'); return; }
-  if (next !== again) { A.showToast?.('The new passwords do not match.'); return; }
-  btn.disabled = true;
-  try {
-    const r = await authPost('api/v2/auth/password', { current, new: next });
-    for (const id of ['pw-current', 'pw-new', 'pw-again']) $(id).value = '';
-    btn.closest('details').open = false;
-    const gone = (r && r.passkeysRemoved) || 0;
-    A.showToast?.(gone ? `Password changed. ${gone === 1 ? 'Your passkey was' : gone + ' passkeys were'} removed; add ${gone === 1 ? 'it' : 'them'} again.`
-                       : 'Password changed.');
-    if (r && r.mfaSetupRequired) { location.href = 'auth/login?step=enroll'; return; }
-    if (gone) loadPasskeys();
-  } catch (err) {
-    A.showToast?.(err.message || 'the password did not change');
-  } finally {
-    btn.disabled = false;
+function paintAccountState() {
+  const a = CFG.AUTH || {};
+  const n = a.passkeyCount || 0;
+  const keys = n ? `${n} passkey${n > 1 ? 's' : ''}` : '';
+  const text = !a.canSignOut ? `through ${themeText('hub_name', 'the Hub')}`
+    : a.source === 'ldap' ? 'directory account'
+    : a.source === 'oidc' ? 'single sign-on'
+    : ['password', a.mfa ? 'two-factor' : '', keys].filter(Boolean).join(' · ');
+  const covered = a.canSignOut && (a.mfa || (n && a.mfaRequired));
+  A.setSettingsRowState?.('sp-account', text, covered ? 'up' : '');
+}
+
+
+const pkOffered = (a) => a.source === 'local' && a.passkeys;
+
+function signInList(a) {
+  const line = (k, small, btn) =>
+    `<div class="sgn-line"><span class="sgn-k">${k}${small ? `<small>${small}</small>` : ''}</span>${btn || ''}</div>`;
+  const press = (act, label, cls = '') => `<button class="sp-btn ${cls}" type="button" data-sgn="${act}">${label}</button>`;
+  const password = a.source === 'local' ? line('Password', '', press('password', 'Change'))
+    : line('Password', a.source === 'oidc' ? 'kept by your single sign-on' : 'kept by your directory', '');
+  const totp = a.mfa
+    ? line('Authenticator app', a.mfaRequired ? 'on, and required on this Atlas' : 'on: a code is asked at every password sign-in',
+           a.mfaRequired ? '' : press('mfa-off', 'Turn off', 'sp-btn-warn'))
+    : line('Authenticator app', a.source === 'local' ? 'off: the password signs in on its own' : 'off', press('mfa-on', 'Turn on', 'sp-btn-go'));
+  const keys = pkOffered(a)
+    ? `<div id="pk-list"><div class="sp-hint">…</div></div>` +
+      line('', '', `<button class="sp-btn" type="button" data-sgn="pk-add" id="pk-add">Add a passkey</button>`) +
+      `<div class="sp-hint" id="pk-where" hidden>Passkeys work at ${esc(a.passkeyHost || '')} only. Open the Atlas there to add one.</div>`
+    : '';
+  return `<div class="sgn" id="acct-signin">${password}${totp}${keys}` +
+    `<div id="acct-ask"></div><div id="acct-enrol"></div></div>`;
+}
+
+function askProof(host, { title, fields = [], go, warn, code = CFG.AUTH.mfa, run }) {
+  if (!host) return;
+  const sso = CFG.AUTH.source === 'oidc';
+  host.innerHTML =
+    `<form class="sgn-ask" autocomplete="off">
+       <div class="sgn-ask-t">${esc(title)}</div>
+       ${fields.map((f) => `<input class="dir-input" name="${f.name}" type="${f.type || 'text'}" placeholder="${esc(f.label)}"
+            aria-label="${esc(f.label)}" autocomplete="${f.auto || 'off'}" ${f.max ? `maxlength="${f.max}"` : ''} spellcheck="false">`).join('')}
+       ${sso ? '' : `<input class="dir-input" name="current" type="password" placeholder="your current password" aria-label="Your current password" autocomplete="current-password">`}
+       ${code ? `<input class="dir-input" name="code" inputmode="numeric" placeholder="authenticator code" aria-label="Authenticator code" autocomplete="one-time-code">` : ''}
+       <div class="sp-actions"><button class="sp-btn ${warn ? 'sp-btn-warn' : 'sp-btn-go'}" type="submit">${esc(go)}</button>
+         <button class="sp-btn" type="button" data-ask-cancel>Cancel</button></div>
+       <div class="dir-result" role="status"></div>
+     </form>`;
+  const form = host.firstElementChild;
+  const say = form.querySelector('.dir-result');
+  form.querySelector('[data-ask-cancel]').addEventListener('click', () => { host.innerHTML = ''; });
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const values = Object.fromEntries([...form.querySelectorAll('input[name]')].map((f) => [f.name, f.value]));
+    const btn = form.querySelector('[type="submit"]');
+    btn.disabled = true;
+    try {
+      await run(values);
+      if (host.firstElementChild === form) host.innerHTML = '';
+    } catch (err) {
+      say.className = 'dir-result dir-bad';
+      say.textContent = err.message || 'That was refused.';
+      btn.disabled = false;
+    }
+  });
+  form.querySelector('input')?.focus();
+}
+
+addEventListener('atlas:settings', (e) => {
+  if (e.detail?.open) return;
+  for (const host of document.querySelectorAll('#acct-ask, #sp-users .usr-ask')) host.innerHTML = '';
+});
+
+function signInPress(e) {
+  const btn = e.target.closest('[data-sgn]');
+  if (!btn) return;
+  const host = $('acct-ask');
+  const act = btn.dataset.sgn;
+  if (act === 'password') {
+    askProof(host, {
+      title: 'Change your password', go: 'Change password', code: false,
+      fields: [{ name: 'new', label: 'new password', type: 'password', auto: 'new-password' },
+               { name: 'again', label: 'new password, again', type: 'password', auto: 'new-password' }],
+      run: changePassword,
+    });
+  } else if (act === 'mfa-on') {
+    askProof(host, { title: 'Turn on the authenticator app', go: 'Continue', run: beginEnrolment });
+  } else if (act === 'mfa-off') {
+    askProof(host, { title: 'Turn off the authenticator app', go: 'Turn off', warn: true, run: turnOffAuthenticator });
+  } else if (act === 'pk-add') {
+    askProof(host, {
+      title: 'Add a passkey', go: 'Add a passkey',
+      fields: [{ name: 'name', label: 'a name for it (laptop, phone)', max: 64 }],
+      run: addPasskey,
+    });
+  } else if (act === 'pk-remove') {
+    askProof(host, {
+      title: `Remove the passkey ${btn.dataset.name || ''}`.trim(), go: 'Remove', warn: true,
+      run: (v) => removePasskey(Number(btn.dataset.id), v),
+    });
   }
+}
+
+async function changePassword({ current, new: next, again }) {
+  if (!current || !next) throw new Error('Both the current and the new password are needed.');
+  if (next !== again) throw new Error('The new passwords do not match.');
+  const r = await authPost('api/v2/auth/password', { current, new: next });
+  const gone = (r && r.passkeysRemoved) || 0;
+  A.showToast?.(gone ? `Password changed. ${gone === 1 ? 'Your passkey was' : gone + ' passkeys were'} removed; add ${gone === 1 ? 'it' : 'them'} again.`
+                     : 'Password changed.');
+  if (r && r.mfaSetupRequired) { location.href = 'auth/login?step=enroll'; return; }
+  if (gone) loadPasskeys();
+}
+
+const enrolment = { pending: null, codes: null };
+
+async function beginEnrolment({ current, code }) {
+  const r = await authPost('api/v2/auth/mfa/setup', { current, code });
+  enrolment.pending = { secret: r.secret, qr: r.qr_svg };
+  enrolment.codes = null;
+  paintEnrolment();
+}
+
+function paintEnrolment() {
+  const host = $('acct-enrol');
+  if (!host) return;
+  if (enrolment.codes) {
+    host.innerHTML =
+      `<div class="sgn-ask"><div class="sgn-ask-t">Keep these backup codes</div>
+         <div class="sp-hint">Each signs you in once if the authenticator is lost. They are shown this once.</div>
+         <div class="sgn-codes">${enrolment.codes.map((c) => `<span>${esc(c)}</span>`).join('')}</div>
+         <div class="sp-actions"><button class="sp-btn sp-btn-go" type="button" id="sgn-codes-done">I have saved them</button></div></div>`;
+    $('sgn-codes-done').addEventListener('click', () => { enrolment.codes = null; paintEnrolment(); });
+    return;
+  }
+  if (!enrolment.pending) { host.innerHTML = ''; return; }
+  host.innerHTML =
+    `<form class="sgn-ask" autocomplete="off"><div class="sgn-ask-t">Scan this with your authenticator app</div>
+       <div class="sgn-qr">${enrolment.pending.qr}</div>
+       <div class="sp-hint">Or type the key: <span class="sgn-secret">${esc(enrolment.pending.secret)}</span></div>
+       <input class="dir-input" name="code" inputmode="numeric" placeholder="the code it shows" aria-label="The code the authenticator shows" autocomplete="one-time-code">
+       <div class="sp-actions"><button class="sp-btn sp-btn-go" type="submit">Confirm</button>
+         <button class="sp-btn" type="button" id="sgn-enrol-cancel">Cancel</button></div>
+       <div class="dir-result" role="status"></div></form>`;
+  const form = host.firstElementChild;
+  $('sgn-enrol-cancel').addEventListener('click', () => { enrolment.pending = null; paintEnrolment(); });
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const say = form.querySelector('.dir-result');
+    try {
+      const r = await authPost('api/v2/auth/mfa/confirm', { code: form.elements.code.value });
+      enrolment.pending = null;
+      enrolment.codes = r.backup_codes || [];
+      CFG.AUTH.mfa = true;
+      renderAccount();
+    } catch (err) {
+      say.className = 'dir-result dir-bad';
+      say.textContent = err.message || 'That code was refused.';
+    }
+  });
+}
+
+async function turnOffAuthenticator({ current, code }) {
+  await authPost('api/v2/auth/mfa/disable', { current, code });
+  CFG.AUTH.mfa = false;
+  A.showToast?.('The authenticator app is off. Other sessions of this account have ended.');
+  renderAccount();
 }
 
 
 async function passkeyKit() {
   await import('./passkey.js');
   return window.AtlasPasskey;
-}
-
-function passkeyProof() {
-  return { current: $('pk-current')?.value || '', code: $('pk-code')?.value || '' };
-}
-
-function clearPasskeyProof() {
-  for (const id of ['pk-current', 'pk-code', 'pk-name']) { const f = $(id); if (f) f.value = ''; }
 }
 
 async function loadPasskeys() {
@@ -137,47 +262,34 @@ async function loadPasskeys() {
   let keys = [];
   try { keys = (await authApi('api/v2/auth/passkey/list')).passkeys || []; }
   catch { box.innerHTML = `<div class="sp-hint">The passkeys could not be loaded.</div>`; return; }
+  CFG.AUTH.passkeyCount = keys.length;
+  paintAccountState();
   box.innerHTML = keys.length
     ? keys.map((k) =>
-        `<div class="usr-row"><div class="usr-id"><span class="usr-name">${esc(k.name || 'Passkey')}</span>` +
-        `<span class="acct-badge acct-badge-quiet" title="${esc(k.created || '')}">ADDED ${esc(stampLocal(k.created).slice(0, 10))}</span>` +
-        (k.last_used ? `<span class="acct-badge acct-badge-quiet" title="${esc(k.last_used)}">USED ${esc(stampLocal(k.last_used).slice(0, 10))}</span>` : '') +
-        `</div><div class="usr-acts"><button class="sp-btn sp-btn-warn pk-rm" data-id="${Number(k.id)}" type="button">Remove</button></div></div>`).join('')
+        `<div class="sgn-line"><span class="sgn-k">Passkey · ${esc(k.name || 'unnamed')}` +
+        `<small title="${esc(k.created || '')}${k.last_used ? ' · used ' + esc(k.last_used) : ''}">added ${esc(stampLocal(k.created).slice(0, 10))}` +
+        `${k.last_used ? ` · used ${esc(stampLocal(k.last_used).slice(0, 10))}` : ' · never used'}</small></span>` +
+        `<button class="sp-btn sp-btn-warn" type="button" data-sgn="pk-remove" data-id="${Number(k.id)}" data-name="${esc(k.name || '')}">Remove</button></div>`).join('')
     : `<div class="sp-hint">No passkeys yet. A passkey signs you in with this device's fingerprint, face or PIN, and needs no password or code.</div>`;
-  box.querySelectorAll('.pk-rm').forEach((b) => b.addEventListener('click', () => removePasskey(b)));
 }
 
-async function addPasskey() {
-  const btn = $('pk-add');
-  btn.disabled = true;
-  let kit = null;
+async function addPasskey({ current, code, name }) {
+  const kit = await passkeyKit();
   try {
-    kit = await passkeyKit();
-    const opts = await authPost('api/v2/auth/passkey/register/options',
-      { ...passkeyProof(), name: $('pk-name')?.value.trim() || '' });
+    const opts = await authPost('api/v2/auth/passkey/register/options', { current, code, name: (name || '').trim() });
     const credential = await kit.register(opts);
     await authPost('api/v2/auth/passkey/register/verify', { credential });
-    clearPasskeyProof();
-    A.showToast?.('Passkey added.');
-    loadPasskeys();
   } catch (err) {
-    A.showToast?.(kit ? kit.reason(err) : (err.message || 'the passkey was not added'));
-  } finally {
-    btn.disabled = false;
+    throw new Error(kit.reason ? kit.reason(err) : (err.message || 'the passkey was not added'));
   }
+  A.showToast?.('Passkey added.');
+  loadPasskeys();
 }
 
-async function removePasskey(btn) {
-  btn.disabled = true;
-  try {
-    await authPost('api/v2/auth/passkey/remove', { ...passkeyProof(), id: Number(btn.dataset.id) });
-    clearPasskeyProof();
-    A.showToast?.('Passkey removed. Other sessions of this account have ended.');
-    loadPasskeys();
-  } catch (err) {
-    A.showToast?.(err.message || 'the passkey was not removed');
-    btn.disabled = false;
-  }
+async function removePasskey(id, { current, code }) {
+  await authPost('api/v2/auth/passkey/remove', { current, code, id });
+  A.showToast?.('Passkey removed. Other sessions of this account have ended.');
+  loadPasskeys();
 }
 
 
@@ -238,15 +350,22 @@ async function loadUsers() {
       (u.mfa_enabled ? `<span class="acct-badge acct-badge-quiet">MFA</span>` : '') +
       (u.passkeys ? `<span class="acct-badge acct-badge-quiet">PASSKEY${u.passkeys > 1 ? 'S' : ''}</span>` : '');
     const self = u.username === me;
+    const local = u.source !== 'ldap' && u.source !== 'oidc';
+    const name = esc(u.username);
     const acts = self ? `<span class="usr-self">you</span>` :
-      `<button class="sp-btn usr-act" data-u="${esc(u.username)}" data-act="active" data-on="${u.active ? 0 : 1}">${u.active ? 'Block' : 'Unblock'}</button>` +
-      (u.source === 'ldap' || u.source === 'oidc' ? '' :
-        `<button class="sp-btn usr-act" data-u="${esc(u.username)}" data-act="admin" data-on="${u.is_admin ? 0 : 1}">${u.is_admin ? 'Demote' : 'Make admin'}</button>`) +
-      (u.mfa_enabled || u.passkeys ? `<button class="sp-btn usr-act" data-u="${esc(u.username)}" data-act="reset-mfa">Reset MFA</button>` : '');
+      `<button class="sp-btn usr-manage" type="button" aria-expanded="false">Manage ▾</button>`;
+    const menu = self ? '' :
+      `<div class="usr-menu" hidden>` +
+      `<button class="sp-btn usr-act" data-u="${name}" data-act="active" data-on="${u.active ? 0 : 1}">${u.active ? 'Block' : 'Unblock'}</button>` +
+      (local ? `<button class="sp-btn usr-act" data-u="${name}" data-act="admin" data-on="${u.is_admin ? 0 : 1}">${u.is_admin ? 'Demote' : 'Make admin'}</button>` : '') +
+      (u.mfa_enabled || u.passkeys ? `<button class="sp-btn usr-act" data-u="${name}" data-act="reset-mfa">Reset MFA</button>` : '') +
+      (local ? `<button class="sp-btn usr-act" data-u="${name}" data-act="password">Set password</button>` : '') +
+      `<button class="sp-btn sp-btn-warn usr-act" data-u="${name}" data-act="delete">Delete</button>` +
+      `<div class="usr-ask"></div></div>`;
     return `<div class="usr-row${u.active ? '' : ' usr-blocked'}">` +
       `<div class="usr-id">${u.emblem ? `<span class="acct-worn">${esc(u.emblem)}</span>` : ''}` +
-      `<span class="usr-name">${esc(u.username)}</span>${chips}</div>` +
-      `<div class="usr-acts">${acts}</div></div>`;
+      `<span class="usr-name">${name}</span>${chips}</div>` +
+      `<div class="usr-acts">${acts}</div>${menu}</div>`;
   }).join('');
   body.innerHTML = rows +
     `<div class="usr-new">` +
@@ -257,11 +376,37 @@ async function loadUsers() {
     `</div>` +
     `<div class="sp-hint">Local accounts only. Directory users sign in with their directory ` +
     `password and appear here after their first sign-in. A blocked user cannot sign in either way.</div>`;
+  body.querySelectorAll('.usr-manage').forEach((b) => b.addEventListener('click', () => {
+    const menu = b.closest('.usr-row').querySelector('.usr-menu');
+    menu.hidden = !menu.hidden;
+    b.setAttribute('aria-expanded', String(!menu.hidden));
+  }));
   body.querySelectorAll('.usr-act').forEach((b) => b.addEventListener('click', async () => {
     const u = b.dataset.u, act = b.dataset.act;
+    const path = `api/v2/auth/users/${encodeURIComponent(u)}`;
+    if (act === 'password') {
+      askProof(b.closest('.usr-menu').querySelector('.usr-ask'), {
+        title: `Set a new password for ${u}`, go: 'Set password',
+        fields: [{ name: 'new', label: `new password for ${u}`, type: 'password', auto: 'new-password' }],
+        run: async ({ current, code, new: next }) => {
+          const r = await authPost(`${path}/password`, { current, code, new: next });
+          const gone = r.passkeysRemoved || 0;
+          A.showToast?.(`${u} has a new password, and is signed out everywhere.` + (gone ? ` ${gone === 1 ? 'Its passkey was' : 'Its passkeys were'} removed.` : ''));
+          loadUsers(); refreshSigninsIfOpen();
+        },
+      });
+      return;
+    }
+    if (act === 'delete' && !b.classList.contains('armed')) {
+      b.classList.add('armed');
+      b.textContent = `Press again to delete ${u}`;
+      setTimeout(() => { if (b.isConnected) { b.classList.remove('armed'); b.textContent = 'Delete'; } }, 5000);
+      return;
+    }
     try {
-      if (act === 'reset-mfa') await authPost(`api/v2/auth/users/${encodeURIComponent(u)}/reset-mfa`);
-      else await authPost(`api/v2/auth/users/${encodeURIComponent(u)}/${act}`, { on: b.dataset.on === '1' });
+      if (act === 'delete') await authApi(path, { method: 'DELETE', headers: WRITE_HEADERS });
+      else if (act === 'reset-mfa') await authPost(`${path}/reset-mfa`);
+      else await authPost(`${path}/${act}`, { on: b.dataset.on === '1' });
       loadUsers(); refreshSigninsIfOpen();
     } catch (e) { A.showToast?.(e.message); }
   }));
@@ -295,7 +440,7 @@ async function loadSignins() {
   try { events = (await authApi('api/v2/auth/audit?limit=60')).events || []; }
   catch { body.innerHTML = `<div class="sp-hint">Sign-in history could not be loaded.</div>`; return; }
   const rows = events.map((e) =>
-    `<div class="aud-row${/fail|locked|denied/.test(e.event) ? ' aud-bad' : ''}">` +
+    `<div class="aud-row${/fail|locked|denied|refused/.test(e.event) ? ' aud-bad' : ''}">` +
     `<span class="aud-ts" title="${esc(e.ts || '')}">${esc(stampLocal(e.ts))}</span>` +
     `<span class="aud-ev">${esc(e.event)}</span>` +
     `<span class="aud-who">${esc(e.username || '')}</span>` +
@@ -314,14 +459,14 @@ function renderSignins() { adminSection('sp-signins', 'SIGN-IN HISTORY', 'recent
 
 function renderSettingsSections() {
   renderAccount();
+  renderUsers();
+  renderSignins();
   renderDirectory();
   renderConnections();
   const integrations = readIntegrations();
   renderSources(integrations);
   renderRealm(integrations);
   renderDeployment();
-  renderUsers();
-  renderSignins();
 }
 
 const REALM_FIELDS = [
@@ -401,6 +546,7 @@ async function renderDeployment() {
        Data sources or Lab settings; the rest are set in the deployment.</div>
      <div class="dep-list">${rows}</div>
      </div>`;
+  A.setSettingsRowState?.('sp-deployment', `v${d.version} · ${d.mode} mode`, '');
   A.applySettingsFolds?.();
 }
 
@@ -641,5 +787,17 @@ async function signOut() {
   }
 }
 
+
+async function signOutEverywhere() {
+  const btn = $('acct-signout-all');
+  if (btn) btn.disabled = true;
+  try {
+    await authPost('api/v2/auth/logout/all');
+    location.href = 'auth/login';
+  } catch {
+    if (btn) btn.disabled = false;
+    A.showToast?.('Sign-out did not finish. Reload and try again.');
+  }
+}
 
 A.renderSettingsSections = renderSettingsSections;

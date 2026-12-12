@@ -5,13 +5,14 @@ from flask import jsonify, request
 import discovery
 import token_log
 from context import atlas
+import security
 from security import actor
 
 from . import _body, _part
 from .admin import (
     _commit, _probe_allowed, _read, _secret_stays_home, _valid_url, admin_bp,
 )
-from .auth import write_required
+from .auth import revoke_required, write_required
 
 log = logging.getLogger("atlas.api.v2")
 
@@ -50,12 +51,16 @@ def tokens_reads():
 
 
 @admin_bp.route("/tokens/access", methods=["POST"])
-@write_required
+@revoke_required
 def tokens_access():
     import api_tokens
     body = _body()
     if not isinstance(body.get("on"), bool):
         return jsonify({"error": "Send on: true or on: false."}), 422
+    if body["on"]:
+        refusal = security.write_refusal()
+        if refusal:
+            return refusal
     try:
         state = api_tokens.set_access(body["on"], actor())
     except ValueError as e:
@@ -78,7 +83,7 @@ def tokens_issue():
 
 
 @admin_bp.route("/tokens/<tid>", methods=["DELETE"])
-@write_required
+@revoke_required
 def tokens_revoke(tid):
     import api_tokens
     if not api_tokens.revoke(tid, actor()):

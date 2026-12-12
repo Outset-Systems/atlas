@@ -29,6 +29,15 @@ def read_json(path, default=None):
         return default
 
 
+def _parses(path):
+    try:
+        with open(path, encoding="utf-8") as fh:
+            json.load(fh)
+        return True
+    except (OSError, ValueError):
+        return False
+
+
 def read_json_dict(path):
     value = read_json(path)
     return value if isinstance(value, dict) else {}
@@ -60,7 +69,15 @@ def write_json_atomic(path, obj, indent=2, keep_backup=True, newline=True):
             shutil.copymode(path, tmp)
         except OSError as e:
             log.warning("could not carry %s's permissions onto the new file: %s", path, e)
-        if keep_backup:
+        if not _parses(path):
+            aside = path + ".unreadable"
+            try:
+                if not os.path.exists(aside):
+                    shutil.copy2(path, aside)
+                log.error("%s could not be read and is being replaced; it is kept as %s", path, aside)
+            except OSError as e:
+                log.error("%s could not be read and could not be kept aside: %s", path, e)
+        elif keep_backup:
             try:
                 shutil.copy2(path, path + ".bak")
             except OSError as e:

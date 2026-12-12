@@ -199,7 +199,7 @@ per surface, each attaching routes to it:
 | `accounts_v2.py` | `/auth/*`: sign-in, MFA, password (sessions only) |
 | `accounts_admin.py` | `/auth/users*`, `/auth/audit`: user management and the sign-in audit (admins only, sessions only) |
 | `sites.py` | `/sites/*` (db backend only) |
-| `ingest_v2.py` | `/ingest/{signals,inventory,observed,hyperv}` (db backend and `ATLAS_INGEST_ENABLED=1`) |
+| `ingest_v2.py` | `/ingest/{signals,inventory,observed,hyperv}` (`ATLAS_INGEST_ENABLED=1`; all but `hyperv` need the db backend) |
 | `tripwires.py` | `/ingest/tripwires` (the tripwires webhook, either backend, `ATLAS_TRIPWIRES_WEBHOOK=1`), `/tripwires` and `/tripwires/setup` (admin) |
 | `vitals.py`, `charts.py` | card vitals and charts from Prometheus and Loki |
 | `manifest.py` | `/manifest`, `/calendar` |

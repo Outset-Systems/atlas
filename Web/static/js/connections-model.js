@@ -2,6 +2,13 @@
 export function setups(token, forKind, url, readUrl) {
   const shown = token || 'PASTE_YOUR_TOKEN';
   const cloud = (vendor) => `Cloud model: what this token reads is sent to ${vendor}. `;
+  if (forKind === 'relay') {
+    return {
+      relay: { name: 'Relay', lang: 'relay.toml',
+        note: 'For atlas-relay on a network this Atlas cannot reach (Hyper-V over WinRM). It also needs ATLAS_INGEST_ENABLED=1 here. The token goes in the file the relay names, readable by the relay alone.',
+        text: `[server]\nurl = "${url.replace(/api\/v2\/mcp$/, '')}"\ntoken_file = "/etc/atlas-relay/token"\n\n# /etc/atlas-relay/token holds one line:\n${shown}` },
+    };
+  }
   if (forKind !== 'cloud') {
     return {
       local: { name: 'Local model', lang: 'any MCP client',
@@ -29,6 +36,10 @@ export function setups(token, forKind, url, readUrl) {
 }
 
 export function kindNote(tok, kind) {
+  if (kind === 'relay') {
+    return 'Reads nothing. It lets a relay send what it read (a Hyper-V inventory) for you to review; '
+      + 'nothing reaches the map until you tick it in the review.';
+  }
   if (kind !== 'cloud') {
     return 'Reads everything on the map a viewer with no groups could, addresses included, on every '
       + 'route. For a model or a script that runs on your own network.';

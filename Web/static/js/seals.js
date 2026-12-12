@@ -30,7 +30,8 @@ function daysUntil(iso) {
   if (!iso) return null;
   const t = Date.parse(`${iso}T00:00:00Z`);
   if (Number.isNaN(t)) return null;
-  return Math.round((t - Date.now()) / DAY);
+  const now = Date.now();
+  return Math.round((t - (now - ((now % DAY) + DAY) % DAY)) / DAY);
 }
 
 function seenHTML(c) {

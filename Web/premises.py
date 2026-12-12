@@ -51,7 +51,7 @@ def _slug(text):
 
 
 def _key(text):
-    return " ".join(str(text).split()).casefold()
+    return " ".join(str(text).split()).lower()
 
 
 def resolve_path(data, path, made=None):

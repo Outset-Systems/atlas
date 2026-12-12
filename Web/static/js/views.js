@@ -219,6 +219,7 @@ function paintHome() {
 }
 $('btn-overview')?.addEventListener('click', (e) => {
   e.stopPropagation();
+  if (A.sceneOpen) { A.closeAllScenes?.(); A.setSceneActive?.('atlas'); }
   A.setView(A.VIEW === 'overview' ? 'map' : 'overview', { remember: true });
 });
 addEventListener('atlas:map-editor-state', paintHome);

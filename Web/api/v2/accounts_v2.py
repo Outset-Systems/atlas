@@ -227,6 +227,18 @@ def api_logout():
     return jsonify({"ok": True})
 
 
+@auth_bp.route("/logout/all", methods=["POST"])
+@same_origin_required
+@session_required
+def api_logout_all():
+    import accounts
+    acc = atlas_auth.current_account()
+    accounts.bump_session_epoch(acc["username"])
+    session.clear()
+    accounts.audit("logout_all", acc["username"], atlas_auth.client_ip())
+    return jsonify({"ok": True})
+
+
 @auth_bp.route("/me")
 def api_me():
     import accounts

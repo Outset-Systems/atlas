@@ -135,8 +135,9 @@ You can also manage accounts from the command line inside the container:
 ### Passkeys (local accounts)
 
 A local account can sign in with a passkey (WebAuthn): the sign-in page shows
-"Sign in with a passkey", and Settings › Account › Passkeys lists, adds and
-removes them. The device checks the person (fingerprint, face or device PIN)
+"Sign in with a passkey", and Settings › Accounts › Account lists, adds and
+removes them, beside the password and the authenticator app; each change asks for the
+account's password. The device checks the person (fingerprint, face or device PIN)
 every time, so a passkey sign-in counts as two factors: it skips the TOTP
 code and satisfies `ATLAS_MFA_REQUIRED`. An account that must enroll a second
 factor may add a passkey instead of TOTP. Once an account whose policy
@@ -417,8 +418,10 @@ can stop returning data until Atlas catches up. Nothing it does changes your dev
   the last one, and Review lists it with how old it is. So this connection has no URL and no
   credential to save, and its button says Check, not Test. Standalone hosts only: failover
   clusters and SCVMM are not built. A virtual machine is known by its Hyper-V id, so a rename
-  does not make a second place; a replica is left out. On an Atlas that cannot take relay
-  pushes, `python cli.py hyperv-load hyperv.json` keeps a snapshot file the relay wrote.
+  does not make a second place; a replica is left out. The push needs `ATLAS_INGEST_ENABLED=1`
+  and, on the `file` backend, a relay token (Settings, Connections, "A relay on another
+  network"). Without either, `python cli.py hyperv-load hyperv.json` keeps a snapshot file
+  the relay wrote.
 - **A guest's address** is best effort. Proxmox lists no addresses for guests, so a running
   container is asked directly, and a virtual machine needs the QEMU guest agent and a role
   that may read it. A guest that does not say lands with no address.
@@ -464,7 +467,7 @@ The policy that lists dataset origins is only sent to signed-in viewers in
 
 | Variable | Default | What it does | Secret | Settings screen |
 |---|---|---|---|---|
-| `ATLAS_INGEST_ENABLED` | (unset) | `1` turns on the relay ingest API (`/api/v2/ingest/{signals,inventory,observed,hyperv}`), which accepts signals, inventory, observations and Hyper-V snapshots pushed by the relay agent with a per-site token (`python cli.py token-issue`). Needs `ATLAS_DATA_BACKEND=db`; ignored otherwise. The tripwires webhook beside it has its own switch, `ATLAS_TRIPWIRES_WEBHOOK`. | no | no |
+| `ATLAS_INGEST_ENABLED` | (unset) | `1` turns on the relay ingest API (`/api/v2/ingest/{signals,inventory,observed,hyperv}`), which accepts what the relay agent pushes. On the `db` backend that is signals, inventory, observations and Hyper-V snapshots, with a per-site token (`python cli.py token-issue`). On the `file` backend it is the Hyper-V snapshot alone, which is kept for review and never written to the map, with a relay token from Settings, Connections; the other three answer 404. The tripwires webhook beside it has its own switch, `ATLAS_TRIPWIRES_WEBHOOK`. | no | no |
 | `ATLAS_BEAT_TOKEN` | (unset) | Shared token that lets a scheduled job report "I ran" with `POST /api/v2/rites/<key>/beat` (`Authorization: Bearer <token>` or an `X-Atlas-Beat` header). Unset turns the endpoint off (503). In `accounts` and `hybrid` modes the sign-in gate answers before the token is checked, so use the beats directory there. | yes, `ATLAS_BEAT_TOKEN_FILE` | yes (Realm, stored encrypted) |
 | `ATLAS_BEATS` | `<data dir>/heartbeats.json` | Where received heartbeats are stored. | no | no |
 | `ATLAS_BEATS_DIR` | `<data dir>/beats` | Drop directory: a job that cannot reach the app reports by creating a file named after its key here (`touch /data/beats/<key>`). The app picks the file up and deletes it. | no | no |
@@ -548,7 +551,8 @@ nothing. Acknowledging an event in the ANNALS stops it sending again. At most 6
 messages a minute go to one destination and 30 an hour in all; anything over
 that is sent as one "and N more changes, see Atlas" message at the next poll.
 
-The daily digest (at an hour the admin picks, in the server's local time)
+The daily digest (at an hour the admin picks, in the server's local time; RENEWALS counts
+its days from the server's local date too, so set `TZ` on the container to your own zone)
 lists certificates near lapsing, places nobody has reviewed in a number of
 days, and, if chosen, the monitors the map has not charted. Devices a survey
 saw but the map has not charted are not in it yet: no feed the poll builds

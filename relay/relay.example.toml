@@ -6,7 +6,8 @@
 # Where the hosted Atlas lives. https only — a plain-http url is refused unless
 # you explicitly set allow_insecure_http (LAN testing).
 url = "https://atlas.example.com"
-# The per-site token from `atlasctl token-issue --site <slug>`. Prefer the file
+# The per-site token from `atlasctl token-issue --site <slug>` (db backend), or
+# a relay token from Settings, Connections (file backend). Prefer the file
 # form (chmod 600, root:root) — an inline token ends up in backups and shells.
 token_file = "/etc/atlas-relay/token"
 # token = "atlas_..."                 # or ATLAS_RELAY_TOKEN in the environment

@@ -24,8 +24,10 @@ checkout, or point `ATLAS_WEB_DIR` (or `server.web_dir`) at that directory.
 
 ## Setup
 
-The server takes relay pushes only on the `db` backend with `ATLAS_INGEST_ENABLED=1`
-(`docs/configuration.md`), and shows its signals once `relay` is in `ATLAS_SIGNALS_SOURCES`.
+The server takes relay pushes with `ATLAS_INGEST_ENABLED=1` (`docs/configuration.md`). The
+default `file` backend takes the Hyper-V snapshot alone, with a relay token made under
+Settings, Connections ("A relay on another network"). Signals, inventory and scans need the
+`db` backend, which shows the relay's signals once `relay` is in `ATLAS_SIGNALS_SOURCES`.
 
 On the server, mint a token for the site — it is shown once and only its hash is stored:
 
@@ -124,7 +126,7 @@ url = "https://atlas.invalid"
 token = "dry-run"
 ```
 
-If the Atlas cannot take relay pushes (the `file` backend), carry that file to it instead:
+If the Atlas does not take relay pushes (`ATLAS_INGEST_ENABLED` unset), carry that file to it instead:
 `python Web/cli.py hyperv-load out/hyperv.json` from a checkout, then Settings → Connections →
 Hyper-V → Review. In the Docker image `Web/` is `/app`, so there the command has no `Web/`:
 

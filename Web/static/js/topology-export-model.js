@@ -207,7 +207,7 @@ export function daysLeft(iso, now) {
   if (!iso || typeof iso !== 'string') return null;
   const t = Date.parse(`${iso}T00:00:00Z`);
   if (Number.isNaN(t)) return null;
-  return Math.round((t - now) / DAY);
+  return Math.round((t - (now - ((now % DAY) + DAY) % DAY)) / DAY);
 }
 
 export const NEAR_DAYS = 14;

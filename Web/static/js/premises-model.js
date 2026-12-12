@@ -4,7 +4,7 @@ import { hashGet, hashWith } from './region-model.js';
 
 export const LEVELS = ['site', 'building', 'floor', 'room', 'desk'];
 const RANK = new Map(LEVELS.map((l, i) => [l, i]));
-const fold = (name) => String(name ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+export const fold = (name) => String(name ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
 const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'room';
 const byName = (a, b) => String(a.name || a.id).localeCompare(String(b.name || b.id), undefined,
   { numeric: true, sensitivity: 'base' });

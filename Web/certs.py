@@ -1,4 +1,3 @@
-import math
 import re
 from datetime import date, datetime, timezone
 
@@ -72,16 +71,13 @@ def _now_ms(today):
     return int(today)
 
 
-def _js_round(x):
-    return int(math.floor(x + 0.5))
-
-
 def days_left(cert, today=None):
     expires = cert.get("expires") if isinstance(cert, dict) else None
     at = expiry_ms(expires)
     if at is None:
         return None
-    return _js_round((at - _now_ms(today)) / DAY_MS)
+    now = _now_ms(today)
+    return (at - (now - now % DAY_MS)) // DAY_MS
 
 
 def nearest_for_place(certs, place_id, today=None):

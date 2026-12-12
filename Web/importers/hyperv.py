@@ -103,9 +103,9 @@ SYSTEM = {
 def _held(site=None):
     held = relayed.get(KEY, site or settings.SITE_SLUG)
     if held is None:
-        raise Refused("No relay has reported Hyper-V yet. Turn on [hyperv] in relay.toml and "
-                      "check this Atlas accepts relay pushes (ATLAS_INGEST_ENABLED), or load "
-                      "a snapshot file with `cli.py hyperv-load`.")
+        raise Refused("No relay has reported Hyper-V yet. Turn on [hyperv] in relay.toml, set "
+                      "ATLAS_INGEST_ENABLED=1 here, and give the relay a relay token (Settings, "
+                      "Connections). Or load a snapshot file with `cli.py hyperv-load`.")
     return held
 
 
@@ -113,8 +113,8 @@ def reported(site=None):
     return relayed.get(KEY, site or settings.SITE_SLUG) is not None
 
 
-def probe(site=None):
-    held = _held(site)
+def probe(base="", creds=(), verify=True):
+    held = _held()
     snap = held["snapshot"]
     words = (f"Hyper-V, read by the relay {relayed.age_words(held)}: "
              f"{plural(len(snap.get('hosts', [])), 'host')}, "
@@ -123,7 +123,7 @@ def probe(site=None):
     return words + (f", {plural(quiet, 'host')} silent" if quiet else "")
 
 
-def survey(site=None):
-    held = _held(site)
+def survey(base="", creds=(), verify=True):
+    held = _held()
     rows, notes = candidates(held["snapshot"])
     return rows, [f"This is what the relay read {relayed.age_words(held)}."] + notes

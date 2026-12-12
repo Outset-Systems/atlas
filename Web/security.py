@@ -35,8 +35,8 @@ def admins_only():
     return fail(403, "admins only")
 
 
-def write_refusal():
-    if settings.READ_ONLY:
+def write_refusal(revoking=False):
+    if settings.READ_ONLY and not (revoking and settings.auth_mode() != "standalone"):
         return fail(403, "this Atlas is read-only",
                     reason="ATLAS_READONLY=1 — the dataset is managed elsewhere")
 

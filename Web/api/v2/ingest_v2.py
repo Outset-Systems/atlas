@@ -1,8 +1,9 @@
 import logging
 
-from flask import Blueprint, abort, jsonify, g
+from flask import Blueprint, abort, jsonify, g, request
 
 import ingest
+import settings
 from dataset import site_lock
 from filelock import LockTimeout
 
@@ -19,12 +20,20 @@ def _busy():
     return resp, 503
 
 
+def _read_only():
+    if settings.READ_ONLY:
+        return jsonify({"error": "this Atlas is read-only"}), 403
+    return None
+
+
 ingest_bp = Blueprint("ingest", __name__, url_prefix="/ingest")
 
 
 @ingest_bp.before_request
 def _gate():
     if not ingest.enabled():
+        abort(404)
+    if request.endpoint not in REVIEW_ONLY and not ingest.writes_rows():
         abort(404)
     return ingest.authenticate()
 
@@ -69,6 +78,8 @@ def ingest_inventory():
     payload, err = ingest.body()
     if err:
         return err
+    if _read_only():
+        return _read_only()
 
     snapshot = {}
     for key in ("vlans", "prefixes", "devices", "vms"):
@@ -126,6 +137,8 @@ def ingest_observed():
     payload, err = ingest.body()
     if err:
         return err
+    if _read_only():
+        return _read_only()
 
     hosts = payload.get("hosts")
     if not isinstance(hosts, list) or any(not isinstance(h, dict) for h in hosts):
@@ -149,5 +162,7 @@ def ingest_observed():
                     g.site_slug, stats["undocumented"])
     return jsonify({"ok": True, "site": g.site_slug, "stats": stats})
 
+
+REVIEW_ONLY = frozenset({f"{bp.name}.{ingest_bp.name}.{ingest_hyperv.__name__}"})
 
 bp.register_blueprint(ingest_bp)

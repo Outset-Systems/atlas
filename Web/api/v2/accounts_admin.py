@@ -136,6 +136,43 @@ def api_user_reset_mfa(username):
     return jsonify({"ok": True})
 
 
+@auth_bp.route("/users/<username>/password", methods=["POST"])
+@same_origin_required
+@admin_required
+def api_user_password(username):
+    import accounts
+    username = _name(username)
+    me = atlas_auth.current_account()
+    ip = atlas_auth.client_ip()
+    if accounts.throttled(me["username"], ip):
+        return _too_many()
+    acc = accounts.get_user(username)
+    if not acc:
+        return jsonify({"ok": False, "error": "No such account."}), 404
+    if username == me["username"]:
+        return jsonify({"ok": False, "error":
+                        "Change your own password under your account."}), 400
+    if acc.get("source") != "local":
+        return jsonify({"ok": False, "error":
+                        "That account's password is kept by its directory."}), 400
+    data = _body()
+    try:
+        accounts._check_password(_text(data, "new"))
+    except ValueError as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 400
+    refusal = _reauth_refusal(me, data)
+    if refusal:
+        accounts.audit("user_password_refused", username, ip, "by " + me["username"])
+        return refusal
+    try:
+        gone = accounts.set_password(username, _text(data, "new"))
+    except ValueError as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 400
+    accounts.audit("user_password", username, ip,
+                   "by " + me["username"] + (f"; passkeys removed: {gone}" if gone else ""))
+    return jsonify({"ok": True, "passkeysRemoved": gone})
+
+
 @auth_bp.route("/users/<username>", methods=["DELETE"])
 @same_origin_required
 @admin_required

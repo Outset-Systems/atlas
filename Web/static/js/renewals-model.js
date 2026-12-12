@@ -37,7 +37,8 @@ export function headParts(summary) {
   const s = summary || {};
   const alarms = [];
   if (s.lapsed) alarms.push(`${s.lapsed} past ${s.lapsed === 1 ? 'its' : 'their'} date`);
-  if (s.attention) alarms.push(`${s.attention} inside ${s.attention === 1 ? 'its' : 'their'} notice window`);
+  const coming = Math.max(0, (s.attention || 0) - (s.lapsed || 0));
+  if (coming) alarms.push(`${coming} inside ${coming === 1 ? 'its' : 'their'} notice window`);
   if (s.auto_renews_unreviewed) {
     alarms.push(`${s.auto_renews_unreviewed} renew${s.auto_renews_unreviewed === 1 ? 's' : ''} by ${s.auto_renews_unreviewed === 1 ? 'itself' : 'themselves'} within 30 days, not yet looked at`);
   }

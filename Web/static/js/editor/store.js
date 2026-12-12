@@ -175,8 +175,8 @@ export const Editor = {
   },
 
   revisions(limit = 40) { return call(`revisions?limit=${limit}`); },
-  async revert(id, expect = null) {
-    return this.settle(await post(`revisions/${id}/revert`, expect ? { expect } : {}));
+  async revert(id, expect) {
+    return this.settle(await post(`revisions/${id}/revert`, { expect }));
   },
 
   discovery() { return call('discovery'); },

@@ -4,7 +4,7 @@ import io
 import json
 import re
 import secrets
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta
 
 import settings
 from jsonio import iso_utc
@@ -221,8 +221,7 @@ def remove(rid, expect=None):
 
 
 def _today(now=None):
-    return (datetime.fromtimestamp(now, timezone.utc) if now is not None
-            else datetime.now(timezone.utc)).date()
+    return (datetime.fromtimestamp(now) if now is not None else datetime.now()).date()
 
 
 def _prev_cost(row):
