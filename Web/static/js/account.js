@@ -142,6 +142,8 @@ async function loadPasskeys() {
         `<div class="usr-row"><div class="usr-id"><span class="usr-name">${esc(k.name || 'Passkey')}</span>` +
         `<span class="acct-badge acct-badge-quiet" title="${esc(k.created || '')}">ADDED ${esc(stampLocal(k.created).slice(0, 10))}</span>` +
         (k.last_used ? `<span class="acct-badge acct-badge-quiet" title="${esc(k.last_used)}">USED ${esc(stampLocal(k.last_used).slice(0, 10))}</span>` : '') +
+        (k.backed_up ? `<span class="acct-badge acct-badge-quiet" title="Synced by its password manager or platform, so it also works on your other devices">SYNCED</span>`
+                     : `<span class="acct-badge acct-badge-quiet" title="Kept on one device or security key only">ONE DEVICE</span>`) +
         `</div><div class="usr-acts"><button class="sp-btn sp-btn-warn pk-rm" data-id="${Number(k.id)}" type="button">Remove</button></div></div>`).join('')
     : `<div class="sp-hint">No passkeys yet. A passkey signs you in with this device's fingerprint, face or PIN, and needs no password or code.</div>`;
   box.querySelectorAll('.pk-rm').forEach((b) => b.addEventListener('click', () => removePasskey(b)));

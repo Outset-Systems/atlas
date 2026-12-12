@@ -1003,13 +1003,19 @@
   <div class="ldg-panel" role="dialog" aria-label="Settings">
     <div class="ldg-head">
       <span class="ldg-title">SETTINGS</span>
-      <span class="ldg-sub">your account, the connections and admin</span>
+      <span class="ldg-sub">your account and access, this browser, connections and the system</span>
       <button class="ldg-close" id="set-close" title="Close (Esc)">&times;</button>
     </div>
     <div id="settings-panel">
-      <div class="sp-group" data-group="you">
-      <div class="sp-group-name">YOU</div>
+      <div class="sp-group" data-group="account">
+      <div class="sp-group-name">ACCOUNT &amp; ACCESS</div>
       <div class="sp-account sp-sec" id="sp-account" data-sec="account" hidden></div>
+      <div class="sp-sec" id="sp-users" data-sec="users" hidden></div>
+      <div class="sp-directory sp-sec" id="sp-directory" data-sec="directory" hidden></div>
+      <div class="sp-sec" id="sp-signins" data-sec="signins" hidden></div>
+      </div>
+      <div class="sp-group" data-group="browser">
+      <div class="sp-group-name">THIS BROWSER</div>
       <div class="sp-sec sp-fixed" data-sec="colours">
         <div class="sp-sub">{{ theme.text.colours }} <span class="sp-sub-plain">· {{ theme.text.colours_sub }}</span></div>
         <div class="sp-sec-body">
@@ -1036,19 +1042,16 @@
       <div class="sp-group-name">CONNECTIONS</div>
       <div class="sp-sec" id="sp-connections" data-sec="connections" hidden></div>
       <div class="sp-sec" id="sp-integrations" data-sec="integrations" hidden></div>
-      <div class="sp-sec" id="sp-alerts" data-sec="alerts" hidden></div>
       <div class="sp-sec" data-sec="watchers">
         <button class="sp-sub" type="button">SOURCE STATUS <span class="sp-sub-plain">· what is reporting now</span></button>
         <div class="sp-sec-body">
           <div class="sp-sources" id="sp-sources"></div>
         </div>
       </div>
-      <div class="sp-directory sp-sec" id="sp-directory" data-sec="directory" hidden></div>
+      <div class="sp-sec" id="sp-alerts" data-sec="alerts" hidden></div>
       </div>
-      <div class="sp-group" data-group="admin">
-      <div class="sp-group-name">ADMIN</div>
-      <div class="sp-sec" id="sp-users" data-sec="users" hidden></div>
-      <div class="sp-sec" id="sp-signins" data-sec="signins" hidden></div>
+      <div class="sp-group" data-group="system">
+      <div class="sp-group-name">SYSTEM</div>
       <div class="sp-sec" id="sp-realm" data-sec="realm" hidden></div>
       <div class="sp-sec" id="sp-deployment" data-sec="deployment" hidden></div>
       </div>
