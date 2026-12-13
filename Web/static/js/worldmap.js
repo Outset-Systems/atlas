@@ -470,6 +470,7 @@ function paint() {
   dressCard(on && cardHere);
   const couldBefore = document.body.classList.contains('world-can');
   document.body.classList.toggle('world-can', can && !premiseScope());
+  document.body.classList.toggle('world-under', can && Boolean(premiseScope() || A.inRegion?.()));
   const was = !layer.hidden;
   layer.hidden = !on;
   document.body.classList.toggle('wm-above', on && Boolean(ground) && Boolean(above) && ground.at() === above);

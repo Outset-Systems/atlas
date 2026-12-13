@@ -235,6 +235,9 @@ body.chrome-rail .premise-sheet { left: calc(var(--rail-clear) + 6px); right: ca
 body.chrome-rail #card:not(.card-left) { --card-clear: calc(282px + var(--tools-extra, 0px)); }
 body.chrome-rail.has-floors #card:not(.card-left) { --card-clear: calc(282px + var(--tools-extra, 0px) + var(--floors-h, 0px) + 10px); }
 body.chrome-rail.world-open #card:not(.card-left) { --card-clear: calc(386px + var(--tools-extra, 0px)); }
+body.chrome-rail.world-under #card:not(.card-left) { --card-clear: calc(334px + var(--tools-extra, 0px)); }
+body.chrome-rail.world-under.has-floors #card:not(.card-left) { --card-clear: calc(334px + var(--tools-extra, 0px) + var(--floors-h, 0px) + 10px); }
+body.chrome-rail.world-under .floor-stack { top: calc(var(--tools-top) + 156px + var(--tools-extra, 0px)); }
 body.chrome-rail #card.card-left,
 body.chrome-rail.has-floors #card.card-left,
 body.chrome-rail.world-open #card.card-left { --card-clear: 174px; }

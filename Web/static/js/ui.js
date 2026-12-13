@@ -415,7 +415,11 @@ const zoomBtn = (dir) => {
 };
 $('btn-zoom-in').addEventListener('click', () => zoomBtn(1));
 $('btn-zoom-out').addEventListener('click', () => zoomBtn(-1));
-$('btn-fit')?.addEventListener('click', () => { if (onWorld()) dispatchEvent(new CustomEvent('atlas:top', { cancelable: true })); });
+const underWorld = () => document.body.classList.contains('world-under');
+$('btn-fit')?.addEventListener('click', () => {
+  if (!onWorld() && !underWorld()) return;
+  if (dispatchEvent(new CustomEvent('atlas:top', { cancelable: true })) && A.inRegion?.()) A.leaveToMap();
+});
 $('btn-search')?.addEventListener('click', (e) => { e.stopPropagation(); A.openPalette?.(); });
 
 function paintMarks() {
