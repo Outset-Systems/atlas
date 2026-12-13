@@ -66,6 +66,7 @@ beside `ATLAS_DATA` and rarely need changing.
 | `ATLAS_REPORTS` | `<data dir>/reports` | Directory of generated reports the app serves. `/report/security` reads `security-report.md` there (admins only). | no | no |
 | `ATLAS_MAINTENANCE` | `<data dir>/maintenance.json` | Planned maintenance windows. | no | no |
 | `ATLAS_RENEWALS_FILE` | `<data dir>/renewals.json` | RENEWALS: what is paid for (subscriptions, licences, domains, contracts), what it costs and the day it renews. Written from the RENEWALS scene by an admin, by hand or from a CSV. Not map data: never in an export, a revision or a token's read. Back it up with the data folder. | no | no |
+| `ATLAS_THREATS_FILE` | `<data dir>/threats.db` | THREATS: each reporting machine's package list, the findings matched against it, the advisories and KEV catalogue read for them, and the acceptances an admin recorded. SQLite. Not map data: never in an export, a revision or a token's read. | no | no |
 | `ATLAS_MAPS` | `<data dir>/maps` | Uploaded map images. Images bundled in the image win over uploads with the same name. A `<image>.style.json` beside an image can name that map style and give it zoom regions, see below. | no | no |
 | `ATLAS_WORLD_TILES` | (unset) | Path to one PMTiles file, cut round your sites, that the world map draws streets and buildings from. The world map is the ground a map stands on unless it is set to a picture (map editor, Map style). Atlas serves the file itself, so no outside map service is asked, and only to viewers who are given the sites' coordinates (admins, or everyone on an Atlas with no sign-in). Unset, the map editor's Build map and Fetch streets fetch a file round your placed sites into the data folder (`world-tiles.pmtiles`, file data store only); with neither, the world map stands on plain ground with only your own buildings. Set, Atlas never writes over it. | no | no |
 | `ATLAS_ADDRESS_LOOKUP` | (unset) | URL of a Nominatim-style search service, for example your own Nominatim's `/search`. When set, an admin who saves a site with an address and no coordinates has them filled in. **The address is sent to that service**, so choose one whose terms you accept (the public OpenStreetMap Nominatim allows one request a second and asks for attribution). Unset, nothing is sent on save and coordinates are typed by hand. Typed coordinates are never overwritten; clear both to look a site up again. The map editor's **Build map** (under the 3D map) and a site's **Find** ask this service when it is set, and the public OpenStreetMap Nominatim when it is not, only when an admin presses them. | no | no |
@@ -471,6 +472,40 @@ The policy that lists dataset origins is only sent to signed-in viewers in
 | `ATLAS_BEAT_TOKEN` | (unset) | Shared token that lets a scheduled job report "I ran" with `POST /api/v2/rites/<key>/beat` (`Authorization: Bearer <token>` or an `X-Atlas-Beat` header). Unset turns the endpoint off (503). In `accounts` and `hybrid` modes the sign-in gate answers before the token is checked, so use the beats directory there. | yes, `ATLAS_BEAT_TOKEN_FILE` | yes (Realm, stored encrypted) |
 | `ATLAS_BEATS` | `<data dir>/heartbeats.json` | Where received heartbeats are stored. | no | no |
 | `ATLAS_BEATS_DIR` | `<data dir>/beats` | Drop directory: a job that cannot reach the app reports by creating a file named after its key here (`touch /data/beats/<key>`). The app picks the file up and deletes it. | no | no |
+
+## Threats
+
+THREATS (an admin's scene) shows which machines have a package with a known
+vulnerability and a fix waiting, which of those are in CISA's Known Exploited
+Vulnerabilities catalogue (KEV), and for how long. Machines report their own
+packages once a day with the collectors in `collectors/packages` (a shell
+script for Debian and Ubuntu, a PowerShell one for Windows), each with a
+**packages** token from Settings, Connections: it can send a report and read
+nothing.
+
+| Variable | Default | What it does | Secret | Settings screen |
+|---|---|---|---|---|
+| `ATLAS_THREATS` | (unset) | `1` turns THREATS on: `POST /api/v2/ingest/packages` takes reports, and a worker asks [OSV](https://osv.dev) about Linux packages and reads the KEV catalogue from cisa.gov (each at most once every 20 hours). Unset, the ingest path answers 404, nothing is fetched, and the scene says how to turn it on. | no | no |
+| `ATLAS_THREATS_POLL` | `600` | Seconds between the worker's looks for work. It only calls out when a report is waiting to be matched or a feed is older than 20 hours. | no | no |
+| `ATLAS_THREATS_FILE` | `<data dir>/threats.db` | Where it is kept (see Data and storage). | no | no |
+
+What leaves the network: OSV is asked by **ecosystem, source package name and
+version** only (for example `Ubuntu:24.04:LTS`, `openssl`, `3.0.13-0ubuntu3.4`),
+in batches, then each advisory that matched is read by its id: all of them
+for most packages, but at most 60 for one package at one version, every one on
+the KEV list first and then the most lately changed. The rest are counted on
+the package's patch (an old kernel matches over 12,000, each a large record).
+When several versions of a source are installed (old kernels kept for a
+rollback), the running kernel's is asked about, else the newest. A machine's
+name or address is never sent. Windows reports are matched from what Windows
+Update said (each missing update's KB, MSRC severity and CVEs), with no outside
+call. Debian and Ubuntu are matched; another Linux reports but is shown as not
+matched.
+
+A finding closes when a later report no longer has the package at an affected
+version. An admin can accept one with a reason and an optional end date: it
+stays listed, marked accepted, and leaves the counts and the map's blink until
+that day. A machine with an open KEV match blinks on the map, for admins only.
 
 ## Tripwires
 

@@ -59,7 +59,7 @@ Every picture is in [the README](../README.md); every setting is in
   into the index, and the rails can swap sides. A phone gets a band of tabs,
   and each scene folds to a list and a sheet. The search (or `/`) finds any
   place, service or scene.
-- **Filters on the map.** Among the map's tools: THREATS draws your
+- **Filters on the map.** Among the map's tools: TRIPWIRES draws your
   tripwires where they stand, NETWORK the routes between places, TERRAIN the
   ground under the map, PRINTERS where the printers are, and WI-FI each
   access point with a circle round its building for its reach. PRINTERS and
@@ -92,6 +92,13 @@ Every picture is in [the README](../README.md); every setting is in
 - **Renewals.** Subscriptions, licences, domains and support contracts: what
   each costs and the day it renews, soonest first, by hand or from a CSV.
   Admins only, and kept apart from the map.
+- **Threats.** Which machines have a package with a known vulnerability and a
+  fix waiting, which of those are on CISA's Known Exploited Vulnerabilities
+  list, and for how long: four figures, a bar a day by severity, and each
+  machine's missing patches. Machines report daily with a small collector
+  (Debian, Ubuntu, Windows); Atlas asks OSV by package name and version only.
+  A known-exploited match blinks its place on the map. Admins only, off until
+  `ATLAS_THREATS=1`.
 
 ## Know what is happening
 

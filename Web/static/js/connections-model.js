@@ -9,6 +9,17 @@ export function setups(token, forKind, url, readUrl) {
         text: `[server]\nurl = "${url.replace(/api\/v2\/mcp$/, '')}"\ntoken_file = "/etc/atlas-relay/token"\n\n# /etc/atlas-relay/token holds one line:\n${shown}` },
     };
   }
+  if (forKind === 'packages') {
+    const base = url.replace(/api\/v2\/mcp$/, '');
+    return {
+      linux: { name: 'Linux', lang: '/etc/cron.d/atlas-packages',
+        note: 'Debian or Ubuntu. Copy collectors/packages/atlas-packages.sh to /usr/local/bin/atlas-packages, put the token in /etc/atlas-packages/token (chmod 600), then add this line. It sends the installed packages once a day; this Atlas also needs ATLAS_THREATS=1.',
+        text: `# /etc/atlas-packages/token holds one line:\n# ${shown}\n17 5 * * * root /usr/local/bin/atlas-packages ${base} /etc/atlas-packages/token` },
+      windows: { name: 'Windows', lang: 'PowerShell, as an administrator',
+        note: 'Copy collectors/packages/atlas-packages.ps1 to C:\\ProgramData\\AtlasPackages, put the token in token.txt beside it (readable by SYSTEM and Administrators only), then register the daily task. It sends the updates Windows Update says are missing.',
+        text: `Register-ScheduledTask -TaskName 'Atlas packages' -User 'SYSTEM' -RunLevel Highest \`\n  -Trigger (New-ScheduledTaskTrigger -Daily -At 5:17am) \`\n  -Action (New-ScheduledTaskAction -Execute 'powershell.exe' \`\n    -Argument '-NoProfile -ExecutionPolicy Bypass -File C:\\ProgramData\\AtlasPackages\\atlas-packages.ps1 -Atlas ${base} -TokenFile C:\\ProgramData\\AtlasPackages\\token.txt')\n# token.txt holds one line:\n# ${shown}` },
+    };
+  }
   if (forKind !== 'cloud') {
     return {
       local: { name: 'Local model', lang: 'any MCP client',
@@ -39,6 +50,11 @@ export function kindNote(tok, kind) {
   if (kind === 'relay') {
     return 'Reads nothing. It lets a relay send what it read (a Hyper-V inventory) for you to review; '
       + 'nothing reaches the map until you tick it in the review.';
+  }
+  if (kind === 'packages') {
+    return 'Reads nothing. It lets a machine send its installed packages (or its missing Windows updates) '
+      + 'once a day, for THREATS to match against OSV and the KEV catalogue. Only package names and versions '
+      + 'leave this Atlas, never a machine\u2019s name.';
   }
   if (kind !== 'cloud') {
     return 'Reads everything on the map a viewer with no groups could, addresses included, on every '

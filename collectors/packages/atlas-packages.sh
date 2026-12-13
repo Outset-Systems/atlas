@@ -1,0 +1,80 @@
+#!/bin/sh
+# atlas-packages — send this machine's installed packages to Atlas, for THREATS.
+#
+#   atlas-packages <atlas-url> <token-file>
+#
+# Debian and Ubuntu (dpkg). Run once a day as root, from cron:
+#
+#   17 5 * * * root /usr/local/bin/atlas-packages https://atlas.example/ /etc/atlas-packages/token
+#
+# It only reads: the package database, /etc/os-release and `uname -r`. It sends one JSON
+# report (schema 1) to <atlas-url>/api/v2/ingest/packages:
+#
+#   {"schema": 1, "hostname": "...", "os": {"id", "version_id", "name"},
+#    "kernel": "<uname -r>",
+#    "packages": [[name, version, source package, source version], ...]}
+#
+# The running kernel picks which kernel to ask about when old ones are kept.
+#
+# Atlas asks OSV about the source packages and versions, never this machine's
+# name. The token is a "packages" token (Settings, Connections): it can send
+# this report and read nothing. Keep its file readable by root alone.
+set -eu
+
+ATLAS=${1:-}
+TOKEN_FILE=${2:-}
+if [ -z "$ATLAS" ] || [ -z "$TOKEN_FILE" ]; then
+  echo "usage: atlas-packages <atlas-url> <token-file>" >&2
+  exit 2
+fi
+if [ ! -r "$TOKEN_FILE" ]; then
+  echo "atlas-packages: cannot read the token file $TOKEN_FILE" >&2
+  exit 2
+fi
+command -v dpkg-query >/dev/null 2>&1 || { echo "atlas-packages: no dpkg-query (Debian and Ubuntu only)" >&2; exit 2; }
+command -v curl >/dev/null 2>&1 || { echo "atlas-packages: curl is needed" >&2; exit 2; }
+
+umask 077
+WORK=$(mktemp -d)
+trap 'rm -rf "$WORK"' EXIT INT TERM
+
+# JSON text: backslash and double quote escaped, control characters dropped
+json() { printf '%s' "$1" | tr -d '\000-\037' | sed 's/\\/\\\\/g; s/"/\\"/g'; }
+
+OS_ID=""; OS_VERSION_ID=""; OS_NAME=""
+if [ -r /etc/os-release ]; then
+  # read three keys, without sourcing the file
+  val() { sed -n "s/^$1=//p" /etc/os-release | head -n 1 | sed 's/^"\(.*\)"$/\1/; s/^'"'"'\(.*\)'"'"'$/\1/'; }
+  OS_ID=$(val ID); OS_VERSION_ID=$(val VERSION_ID); OS_NAME=$(val PRETTY_NAME)
+fi
+HOST=$(hostname)
+
+# installed packages, with the source package each was built from (OSV's
+# Debian and Ubuntu advisories name source packages). dpkg older than 1.20
+# has no source:* fields: fall back to the binary name, which matches less.
+FMT='${db:Status-Abbrev}\t${Package}\t${Version}\t${source:Package}\t${source:Version}\n'
+if ! dpkg-query -W -f="$FMT" >"$WORK/pk" 2>/dev/null; then
+  dpkg-query -W -f='${db:Status-Abbrev}\t${Package}\t${Version}\t\t\n' >"$WORK/pk"
+fi
+
+# only installed ones ("ii"); anything with a character no package uses is left out
+awk -F '\t' '
+  BEGIN { ok = "^[A-Za-z0-9][A-Za-z0-9.+_~:-]*$"; n = 0 }
+  $1 ~ /^ii/ && $2 ~ ok && $3 ~ ok && ($4 == "" || $4 ~ ok) && ($5 == "" || $5 ~ ok) {
+    printf "%s[\"%s\",\"%s\",\"%s\",\"%s\"]", (n++ ? "," : ""), $2, $3, $4, $5
+  }' "$WORK/pk" >"$WORK/list"
+
+{
+  printf '{"schema":1,"hostname":"%s","os":{"id":"%s","version_id":"%s","name":"%s"},"kernel":"%s","packages":[' \
+    "$(json "$HOST")" "$(json "$OS_ID")" "$(json "$OS_VERSION_ID")" "$(json "$OS_NAME")" "$(json "$(uname -r)")"
+  cat "$WORK/list"
+  printf ']}\n'
+} >"$WORK/report.json"
+
+# the token goes in a header file, so it is never on a command line
+printf 'Authorization: Bearer %s\n' "$(tr -d ' \r\n' <"$TOKEN_FILE")" >"$WORK/auth"
+
+curl -fsS --max-time 120 --retry 3 --retry-delay 30 \
+  -H @"$WORK/auth" -H 'Content-Type: application/json' \
+  --data-binary @"$WORK/report.json" \
+  "${ATLAS%/}/api/v2/ingest/packages" >/dev/null

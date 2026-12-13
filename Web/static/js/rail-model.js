@@ -9,12 +9,13 @@ export const SCENES = [
   { id: 'stones', gate: null, line: 'the decoys, and which have been touched' },
   { id: 'annals', gate: null, line: 'what changed, and when' },
   { id: 'renewals', gate: 'admin', line: 'what is paid for, and when it renews' },
+  { id: 'threats', gate: 'admin', line: 'which machines have a known flaw with a fix waiting' },
   { id: 'accounts', gate: 'admin', line: 'who holds a key to each place' },
   { id: 'trust', gate: 'admin-or-demo-trust', line: 'who may speak for a client' },
 ];
 
 export const GROUPS = [
-  { id: 'threats', line: 'tripwires drawn where they stand', layers: [
+  { id: 'tripwires', line: 'tripwires drawn where they stand', layers: [
     { id: 'watch', on: 'any', kind: 'switch', name: 'The tripwire watch' },
   ] },
   { id: 'network', line: 'the routes between places', layers: [

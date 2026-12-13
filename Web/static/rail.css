@@ -161,7 +161,7 @@ body.chrome-rail .rl-crumbs,
 body.chrome-rail .premise-sheet { left: calc(var(--rail-clear) + 58px); }
 body.chrome-rail #map-drawer { left: var(--rail-clear); }
 body.chrome-rail #card.card-left { right: calc(100vw - (var(--card-w) + var(--rail-clear))); }
-body.chrome-rail :is(#ledger, #calendar, #seals, #renewals, #stones, #tribute, #reliquary, #accounts, #trust, #settings, #annals) {
+body.chrome-rail :is(#ledger, #calendar, #seals, #renewals, #threats, #stones, #tribute, #reliquary, #accounts, #trust, #settings, #annals) {
   padding-left: calc(var(--rail-clear) + 1vw);
 }
 body.chrome-rail.deck .atlas-view:not([hidden]) { padding-left: calc(var(--rail-clear) + 8px); }

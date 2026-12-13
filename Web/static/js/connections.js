@@ -20,7 +20,7 @@ function forgetIssued() {
 addEventListener('atlas:settings', (e) => { if (!e.detail?.open) forgetIssued(); });
 let kind = 'full';
 let tab = 'local';
-const FIRST_TAB = { full: 'local', cloud: 'claude', relay: 'relay' };
+const FIRST_TAB = { full: 'local', cloud: 'claude', relay: 'relay', packages: 'linux' };
 
 const endpoint = () => new URL('api/v2/mcp', document.baseURI).href;
 const readUrl = () => new URL('api/v2/signals', document.baseURI).href;
@@ -36,7 +36,7 @@ const F = folds('tokens');
 function tokenRow(t) {
   const when = t.last_used ? `last used ${esc(t.last_used)}` : 'not used yet';
   const ends = t.expired ? 'expired' : t.expires ? `expires ${esc(t.expires)}` : 'never expires';
-  const view = t.profile === 'relay' ? 'relay, sends only' : t.profile === 'cloud' ? 'cloud view'
+  const view = t.profile === 'relay' ? 'relay, sends only' : t.profile === 'packages' ? 'packages, sends only' : t.profile === 'cloud' ? 'cloud view'
     : t.untyped ? 'full view, made before tokens had a kind' : 'full view';
   const key = `token:${t.id}`;
   const first = false;
@@ -205,6 +205,7 @@ export async function renderConnections() {
        ${pick('full', 'A local model or a script', 'full view, stays on your network')}
        ${pick('cloud', 'A cloud AI tool', 'reduced view, 30 days at most')}
        ${pick('relay', 'A relay on another network', 'sends only, reads nothing')}
+       ${pick('packages', 'A machine\u2019s package list', 'sends only, for THREATS')}
      </div>
      <div class="acct-note" id="con-kind-note">${esc(kindNote(tok, kind))}</div>
      <label class="con-check"><input type="checkbox" id="con-lan" checked>

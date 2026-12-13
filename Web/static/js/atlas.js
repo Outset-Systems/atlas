@@ -20,6 +20,7 @@ import './path.js';
 import './calendar.js';
 import './seals.js';
 import { buildRenewalsScene } from './renewals.js';
+import { buildThreatsScene } from './threats.js';
 import './stones.js';
 import './annals.js';
 import './accounts-scene.js';
@@ -129,6 +130,7 @@ async function boot() {
   A.buildStonesScene();
   A.buildAnnalsScene();
   buildRenewalsScene();
+  buildThreatsScene();
   A.buildAccountsScene();
   A.buildTrustScene();
   bootStep('draw');

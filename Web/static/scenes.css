@@ -4,12 +4,12 @@
   --act: #076678; --on-act: #fbf1c7; --act-rgb: 7, 102, 120;
 }
 
-body.chrome-rail :is(#ledger, #calendar, #seals, #renewals, #stones, #tribute, #reliquary, #accounts, #trust, #annals) {
+body.chrome-rail :is(#ledger, #calendar, #seals, #renewals, #threats, #stones, #tribute, #reliquary, #accounts, #trust, #annals) {
   align-items: stretch; justify-content: stretch;
   padding-top: var(--rail-top); padding-bottom: 18px;
   background: rgba(6, 5, 3, 0.55);
 }
-body.chrome-rail :is(#ledger, #calendar, #seals, #renewals, #stones, #accounts, #trust, #annals) > .ldg-panel,
+body.chrome-rail :is(#ledger, #calendar, #seals, #renewals, #threats, #stones, #accounts, #trust, #annals) > .ldg-panel,
 body.chrome-rail #tribute > .trb-panel,
 body.chrome-rail #reliquary > .rel-panel {
   width: 100%; max-width: none; height: 100%; max-height: none; border-radius: 16px;
@@ -126,7 +126,7 @@ body:not([data-editable="1"]) .rel-free, #reliquary.editing .rel-free { display:
   max-height: 34%; overflow-y: auto;
 }
 #reliquary .rel-shelf .rel-rear-label {
-  grid-column: 1 / -1; font-family: 'Cinzel', serif; font-size: 0.7rem; font-weight: 600;
+  grid-column: 1 / -1; font-family: 'Cinzel', serif; font-size: 0.72rem; font-weight: 600;
   letter-spacing: 0.16em; color: var(--gilt);
 }
 #reliquary .rel-shelf .rel-rear-item {

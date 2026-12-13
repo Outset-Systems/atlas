@@ -27,6 +27,15 @@ def post_worker_init(worker):
             "when the feed is read", getattr(worker, "pid", "?"))
 
 
+    try:
+        import threats
+        threats.start(worker.wsgi)
+    except Exception:
+        import logging
+        logging.getLogger("atlas.live.threats").exception(
+            "threats: could not start in worker %s; nothing will be matched", getattr(worker, "pid", "?"))
+
+
 def child_exit(server, worker):
     if not os.environ.get("PROMETHEUS_MULTIPROC_DIR"):
         return

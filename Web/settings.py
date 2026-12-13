@@ -12,7 +12,7 @@ APP_KEY = "atlas"
 
 APP_NAME = _theme.T["app_name"]
 APP_BRAND = os.environ.get("ATLAS_BRAND", "").strip() or "The Atlas"
-APP_VERSION = "0.2.0-dev.105"
+APP_VERSION = "0.2.0-dev.106"
 ACCENT_COLOR = "#C9A554"
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -170,6 +170,10 @@ def beat_token():
     except Exception:
         pass
     return envnames.secret("ATLAS_BEAT_TOKEN") or None
+
+
+def threats_path():
+    return os.environ.get("ATLAS_THREATS_FILE") or os.path.join(data_dir(), "threats.db")
 
 
 def accounts_db_path():

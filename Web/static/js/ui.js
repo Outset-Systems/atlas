@@ -8,6 +8,7 @@ import { makeScene } from './scene.js';
 import { premiseList, premiseScope } from './premises.js';
 import { sceneChanged } from './scheme.js';
 import { openRenewals, closeRenewals } from './renewals.js';
+import { openThreats, closeThreats } from './threats.js';
 
 const drawer = $('index-drawer');
 const toast = $('toast');
@@ -326,13 +327,14 @@ A.setSceneActive = setSceneActive;
 function closeAllScenes() {
   A.closeReliquary?.(); A.closeTribute?.(); A.closeLedger?.(); A.closePath?.();
   A.closeCalendar?.(); A.closeSeals?.(); A.closeStones?.(); A.closeAnnals?.();
-  closeRenewals(); A.closeAccounts?.(); A.closeTrust?.(); A.closeSettings?.();
+  closeRenewals(); closeThreats(); A.closeAccounts?.(); A.closeTrust?.(); A.closeSettings?.();
   if (A.sceneOpen) setSceneActive('atlas');
 }
 A.closeAllScenes = closeAllScenes;
 
 if (canAdminWrite()) $('scene-accounts')?.removeAttribute('hidden');
 if (canAdminWrite()) $('scene-renewals')?.removeAttribute('hidden');
+if (canAdminWrite()) $('scene-threats')?.removeAttribute('hidden');
 if (canAdminWrite() || CFG.DEMO_TRUST) $('scene-trust')?.removeAttribute('hidden');
 
 if (document.body.dataset.demo === '1' && !canAdminWrite() && CFG.DEMO_MAPS?.length) {
@@ -364,7 +366,7 @@ document.querySelectorAll('[data-scene]').forEach(btn => {
     const scenes = { rack: A.openReliquary, tribute: A.openTribute, ledger: A.openLedger,
                      path: A.openPath, calendar: A.openCalendar,
                      seals: A.openSeals, stones: A.openStones, annals: A.openAnnals,
-                     renewals: openRenewals, accounts: A.openAccounts, trust: A.openTrust,
+                     renewals: openRenewals, threats: openThreats, accounts: A.openAccounts, trust: A.openTrust,
                      settings: A.openSettings };
     const deselect = btn.classList.contains('active');
     if (btn.dataset.scene === 'atlas') {

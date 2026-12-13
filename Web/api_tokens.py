@@ -34,7 +34,10 @@ LIFETIMES = (30, 90, 365, None)
 DEFAULT_DAYS = 90
 FULL, CLOUD = "full", "cloud"
 RELAY = "relay"
-PROFILES = (FULL, CLOUD, RELAY)
+PACKAGES = "packages"
+PROFILES = (FULL, CLOUD, RELAY, PACKAGES)
+SEND_ONLY = (RELAY, PACKAGES)
+PACKAGES_ONLY_SENDS = "This token is a machine's: it sends its package report, and reads nothing."
 RELAY_ONLY_SENDS = "This token is a relay's: it sends what the relay read, and reads nothing."
 CLOUD_LIFETIMES = (7, 30)
 CLOUD_DEFAULT_DAYS = 30
@@ -131,8 +134,8 @@ def set_access(on, actor):
 def profile_of(rec):
     if "profile" not in rec:
         return FULL
-    if rec.get("profile") == RELAY:
-        return RELAY
+    if rec.get("profile") in SEND_ONLY:
+        return rec["profile"]
     return FULL if rec.get("profile") == FULL else CLOUD
 
 
@@ -222,12 +225,12 @@ def issue(name, days, actor, profile=FULL, networks=None):
     if len(name) > MAX_NAME:
         raise ValueError(f"Keep the name under {MAX_NAME} characters.")
     if profile not in PROFILES:
-        raise ValueError("A token is full, cloud or relay.")
+        raise ValueError("A token is full, cloud, relay or packages.")
     if days not in lifetimes(profile)[0]:
         if profile == CLOUD:
             raise ValueError("A cloud token lasts 7 or 30 days.")
         raise ValueError("That is not one of the offered lifetimes.")
-    if profile != RELAY and not access()["on"]:
+    if profile not in SEND_ONLY and not access()["on"]:
         raise ValueError("Agent access is off. Turn it on first, then create the token.")
     with exclusive(_lock_path()):
         tokens = _load()
@@ -297,6 +300,17 @@ def relay(raw, ip):
         return None, "unknown"
     if not allowed_from(rec, ip):
         log.warning("relay token %s (%s) refused from %s: outside its networks", rec["id"], rec.get("name"), ip)
+        return None, "outside"
+    _touch(rec)
+    return rec, None
+
+
+def packages(raw, ip):
+    rec = authenticate(raw)
+    if rec is None or profile_of(rec) != PACKAGES:
+        return None, "unknown"
+    if not allowed_from(rec, ip):
+        log.warning("packages token %s (%s) refused from %s: outside its networks", rec["id"], rec.get("name"), ip)
         return None, "outside"
     _touch(rec)
     return rec, None
@@ -400,6 +414,8 @@ def gate():
         return _turned_away(rec, 403, OUTSIDE, "outside its networks")
     if profile_of(rec) == RELAY:
         return _turned_away(rec, 403, RELAY_ONLY_SENDS, "a relay token on a read route")
+    if profile_of(rec) == PACKAGES:
+        return _turned_away(rec, 403, PACKAGES_ONLY_SENDS, "a packages token on a read route")
     if path != MCP_PATH and profile_of(rec) == CLOUD:
         return _turned_away(rec, 403, CLOUD_ONLY_MCP, "a cloud token on a read route")
     if path != MCP_PATH and request.method not in ("GET", "HEAD"):

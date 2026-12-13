@@ -52,7 +52,7 @@
 .tp-vlan-no { font-family: 'JetBrains Mono', monospace; font-size: 0.74rem; color: var(--text-dim); min-width: 2.6em; }
 .tp-vlan-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tp-vlan-n {
-  margin-left: auto; font-family: 'JetBrains Mono', monospace; font-size: 0.7rem;
+  margin-left: auto; font-family: 'JetBrains Mono', monospace; font-size: 0.72rem;
   color: var(--text-dim); font-variant-numeric: tabular-nums; white-space: nowrap;
 }
 .tp-swatch {

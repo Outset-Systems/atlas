@@ -134,7 +134,7 @@ body.chrome-rail #map-drawer { left: var(--tools-clear); }
 
 body.chrome-rail #card:not(.card-left) { --card-edge: var(--rail-clear); }
 body.chrome-rail #card.card-left { right: calc(100vw - (var(--card-w) + var(--tools-clear))); }
-body.chrome-rail :is(#ledger, #calendar, #seals, #renewals, #stones, #tribute, #reliquary, #accounts, #trust, #settings, #annals) {
+body.chrome-rail :is(#ledger, #calendar, #seals, #renewals, #threats, #stones, #tribute, #reliquary, #accounts, #trust, #settings, #annals) {
   padding-left: calc(var(--tools-clear) + 1vw); padding-right: calc(var(--rail-clear) + 1vw);
 }
 body.chrome-rail.deck .atlas-view:not([hidden]) { padding-left: var(--tools-clear); padding-right: calc(var(--rail-clear) + 8px); }
@@ -245,7 +245,7 @@ body.chrome-rail .cs-swap { display: inline-flex; align-items: center; justify-c
 :root[data-sides="swapped"] body.chrome-rail.editor-right #map-drawer { left: auto; right: var(--tools-clear); }
 :root[data-sides="swapped"] body.chrome-rail #card:not(.card-left) { --card-edge: var(--tools-clear); }
 :root[data-sides="swapped"] body.chrome-rail #card.card-left { right: calc(100vw - (var(--card-w) + var(--rail-clear))); }
-:root[data-sides="swapped"] body.chrome-rail :is(#ledger, #calendar, #seals, #renewals, #stones, #tribute, #reliquary, #accounts, #trust, #settings, #annals) {
+:root[data-sides="swapped"] body.chrome-rail :is(#ledger, #calendar, #seals, #renewals, #threats, #stones, #tribute, #reliquary, #accounts, #trust, #settings, #annals) {
   padding-left: calc(var(--rail-clear) + 1vw); padding-right: calc(var(--tools-clear) + 1vw);
 }
 :root[data-sides="swapped"] body.chrome-rail #index-drawer { right: 18px; }
@@ -315,7 +315,7 @@ body.chrome-rail .zoom-stack .rail-count { top: 4px; right: 4px; }
 body.chrome-rail:not(.overview-up) #scenes-list .band-labels > .scene:first-child { border-radius: 16px 16px 6px 6px; }
 body.chrome-rail:not(.overview-up) #scenes-list .rail-fold { border-radius: 6px 6px 16px 16px; }
 
-body.chrome-rail.overview-up :is(#ledger, #calendar, #seals, #renewals, #stones, #tribute, #reliquary, #accounts, #trust, #settings, #annals) {
+body.chrome-rail.overview-up :is(#ledger, #calendar, #seals, #renewals, #threats, #stones, #tribute, #reliquary, #accounts, #trust, #settings, #annals) {
   padding-left: calc(18px + 1vw); padding-right: calc(18px + 1vw);
 }
 
@@ -329,14 +329,14 @@ body.chrome-rail.overview-up :is(#ledger, #calendar, #seals, #renewals, #stones,
 :root[data-sides="swapped"] body.chrome-rail.editor-open.editor-right #map-drawer { left: auto; right: 18px; }
 :root[data-sides="swapped"] body.chrome-rail.editor-open.editor-right :is(.zoom-stack, .floor-stack, .premise-bar, #first-survey.fs-demo) { transform: translateX(-330px); }
 
-body.chrome-rail:not(.overview-up) :is(#ledger, #calendar, #seals, #renewals, #stones, #tribute, #reliquary, #accounts, #trust, #settings, #annals) {
+body.chrome-rail:not(.overview-up) :is(#ledger, #calendar, #seals, #renewals, #threats, #stones, #tribute, #reliquary, #accounts, #trust, #settings, #annals) {
   padding-left: 18px; padding-right: var(--rail-clear);
 }
-:root[data-sides="swapped"] body.chrome-rail:not(.overview-up) :is(#ledger, #calendar, #seals, #renewals, #stones, #tribute, #reliquary, #accounts, #trust, #settings, #annals) {
+:root[data-sides="swapped"] body.chrome-rail:not(.overview-up) :is(#ledger, #calendar, #seals, #renewals, #threats, #stones, #tribute, #reliquary, #accounts, #trust, #settings, #annals) {
   padding-left: var(--rail-clear); padding-right: 18px;
 }
 :root[data-sides="swapped"] body.chrome-rail #path .pth-panel { inset: var(--rail-top) 18px 18px var(--rail-clear); }
-body.chrome-rail.overview-up :is(#ledger, #calendar, #seals, #renewals, #stones, #tribute, #reliquary, #accounts, #trust, #settings, #annals) {
+body.chrome-rail.overview-up :is(#ledger, #calendar, #seals, #renewals, #threats, #stones, #tribute, #reliquary, #accounts, #trust, #settings, #annals) {
   padding-left: 18px; padding-right: 18px;
 }
 body.chrome-rail.overview-up #path .pth-panel { inset: var(--rail-top) 18px 18px 18px; }

@@ -379,6 +379,24 @@ list was read with; a save someone else got in first answers 409.
 | `POST /api/v2/admin/renewals/import` | `{csv, expect}`: the text of a CSV, at most 512 KB. Headers are matched loosely (a name column is enough). A row is found again by its `external_id`, or by its name and vendor, so the same file twice changes nothing; an import never changes a record's `status`, `notes`, `notice_days` or `url`, and never touches a record made by hand. One row that cannot be read refuses the file. Answers `imported: {added, changed, unchanged, notes}`. |
 | `GET /api/v2/admin/renewals/export` | The list as CSV, a download that the import reads back. |
 
+## Threats: admins only, and a packages token that only sends
+
+THREATS keeps each machine's reported packages, the vulnerabilities matched
+against them and the acceptances an admin recorded, in its own file
+(`ATLAS_THREATS_FILE`), never in the map. Every `admin` path here answers an
+admin only; writes carry `X-Atlas-Write: 1`.
+
+| Path | What it does |
+|---|---|
+| `GET /api/v2/admin/threats?window=21d` | `{enabled, window, today, summary, hosts, history, feeds}`. `window` is `7d`, `21d` or `30d`. Each host carries `state` (`exposed`, `accepted`, `pending`, `unsupported`, `clear`), `node` (the place it matched by name, or null), `worst`, `kev`, `days_open`, `stale` (no report in 3 days), `unfixed` (advisories with no fix yet, not listed), `patches` (one a package: `installed`, the newest `fixed` among its advisories, `count`, the worst `severity`, `kev`, the first ids and the known-exploited ones) and its open `findings`, the worst 60 and every accepted one, each with `vuln_id`, `package`, `installed`, `fixed`, `severity`, `cvss`, `kev`, `kev_added`, `kev_name` and `accepted`. `summary` counts `hosts`, `exposed`, `kev`, `critical`, `high`, `medium`, `low`, `accepted`, `stale`, `pending` and the oldest open finding. `history.days` is one entry a day of exposed machines by their worst severity, with the KEV part of each; `history.marks` are the days a matched CVE joined the KEV catalogue. |
+| `GET /api/v2/admin/threats/marks` | `{nodes, kev, exposed}`: the places with an open, unaccepted KEV match (what blinks on the map). |
+| `POST /api/v2/admin/threats/acceptances` | `{host_id, vuln_id, reason, expires_at}`. `reason` is required; `expires_at` (`YYYY-MM-DD`, after today) is optional. 201. 404 for a finding that is not open; 409 if it is already accepted. |
+| `DELETE /api/v2/admin/threats/acceptances/<id>` | Withdraws an acceptance: the finding counts again. |
+| `DELETE /api/v2/admin/threats/hosts/<id>` | Forgets a machine and its findings. If it reports again it starts afresh. |
+| `POST /api/v2/ingest/packages` | A collector's daily report, with a **packages** token (`Authorization: Bearer`). Schema 1: `{schema, hostname, os: {id, version_id, name}, kernel, packages: [[name, version, source, source version], ...]}` from Debian or Ubuntu, or `{..., os: {id: "windows"}, updates: [{kb, title, severity, cves}]}` from Windows. At most 4 MB and 12 reports a minute a token. 404 unless `ATLAS_THREATS=1`; 403 on a read-only Atlas. The collectors are in `collectors/packages`. |
+
+A packages token reads nothing: on any read route it answers 403.
+
 ## One check: the page's, never a token
 
 Atlas's own checks answer through `/api/v2/signals`; the first two routes here ask about one of them, the third asks one place's chain. They belong to the page, and none is a token's door: a token is not looked at on them, so the request is refused as one with no session.
@@ -440,6 +458,7 @@ Under `/api/v2` (every path in this table has that prefix):
 | `POST /favourites/open` | viewer, from the page | Counts one opening of a favourite, so OVERVIEW can list the most used first. |
 | `POST /positions`, `POST /rack` | admin | Save marker positions and the rack layout. |
 | `GET /tripwires`, `GET /tripwires/setup` | admin, or anyone on a read-only Atlas with no sign-in | The charted tripwires with their trips, and the lines to paste into each sender. |
+| `POST /ingest/packages` | a packages token | A machine's daily package list for THREATS (`ATLAS_THREATS=1`; see above). |
 | `POST /ingest/tripwires` | its own key | The tripwires webhook ([configuration](configuration.md#tripwires)). |
 | `POST /ingest/signals`, `/ingest/inventory`, `/ingest/observed`, `/ingest/hyperv` | a relay's token | What the relay agent pushes (`ATLAS_INGEST_ENABLED=1`). The `file` backend takes `/ingest/hyperv` alone, with a relay token from Settings; the rest need the `db` backend and its site token. |
 | `POST /rites/<key>/beat` | the beat token | A scheduled job reports that it ran. |

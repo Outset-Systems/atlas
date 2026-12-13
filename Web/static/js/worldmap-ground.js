@@ -497,6 +497,7 @@ export async function mountGround(host, { tilesUrl = '', overture = false, on = 
         el.className = `wm-site wm-pin${s.worst ? ` wm-${s.worst}` : ''}${s.id === at ? ' wm-here' : ''}`;
         el.title = s.address || s.name;
         if (s.watch) el.dataset.watch = s.watch; else delete el.dataset.watch;
+        if (s.kev) el.dataset.kev = '1'; else delete el.dataset.kev;
         el.setAttribute('aria-label', s.say);
         el.innerHTML = '<span class="wm-mark" aria-hidden="true"></span>' +
           `<span class="wm-text"><span class="wm-name">${s.dot || ''}${esc(s.name)}</span><span class="wm-n">${esc(s.what)}</span></span>`;
@@ -652,6 +653,7 @@ export async function mountGround(host, { tilesUrl = '', overture = false, on = 
           if (n.kind === 'building') {
             const el = document.createElement('div');
             el.className = `wm-core wm-core-building${n.open ? ' wm-core-open' : ''}`;
+            if (n.kev) el.dataset.kev = '1';
             el.innerHTML = `<button type="button" class="wm-core-mark" aria-expanded="${Boolean(n.open)}" ` +
               `aria-label="${esc(`${n.name}, ${n.what}. Press to ${n.open ? 'fold it away' : 'see what it stands on'}.`)}"></button>` +
               `<button type="button" class="wm-core-text" aria-label="${esc(`Open ${n.name}`)}">` +
@@ -664,6 +666,7 @@ export async function mountGround(host, { tilesUrl = '', overture = false, on = 
           const el = document.createElement(svc ? 'span' : 'button');
           el.className = `wm-core wm-core-${n.kind}${n.open ? ' wm-core-open' : ''}${STATES.has(n.state) ? ` wm-is-${n.state}` : ''}`;
           if (n.watch) el.dataset.watch = n.watch;
+          if (n.kev) el.dataset.kev = '1';
           if (n.dev) el.dataset.dev = n.dev;
           if (!svc) {
             el.type = 'button';

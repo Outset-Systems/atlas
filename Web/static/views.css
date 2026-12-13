@@ -367,7 +367,7 @@ th[aria-sort="descending"] .nv-sort::after { content: ' ▼'; font-size: 0.8em; 
 .nv-num { text-align: right; }
 
 .nv-name, .nv-name-text {
-  font-family: 'Cinzel', serif; font-weight: 700; font-size: 0.7rem; letter-spacing: 0.18em;
+  font-family: 'Cinzel', serif; font-weight: 700; font-size: 0.72rem; letter-spacing: 0.18em;
   text-transform: uppercase; color: var(--text);
 }
 .nv-name {

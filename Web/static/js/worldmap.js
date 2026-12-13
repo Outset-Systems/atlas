@@ -1,6 +1,7 @@
 
 import { A, $, esc, canAdminWrite } from './config.js';
 import { watchNodes } from './decoys.js';
+import { kevNodes } from './threats-marks.js';
 import { SHOWN_LAYERS, devicesShown } from './rail-model.js';
 import { headlineOf, lineage, premiseIndex, showsByCollection, standsAt, under } from './premises-model.js';
 import { openPremise, premiseScope, sheetFor, siteInBand, standAt, standHome, standIn } from './premises.js';
@@ -208,6 +209,16 @@ function siteWatch(watch, ix, where, siteId) {
   }
   return best;
 }
+function siteKev(ix, where, siteId) {
+  for (const id of kevNodes()) if (under(ix, where.get(id), siteId)) return true;
+  return false;
+}
+function buildingKev(buildingId) {
+  if (!kevNodes().size) return false;
+  const { ix, where } = tree();
+  for (const id of kevNodes()) if (under(ix, where.get(id), buildingId)) return true;
+  return false;
+}
 function netHues() {
   return new Map((A.DATA?.zones || []).filter((z) => z && z.id).map((z) => [z.id, z.net_hue || z.hue || '']));
 }
@@ -245,7 +256,7 @@ function coreSpec(sites) {
         items: held.map((n) => {
           const st = stateOf(n.id);
           return { key: `n:${n.id}`, kind: 'item', id: n.id, name: n.name, at: at.get(n.id), open: openItem === n.id, plain: true,
-            state: st || '', watch: watchNow()?.get(n.id)?.voice || '', dev: devOf(n.device || ''),
+            state: st || '', watch: watchNow()?.get(n.id)?.voice || '', kev: kevNodes().has(n.id), dev: devOf(n.device || ''),
             what: String(n.device || nodes.get(n.id)?.role || '').replace(/-/g, ' '),
             dot: st && DOT[st] ? `<span class="svc-health ${DOT[st]}"></span>` : '' };
         }),
@@ -272,7 +283,7 @@ function coreSpec(sites) {
       if (n.kind === 'building') {
         const g = split.groups.find((x) => x.id === n.id);
         return { key: n.key, kind: 'building', id: n.id, name: n.name, at: lay.at[n.key], open: openBuildings.has(n.id),
-          what: say(g), dot: '' };
+          what: say(g), dot: '', kev: buildingKev(n.id) };
       }
       if (n.kind === 'service') {
         return { key: n.key, kind: 'service', id: n.id, name: n.name, at: lay.at[n.key], what: svc.get(n.id)?.desc || 'service', dot: '' };
@@ -280,7 +291,7 @@ function coreSpec(sites) {
       const st = stateOf(n.id);
       const it = core.items.find((x) => x.id === n.id);
       return { key: n.key, kind: 'item', id: n.id, name: n.name, at: lay.at[n.key], open: openItem === n.id,
-        state: st || '', watch: watch?.get(n.id)?.voice || '', dev: devOf(it?.device || ''),
+        state: st || '', watch: watch?.get(n.id)?.voice || '', kev: kevNodes().has(n.id), dev: devOf(it?.device || ''),
         what: String(it?.device || nodes.get(n.id)?.role || '').replace(/-/g, ' '),
         dot: st && DOT[st] ? `<span class="svc-health ${DOT[st]}"></span>` : '' };
     }),
@@ -554,6 +565,7 @@ function paint() {
       const what = siteWhat(s);
       return { ...s, what: what.join(' · '), say: `${s.name}: ${what.join(', ')}. Press to go down to it.`,
         watch: s.implied ? '' : siteWatch(watch, ix, where, s.id),
+        kev: !s.implied && siteKev(ix, where, s.id),
         dot: dotFor(s.worst),
         direct: Boolean(s.implied), blocks: s.implied ? [] : blocksOf(ix, s), frame: siteFrame(s, sites) };
     }), siteBounds(sites));
@@ -662,6 +674,7 @@ addEventListener('atlas:find-node', (e) => {
   ground.toSite(site);
 });
 addEventListener('atlas:watch', () => paint());
+addEventListener('atlas:kev', () => paint());
 addEventListener('atlas:devices', () => paint());
 addEventListener('atlas:world-net', () => { netOn = !netOn; paint(); dispatchEvent(new CustomEvent('atlas:world', { detail: { open: !layer.hidden } })); });
 let turnOn = false;

@@ -499,7 +499,7 @@ def _probe_allowed(who):
 
 from . import (
     admin_alerts, admin_connections, admin_directory, admin_discovery, admin_mapart,
-    admin_renewals, admin_shadow, admin_sources, admin_starters,
+    admin_renewals, admin_shadow, admin_sources, admin_starters, admin_threats,
 )
 from .admin_sources import _probe
 

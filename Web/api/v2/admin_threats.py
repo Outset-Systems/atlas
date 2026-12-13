@@ -1,0 +1,128 @@
+import logging
+
+from flask import Blueprint, abort, jsonify, request
+
+import api_tokens
+import atlas_auth
+import ingest
+import settings
+import threats
+from context import atlas
+from security import actor, bearer_token
+
+from . import bp
+from .admin import admin_bp
+from .auth import write_required
+
+log = logging.getLogger("atlas.api.v2")
+
+
+def _refusal(exc):
+    return jsonify({"error": str(exc)}), exc.status
+
+
+def _index():
+    try:
+        data, _, _ = atlas().dataset()
+    except (OSError, ValueError):
+        return {}
+    return threats.node_index(data)
+
+
+def _window():
+    raw = str(request.args.get("window") or f"{threats.DEFAULT_WINDOW}d").strip().lower()
+    try:
+        return int(raw[:-1]) if raw.endswith("d") else int(raw)
+    except ValueError:
+        return -1
+
+
+@admin_bp.route("/threats")
+def threats_read():
+    try:
+        return jsonify(threats.overview(_window(), index=_index()))
+    except threats.Refused as e:
+        return _refusal(e)
+
+
+@admin_bp.route("/threats/marks")
+def threats_marks():
+    return jsonify(threats.kev_nodes(index=_index()))
+
+
+@admin_bp.route("/threats/acceptances", methods=["POST"])
+@write_required
+def threats_accept():
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict) or not isinstance(body.get("host_id"), int):
+        return jsonify({"error": "expected {host_id, vuln_id, reason, expires_at}"}), 400
+    try:
+        return jsonify(threats.accept(body["host_id"], body.get("vuln_id"), body.get("reason"),
+                                      body.get("expires_at"), actor())), 201
+    except threats.Refused as e:
+        return _refusal(e)
+
+
+@admin_bp.route("/threats/acceptances/<int:acc_id>", methods=["DELETE"])
+@write_required
+def threats_unaccept(acc_id):
+    try:
+        threats.unaccept(acc_id, actor())
+    except threats.Refused as e:
+        return _refusal(e)
+    return jsonify({"ok": True})
+
+
+@admin_bp.route("/threats/hosts/<int:host_id>", methods=["DELETE"])
+@write_required
+def threats_forget(host_id):
+    try:
+        threats.forget(host_id, actor())
+    except threats.Refused as e:
+        return _refusal(e)
+    return jsonify({"ok": True})
+
+
+hook_bp = Blueprint("threats_ingest", __name__, url_prefix="/ingest/packages")
+limiter = ingest._RateLimiter(limit=threats.RATE_LIMIT, window=60.0)
+
+
+@hook_bp.before_request
+def _fence():
+    if not threats.enabled():
+        abort(404)
+    if settings.READ_ONLY:
+        return jsonify({"error": "this Atlas is read-only"}), 403
+    return None
+
+
+@hook_bp.route("", methods=["POST"], strict_slashes=False)
+def receive():
+    length = request.content_length
+    if length is not None and length > threats.MAX_BYTES:
+        return jsonify({"error": f"payload too large (max {threats.MAX_BYTES} bytes)"}), 413
+    token = bearer_token(request)
+    rec, why = api_tokens.packages(token, atlas_auth.client_ip())
+    if rec is None:
+        if why == "outside":
+            return jsonify({"error": "this token is not allowed from this address"}), 403
+        return jsonify({"error": "a packages token is required"}), 401
+    if not limiter.hit(rec["id"]):
+        return jsonify({"error": f"rate limit: {threats.RATE_LIMIT} reports a minute"}), 429
+    raw = request.stream.read(threats.MAX_BYTES + 1)
+    if len(raw) > threats.MAX_BYTES:
+        return jsonify({"error": f"payload too large (max {threats.MAX_BYTES} bytes)"}), 413
+    import json
+    try:
+        body = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError):
+        return jsonify({"error": "expected a JSON object"}), 422
+    try:
+        out = threats.receive(body)
+    except threats.Refused as e:
+        return _refusal(e)
+    log.info("threats: report from %s with token %s", out["host"], rec["id"])
+    return jsonify(out)
+
+
+bp.register_blueprint(hook_bp)

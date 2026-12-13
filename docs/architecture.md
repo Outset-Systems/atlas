@@ -47,6 +47,8 @@ Web/                  the app (this is what the image runs)
   alert_send.py       sends an alert, through one kind of destination in senders/
   tripwires.py        the tripwires webhook and the trips it records
   renewals.py         what is paid for and the day it renews
+  threats.py          machines' packages, the vulnerabilities matched to them, acceptances
+  threats_feeds.py    OSV and the KEV catalogue: the only calls THREATS makes out
   premises.py         where things stand: site, building, floor, room, desk
   integrations.py     Sources/Realm settings saved from the Settings screen
   auth_config.py      Directory settings saved from the Settings screen
@@ -192,6 +194,7 @@ per surface, each attaching routes to it:
 | `admin_starters.py` | `/admin/starters*`: the starting maps, and beginning an empty Atlas from one |
 | `admin_alerts.py` | `/admin/alerts*`: rules, the digest, destinations, a test send and the delivery log |
 | `admin_renewals.py` | `/admin/renewals*`: the renewals list, its CSV import and export |
+| `admin_threats.py` | `/admin/threats*`: what each machine is exposed to, acceptances; `/ingest/packages`: the collectors' reports |
 | `admin_directory.py` | `/admin/auth*`: who may sign in and who is an admin |
 | `admin_sources.py` | `/admin/integrations*`, `/admin/deployment`: the live sources, a test of each, the read-only Deployment view |
 | `admin_connections.py` | `/admin/tokens*`, `/admin/connections*`: API tokens and what each one read, and the systems an Atlas reads (test, review, import) |
