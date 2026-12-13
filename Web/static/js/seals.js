@@ -69,7 +69,7 @@ function sealHTML(c) {
     ? `<span class="seal-renews">${esc(c.renews)}</span>`
     : `<span class="seal-renews seal-manual">nothing renews this — by hand</span>`;
   return `<div class="seal ${b.cls}" data-key="${esc(sealKey(c))}" tabindex="0">
-    <span class="seal-name">${esc(c.name)}
+    <span class="seal-name">${esc(c.name).replace(/\./g, '.<wbr>')}
       ${c.host ? `<i class="seal-host">${esc(c.host)}</i>` : ''}</span>
     <span class="seal-mid">
       <span class="seal-issuer">${esc(c.issuer || 'unsigned')}</span>${renews}
