@@ -36,7 +36,7 @@
 .cs-brand-mark { width: 24px; height: 24px; }
 .cs-brand-words { display: flex; flex-direction: column; gap: 4px; }
 .cs-brand-name { font: 700 0.95rem/1.1 'Cinzel', serif; letter-spacing: 0.28em; color: var(--gilt); max-width: 28vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cs-brand-realm { font: 600 0.56rem/1 'Cinzel', serif; letter-spacing: 0.14em; color: var(--text-dim); max-width: 22ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-brand-realm { font: 600 0.72rem/1 'Cinzel', serif; letter-spacing: 0.14em; color: var(--text-dim); max-width: 22ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cs-brand:is(:hover, .active) .cs-brand-name { color: var(--gilt-bright); }
 .cs-brand:focus-visible { outline: 2px solid var(--gilt); outline-offset: 4px; }
 .cs-stats { display: flex; align-items: center; gap: 14px; margin: 0; min-width: 0; overflow: hidden; font: 400 0.78rem/1 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -206,7 +206,7 @@ body.chrome-rail.overview-up .rail-fold { margin-top: 0; padding-top: 0; border-
 body.chrome-rail.overview-up .rail-fold .rail-ico { transform: rotate(90deg); }
 body.chrome-rail.overview-up #scenes-list .band-tail,
 :root:not([data-band="folded"]) body.chrome-rail.overview-up #scenes-list .band-tail,
-:root[data-band="folded"] body.chrome-rail.overview-up #scenes-list .band-tail { position: fixed; top: 24px; right: 24px; height: 44px; border-color: transparent; background: none; }
+:root[data-band="folded"] body.chrome-rail.overview-up #scenes-list .band-tail { position: fixed; top: 24px; right: 24px; height: 44px; border-color: transparent; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
 body.chrome-rail.overview-up .rail-flag { right: auto; left: var(--flag-x, 18px); top: var(--flag-under, 82px); }
 body.chrome-rail.overview-up { --tools-top: 98px; }
 body.chrome-rail.overview-up .ov-panel-left { left: 18px; }

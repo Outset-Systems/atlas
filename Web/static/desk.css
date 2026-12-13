@@ -36,14 +36,14 @@
   display: flex; align-items: center; gap: 8px;
   padding: 8px 16px; background: none; border: none; border-left: 2px solid transparent;
   color: var(--text-dim); cursor: pointer; text-align: left;
-  font-family: 'Cinzel', serif; font-size: 0.62rem; letter-spacing: 0.14em;
+  font-family: 'Cinzel', serif; font-size: 0.72rem; letter-spacing: 0.14em;
   transition: color 150ms, background 150ms, border-color 150ms;
 }
 .dsk-nav:hover { color: var(--text); background: rgba(var(--gilt-rgb),0.06); }
 .dsk-nav.on { color: var(--gilt); border-left-color: var(--gilt); background: rgba(var(--gilt-rgb),0.1); }
 .dsk-nav-name { flex: 1; }
 .dsk-nav-n {
-  font-family: 'JetBrains Mono', monospace; font-size: 0.6rem;
+  font-family: 'JetBrains Mono', monospace; font-size: 0.72rem;
   color: var(--ink-soft); font-variant-numeric: tabular-nums;
 }
 .dsk-nav.on .dsk-nav-n { color: var(--gilt); }
@@ -64,7 +64,7 @@
 .dsk-table { width: 100%; border-collapse: collapse; font-family: 'Alegreya Sans', sans-serif; font-size: 0.88rem; }
 .dsk-table th {
   text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--ink-line);
-  font-family: 'Cinzel', serif; font-size: 0.58rem; letter-spacing: 0.16em;
+  font-family: 'Cinzel', serif; font-size: 0.72rem; letter-spacing: 0.16em;
   color: var(--text-dim); text-transform: uppercase; white-space: nowrap;
 }
 .dsk-table td {
@@ -102,7 +102,7 @@
 .dsk-field-longtext, .dsk-field-objects, .dsk-field-object,
 .dsk-field-json, .dsk-field-strings { grid-column: 1 / -1; }
 .dsk-label {
-  font-family: 'Cinzel', serif; font-size: 0.6rem; letter-spacing: 0.14em;
+  font-family: 'Cinzel', serif; font-size: 0.72rem; letter-spacing: 0.14em;
   text-transform: uppercase; color: var(--card-ink-soft);
 }
 .dsk-req { color: #9d0006; font-style: normal; margin-left: 3px; }
@@ -121,7 +121,7 @@
 .dsk-num { max-width: 160px; }
 .dsk-check { width: 16px; height: 16px; accent-color: var(--gilt); cursor: pointer; }
 .dsk-field-bool { flex-direction: row; align-items: center; gap: 9px; }
-.dsk-field-bool .dsk-label { text-transform: none; letter-spacing: 0.06em; font-size: 0.66rem; }
+.dsk-field-bool .dsk-label { text-transform: none; letter-spacing: 0.06em; font-size: 0.72rem; }
 .dsk-color { display: flex; gap: 8px; align-items: center; }
 .dsk-swatch {
   width: 38px; height: 32px; padding: 0; cursor: pointer;
@@ -153,14 +153,14 @@
 }
 .dsk-subcard-head { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; }
 .dsk-subcard-n {
-  font-family: 'Cinzel', serif; font-size: 0.58rem; letter-spacing: 0.16em;
+  font-family: 'Cinzel', serif; font-size: 0.72rem; letter-spacing: 0.16em;
   text-transform: uppercase; color: var(--card-ink-soft);
 }
 .dsk-extra {
   grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline;
   font-family: 'Alegreya Sans', sans-serif; font-size: 0.78rem; color: var(--card-ink-soft);
 }
-.dsk-extra-head { font-family: 'Cinzel', serif; font-size: 0.55rem; letter-spacing: 0.14em; text-transform: uppercase; }
+.dsk-extra-head { font-family: 'Cinzel', serif; font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase; }
 .dsk-extra code {
   font-family: 'JetBrains Mono', monospace; font-size: 0.74rem;
   background: rgba(0,0,0,0.07); padding: 1px 5px; border-radius: 3px;
@@ -168,7 +168,7 @@
 
 .dsk-formbar { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
 .dsk-btn {
-  font-family: 'Cinzel', serif; font-size: 0.62rem; letter-spacing: 0.16em; text-transform: uppercase;
+  font-family: 'Cinzel', serif; font-size: 0.72rem; letter-spacing: 0.16em; text-transform: uppercase;
   background: rgba(var(--shade-rgb), calc(0.24 * var(--shade-k))); color: var(--text); border: 1px solid var(--ink-line);
   border-radius: 3px; padding: 8px 16px; cursor: pointer;
   transition: background 150ms, border-color 150ms, color 150ms;
@@ -179,7 +179,7 @@
 .dsk-btn-go:hover:not(:disabled) { background: var(--discover-hover); border-color: var(--discover-hover); color: #fbf1c7; }
 .dsk-btn-warn { background: rgba(var(--down-rgb),0.16); border-color: var(--sem-down); color: var(--sem-down); }
 .dsk-btn-warn:hover { background: var(--sem-down); color: #1d2021; }
-.dsk-btn-sm { padding: 5px 11px; font-size: 0.56rem; }
+.dsk-btn-sm { padding: 5px 11px; font-size: 0.72rem; }
 .dsk-form .dsk-btn { background: rgba(0,0,0,0.07); color: var(--card-ink); border-color: rgba(80,73,69,0.32); }
 .dsk-form .dsk-btn:hover { border-color: var(--gilt); color: #7c6f00; }
 
@@ -216,7 +216,7 @@
 
 .dsk-drop { margin-bottom: 16px; border: 1px dashed var(--ink-line); border-radius: 4px; padding: 12px 14px; }
 .dsk-drop summary {
-  font-family: 'Cinzel', serif; font-size: 0.62rem; letter-spacing: 0.16em;
+  font-family: 'Cinzel', serif; font-size: 0.72rem; letter-spacing: 0.16em;
   text-transform: uppercase; color: var(--gilt); cursor: pointer;
 }
 .dsk-drop .dsk-help { color: var(--text-dim); margin: 10px 0; }
@@ -224,7 +224,7 @@
 .dsk-draft { margin-bottom: 12px; border: 1px solid var(--ink-line); border-radius: 4px; }
 .dsk-draft summary {
   padding: 10px 14px; cursor: pointer;
-  font-family: 'Cinzel', serif; font-size: 0.66rem; letter-spacing: 0.12em; color: var(--text);
+  font-family: 'Cinzel', serif; font-size: 0.72rem; letter-spacing: 0.12em; color: var(--text);
 }
 .dsk-draft[open] summary { border-bottom: 1px solid var(--ink-line); }
 .dsk-draft .dsk-form { border: none; border-radius: 0 0 4px 4px; }
@@ -246,7 +246,7 @@
 
 .wiz-steps { display: flex; flex-direction: column; gap: 4px; padding: 20px 14px; border-right: 1px solid var(--ink-line); overflow-y: auto; }
 .wiz-steps-h, .wiz-side-h, .wiz-group-h, .wiz-label {
-  font-family: 'Cinzel', serif; font-size: 0.66rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--text-dim);
+  font-family: 'Cinzel', serif; font-size: 0.72rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--text-dim);
 }
 .wiz-steps-h { padding: 0 8px 10px; }
 .wiz-step {
@@ -261,7 +261,7 @@
 }
 .wiz-step-t { display: flex; flex-direction: column; min-width: 0; }
 .wiz-step-n { font-family: 'Alegreya Sans', sans-serif; font-size: 0.95rem; }
-.wiz-step-l { font-family: 'JetBrains Mono', monospace; font-size: 0.66rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wiz-step-l { font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wiz-step.on { background: rgba(var(--gilt-rgb), 0.1); border-color: rgba(var(--gilt-rgb), 0.45); color: var(--text); }
 .wiz-step.on i { border-color: var(--gilt); color: var(--gilt); }
 .wiz-step.on .wiz-step-n { font-weight: 700; }
@@ -303,7 +303,7 @@
 .wiz-later, .wiz-card.wiz-is-later { border-style: dashed; background: none; }
 .wiz-later .wiz-tick-t > span:first-child, .wiz-is-later .wiz-card-t { color: var(--text-dim); }
 .wiz-card { min-height: 92px; }
-.wiz-card-s { margin-top: auto; font-family: 'JetBrains Mono', monospace; font-size: 0.68rem; color: var(--text-dim); }
+.wiz-card-s { margin-top: auto; font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; color: var(--text-dim); }
 .wiz-is-connected .wiz-card-s, .wiz-mono.wiz-is-connected, .wiz-state-new { color: var(--sem-up); }
 .wiz-is-waiting .wiz-card-s, .wiz-is-env .wiz-card-s, .wiz-mono.wiz-is-waiting, .wiz-mono.wiz-is-env, .wiz-state-warn { color: var(--sem-warn); }
 
@@ -356,12 +356,12 @@
 .wiz-table { width: 100%; border-collapse: collapse; font-family: 'Alegreya Sans', sans-serif; font-size: 0.9rem; color: var(--text); }
 .wiz-table th {
   position: sticky; top: 0; text-align: left; padding: 8px; background: var(--surface);
-  font-family: 'Cinzel', serif; font-weight: 500; font-size: 0.6rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--text-dim);
+  font-family: 'Cinzel', serif; font-weight: 500; font-size: 0.72rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--text-dim);
 }
 .wiz-table td { padding: 8px; border-bottom: 1px solid var(--ink-line); vertical-align: middle; }
 .wiz-table input { accent-color: var(--gilt); width: 16px; height: 16px; }
 .wiz-table tr.wiz-off td:nth-child(-n+4) { color: var(--text-dim); }
-.wiz-seen { display: inline-block; margin: 0 4px 2px 0; padding: 1px 7px; border: 1px solid var(--ink-soft); border-radius: 20px; font-family: 'JetBrains Mono', monospace; font-size: 0.64rem; color: var(--text-dim); white-space: nowrap; }
+.wiz-seen { display: inline-block; margin: 0 4px 2px 0; padding: 1px 7px; border: 1px solid var(--ink-soft); border-radius: 20px; font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; color: var(--text-dim); white-space: nowrap; }
 .wiz-landed { display: flex; flex-direction: column; gap: 8px; }
 .wiz-landed .dsk-btn { margin-left: 10px; }
 
@@ -459,7 +459,7 @@ body.world-open #first-survey { z-index: 930; }
   padding: 12px 22px 0; flex-wrap: wrap;
 }
 .ann-filter {
-  font-family: 'Cinzel', serif; font-size: 0.58rem; letter-spacing: 0.14em;
+  font-family: 'Cinzel', serif; font-size: 0.72rem; letter-spacing: 0.14em;
   text-transform: uppercase; background: none; color: var(--text-dim);
   border: 1px solid var(--ink-line); border-radius: 20px;
   padding: 4px 12px; cursor: pointer; transition: color 150ms, border-color 150ms;
@@ -468,7 +468,7 @@ body.world-open #first-survey { z-index: 930; }
 .ann-filter.on { color: var(--gilt); border-color: var(--gilt); }
 .ann-counts {
   margin-left: auto; font-family: 'JetBrains Mono', monospace;
-  font-size: 0.68rem; color: var(--ink-soft);
+  font-size: 0.72rem; color: var(--ink-soft);
 }
 .ann-row {
   display: grid; grid-template-columns: 86px 1fr auto auto; gap: 12px; align-items: baseline;
@@ -487,12 +487,12 @@ body.world-open #first-survey { z-index: 930; }
 }
 .ann-from { color: var(--ink-soft); font-size: 0.82em; }
 .ann-kind {
-  font-family: 'Cinzel', serif; font-size: 0.52rem; letter-spacing: 0.14em;
+  font-family: 'Cinzel', serif; font-size: 0.72rem; letter-spacing: 0.14em;
   text-transform: uppercase; color: var(--ink-soft);
 }
 .ann-ack { font-style: italic; font-size: 0.82rem; color: var(--sem-up); }
 .ann-ack-btn {
-  font-family: 'Cinzel', serif; font-size: 0.54rem; letter-spacing: 0.14em;
+  font-family: 'Cinzel', serif; font-size: 0.72rem; letter-spacing: 0.14em;
   text-transform: uppercase; background: none; color: var(--text-dim);
   border: 1px solid var(--ink-line); border-radius: 3px;
   padding: 3px 9px; cursor: pointer; transition: color 150ms, border-color 150ms;
@@ -548,10 +548,10 @@ body.world-open #first-survey { z-index: 930; }
   background: rgba(var(--shade-rgb), calc(0.4 * var(--shade-k))); border-radius: 2px;
 }
 .dsk-mapart-name {
-  font-family: 'JetBrains Mono', monospace; font-size: 0.66rem;
+  font-family: 'JetBrains Mono', monospace; font-size: 0.72rem;
   color: var(--text); overflow-wrap: anywhere;
 }
-.dsk-mapart-meta { font-size: 0.62rem; color: var(--text-dim); }
+.dsk-mapart-meta { font-size: 0.72rem; color: var(--text-dim); }
 .dsk-mapart-tile.on .dsk-mapart-name { color: var(--gilt); }
 .dsk-mapart-drop { position: absolute; top: 4px; right: 4px; }
 

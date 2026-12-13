@@ -53,15 +53,15 @@ body.chrome-rail :is(.ldg-head, .trb-head) { align-items: center; padding: 16px 
 .rel-tree-item:hover { background: rgba(var(--act-rgb), 0.08); }
 .rel-tree-item.is-on { background: rgba(var(--act-rgb), 0.16); }
 .rel-tree-name { display: flex; flex-direction: column; min-width: 0; }
-.rel-tree-sub, .rel-tree-count { font-family: 'JetBrains Mono', monospace; font-size: 0.68rem; color: var(--text-dim); }
+.rel-tree-sub, .rel-tree-count { font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; color: var(--text-dim); }
 .rel-tree-count { white-space: nowrap; }
 .rel-tree-item.is-on .rel-tree-count { color: var(--act); }
 .rel-tree-site {
-  padding: 14px 10px 4px; font-family: 'Cinzel', serif; font-size: 0.66rem; font-weight: 600;
+  padding: 14px 10px 4px; font-family: 'Cinzel', serif; font-size: 0.72rem; font-weight: 600;
   letter-spacing: 0.2em; text-transform: uppercase; color: var(--text-dim);
 }
 .rel-tree-rear { display: flex; flex-direction: column; gap: 1px; padding: 2px 0 6px 22px; }
-.rel-tree-rear-label { font-family: 'JetBrains Mono', monospace; font-size: 0.62rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-dim); padding: 2px 8px; }
+.rel-tree-rear-label { font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-dim); padding: 2px 8px; }
 .rel-tree-leaf {
   border: 0; background: none; border-radius: 6px; padding: 4px 8px; text-align: left; cursor: pointer;
   color: var(--text); font-family: 'Alegreya Sans', sans-serif; font-size: 0.86rem;
@@ -82,13 +82,13 @@ body.chrome-rail :is(.ldg-head, .trb-head) { align-items: center; padding: 16px 
 .rel-scroll { flex: 1 1 auto; min-width: 0; overflow-y: auto; overflow-x: hidden; }
 #reliquary:not(.rack-faceplates) .rel-scroll { overflow-y: hidden; }
 #reliquary.view3d :is(.rel-scroll, .rel-overview) { display: none; }
-.rel-frame { position: relative; display: flex; gap: 10px; padding: 4px 0 8px 26px; width: max-content; max-width: 100%; margin: 0 auto; }
-#reliquary .rel-power { left: 8px; }
+.rel-frame { position: relative; display: flex; gap: 10px; padding: 4px 0 8px 40px; width: max-content; max-width: 100%; margin: 0 auto; }
+#reliquary .rel-power { left: 17px; }
 #reliquary #rel-elevation { width: min(640px, calc(100% - 60px)); min-width: 360px; flex: none; }
 #reliquary .rel-niche, #reliquary .rel-dev { width: 100%; }
 #reliquary .rel-niche { height: var(--uh, 34px); }
 #reliquary.rack-tall:not(.rack-faceplates) .rel-dev-tag { padding: 1px 8px; }
-#reliquary.rack-tall:not(.rack-faceplates) .rel-dev-u { font-size: 0.58rem; }
+#reliquary.rack-tall:not(.rack-faceplates) .rel-dev-u { font-size: 0.72rem; }
 .rel-free {
   position: absolute; inset: 0; width: 100%; border: 0; background: none; cursor: pointer;
   color: transparent; font-family: 'Alegreya Sans', sans-serif; font-size: 0.78rem;
@@ -102,7 +102,7 @@ body:not([data-editable="1"]) .rel-free, #reliquary.editing .rel-free { display:
 .rel-tick.mark { width: 14px; background: var(--gilt); }
 .rel-tick-label {
   position: absolute; left: 18px; transform: translateY(-50%);
-  font-family: 'JetBrains Mono', monospace; font-size: 0.66rem; color: var(--gilt); white-space: nowrap;
+  font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; color: var(--gilt); white-space: nowrap;
 }
 .rel-tick-label.top { transform: none; top: 2px; }
 
@@ -134,7 +134,7 @@ body:not([data-editable="1"]) .rel-free, #reliquary.editing .rel-free { display:
 }
 #reliquary .rel-shelf .rel-rear-item:hover { border-color: rgba(var(--act-rgb), 0.7); }
 #reliquary .rel-shelf .rel-rear-name { font-family: 'Alegreya Sans', sans-serif; font-weight: 500; font-size: 0.88rem; letter-spacing: 0; color: var(--text); }
-#reliquary .rel-shelf .rel-rear-desc { font-size: 0.66rem; color: var(--text-dim); }
+#reliquary .rel-shelf .rel-rear-desc { font-size: 0.72rem; color: var(--text-dim); }
 #reliquary.no-rack .rel-shelf { max-height: none; border-top: 0; padding-top: 0; }
 #reliquary.no-rack .rel-stage, #reliquary.no-rack .rel-rackbar { display: none; }
 
@@ -147,7 +147,7 @@ body:not([data-editable="1"]) .rel-free, #reliquary.editing .rel-free { display:
 .rel-mini { position: relative; height: 30px; border-radius: 3px; overflow: hidden; box-shadow: 0 0 0 1.5px var(--rel-hue, var(--gilt)); }
 .rel-mini .fp-svg { display: block; width: 100%; height: 100%; }
 .rel-mini .rel-dev-u { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); padding: 1px 6px; border-radius: 3px; background: rgba(8, 8, 6, 0.86); }
-#reliquary .rel-detail-epi { font-size: 0.68rem; }
+#reliquary .rel-detail-epi { font-size: 0.72rem; }
 .rel-detail-namerow { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
 #reliquary .rel-detail-name { margin: 0; color: var(--gilt); font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; }
 .rel-state { font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; color: var(--text-dim); white-space: nowrap; }
@@ -164,7 +164,7 @@ body:not([data-editable="1"]) .rel-free, #reliquary.editing .rel-free { display:
 .rel-facts dt, .rel-facts dd { margin: 0; padding: 7px 0; border-bottom: 1px solid var(--ink-line); }
 .rel-facts dt { color: var(--text-dim); padding-right: 14px; }
 .rel-facts dd { color: var(--text); text-align: right; overflow-wrap: anywhere; }
-.rel-detail-sub { font-family: 'Cinzel', serif; font-size: 0.64rem; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; color: var(--text-dim); }
+.rel-detail-sub { font-family: 'Cinzel', serif; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; color: var(--text-dim); }
 #reliquary .rel-detail-links { margin-top: -4px; }
 .rel-actions {
   flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
@@ -242,7 +242,7 @@ body:not([data-editable="1"]) .rel-free, #reliquary.editing .rel-free { display:
   border-left: 1px solid var(--ink-line); padding: 0; min-width: 0; min-height: 0; align-self: stretch;
   display: flex; flex-direction: column; flex: initial;
 }
-.scn-detail .rel-detail-epi { font-size: 0.68rem; }
+.scn-detail .rel-detail-epi { font-size: 0.72rem; }
 .scn-detail .rel-detail-name { margin: 0; color: var(--gilt); font-weight: 600; font-size: 1.1rem; letter-spacing: 0.14em; text-transform: uppercase; }
 .scn-detail .rel-detail-lore { margin: 0; color: var(--text); }
 .scn-detail .rel-facts dd { white-space: pre-line; }
@@ -258,9 +258,15 @@ body:not([data-editable="1"]) .rel-free, #reliquary.editing .rel-free { display:
 :is(a, button).scn-link:hover { background: rgba(var(--act-rgb), 0.08); }
 .scn-link-dot { flex: none; width: 7px; height: 7px; border-radius: 4px; background: var(--act); }
 .scn-link-name { flex: 1; min-width: 0; }
-.scn-link-sub { font-family: 'JetBrains Mono', monospace; font-size: 0.68rem; color: var(--text-dim); white-space: nowrap; }
+.scn-link-sub { font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; color: var(--text-dim); white-space: nowrap; }
 .scn-link-go { color: var(--text-dim); }
 .scn-picked { outline: 1.5px solid var(--act); outline-offset: -1.5px; background: rgba(var(--act-rgb), 0.08) !important; }
+.tr-app.scn-picked { outline-offset: 7px; box-shadow: 0 0 0 7px rgba(var(--act-rgb), 0.08); }
+:is(.seal, .acc-row).scn-picked { position: relative; outline: none; background: none !important; }
+:is(.seal, .acc-row).scn-picked::after {
+  content: ''; position: absolute; inset: 0 -8px 0 0; pointer-events: none;
+  outline: 1.5px solid var(--act); outline-offset: -1.5px; background: rgba(var(--act-rgb), 0.08);
+}
 .scn-center [data-key][tabindex], .scn-center .ldg-host, .scn-center .trb-row, .scn-center .pth-node { cursor: pointer; }
 
 .scn-panel .ann-filter { display: none; }
@@ -272,7 +278,7 @@ body:not([data-editable="1"]) .rel-free, #reliquary.editing .rel-free { display:
 .tr-flow { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 4px 0; }
 .tr-flow-box {
   display: flex; flex-direction: column; gap: 1px; padding: 6px 9px; border: 1px solid var(--ink-line); border-radius: 8px;
-  font-family: 'JetBrains Mono', monospace; font-size: 0.68rem; color: var(--text-dim);
+  font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; color: var(--text-dim);
 }
 .tr-flow-box b { font-family: 'Alegreya Sans', sans-serif; font-weight: 500; font-size: 0.86rem; color: var(--text); }
 .tr-flow-box i { font-style: normal; }

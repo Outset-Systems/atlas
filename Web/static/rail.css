@@ -61,7 +61,7 @@ body.chrome-rail:not(.rail-open) .scene[data-mark]::after {
 body.chrome-rail .rail-group,
 body.chrome-rail .rail-fold {
   background: transparent; border: 1px solid transparent; cursor: pointer;
-  font-family: 'Cinzel', serif; font-weight: 700; font-size: 0.66rem; color: var(--text-dim);
+  font-family: 'Cinzel', serif; font-weight: 700; font-size: 0.72rem; color: var(--text-dim);
   transition: color 200ms, background 200ms, border-color 250ms;
 }
 body.chrome-rail :is(.rail-group, .rail-fold):is(:hover, :focus-visible) { color: var(--gilt); }
@@ -99,7 +99,7 @@ body.chrome-rail .rail-flag {
 body.chrome-rail #scenes-list .rail-flag[hidden],
 body.chrome-rail.rail-open #scenes-list .rail-flag { display: none; }
 body.chrome-rail:has(.view-menu:is(.peek, .open)) #scenes-list .rail-flag { display: none; }
-.rail-flag-name { font: 700 0.66rem/1.2 'Cinzel', serif; letter-spacing: 0.18em; color: var(--gilt); }
+.rail-flag-name { font: 700 0.72rem/1.2 'Cinzel', serif; letter-spacing: 0.18em; color: var(--gilt); }
 .rail-flag-line { font: 400 0.82rem/1.3 'Alegreya Sans', sans-serif; color: var(--text-dim); }
 .rail-flag-line:empty { display: none; }
 
@@ -107,7 +107,7 @@ body.chrome-rail .view-menu { left: var(--rail-clear); top: var(--view-menu-y, v
 body.chrome-rail .view-menu:is(.peek, .open) { transform: none; }
 body.chrome-rail .view-menu[data-rail-name]::before {
   content: attr(data-rail-name);
-  font: 700 0.62rem/1.2 'Cinzel', serif; letter-spacing: 0.2em; color: var(--gilt);
+  font: 700 0.72rem/1.2 'Cinzel', serif; letter-spacing: 0.2em; color: var(--gilt);
   padding: 7px 12px 5px; border-bottom: 1px solid rgba(var(--gilt-rgb), 0.18); margin-bottom: 2px;
   cursor: pointer;   
 }

@@ -83,7 +83,7 @@ body.phone .nv-recent-said { grid-column: 3; }
   text-transform: uppercase; letter-spacing: 0.28em; color: var(--text-dim);
 }
 .nv-rail-head:hover { color: var(--gilt); }
-.nv-rail-chev { width: 10px; font-size: 0.68rem; letter-spacing: 0; }
+.nv-rail-chev { width: 10px; font-size: 0.72rem; letter-spacing: 0; }
 .nv-rail-list { list-style: none; margin: 4px 0 0; padding: 0; }
 .nv-rail-li { display: flex; align-items: center; gap: 2px; }
 .nv-rail-li[style*="--nv-depth"] { padding-left: calc(var(--nv-depth, 0) * 12px); }
@@ -337,7 +337,7 @@ body.phone .nv-svc.nv-thing > .nv-svc-host { grid-column: 2; grid-row: 2; }
 .nv-field .dsk-input { width: auto; min-width: 180px; }
 .nv-field select[multiple] { min-width: 260px; }
 .nv-label {
-  font-family: 'Cinzel', serif; font-size: 0.6rem; letter-spacing: 0.14em;
+  font-family: 'Cinzel', serif; font-size: 0.72rem; letter-spacing: 0.14em;
   text-transform: uppercase; color: var(--text-dim);
 }
 .nv-form-note {
@@ -675,7 +675,7 @@ body.phone .ov-notes { margin-left: auto; min-height: 30px; padding: 4px 10px; }
 }
 .al-onoff {
   display: inline-flex; align-items: center; gap: 7px;
-  font-family: 'Cinzel', serif; font-weight: 700; font-size: 0.66rem; letter-spacing: 0.22em;
+  font-family: 'Cinzel', serif; font-weight: 700; font-size: 0.72rem; letter-spacing: 0.22em;
   text-transform: uppercase; color: var(--text);
 }
 .al-onoff .svc-health { margin-left: 0; }
@@ -725,7 +725,7 @@ body.phone .ov-notes { margin-left: auto; min-height: 30px; padding: 4px 10px; }
 .al-row-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; }
 .al-name { font-family: 'Alegreya Sans', sans-serif; font-weight: 700; font-size: 0.98rem; color: var(--text); }
 .al-kind, .al-tag {
-  font-family: 'Cinzel', serif; font-size: 0.56rem; letter-spacing: 0.16em;
+  font-family: 'Cinzel', serif; font-size: 0.72rem; letter-spacing: 0.16em;
   text-transform: uppercase; color: var(--text-dim);
 }
 .al-tag { border: 1px solid var(--ink-line); border-radius: 20px; padding: 1px 8px; }
@@ -908,7 +908,7 @@ body.phone :is(.nv-head, .tp-head) .view-close { display: none; }
 body.chrome-rail:is(.overview-up, .wm-above):not(.ov-band-up):not(.scene-open):not(.pre) .ov-band-edge {
   display: block; position: fixed; z-index: 989; left: 50%; transform: translateX(-50%);
   min-width: 240px; height: 18px; padding: 0 22px; box-sizing: border-box;
-  font: 700 0.58rem/17px 'Cinzel', serif; letter-spacing: 0.24em; text-transform: uppercase; white-space: nowrap;
+  font: 700 0.72rem/17px 'Cinzel', serif; letter-spacing: 0.24em; text-transform: uppercase; white-space: nowrap;
   color: var(--gilt); background: var(--bar-glass-firm); border: 1px solid rgba(var(--gilt-rgb), 0.45); cursor: pointer;
   transition: color 200ms, border-color 200ms, background-color 200ms;
 }
