@@ -5,6 +5,7 @@ import { movedCount } from './places.js';
 import { describe, zoomKey } from './keys-model.js';
 import { chronicleItems, buildChronicle, buildAbyss } from './chronicle.js';
 import { makeScene } from './scene.js';
+import { premiseList, premiseScope } from './premises.js';
 import { sceneChanged } from './scheme.js';
 import { openRenewals, closeRenewals } from './renewals.js';
 
@@ -27,9 +28,48 @@ function zoneHeader(list, hue, html) {
   list.appendChild(head);
 }
 
+function buildPremises(list) {
+  const rows = premiseList();
+  if (!rows.length) return;
+  const at = premiseScope();
+  zoneHeader(list, 'var(--gilt)', 'Premises');
+  const row = (id, name, word, depth, search) => {
+    const btn = document.createElement('button');
+    btn.className = 'idx-item idx-prem';
+    btn.dataset.premise = id;
+    btn.dataset.search = search.toLowerCase();
+    btn.style.setProperty('--pm-depth', String(depth));
+    if (id === at) btn.setAttribute('aria-current', 'true');
+    btn.innerHTML = `<span class="idx-name">${esc(name)}</span><span class="idx-role">${esc(word)}</span>`;
+    list.appendChild(btn);
+    return btn;
+  };
+  row('', 'Every premise', '', 0, 'every premise');
+  for (const p of rows) {
+    const room = p.level === 'room';
+    const btn = row(p.id, p.name, room && p.within ? p.within : p.word, p.depth, `${p.name} ${p.word} ${p.kind}`);
+    if (room) { btn.dataset.seek = '1'; btn.hidden = true; }
+  }
+}
+function markPremise() {
+  const at = premiseScope();
+  for (const b of $('index-list').querySelectorAll('.idx-prem')) {
+    if (b.dataset.premise === at) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
+  }
+}
+addEventListener('atlas:premise', markPremise);
+$('index-list').addEventListener('click', (e) => {
+  const b = e.target.closest('.idx-prem');
+  if (!b) return;
+  A.toggleDrawer(false);
+  if (A.VIEW !== 'map' || A.sceneOpen) { closeAllScenes(); setSceneActive('atlas'); if (A.VIEW !== 'map') A.setView('map', { remember: true }); }
+  dispatchEvent(new CustomEvent('atlas:premise-pick', { detail: { id: b.dataset.premise } }));
+});
+
 function buildIndex() {
   const list = $('index-list');
   list.innerHTML = '';
+  buildPremises(list);
   for (const z of A.DATA.zones) {
     const nodes = A.DATA.nodes.filter(n => n.zone === z.id);
     if (!nodes.length) continue;
@@ -221,7 +261,7 @@ function filterList(listEl, q) {
       continue;
     }
     const hay = el.dataset.search || el.textContent.toLowerCase();
-    const match = !q || headerMatch || hay.includes(q);
+    const match = el.dataset.seek ? Boolean(q) && hay.includes(q) : !q || headerMatch || hay.includes(q);
     el.hidden = !match;
     if (match) shown++;
   }
@@ -548,16 +588,6 @@ viewMenu.addEventListener('click', (e) => {
     closeViewMenu(false);
     if (viewMenu.contains(document.activeElement)) document.activeElement.blur();
     dispatchEvent(new CustomEvent('atlas:records'));
-    return;
-  }
-  const premise = e.target.closest('[data-premise]');
-  if (premise) {
-    e.stopPropagation();
-    const byKeys = e.detail === 0;
-    if (A.VIEW !== 'map') { closeAllScenes(); setSceneActive('atlas'); A.setView('map', { remember: true }); }
-    closeViewMenu(byKeys);
-    if (!byKeys && viewMenu.contains(document.activeElement)) document.activeElement.blur();
-    dispatchEvent(new CustomEvent('atlas:premise-pick', { detail: { id: premise.dataset.premise } }));
     return;
   }
   const item = e.target.closest('[data-view]');

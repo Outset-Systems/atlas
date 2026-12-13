@@ -4274,28 +4274,11 @@ body:is([data-view="overview"], [data-view="nodes"], [data-view="topology"]) #co
 }
 .band-menu > button[hidden] { display: none; }
 .view-menu > .band-menu-head[hidden] { display: none; }
-.view-menu > button[data-premise] { padding-left: calc(22px + var(--pm-depth, 0) * 12px); }
-.view-menu > .vm-prem { display: flex; align-items: stretch; padding-left: calc(6px + var(--pm-depth, 0) * 12px); }
-.view-menu > .vm-prem[hidden] { display: none; }
-.vm-prem > .vm-twist {
-  flex: none; width: 18px; padding: 0; background: transparent; border: 0;
-  color: var(--text-dim); font: 700 0.8rem/1 'Cinzel', serif; text-align: center;
-}
-.vm-prem > button.vm-twist { cursor: pointer; transition: transform 200ms, color 200ms; }
-.vm-prem > button.vm-twist:is(:hover, :focus-visible) { color: var(--gilt); }
-.vm-prem > button.vm-twist[aria-expanded="true"] { transform: rotate(90deg); }
-.vm-prem > button[data-premise] {
-  flex: 1; background: transparent; border: 1px solid transparent; border-radius: 4px; cursor: pointer;
-  font-family: 'Cinzel', serif; font-weight: 700; font-size: 0.66rem;
-  letter-spacing: 0.22em; color: var(--text-dim); white-space: nowrap;
-  padding: 8px 12px 7px 4px; text-align: left;
-  transition: color 200ms, background 200ms, border-color 250ms;
-}
-.vm-prem > button[data-premise]:is(:hover, :focus-visible) { color: var(--gilt); }
-.vm-prem > button[data-premise][aria-current="true"] {
-  color: var(--gilt); background: var(--scene-active-bg); border-color: var(--gilt);
-}
-@media (prefers-reduced-motion: reduce) { .vm-prem > button.vm-twist { transition: none; } }
+.idx-prem { padding-left: calc(10px + var(--pm-depth, 0) * 14px); }
+.idx-prem[hidden] { display: none; }
+.idx-prem[data-seek] { padding-left: 10px; }
+.idx-prem[data-seek] .idx-role { max-width: 64%; }
+.idx-prem[aria-current="true"] { color: var(--gilt); background: var(--scene-active-bg); border-color: rgba(var(--gilt-rgb), 0.45); }
 #view-menu { max-height: calc(100svh - var(--crown-clear) - 24px); overflow-y: auto; }
 .premise-bar .pm-fold { cursor: pointer; }
 .premise-bar .pm-fold[aria-expanded="false"] { color: var(--text-dim); }

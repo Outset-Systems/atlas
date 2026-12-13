@@ -378,107 +378,13 @@ function paintBar() {
       '<span class="pm-name">Every premise</span></button>' + rows + '</div>' : '');
 }
 
-function paintTree() {
-  const head = $('view-premises-head');
-  const menu = head?.parentElement;
-  if (!head || !menu) return;
+export function premiseList() {
   const { ix } = tree();
-  const at = premiseScope();
-  menu.querySelectorAll('.vm-prem, [data-premise]').forEach((b) => b.remove());
-  head.hidden = !ix.size;
-  if (!ix.size) return;
-  const name = (id, text, level) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.setAttribute('role', 'menuitem');
-    b.dataset.premise = id;
-    if (id === at) b.setAttribute('aria-current', 'true');
-    b.textContent = text;
-    if (level) b.title = level;
-    return b;
-  };
-  const line = (r) => {
-    const el = document.createElement('div');
-    el.className = 'vm-prem';
-    el.dataset.row = r.p.id;
-    el.style.setProperty('--pm-depth', String(r.depth));
-    let twist;
-    if (r.folds) {
-      twist = document.createElement('button');
-      twist.type = 'button';
-      twist.tabIndex = -1;
-      twist.dataset.fold = r.p.id;
-      twist.textContent = '›';
-    } else {
-      twist = document.createElement('span');
-      twist.setAttribute('aria-hidden', 'true');
-    }
-    twist.className = 'vm-twist';
-    el.append(twist, name(r.p.id, r.p.name || r.p.id, LEVEL_WORD[r.p.level] || ''));
-    return el;
-  };
-  menu.append(name('', 'Every premise', ''), ...treeRows(ix).map(line));
-  syncTree();
-}
-function syncTree() {
-  const menu = $('view-premises-head')?.parentElement;
-  if (!menu) return;
-  const rows = new Map(treeRows(tree().ix).map((r) => [r.p.id, r]));
-  for (const el of menu.querySelectorAll('.vm-prem')) {
-    const r = rows.get(el.dataset.row);
-    el.hidden = !r || !r.shown;
-    const twist = el.querySelector('button.vm-twist');
-    if (!r || !twist) continue;
-    twist.setAttribute('aria-expanded', String(r.open));
-    twist.setAttribute('aria-label', foldWord(r));
-    el.querySelector('[data-premise]')?.setAttribute('aria-expanded', String(r.open));
-  }
-}
-{
-  const menu = $('view-premises-head')?.parentElement;
-  menu?.addEventListener('click', (e) => {
-    const twist = e.target.closest('[data-fold]');
-    if (!twist) return;
-    e.stopPropagation();
-    toggleFold(twist.dataset.fold);
-    syncTree();
-  });
-  menu?.addEventListener('click', (e) => {
-    const el = e.target.closest?.('.vm-prem');
-    if (!el || !e.target.closest('[data-premise]')) return;
-    const r = treeRows(tree().ix).find((x) => x.p.id === el.dataset.row);
-    if (!r || !r.folds || r.open) return;
-    e.stopPropagation();
-    toggleFold(r.p.id);
-    syncTree();
-  }, true);
-  if (menu) {
-    let up = false;
-    new MutationObserver(() => {
-      const now = menu.classList.contains('open') || menu.classList.contains('peek');
-      if (up && !now && unfolded.size) { unfolded.clear(); syncTree(); }
-      up = now;
-    }).observe(menu, { attributes: true, attributeFilter: ['class'] });
-  }
-  menu?.addEventListener('keydown', (e) => {
-    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
-    const el = e.target.closest?.('.vm-prem');
-    if (!el) return;
-    const rows = treeRows(tree().ix);
-    const i = rows.findIndex((r) => r.p.id === el.dataset.row);
-    const r = rows[i];
-    if (!r) return;
-    e.preventDefault();
-    const focusRow = (id) => menu.querySelector(`.vm-prem[data-row="${CSS.escape(id)}"] [data-premise]`)?.focus();
-    if (e.key === 'ArrowRight') {
-      if (r.folds && !r.open) { toggleFold(r.p.id); syncTree(); }
-      else if (r.open && rows[i + 1]) focusRow(rows[i + 1].p.id);
-    } else if (r.open) { toggleFold(r.p.id); syncTree(); }
-    else {
-      const above = tree().ix.parentOf(r.p.id);
-      if (above) focusRow(above);
-    }
-  });
+  if (!ix?.size) return [];
+  return menuRows(ix, new Set(ix.byId.keys())).map(({ p, depth }) => ({
+    id: p.id, name: p.name || p.id, level: p.level || '', word: LEVEL_WORD[p.level] || '', kind: p.kind || '', depth,
+    within: [ix.byId.get(ix.parentOf(p.id))?.name, ix.byId.get(lineage(ix, p.id)[0])?.name].filter(Boolean).join(', '),
+  }));
 }
 addEventListener('atlas:premise-pick', (e) => openPremise(String(e.detail?.id || '')));
 
@@ -699,7 +605,6 @@ function paint() {
   const open = regionOpen();
   document.body.classList.toggle('premise-plan-open', Boolean(open && tree().ix.size && premiseOfPlan(tree().ix, open)));
   paintBar();
-  paintTree();
   paintSheet();
   paintFloors();
 }

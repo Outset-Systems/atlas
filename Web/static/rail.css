@@ -227,6 +227,8 @@ body.chrome-rail.region-open:not(.premise-plan-open) .premise-bar {
   height: 42px; box-sizing: border-box; padding: 0 10px 0 16px; border-radius: 21px;
   flex-wrap: nowrap; white-space: nowrap; max-width: calc(100vw - var(--rail-clear) - 140px);
 }
+body.chrome-rail.premise-plan-open:is(*, .editor-open) .premise-bar { right: auto; left: var(--rail-clear); transform: none; }
+body.chrome-rail.premise-plan-open.editor-open:not(.editor-right) .premise-bar { left: calc(var(--rail-clear) + var(--editor-clear, 0px)); }
 body.chrome-rail #region-lens .rl-crumbs { left: calc(var(--rail-clear) + 6px); }
 body.chrome-rail .premise-sheet { left: calc(var(--rail-clear) + 6px); right: calc(var(--tools-right) + 58px); }
 

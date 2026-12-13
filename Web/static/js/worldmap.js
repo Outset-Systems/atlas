@@ -525,7 +525,7 @@ function paint() {
       'Places with no site are not drawn here: to see them on a picture, set that under MAP EDITOR, The map.</p>'
     : missing
       ? `<p class="wm-note">${missing} ${missing === 1 ? 'site has' : 'sites have'} no coordinates yet, and ${missing === 1 ? 'is' : 'are'} not drawn here. ` +
-        'Find them under Premises, in the ATLAS menu.</p>' : '');
+        'Find them under Premises, in the Index.</p>' : '');
   const joined = netOn ? siteLinks(ix, where, A.DATA?.routes, sites) : [];
   const emptyNote = emptySiteNote(sites);
   const linkLines = joined.map((l) => {

@@ -340,3 +340,9 @@ body.chrome-rail.overview-up :is(#ledger, #calendar, #seals, #renewals, #stones,
   padding-left: 18px; padding-right: 18px;
 }
 body.chrome-rail.overview-up #path .pth-panel { inset: var(--rail-top) 18px 18px 18px; }
+
+:root body.chrome-rail.premise-plan-open:is(*, .editor-open:not(.editor-right)) .premise-bar,
+:root[data-band="folded"] body.chrome-rail.premise-plan-open:is(*, .editor-open:not(.editor-right)) .premise-bar { left: auto; right: var(--rail-clear); }
+:root[data-sides="swapped"] body.chrome-rail.premise-plan-open:is(*, .editor-open:not(.editor-right)) .premise-bar,
+:root[data-sides="swapped"][data-band="folded"] body.chrome-rail.premise-plan-open:is(*, .editor-open:not(.editor-right)) .premise-bar { right: auto; left: var(--rail-clear); }
+:root[data-sides="swapped"]:is(*, [data-band="folded"]) body.chrome-rail.premise-plan-open.editor-open:not(.editor-right) .premise-bar { right: auto; left: calc(var(--rail-clear) + 332px); }
