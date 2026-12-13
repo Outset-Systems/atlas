@@ -1,6 +1,8 @@
 from datetime import datetime, timedelta, timezone
 
 import demofigures
+import demothreats
+import threats
 
 NAMES = ("security", "uptime")
 
@@ -14,6 +16,25 @@ def enabled():
 
 def _now(now):
     return now or datetime.now(timezone.utc)
+
+
+def _flaws(now):
+    if not demothreats.enabled():
+        return ("## Updates\n\nAll five guests took the update evening's packages. PRINT FARM\n"
+                "waits until the current print ends.\n")
+    return threats.known_flaws(demothreats.overview(now=now.timestamp()))
+
+
+def _todo(now):
+    items = []
+    if demothreats.enabled():
+        for h in demothreats.overview(now=now.timestamp())["hosts"]:
+            for p in h["patches"]:
+                if p["exploited"]:
+                    items.append(f"Upgrade {p['package']} on {h['hostname'].replace('-', ' ').upper()}: "
+                                 f"{p['exploited'][0]['id']} is on the KEV list.")
+    items += ["Move PRINT FARM onto the newer firmware.", "Remove the fob of the member who moved away."]
+    return "".join(f"{i}. {t}\n" for i, t in enumerate(items, start=1))
 
 
 def security(now=None):
@@ -50,11 +71,7 @@ CrowdSec on WEB BOX read 640,000 log lines and raised 73 alerts.
 Two names answer from the internet: the website and the newsletter, both on
 WEB BOX. The building publishes nothing.
 
-## Updates
-
-All five guests took the update evening's packages. PRINT FARM waits until
-the current print ends.
-
+{_flaws(now)}
 ## Backups
 
 Both servers' snapshots arrived every night. One drawing was restored from
@@ -62,9 +79,7 @@ the backup box as a test and opened correctly.
 
 ## To do
 
-1. Move PRINT FARM onto the newer firmware.
-2. Remove the fob of the member who moved away.
-"""
+{_todo(now)}"""
 
 
 def uptime(data, feed, now=None):

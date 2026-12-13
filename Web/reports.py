@@ -1,6 +1,7 @@
 import os
 
 import settings
+import threats
 
 REPORTS = {"security": "security-report.md"}
 
@@ -16,4 +17,5 @@ def _read_report(key):
 
 def _security_scroll():
     body, _ = _read_report("security")
-    return body or "_No security report has been delivered yet._"
+    return ((body or "_No security report has been delivered yet._").rstrip()
+            + "\n\n---\n\n" + threats.known_flaws_now())

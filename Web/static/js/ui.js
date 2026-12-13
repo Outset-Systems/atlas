@@ -334,7 +334,7 @@ A.closeAllScenes = closeAllScenes;
 
 if (canAdminWrite()) $('scene-accounts')?.removeAttribute('hidden');
 if (canAdminWrite()) $('scene-renewals')?.removeAttribute('hidden');
-if (canAdminWrite()) $('scene-threats')?.removeAttribute('hidden');
+if (canAdminWrite() || CFG.DEMO_THREATS) $('scene-threats')?.removeAttribute('hidden');
 if (canAdminWrite() || CFG.DEMO_TRUST) $('scene-trust')?.removeAttribute('hidden');
 
 if (document.body.dataset.demo === '1' && !canAdminWrite() && CFG.DEMO_MAPS?.length) {

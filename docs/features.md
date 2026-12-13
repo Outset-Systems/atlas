@@ -97,8 +97,9 @@ Every picture is in [the README](../README.md); every setting is in
   list, and for how long: four figures, a bar a day by severity, and each
   machine's missing patches. Machines report daily with a small collector
   (Debian, Ubuntu, Windows); Atlas asks OSV by package name and version only.
-  A known-exploited match blinks its place on the map. Admins only, off until
-  `ATLAS_THREATS=1`.
+  A known-exploited match blinks its place on the map, and the security report
+  ends with a KNOWN FLAWS section from the same list. Admins only, off until
+  `ATLAS_THREATS=1`. The public demo shows it from an invented list.
 
 ## Know what is happening
 

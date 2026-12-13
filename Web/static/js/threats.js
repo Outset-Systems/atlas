@@ -1,5 +1,5 @@
 
-import { A, $, esc, getJSON, sendJSON, canAdminWrite } from './config.js';
+import { A, $, esc, getJSON, sendJSON, canAdminWrite, CFG } from './config.js';
 import { makeScene } from './scene.js';
 import { folds } from './fold.js';
 import { opensAtFirst } from './fold-model.js';
@@ -8,7 +8,9 @@ import * as M from './threats-model.js';
 import { sceneShell } from './scene-shell.js';
 import { takeKev, watchKev } from './threats-marks.js';
 
+const DEMO = () => !canAdminWrite() && CFG.DEMO_THREATS;
 const API = 'api/v2/admin/threats';
+const READ = () => (DEMO() ? 'api/v2/threats' : API);
 const F = folds('threats');
 const WINDOW_KEY = 'atlas.threats.window';
 
@@ -29,7 +31,7 @@ const hostOf = (key) => (S.body?.hosts || []).find((h) => hostKey(h) === key) ||
 
 async function load() {
   try {
-    S.body = await getJSON(`${API}?window=${S.window}d`);
+    S.body = await getJSON(`${READ()}?window=${S.window}d`);
     S.error = '';
     takeKev(M.kevFrom(S.body));
   } catch (err) { S.error = err.message || String(err); }
@@ -99,7 +101,7 @@ function drawTop() {
       <div class="th-chart-head"><span class="th-h">Exposed nodes by severity</span>
         <span class="th-meta">last ${S.window} days</span>${legendHTML()}</div>
       ${chartSVG(b.history, drawnWidth)}
-      <div class="th-caption">one bar a day, like Waiting for update evening</div>
+      <div class="th-caption">one bar a day</div>
     </div>` + splitHTML(b.summary);
 }
 
@@ -295,8 +297,8 @@ function describeRow(row) {
   const accepted = (h.findings || []).filter((f) => f.accepted);
   const actions = [];
   if (h.node) actions.push({ main: true, label: 'Open node', run: () => findOnMap(h.node) });
-  if (live.length) actions.push({ main: !h.node, label: 'Accept with a reason', run: () => seatForm(hostKey(h), acceptForm(h)) });
-  actions.push({ label: S.armed === `forget:${h.id}` ? 'Forget it and its findings?' : 'Forget', run: () => forget(h) });
+  if (live.length && !DEMO()) actions.push({ main: !h.node, label: 'Accept with a reason', run: () => seatForm(hostKey(h), acceptForm(h)) });
+  if (!DEMO()) actions.push({ label: S.armed === `forget:${h.id}` ? 'Forget it and its findings?' : 'Forget', run: () => forget(h) });
   const also = M.alsoLine(h);
   return {
     kicker: `THREATS · ${(h.os || h.platform || '').toUpperCase()}`,
@@ -310,7 +312,7 @@ function describeRow(row) {
       ? (h.patches || []).map(upgradeHTML).join('') + accepted.map(patchHTML).join('')
       : '<p class="scn-hint">Nothing missing.</p>') +
       (also ? `<p class="th-also">${esc(also)}</p>` : ''),
-    lists: [{ title: 'Accepted', items: accepted.map((f) => ({
+    lists: DEMO() ? [] : [{ title: 'Accepted', items: accepted.map((f) => ({
       name: `Withdraw ${f.vuln_id}`, sub: f.accepted.reason,
       run: () => write(`${API}/acceptances/${f.accepted.id}`, undefined, 'DELETE', `${f.vuln_id} counts again on ${h.hostname}.`) })) }],
     actions,
@@ -318,7 +320,7 @@ function describeRow(row) {
 }
 
 export function buildThreatsScene() {
-  if (!canAdminWrite() || !scene.mount()) return;
+  if (!(canAdminWrite() || CFG.DEMO_THREATS) || !scene.mount()) return;
   listEl = $('th-list'); headEl = $('th-head'); msgEl = $('th-msg'); topEl = $('th-top'); winEl = $('th-window');
   try { const w = Number(localStorage.getItem(WINDOW_KEY)); if (M.WINDOWS.includes(w)) S.window = w; } catch {   }
   winEl.addEventListener('click', (e) => {

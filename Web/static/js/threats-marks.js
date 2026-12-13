@@ -1,7 +1,7 @@
 
-import { $, getJSON, canAdminWrite } from './config.js';
+import { $, getJSON, canAdminWrite, CFG } from './config.js';
 
-const API = 'api/v2/admin/threats/marks';
+const API = () => (!canAdminWrite() && CFG.DEMO_THREATS ? 'api/v2/threats/marks' : 'api/v2/admin/threats/marks');
 const EVERY_MS = 10 * 60 * 1000;
 
 let nodes = new Set();
@@ -39,11 +39,11 @@ export function takeKev(answer) {
 }
 
 async function read() {
-  try { takeKev(await getJSON(API)); } catch {   }
+  try { takeKev(await getJSON(API())); } catch {   }
 }
 
 export function watchKev() {
-  if (!canAdminWrite()) return;
+  if (!(canAdminWrite() || CFG.DEMO_THREATS)) return;
   read();
   setInterval(read, EVERY_MS);
   addEventListener('atlas:feed', paintPicture);

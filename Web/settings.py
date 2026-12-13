@@ -12,7 +12,7 @@ APP_KEY = "atlas"
 
 APP_NAME = _theme.T["app_name"]
 APP_BRAND = os.environ.get("ATLAS_BRAND", "").strip() or "The Atlas"
-APP_VERSION = "0.2.0-dev.107"
+APP_VERSION = "0.2.0-dev.108"
 ACCENT_COLOR = "#C9A554"
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -335,11 +335,17 @@ def client_config():
         "theme": _theme.client(),
         "whois": whois_enabled(),
         "demoTrust": bool(DEMO_TRUST),
+        "demoThreats": _demo_threats(),
         "demoLink": DEMO_LINK,
         "demoMaps": DEMO_MAPS,
         "demoMap": _demo_map_name(),
     }
     return out
+
+
+def _demo_threats():
+    import demothreats
+    return demothreats.enabled()
 
 
 def _demo_map_name():

@@ -433,7 +433,7 @@ flowchart TD
     SCENES --> LEDGER[ledger.js + ipam.js]
     SCENES --> RACK[reliquary.js + armory3d.js<br/>+ rack-model.js]
     SCENES --> CAL[calendar.js + calendar-model.js]
-    SCENES --> OTHER[path, seals, stones, annals, renewals,<br/>accounts-scene, trust, tribute]
+    SCENES --> OTHER[path, seals, annals, renewals, stones,<br/>accounts-scene, trust, tribute]
     ATLAS --> GLASS[glass.js<br/>service in a pane]
     ATLAS --> ED[editor/index.js]
     ED --> EDP[panel.js, form.js,<br/>store.js, wizard.js]

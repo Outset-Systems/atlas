@@ -63,7 +63,7 @@ beside `ATLAS_DATA` and rarely need changing.
 | `ATLAS_REVISIONS` | `<data dir>/revisions` | Directory of dataset snapshots written on every change (the change log). | no | no |
 | `ATLAS_OBSERVED` | `<data dir>/observed.json` | What discovery and scans observed, used for drift reports. | no | no |
 | `ATLAS_EVENTS` | `<data dir>/events.json` | The event history (faults, recoveries, acknowledgements). | no | no |
-| `ATLAS_REPORTS` | `<data dir>/reports` | Directory of generated reports the app serves. `/report/security` reads `security-report.md` there (admins only). | no | no |
+| `ATLAS_REPORTS` | `<data dir>/reports` | Directory of generated reports the app serves. `/report/security` reads `security-report.md` there (admins only) and adds KNOWN FLAWS from THREATS when it is opened. | no | no |
 | `ATLAS_MAINTENANCE` | `<data dir>/maintenance.json` | Planned maintenance windows. | no | no |
 | `ATLAS_RENEWALS_FILE` | `<data dir>/renewals.json` | RENEWALS: what is paid for (subscriptions, licences, domains, contracts), what it costs and the day it renews. Written from the RENEWALS scene by an admin, by hand or from a CSV. Not map data: never in an export, a revision or a token's read. Back it up with the data folder. | no | no |
 | `ATLAS_THREATS_FILE` | `<data dir>/threats.db` | THREATS: each reporting machine's package list, the findings matched against it, the advisories and KEV catalogue read for them, and the acceptances an admin recorded. SQLite. Not map data: never in an export, a revision or a token's read. | no | no |
@@ -458,7 +458,7 @@ Security Policy, which the app builds from these settings.
 | `ATLAS_DEMO_TRUST` | (unset) | Path to an **invented** trust map to show every visitor, for a public demo. The trust map is admin-only because a real one says where to aim a forged header, so never point this at one. | no | no |
 | `ATLAS_DEMO_LINK` | (unset) | On a look-only demo, where its "get Atlas" link goes. `https://` only. | no | no |
 | `ATLAS_DEMO_MAPS` | (unset) | On a look-only demo, links to other demos that show other starting maps: `Name=https://…` separated by `;`, six at most. One demo shows one map, so you say where the others are. `https://` only; an entry that is not is left out. | no | no |
-| `ATLAS_DEMO_FIGURES` | (unset) | `1` draws the bundled demo lab's **invented** charts in the Sky and the Depths and a CPU and RAM week on its cards, and never asks Prometheus or Loki. Only while the image's bundled dataset is shown (`ATLAS_FALLBACK=bundled`, no dataset of its own on disk). | no | no |
+| `ATLAS_DEMO_FIGURES` | (unset) | `1` draws the bundled demo lab's **invented** charts in the Sky and the Depths and a CPU and RAM week on its cards, and never asks Prometheus or Loki. It also shows THREATS to every visitor from an **invented** store for the demo lab's machines (`GET /api/v2/threats`; nothing to accept or forget, no feed is read, `ATLAS_THREATS` stays unset), and the demo's security report ends its list with KNOWN FLAWS from that store. Only while the image's bundled dataset is shown (`ATLAS_FALLBACK=bundled`, no dataset of its own on disk) and no starting map is named. | no | no |
 | `ATLAS_WHOIS` | `1` | `1` lets a viewer ask public whois servers from the Chronicle, 20 questions a minute per client on each worker. `0` removes the pane and refuses the route. Set it to `0` on an Atlas strangers can reach. | no | yes (Realm) |
 
 The policy that lists dataset origins is only sent to signed-in viewers in

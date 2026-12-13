@@ -305,6 +305,19 @@ def _apply(conn, host_id, items, stamp):
             conn.execute("UPDATE findings SET closed_at=? WHERE id=?", (stamp, was["id"]))
 
 
+_FRACTION = re.compile(r"\.(\d+)")
+
+
+def same_modified(a, b):
+    def instant(stamp):
+        text = _FRACTION.sub(lambda m: "." + m.group(1)[:6], str(stamp or "").strip(), count=1)
+        try:
+            return dt.datetime.fromisoformat(text.replace("Z", "+00:00"))
+        except ValueError:
+            return text
+    return instant(a) == instant(b)
+
+
 def _cached(conn, ids):
     if not ids:
         return {}
@@ -357,7 +370,8 @@ def read_first(pairs, kev, cap=None):
     return keep, len(pairs) - len(keep)
 
 
-def match_linux(conn, now, post=None, get=None, budget=DETAIL_BUDGET):
+def match_linux(conn, now, post=None, get=None, budget=None):
+    budget = DETAIL_BUDGET if budget is None else budget
     stamp = iso_utc(now)
     hosts = conn.execute("SELECT * FROM hosts WHERE platform='linux' AND ecosystem IS NOT NULL").fetchall()
     ask = [h for h in hosts if h["queried_at"] is None or (h["reported_at"] or "") > (h["queried_at"] or "")
@@ -388,7 +402,8 @@ def match_linux(conn, now, post=None, get=None, budget=DETAIL_BUDGET):
         osv = json.loads(h["osv_ids"] or "{}")
         want = {vid: mod for pairs in osv.values() for vid, mod in pairs}
         have = _cached(conn, want)
-        stale = [vid for vid, mod in want.items() if vid not in have or (mod and have[vid][0] != mod)]
+        stale = [vid for vid, mod in want.items()
+                 if vid not in have or (mod and not same_modified(have[vid][0], mod))]
         take = stale[:max(left, 0)]
         for vid in take:
             rec = feeds.osv_vuln(vid, **({"get": get} if get else {}))
@@ -591,7 +606,6 @@ def overview(window=DEFAULT_WINDOW, index=None, now=None):
     now = now or time.time()
     if window not in WINDOWS:
         raise Refused(f"window is one of {', '.join(f'{w}d' for w in WINDOWS)}", 422)
-    today = _today(now)
     with _db() as conn:
         hosts = [dict(r) for r in conn.execute("SELECT * FROM hosts ORDER BY hostname")]
         findings = [dict(r) for r in conn.execute("SELECT * FROM findings")]
@@ -599,7 +613,12 @@ def overview(window=DEFAULT_WINDOW, index=None, now=None):
         kev = {r["cve"]: dict(r) for r in conn.execute("SELECT * FROM kev")}
         feeds_ = {"kev_at": _meta(conn, "kev_at"), "kev_count": len(kev), "osv_at": _meta(conn, "osv_at"),
                   "error": _meta(conn, "feed_error") or "", "worked_at": _meta(conn, "worked_at")}
+    return shape(hosts, findings, accs, kev, feeds_, window, index=index, now=now, on=enabled())
 
+
+def shape(hosts, findings, accs, kev, feeds_, window=DEFAULT_WINDOW, index=None, now=None, on=True):
+    now = now or time.time()
+    today = _today(now)
     acc_of = {(a["host_id"], a["vuln_id"]): a for a in accs}
     by_host = {}
     for f in findings:
@@ -644,7 +663,7 @@ def overview(window=DEFAULT_WINDOW, index=None, now=None):
             "matched_at": h["matched_at"], "packages": h["packages"], "unfixed": h["unfixed"],
             "routine": h["routine"], "stale": stale, "state": state, "worst": worst,
             "kev": any(f["kev"] for f in live), "days_open": days_open,
-            "patches": patches_of(live, json.loads(h["unread"] or "{}") if "unread" in h.keys() else {}),
+            "patches": patches_of(live, json.loads(h.get("unread") or "{}")),
             "findings": live[:FINDINGS_SHOWN] + [f for f in open_ if f["accepted"]],
             "live": len(live), "accepted": len(open_) - len(live)})
         summary["accepted"] += len(open_) - len(live)
@@ -659,7 +678,7 @@ def overview(window=DEFAULT_WINDOW, index=None, now=None):
     rank_state = {"exposed": 0, "accepted": 1, "pending": 2, "unsupported": 3, "clear": 4}
     out_hosts.sort(key=lambda h: (rank_state[h["state"]], not h["kev"], -RANK.get(h["worst"], 0),
                                   -(h["days_open"] or 0), h["hostname"]))
-    return {"enabled": enabled(), "window": window, "today": today, "summary": summary, "hosts": out_hosts,
+    return {"enabled": on, "window": window, "today": today, "summary": summary, "hosts": out_hosts,
             "history": history(window, findings, accs, kev, now), "feeds": feeds_}
 
 
@@ -697,9 +716,101 @@ def history(window, findings, accs, kev, now):
 
 
 def kev_nodes(index=None, now=None):
-    body = overview(DEFAULT_WINDOW, index=index, now=now)
+    return marks_of(overview(DEFAULT_WINDOW, index=index, now=now))
+
+
+def marks_of(body):
     nodes = sorted({h["node"] for h in body["hosts"] if h["kev"] and h["node"]})
     return {"nodes": nodes, "kev": body["summary"]["kev"], "exposed": body["summary"]["exposed"]}
+
+
+REPORT_ROWS = 12
+
+
+def known_flaws(body):
+    head = "## KNOWN FLAWS\n\n"
+    if body is None or (not body.get("enabled") and not body.get("hosts")):
+        return head + ("_THREATS is off on this Atlas (ATLAS_THREATS): no machine's packages "
+                       "have been checked against the advisories._\n")
+    s = body["summary"]
+    hosts = body["hosts"]
+    if not hosts:
+        return head + ("_No machine has reported its packages yet: nothing has been checked. "
+                       "A packages token (Settings, Connections) and the collector "
+                       "(collectors/packages) start it._\n")
+    f = body.get("feeds") or {}
+    lines = [head.rstrip("\n"), ""]
+    alarms = []
+    if s["kev"]:
+        alarms.append(f"{s['kev']} with a known-exploited flaw")
+    if s["critical"] or s["high"]:
+        alarms.append(f"{s['critical'] + s['high']} critical or high")
+    lines.append(f"- {s['exposed']} of {s['hosts']} machines have a fix waiting"
+                 + (f" ({', '.join(alarms)})" if alarms else ""))
+    if s["oldest_days"] is not None:
+        lines.append(f"- the oldest open: {s['oldest_host']}, {s['oldest_days']} "
+                     f"day{'s' if s['oldest_days'] != 1 else ''}")
+    told = [f"{s['accepted']} accepted" if s["accepted"] else "",
+            f"{s['pending']} waiting to be matched" if s["pending"] else "",
+            f"{s['stale']} not heard from in {STALE_DAYS} days" if s["stale"] else ""]
+    if any(told):
+        lines.append("- " + " · ".join(t for t in told if t))
+    lines.append(f"- KEV catalogue read {_day(f.get('kev_at')) or 'not yet'}"
+                 f" · OSV asked {_day(f.get('osv_at')) or 'not yet'}"
+                 + ("" if body.get("enabled") else " · THREATS is off now: this is what was kept"))
+    if f.get("error"):
+        lines.append(f"- the last read failed: {f['error']}")
+
+    exposed = [h for h in hosts if h["state"] == "exposed"]
+    if exposed:
+        lines += ["", "    machine              worst     KEV  patches  oldest"]
+        for h in exposed[:REPORT_ROWS]:
+            lines.append(f"    {h['hostname'][:20]:<20} {h['worst'] or 'unrated':<9} "
+                         f"{'yes' if h['kev'] else '':<4} {len(h['patches']):>7}  "
+                         f"{h['days_open']} day{'s' if h['days_open'] != 1 else ''}")
+        if len(exposed) > REPORT_ROWS:
+            lines.append(f"    and {len(exposed) - REPORT_ROWS} more (THREATS has them all)")
+
+    kev_lines = []
+    for h in exposed:
+        for p in h["patches"]:
+            for x in p["exploited"]:
+                kev_lines.append(f"- {h['hostname']}: {p['package']} {p['installed'] or ''} → "
+                                 f"{p['fixed'] or 'no fix named'} · {x['id']}"
+                                 + (f" ({x['name']}, on the list since {x['added']})" if x["name"] else ""))
+    if kev_lines:
+        lines += ["", "### Known exploited, with a fix waiting", "", *kev_lines]
+
+    accepted = [(h, x) for h in hosts for x in h["findings"] if x.get("accepted")]
+    if accepted:
+        lines += ["", "### Accepted, and not counted", ""]
+        for h, x in accepted:
+            a = x["accepted"]
+            lines.append(f"- {h['hostname']}: {x['vuln_id']} in {x['package']}: {a['reason']} "
+                         f"({'until ' + a['expires_at'] if a['expires_at'] else 'for good'})")
+
+    unseen = [h for h in hosts if h["stale"] or h["state"] in ("pending", "unsupported")]
+    if unseen:
+        lines += ["", "### Not checked lately", ""]
+        why = {"pending": "waiting for its first match", "unsupported": "a system OSV cannot be asked about"}
+        for h in unseen:
+            lines.append(f"- {h['hostname']}: "
+                         + (f"no report since {_day(h['reported_at'])}" if h["stale"] else why[h["state"]]))
+    return "\n".join(lines) + "\n"
+
+
+def known_flaws_now():
+    try:
+        if not enabled() and not os.path.exists(path()):
+            return known_flaws(None)
+        with _db() as conn:
+            kept = conn.execute("SELECT 1 FROM hosts LIMIT 1").fetchone()
+        if not enabled() and not kept:
+            return known_flaws(None)
+        return known_flaws(overview())
+    except Exception as e:
+        log.warning("threats: the report could not read the store: %s", e)
+        return "## KNOWN FLAWS\n\n_THREATS could not be read just now: nothing is said about known flaws._\n"
 
 
 def accept(host_id, vuln_id, reason, expires_at, actor, now=None):

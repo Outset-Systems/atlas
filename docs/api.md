@@ -390,6 +390,7 @@ admin only; writes carry `X-Atlas-Write: 1`.
 |---|---|
 | `GET /api/v2/admin/threats?window=21d` | `{enabled, window, today, summary, hosts, history, feeds}`. `window` is `7d`, `21d` or `30d`. Each host carries `state` (`exposed`, `accepted`, `pending`, `unsupported`, `clear`), `node` (the place it matched by name, or null), `worst`, `kev`, `days_open`, `stale` (no report in 3 days), `unfixed` (advisories with no fix yet, not listed), `patches` (one a package: `installed`, the newest `fixed` among its advisories, `count`, the worst `severity`, `kev`, the first ids and the known-exploited ones) and its open `findings`, the worst 60 and every accepted one, each with `vuln_id`, `package`, `installed`, `fixed`, `severity`, `cvss`, `kev`, `kev_added`, `kev_name` and `accepted`. `summary` counts `hosts`, `exposed`, `kev`, `critical`, `high`, `medium`, `low`, `accepted`, `stale`, `pending` and the oldest open finding. `history.days` is one entry a day of exposed machines by their worst severity, with the KEV part of each; `history.marks` are the days a matched CVE joined the KEV catalogue. |
 | `GET /api/v2/admin/threats/marks` | `{nodes, kev, exposed}`: the places with an open, unaccepted KEV match (what blinks on the map). |
+| `GET /api/v2/threats`, `GET /api/v2/threats/marks` | The same two answers for every visitor, from an invented store, on a look-only demo only (`ATLAS_DEMO_FIGURES=1` with the bundled demo shown); `demo: true` rides on the first. 404 anywhere else. |
 | `POST /api/v2/admin/threats/acceptances` | `{host_id, vuln_id, reason, expires_at}`. `reason` is required; `expires_at` (`YYYY-MM-DD`, after today) is optional. 201. 404 for a finding that is not open; 409 if it is already accepted. |
 | `DELETE /api/v2/admin/threats/acceptances/<id>` | Withdraws an acceptance: the finding counts again. |
 | `DELETE /api/v2/admin/threats/hosts/<id>` | Forgets a machine and its findings. If it reports again it starts afresh. |
@@ -489,7 +490,7 @@ At the root of the site, with no prefix:
 | `GET /` | viewer | The map page. |
 | `GET /world-tiles` | admin, or anyone on an Atlas with no sign-in | The world map's tile file (`ATLAS_WORLD_TILES`, else the one the map editor fetched), read in byte ranges; 404 when there is none. |
 | `GET /map-art/<name>` | viewer | A map picture. |
-| `GET /report/<name>` | admin | A staged report as a page. A viewer who is not an admin gets a 403 page. |
+| `GET /report/<name>` | admin | A staged report as a page. A viewer who is not an admin gets a 403 page. `security` ends with KNOWN FLAWS, read from THREATS when the page is opened (or a line saying nothing has been checked). |
 | `GET /auth/login`, `/auth/oidc/start`, `/auth/oidc/callback` | anyone | The sign-in page and the single sign-on round trip. |
 | `GET /metrics` | the metrics token | Prometheus metrics; 404 when `ATLAS_METRICS_TOKEN` is unset. |
 

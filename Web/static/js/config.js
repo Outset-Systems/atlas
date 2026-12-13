@@ -81,6 +81,7 @@ export const themeText = (key, fallback = '') => CFG.THEME.text?.[key] || fallba
     if (given.auth) Object.assign(CFG.AUTH, given.auth);
     if (given.whois === false) CFG.WHOIS = false;
     CFG.DEMO_TRUST = given.demoTrust === true;
+    CFG.DEMO_THREATS = given.demoThreats === true;
     CFG.DEMO_LINK = typeof given.demoLink === 'string' && given.demoLink.startsWith('https://') ? given.demoLink : '';
     CFG.DEMO_MAP = typeof given.demoMap === 'string' ? given.demoMap.slice(0, 60) : '';
     CFG.DEMO_MAPS = (Array.isArray(given.demoMaps) ? given.demoMaps : [])

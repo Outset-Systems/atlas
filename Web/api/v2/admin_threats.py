@@ -83,6 +83,25 @@ def threats_forget(host_id):
     return jsonify({"ok": True})
 
 
+@bp.route("/threats")
+def threats_demo_read():
+    import demothreats
+    if not demothreats.enabled():
+        abort(404)
+    try:
+        return jsonify(demothreats.overview(_window(), index=_index()))
+    except threats.Refused as e:
+        return _refusal(e)
+
+
+@bp.route("/threats/marks")
+def threats_demo_marks():
+    import demothreats
+    if not demothreats.enabled():
+        abort(404)
+    return jsonify(threats.marks_of(demothreats.overview(index=_index())))
+
+
 hook_bp = Blueprint("threats_ingest", __name__, url_prefix="/ingest/packages")
 limiter = ingest._RateLimiter(limit=threats.RATE_LIMIT, window=60.0)
 
