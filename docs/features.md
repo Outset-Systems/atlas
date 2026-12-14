@@ -98,8 +98,11 @@ Every picture is in [the README](../README.md); every setting is in
   machine's missing patches. Machines report daily with a small collector
   (Debian, Ubuntu, Windows); Atlas asks OSV by package name and version only.
   A known-exploited match blinks its place on the map, and the security report
-  ends with a KNOWN FLAWS section from the same list. Admins only, off until
-  `ATLAS_THREATS=1`. The public demo shows it from an invented list.
+  has a KNOWN FLAWS section from the same list. With Loki and Prometheus set
+  up, each machine also shows who is pushing at it (SSH refused, CrowdSec
+  decisions, upgrades apt sees waiting), beside the flaws and never counted in
+  them. Admins only, off until `ATLAS_THREATS=1`. The public demo shows it
+  from an invented list.
 
 ## Know what is happening
 

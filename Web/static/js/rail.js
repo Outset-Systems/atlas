@@ -28,19 +28,21 @@ const band = $('cs-band');
 const compass = sceneHome?.querySelector('.scene[data-scene="atlas"]');
 if (compass) compass.title = 'Atlas: the whole map, and the views over it';
 const bandUp = () => Boolean(brand && band && document.documentElement.dataset.band !== 'folded');
-const railIsBar = () => Boolean(brand && band && body.classList.contains('overview-up'));
+const railIsBar = () => Boolean(brand && band && body.classList.contains('overview-up') && bandUp());
+const railHeads = () => Boolean(brand && band && body.classList.contains('overview-up') && !bandUp());
 const labels = $('band-labels');
 let seat = '';
 function placeHome() {
   if (!onRail() || !sceneHome || !column) return;
-  const want = railIsBar() ? 'rail' : bandUp() ? 'band' : 'column';
+  const want = railIsBar() ? 'rail' : railHeads() && labels ? 'rail-head' : bandUp() ? 'band' : 'column';
   if (want === seat) return;
   seat = want;
   if (want === 'band') band.prepend(sceneHome);
-  else if (want === 'rail' && labels) labels.prepend(sceneHome);
+  else if (want === 'rail' || want === 'rail-head') labels.prepend(sceneHome);
   else column.prepend(sceneHome);
-  if (brand && band) { if (want === 'column') band.prepend(brand); else sceneHome.prepend(brand); }
-  sceneHome.classList.toggle('home-brand', want !== 'column' && Boolean(brand));
+  const named = want === 'band' || want === 'rail';
+  if (brand && band) { if (!named) band.prepend(brand); else sceneHome.prepend(brand); }
+  sceneHome.classList.toggle('home-brand', named && Boolean(brand));
   body.classList.toggle('atlas-in-tools', want === 'column');
 }
 placeHome();
@@ -315,7 +317,7 @@ if (onRail() && nav) {
   const markHead = () => {
     if (!tail || body.classList.contains('drawer-open')) return;
     if (document.documentElement.dataset.band !== 'folded') return;
-    if (body.classList.contains('deck') || body.classList.contains('overview-up')) return;
+    if (body.classList.contains('deck')) return;
     const y = Math.round(tail.getBoundingClientRect().top);
     if (y > 0) body.style.setProperty('--rail-head-y', `${y}px`);
   };

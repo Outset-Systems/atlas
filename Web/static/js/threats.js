@@ -13,6 +13,7 @@ import { takeKev, watchKev } from './threats-marks.js';
 
 const DEMO = () => !canAdminWrite() && CFG.DEMO_THREATS;
 const API = 'api/v2/admin/threats';
+const PRESSURE = 'api/v2/admin/activity/pressure';
 const READ = () => (DEMO() ? 'api/v2/threats' : API);
 const F = folds('threats');
 const WINDOW_KEY = 'atlas.threats.window';
@@ -25,6 +26,7 @@ const S = {
   window: M.DEFAULT_WINDOW,
   form: null,
   armed: '',
+  pressure: null,
   busy: false,
 };
 
@@ -38,6 +40,13 @@ async function load() {
     S.error = '';
     takeKev(M.kevFrom(S.body));
   } catch (err) { S.error = err.message || String(err); }
+  draw();
+  loadPressure();
+}
+
+async function loadPressure() {
+  if (DEMO()) { S.pressure = null; return; }
+  try { S.pressure = await getJSON(PRESSURE); } catch { S.pressure = null; }
   draw();
 }
 
@@ -122,13 +131,16 @@ function rowHTML(h) {
     (f.cvss !== null && f.cvss !== undefined ? `<span class="th-badge th-cvss">CVSS ${esc(f.cvss.toFixed(1))}</span>` : '') +
     (h.live > 1 ? `<span class="th-badge th-cvss">+${h.live - 1} more</span>` : '') : '';
   const where = h.node ? '' : '<i class="th-off">not on the map</i>';
+  const fig = M.pressureOf(h, S.pressure);
+  const push = M.pressed(h, fig)
+    ? `<span class="th-badge th-press" title="${esc(M.pressureLine(fig))}">PRESSED</span>` : '';
   return `<tr class="th-row ${b.cls}${h.kev ? ' th-row-kev' : ''}${h.state === 'stale' ? ' th-row-stale' : ''}" data-row="${esc(hostKey(h))}" data-key="${esc(hostKey(h))}" tabindex="0">
     <td class="th-node">${esc(h.hostname)}${h.stale ? ` <i class="th-off">last heard ${esc(M.dayOf(h.reported_at))}, not counted</i>` : ''}${where}</td>
     <td><span class="th-pkg" title="${esc(f ? f.package : '')}">${esc(f ? f.package : M.systemWord(h))}</span></td>
     <td class="th-ver">${esc(f ? M.versionWord(f.installed) : '')}</td>
     <td class="th-ver th-fix">${esc(f ? M.versionWord(f.fixed) : '')}</td>
     <td class="th-cve">${f ? `<span class="th-id">${esc(f.vuln_id)}</span>${f.kev_name ? `<span class="th-nick">${esc(f.kev_name)}</span>` : ''}` : ''}</td>
-    <td><span class="th-badges">${badges || `<span class="seal-days">${esc(b.word)}</span>`}</span></td>
+    <td><span class="th-badges">${push}${badges || `<span class="seal-days">${esc(b.word)}</span>`}</span></td>
     <td class="th-days">${esc(h.days_open === null || h.days_open === undefined ? '' : String(h.days_open))}</td>
   </tr>`;
 }
@@ -151,7 +163,7 @@ function blocksHTML() {
         <span class="ldg-zcount">${g.members.length}</span>
       </div>
       <table class="th-table"><thead><tr><th>Node</th><th>Package</th><th>Installed</th><th>Fixed</th><th>CVE</th><th>Badges</th><th class="th-days">Days open</th></tr></thead>
-      <tbody>${g.members.map(rowHTML).join('')}</tbody></table>
+      <tbody>${(g.key === 'exposed' ? M.pressedFirst(g.members, S.pressure) : g.members).map(rowHTML).join('')}</tbody></table>
     </div>`;
   }).join('') + (silent.length ? silentHTML(silent, gs.length) : '');
 }
@@ -186,7 +198,12 @@ function drawHead() {
   headEl.innerHTML = first + h.facts.map((s) => (s.endsWith('not reporting') && h.silent.length
     ? `<span class="rt-waiting" title="${esc(h.silent.join(', '))}"> · ${esc(s)}</span>`
     : `<span class="rt-waiting"> · ${esc(s)}</span>`)).join('') +
-    (h.error ? `<span class="rt-warn"> · ${esc(h.error)}</span>` : '');
+    (h.error ? `<span class="rt-warn"> · ${esc(h.error)}</span>` : '') +
+    aptHTML(M.aptSilent(S.pressure));
+}
+
+function aptHTML(apt) {
+  return apt ? `<span class="rt-warn" title="${esc(apt.names.join(', '))}"> · ${esc(apt.text)}</span>` : '';
 }
 
 function draw() {
@@ -327,6 +344,7 @@ function describeRow(row) {
   if (live.length && !DEMO()) actions.push({ main: !h.node, label: 'Accept with a reason', run: () => seatForm(hostKey(h), acceptForm(h)) });
   if (!DEMO()) actions.push({ label: S.armed === `forget:${h.id}` ? 'Forget it and its findings?' : 'Forget', run: () => forget(h) });
   const also = M.alsoLine(h);
+  const push = M.pressureLine(M.pressureOf(h, S.pressure));
   return {
     kicker: `THREATS · ${(h.os || h.platform || '').toUpperCase()}`,
     name: `Missing patches on ${h.hostname}`,
@@ -338,7 +356,8 @@ function describeRow(row) {
     html: ((h.patches || []).length || accepted.length
       ? (h.patches || []).map(upgradeHTML).join('') + accepted.map(patchHTML).join('')
       : '<p class="scn-hint">Nothing missing.</p>') +
-      (also ? `<p class="th-also">${esc(also)}</p>` : ''),
+      (also ? `<p class="th-also">${esc(also)}</p>` : '') +
+      (push ? `<p class="th-press-line">${esc(push)}</p>` : ''),
     lists: DEMO() ? [] : [{ title: 'Accepted', items: accepted.map((f) => ({
       name: `Withdraw ${f.vuln_id}`, sub: f.accepted.reason,
       run: () => write(`${API}/acceptances/${f.accepted.id}`, undefined, 'DELETE', `${f.vuln_id} counts again on ${h.hostname}.`) })) }],

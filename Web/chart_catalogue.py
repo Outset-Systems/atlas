@@ -22,6 +22,12 @@ _TRAEFIK_LINE = ('{job="traefik"} | pattern `<ip> - <_> [<_>] "<method> <path> <
                  '<status> <size> <_> <_> <_> "<router>" <rest>`')
 _NET_DEV = 'device!~"lo|veth.*|br.*|docker.*|virbr.*|tap.*"'
 
+SSH_STREAM = '{job="auth"}'
+SSH_REFUSED = (SSH_STREAM + ' |~ "Failed password|Invalid user|authentication failure|'
+               'Refusing certificate|Connection closed by authenticating user|'
+               'Disconnected from authenticating user|maximum authentication attempts"')
+SSH_ACCEPTED = SSH_STREAM + ' |= "Accepted"'
+
 CATALOGUE = {
     "containers.cpu": dict(
         title="CPU by container", kind="series", unit="pct", source="prom",
@@ -90,13 +96,11 @@ CATALOGUE = {
     "edge.ssh_denied": dict(
         title="Failed SSH auth by host", kind="bars", unit="count", source="loki",
         window=DEFAULT_WINDOW, grafana=("example", 11),
-        queries=[('sum by (host) (count_over_time({job="auth"} |~ "Failed password|'
-                  'Invalid user|authentication failure" [$__step]))', "{{host}}")]),
+        queries=[('sum by (host) (count_over_time(' + SSH_REFUSED + ' [$__step]))', "{{host}}")]),
     "edge.ssh_granted": dict(
         title="Accepted SSH logins by host", kind="bars", unit="count", source="loki",
         window=DEFAULT_WINDOW, grafana=("example", 12),
-        queries=[('sum by (host) (count_over_time({job="auth"} |= "Accepted" [$__step]))',
-                  "{{host}}")]),
+        queries=[('sum by (host) (count_over_time(' + SSH_ACCEPTED + ' [$__step]))', "{{host}}")]),
     "edge.scenarios": dict(
         title="Decisions by scenario", kind="series", unit="count", source="prom",
         window=DEFAULT_WINDOW, limit=10, grafana=("example", 32),

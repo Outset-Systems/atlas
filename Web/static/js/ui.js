@@ -536,7 +536,8 @@ function paintViewMenu() {
     const leftHalf = r.left + r.width / 2 < innerWidth / 2;
     viewMenu.style.left = leftHalf ? `${Math.round(r.right + 10)}px` : 'auto';
     viewMenu.style.right = leftHalf ? 'auto' : `${Math.round(innerWidth - r.left + 10)}px`;
-  } else if (sceneHome.closest('.cs-band') || (document.documentElement.dataset.shell === 'rails' && sceneHome.closest('#band-labels'))) {
+  } else if (sceneHome.closest('.cs-band') || (document.documentElement.dataset.shell === 'rails' && sceneHome.closest('#band-labels')
+             && document.documentElement.dataset.band !== 'folded')) {
     viewMenu.style.left = `${Math.max(8, Math.round(r.left))}px`;
     viewMenu.style.right = 'auto';
     viewMenu.style.setProperty('--view-menu-y', `${Math.round(r.bottom + 8)}px`);

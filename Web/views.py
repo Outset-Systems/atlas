@@ -167,7 +167,8 @@ def report(name):
     elif name in reports.REPORTS and not is_admin():
         body, status = "_This scroll is kept for an admin._", 403
     elif name == "security":
-        body = reports._security_scroll()
+        from api.v2.admin_activity import report_readings
+        body = reports._security_scroll(report_readings())
     elif name in reports.REPORTS:
         body, _ = reports._read_report(name)
         if body is None:

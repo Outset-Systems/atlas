@@ -1,5 +1,5 @@
 
-import { A, $, esc, zoneById, FALLBACK_HUE } from './config.js';
+import { A, $, esc, zoneById, FALLBACK_HUE, getJSON } from './config.js';
 import { makeScene } from './scene.js';
 import { folds } from './fold.js';
 import { opensAtFirst } from './fold-model.js';
@@ -8,9 +8,24 @@ import { expectedPlaces } from './reporting-model.js';
 import { stateHTML, accountsState } from './scene-state-model.js';
 import { turningOffHTML } from './turning-off-model.js';
 import { foldOpen } from './turning-off.js';
+import { signInOf, signInWord, unusedCount } from './sign-in-model.js';
 
 let listEl, headEl;
 const F = folds('accounts');
+
+const SIGN_INS = 'api/v2/admin/activity/sign-ins';
+const SIGN_INS_MS = 5 * 60 * 1000;
+let signIns = null;
+let signInsAt = 0;
+let signInsAsking = false;
+async function askSignIns() {
+  if (signInsAsking || Date.now() - signInsAt < SIGN_INS_MS) return;
+  signInsAsking = true;
+  try { signIns = await getJSON(SIGN_INS); } catch { signIns = null; }
+  signInsAt = Date.now();
+  signInsAsking = false;
+  build();
+}
 
 const SUDO = {
   nopasswd: { rank: 0, cls: 'acc-nopass', word: 'sudo · no password' },
@@ -31,6 +46,7 @@ function hosts() {
 
 function accountHTML(a, node) {
   const s = sudoOf(a);
+  const seen = signInWord(signInOf(node.id, a, signIns, node.accounts), signIns);
   const groups = (a.groups || []).filter(Boolean);
   return `<div class="acc-row ${s.cls}" data-key="${esc(`${node.id}|${a.name || ''}`)}" tabindex="0">
     <span class="acc-name">${esc(a.name || '—')}
@@ -42,6 +58,7 @@ function accountHTML(a, node) {
             `<span class="acc-group">${esc(g)}</span>`).join('')}</span>`
         : ''}
       ${a.note ? `<span class="acc-note">${esc(a.note)}</span>` : ''}
+      ${seen ? `<span class="acc-seen">${esc(seen)}</span>` : ''}
     </span>
   </div>`;
 }
@@ -53,6 +70,8 @@ function build() {
   const surveyed = all.filter((n) => charted.includes(n)).length;
   const accounts = charted.flatMap((n) => n.accounts);
   const loud = accounts.filter((a) => sudoOf(a) === SUDO.nopasswd).length;
+  const unused = unusedCount(charted, signIns);
+  if (charted.length) askSignIns();
 
   const stateEl = $('acc-state');
   if (stateEl) stateEl.innerHTML = stateHTML(accountsState(surveyed, all.length));
@@ -67,7 +86,8 @@ function build() {
         ? `<span class="rt-alarm">${loud} account${loud === 1 ? '' : 's'} `
           + `elevate${loud === 1 ? 's' : ''} without a password</span>`
         : `<span class="rt-calm">none elevates without a password</span>`)
-        + (gap ? `<span class="rt-waiting"> · ${gap} not yet charted</span>` : '');
+        + (gap ? `<span class="rt-waiting"> · ${gap} not yet charted</span>` : '')
+        + (unused ? `<span class="rt-waiting"> · ${unused} with no SSH sign-in in ${signIns?.days || 30} days</span>` : '');
     }
   }
 
@@ -123,7 +143,8 @@ function describeAccount(row) {
     name: a.name || '—', state: tone, stateWord: s.word,
     role: `${SOURCE_WORD[a.source] || a.source || 'local'} account`, lore: a.note || '',
     facts: [['Host', node.name], ['Elevates', s.word], ['Source', SOURCE_WORD[a.source] || a.source || 'local'],
-      ['Groups', (a.groups || []).filter(Boolean).join(', ') || 'none']],
+      ['Groups', (a.groups || []).filter(Boolean).join(', ') || 'none'],
+      ['Last SSH sign-in', signInWord(signInOf(id, a, signIns, node.accounts), signIns)]],
     lists: [{ title: `Others on ${node.name}`, items: node.accounts.filter((x) => x !== a).map((x) => ({ name: x.name || '—', sub: sudoOf(x).word })) }],
     actions: d.actions.filter((x) => !x.main),
   };

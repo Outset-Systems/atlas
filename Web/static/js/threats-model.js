@@ -175,3 +175,41 @@ export function kevFrom(body) {
   const nodes = list(body?.hosts).filter((h) => h.kev && h.node).map((h) => h.node);
   return { nodes: [...new Set(nodes)].sort(), kev: body?.summary?.kev || 0 };
 }
+
+
+export const PRESSED_REFUSED = 10;
+
+const slug = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+
+export function pressureOf(h, reading) {
+  if (!reading || !h) return null;
+  const places = reading.places || {};
+  const hosts = reading.hosts || {};
+  return (h.node && places[h.node]) || hosts[slug(h.hostname)] || hosts[slug(String(h.hostname).split('.')[0])] || null;
+}
+
+export function pressureLine(fig) {
+  if (!fig) return '';
+  const bits = [];
+  if (fig.ssh) bits.push(`SSH in the last day: ${fig.ssh.refused} refused · ${fig.ssh.accepted} signed in`);
+  if (fig.crowdsec) bits.push(`its CrowdSec: ${fig.crowdsec.decisions} ${fig.crowdsec.decisions === 1 ? 'decision' : 'decisions'} of its own`);
+  if (typeof fig.apt === 'number') bits.push(`apt: ${fig.apt} ${fig.apt === 1 ? 'upgrade' : 'upgrades'} waiting`);
+  return bits.join(' · ');
+}
+
+export function pressed(h, fig) {
+  if (!h?.kev || !fig) return false;
+  return (fig.ssh?.refused || 0) >= PRESSED_REFUSED || Boolean(fig.crowdsec);
+}
+
+export function pressedFirst(members, reading) {
+  const ms = list(members);
+  return [...ms.filter((h) => pressed(h, pressureOf(h, reading))), ...ms.filter((h) => !pressed(h, pressureOf(h, reading)))];
+}
+
+export function aptSilent(reading) {
+  const rows = list(reading?.apt_silent);
+  if (!rows.length) return null;
+  return { text: `apt sees upgrades waiting on ${rows.length} ${rows.length === 1 ? 'machine' : 'machines'} THREATS hears nothing from`,
+           names: rows.map((r) => `${r.node || r.host} (${r.apt})`) };
+}

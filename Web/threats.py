@@ -630,6 +630,17 @@ def overview(window=DEFAULT_WINDOW, index=None, now=None, places=None):
                  places=places)
 
 
+def heard(now=None):
+    if not enabled():
+        return None
+    if not os.path.exists(path()):
+        return []
+    now = now or time.time()
+    with _db() as conn:
+        rows = conn.execute("SELECT hostname, reported_at FROM hosts").fetchall()
+    return [r["hostname"] for r in rows if not _older_than(r["reported_at"], STALE_DAYS * 24, now)]
+
+
 def shape(hosts, findings, accs, kev, feeds_, window=DEFAULT_WINDOW, index=None, now=None, on=True,
           places=None):
     now = now or time.time()
@@ -772,7 +783,7 @@ def marks_of(body):
 REPORT_ROWS = 12
 
 
-def known_flaws(body):
+def known_flaws(body, apt_silent=None):
     head = "## KNOWN FLAWS\n\n"
     if body is None or (not body.get("enabled") and not body.get("hosts")):
         return head + ("_THREATS is off on this Atlas (ATLAS_THREATS): no machine's packages "
@@ -796,6 +807,9 @@ def known_flaws(body):
     if p and p["expected"]:
         lines.append(f"- {p['reporting']} of the {p['expected']} machines on the map report"
                      + (f"; not reporting: {', '.join(p['silent'])}" if p["silent"] else ""))
+    if apt_silent and body.get("enabled"):
+        lines.append("- apt sees upgrades waiting where THREATS hears nothing: "
+                     + ", ".join(f"{r.get('node') or r.get('host')} ({r.get('apt')})" for r in apt_silent))
     if s["oldest_days"] is not None:
         lines.append(f"- the oldest open: {s['oldest_host']}, {s['oldest_days']} "
                      f"day{'s' if s['oldest_days'] != 1 else ''}")
@@ -854,7 +868,7 @@ def known_flaws(body):
     return "\n".join(lines) + "\n"
 
 
-def known_flaws_now(data=None):
+def known_flaws_now(data=None, apt_silent=None):
     try:
         if not enabled() and not os.path.exists(path()):
             return known_flaws(None)
@@ -863,8 +877,8 @@ def known_flaws_now(data=None):
         if not enabled() and not kept:
             return known_flaws(None)
         if data is None:
-            return known_flaws(overview())
-        return known_flaws(overview(index=node_index(data), places=reporting.expected_places(data)))
+            return known_flaws(overview(), apt_silent)
+        return known_flaws(overview(index=node_index(data), places=reporting.expected_places(data)), apt_silent)
     except Exception as e:
         log.warning("threats: the report could not read the store: %s", e)
         return "## KNOWN FLAWS\n\n_THREATS could not be read just now: nothing is said about known flaws._\n"

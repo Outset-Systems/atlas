@@ -3740,6 +3740,9 @@ body.constellation .mk.active .mk-dot { opacity: 0.35; }
 .th-patch-acc { font-size: 0.8rem; font-style: italic; color: var(--text-dim); margin-top: 6px; }
 #threats .scn-link-sub { min-width: 0; max-width: 60%; overflow: hidden; text-overflow: ellipsis; }
 .th-also { font-size: 0.8rem; color: var(--text-dim); border-top: 1px dashed var(--ink-line); padding-top: 8px; }
+.th-press { color: var(--sem-warn); border-color: currentColor; font-weight: 600; }
+.th-press-line { font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; color: var(--text-dim);
+  border-top: 1px dashed var(--ink-line); padding-top: 8px; margin-top: 8px; overflow-wrap: anywhere; }
 .mk.mk-kev .mk-dot::after, :is(.wm-site, .wm-core)[data-kev]::before {
   content: ''; position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px;
   border-radius: 50%; border: 2px solid var(--sem-down); pointer-events: none; animation: th-ring 2.4s ease-in-out infinite;
@@ -3803,6 +3806,7 @@ body.constellation .mk.active .mk-dot { opacity: 0.35; }
   font-family: 'Alegreya Sans', sans-serif; font-size: 0.78rem;
   color: var(--text-dim); opacity: 0.62; font-style: italic;
 }
+.acc-seen { font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; color: var(--text-dim); }
 .acc-row.acc-plain   .acc-sudo { color: var(--text-dim); opacity: 0.6; }
 .acc-row.acc-sudo    { border-left-color: color-mix(in srgb, var(--sem-warn) 35%, transparent); }
 .acc-row.acc-sudo    .acc-sudo { color: var(--sem-warn); opacity: 0.85; }
@@ -4492,8 +4496,9 @@ body:is([data-view="overview"], [data-view="nodes"], [data-view="topology"]) #co
 .premise-bar .pm-fold { cursor: pointer; }
 .premise-bar .pm-fold[aria-expanded="false"] { color: var(--text-dim); }
 .premise-bar .pm-fold:is(:hover, :focus-visible) { color: var(--gilt-bright); }
-body.world-card #card {
+:root:not([data-scheme="light"]) #card {
   --parchment: var(--crumb-glass); --parchment-dim: var(--crumb-glass); --card-ink: var(--text);
+  --card-ink-soft: var(--text-dim); --brass: var(--gilt); --warn-ink: var(--sem-warn);
   border: 1px solid rgba(var(--gilt-rgb), 0.35); border-radius: 8px; box-shadow: var(--crumb-shadow);
   backdrop-filter: blur(6px);
 }

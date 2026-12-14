@@ -536,6 +536,65 @@ def overview(data, feed, now=None):
     }
 
 
+REPORT_DAYS = 7
+_SENDER_WORD = {"opencanary": "OpenCanary", "canarytokens": "Canarytokens", "generic": "a script (generic)"}
+
+
+def report_section(ov, now=None, trips=None):
+    now = time.time() if now is None else now
+    head = "## TRIPWIRES\n\n"
+    stones = [s for s in ov.get("tripwires") or [] if not s.get("retired")]
+    src = ov.get("sources") or {}
+    hook, decoys = src.get("webhook") or {}, src.get("decoys") or {}
+    if not stones and hook.get("contact") == "off" and decoys.get("contact") == "off":
+        return head + "_No tripwire is charted and nothing listens for one._\n"
+    lines = [head.rstrip("\n"), "", f"_as of {ov.get('generated') or iso_utc(now)}_", ""]
+    week = now - REPORT_DAYS * 86400
+    names = {str(s.get("id")): s.get("name") or str(s.get("id")) for s in ov.get("tripwires") or []}
+    recent = [_trip_view(e) for e in trips or []
+              if _epoch((e.get("trip") or {}).get("last_at") or e.get("at")) >= week]
+    n = sum(int(t.get("count") or 1) for t in recent)
+    named = sorted({names.get(str(t.get("tripwire")), "an unmatched trip") for t in recent})
+    lines.append(f"- trips in the last {REPORT_DAYS} days: {n}" + (f" ({', '.join(named)})" if named else ""))
+    c = ov.get("counts") or {}
+    lit = [s.get("name") or s.get("id") for s in stones if s.get("lit")]
+    lines.append(f"- {len(stones)} tripwire{'s' if len(stones) != 1 else ''} charted"
+                 + (f"; lit, waiting for an acknowledgement: {', '.join(lit)}" if lit else "; none lit"))
+    if c.get("expired"):
+        lines.append(f"- {c['expired']} past {'its' if c['expired'] == 1 else 'their'} expiry date")
+    heard = []
+    for name, row in sorted((hook.get("by") or {}).items()):
+        word = _SENDER_WORD.get(name, name)
+        heard.append(f"{word} last heard {_day(row.get('last_heard'))}" if row.get("last_heard")
+                     else f"{word} never heard")
+    if hook.get("contact") == "off":
+        heard.append("the webhook is off")
+    elif not hook.get("by"):
+        heard.append("the webhook is on and has heard no sender yet")
+    heard.append({"ok": "the decoy feed answers", "lost": "the decoy feed does not answer",
+                  "off": "no decoy feed"}.get(decoys.get("contact"), "no decoy feed"))
+    lines.append("- listening: " + "; ".join(heard))
+    unheard = [s.get("name") or s.get("id") for s in stones if s.get("state") == "unheard"]
+    if unheard:
+        lines.append(f"- nothing listens for: {', '.join(unheard)}: touched, they would show nothing")
+    if hook.get("contact") == "ok":
+        lines.append("- a webhook sender has no heartbeat: \"last heard\" is its last word, not proof it still listens")
+    return "\n".join(lines) + "\n"
+
+
+def _day(iso):
+    return str(iso or "")[:10] or "never"
+
+
+def report_section_now(data, feed, now=None):
+    try:
+        trips = [e for e in events.listing(limit=events.KEEP) if is_trip(e)]
+        return report_section(overview(data or {}, feed or {}, now), now, trips)
+    except Exception as e:
+        log.warning("tripwires: the report could not read them: %s", e)
+        return "## TRIPWIRES\n\n_The tripwires could not be read just now: nothing is said of them._\n"
+
+
 def _is_loopback(url):
     host = (urlsplit(url).hostname or "").lower()
     if host == "localhost" or host.endswith(".localhost"):

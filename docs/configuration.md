@@ -63,7 +63,7 @@ beside `ATLAS_DATA` and rarely need changing.
 | `ATLAS_REVISIONS` | `<data dir>/revisions` | Directory of dataset snapshots written on every change (the change log). | no | no |
 | `ATLAS_OBSERVED` | `<data dir>/observed.json` | What discovery and scans observed, used for drift reports. | no | no |
 | `ATLAS_EVENTS` | `<data dir>/events.json` | The event history (faults, recoveries, acknowledgements). | no | no |
-| `ATLAS_REPORTS` | `<data dir>/reports` | Directory of generated reports the app serves. `/report/security` reads `security-report.md` there (admins only) and adds KNOWN FLAWS from THREATS when it is opened. | no | no |
+| `ATLAS_REPORTS` | `<data dir>/reports` | Directory of generated reports the app serves. `/report/security` reads `security-report.md` there (admins only) and adds a section per security scene (TRIPWIRES, KNOWN FLAWS, ACCOUNTS) when it is opened. | no | no |
 | `ATLAS_MAINTENANCE` | `<data dir>/maintenance.json` | Planned maintenance windows. | no | no |
 | `ATLAS_RENEWALS_FILE` | `<data dir>/renewals.json` | RENEWALS: what is paid for (subscriptions, licences, domains, contracts), what it costs and the day it renews. Written from the RENEWALS scene by an admin, by hand or from a CSV. Not map data: never in an export, a revision or a token's read. Back it up with the data folder. | no | no |
 | `ATLAS_THREATS_FILE` | `<data dir>/threats.db` | THREATS: each reporting machine's package list, the findings matched against it, the advisories and KEV catalogue read for them, and the acceptances an admin recorded. SQLite. Not map data: never in an export, a revision or a token's read. | no | no |
@@ -520,6 +520,35 @@ A finding closes when a later report no longer has the package at an affected
 version. An admin can accept one with a reason and an optional end date: it
 stays listed, marked accepted, and leaves the counts and the map's blink until
 that day. A machine with an open KEV match blinks on the map, for admins only.
+
+### Who is pushing: SSH, CrowdSec and apt beside THREATS
+
+THREATS says what is weak on a machine. With a Loki and a Prometheus set up
+in Settings, Sources (the same ones the Sky and the Depths draw from), it also
+says who is pushing at it, on a line in that machine's detail: SSH refused and
+signed in over the last day, the decisions its own CrowdSec engine made, and
+the upgrades apt says are waiting. These are never counted in with the flaws.
+A machine with a known-exploited flaw and 10 or more refused SSH attempts in a
+day, or with a CrowdSec engine of its own, is listed first and marked PRESSED.
+apt's count is also a cross-check: a machine where apt sees upgrades waiting
+and THREATS has heard nothing for 2 days is named in the head and the report,
+which is how a stopped collector shows.
+
+ACCOUNTS uses the same logs to say when each charted account last signed in
+over SSH, or that it has not in the 30 days Loki keeps.
+
+What it reads, and what it expects there:
+
+| Reading | Source | Expects |
+|---|---|---|
+| SSH refused and signed in | Loki | `{job="auth"}` lines from each host's auth log, labelled `host` with the machine's name |
+| CrowdSec decisions | Prometheus | `cs_active_decisions` labelled `host` and `origin`; only `crowdsec` and `cscli` decisions count, not the community blocklist |
+| Upgrades waiting | Prometheus | `apt_upgrades_pending` labelled `host` |
+
+A machine is matched to a place by its exact name, as THREATS matches
+reports. Nothing is shown for a machine whose log or series is missing, and
+an Atlas with neither source shows none of it: "0 refused" is only said of a
+machine whose auth log is read. Both reads are admin-only.
 
 ### Turning THREATS off, and removing it
 
