@@ -51,10 +51,10 @@ def section(data, sign_ins=None, index=None, now=None):
             if users is None:
                 continue
             read += 1
-            charted = {str((a or {}).get("name") or "") for a in n["accounts"]}
+            names = {str((a or {}).get("name") or "") for a in n["accounts"]}
             for a in n["accounts"]:
                 name = str((a or {}).get("name") or "")
-                if name and name not in users and not _loose(users, name, charted):
+                if name and name not in users and not _loose(users, name, names):
                     quiet.append(f"{name} on {n.get('name') or n['id']}")
         if read:
             lines.append(f"- no SSH sign-in in {days} days: {', '.join(quiet)}" if quiet

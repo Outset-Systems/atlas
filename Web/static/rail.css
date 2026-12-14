@@ -227,6 +227,24 @@ body.chrome-rail.region-open:not(.premise-plan-open) .premise-bar {
   height: 42px; box-sizing: border-box; padding: 0 10px 0 16px; border-radius: 21px;
   flex-wrap: nowrap; white-space: nowrap; max-width: calc(100vw - var(--rail-clear) - 140px);
 }
+body.chrome-rail .premise-bar .pm-head { display: inline-flex; align-items: center; margin-left: -6px; margin-right: 2px; }
+body.chrome-rail .premise-bar .scene-home { flex-direction: row; align-items: center; }
+body.chrome-rail .premise-bar .scene,
+body.chrome-rail .premise-bar .scene.active {
+  width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; gap: 0;
+  background: none; color: var(--text-dim); letter-spacing: 0;
+}
+body.chrome-rail .premise-bar .scene :is(.rail-ico, .scene-name) { display: none; }
+body.chrome-rail .premise-bar .scene-home[data-ground="mark"] .pm-mark,
+body.chrome-rail .premise-bar .scene-home[data-ground="globe"] .pm-globe { display: block; width: 17px; height: 17px; }
+body.chrome-rail .premise-bar .scene-home[data-ground="mark"] .pm-mark { width: 20px; height: 20px; }
+body.chrome-rail .pm-mark .pm-ring { fill: none; stroke: var(--parchment-dim); stroke-width: 2.4; stroke-dasharray: 290 50 20 0; transition: stroke 200ms; }
+body.chrome-rail .pm-mark .pm-dot { fill: var(--gilt); }
+body.chrome-rail .premise-bar .scene:is(:hover, :focus-visible) { color: var(--gilt-bright); }
+body.chrome-rail .premise-bar .scene:is(:hover, :focus-visible) .pm-ring { stroke: var(--gilt-bright); }
+body.chrome-rail .premise-bar .scene:focus-visible { outline: 2px solid var(--gilt-bright); outline-offset: 1px; }
+body.chrome-rail .premise-bar .scene-more { width: 18px; height: 26px; }
+
 body.chrome-rail.premise-plan-open:is(*, .editor-open) .premise-bar { right: auto; left: var(--rail-clear); transform: none; }
 body.chrome-rail.premise-plan-open.editor-open:not(.editor-right) .premise-bar { left: calc(var(--rail-clear) + var(--editor-clear, 0px)); }
 body.chrome-rail #region-lens .rl-crumbs { left: calc(var(--rail-clear) + 6px); }

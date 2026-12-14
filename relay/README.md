@@ -83,14 +83,31 @@ New-LocalUser atlas-read -Password (Read-Host -AsSecureString)   # or a domain a
 ```
 
 The installer registers a JEA endpoint, `AtlasHyperV`, then set `endpoint = "AtlasHyperV"`
-under `[hyperv]`. In it the account can run one command, `Get-AtlasHyperVInventory` (the
-relay's read, word for word), and nothing else: no other command, no script, no drive. The
+under `[hyperv]`. In it the account can run two commands, neither taking a parameter:
+`Get-AtlasHyperVInventory` (the relay's read, word for word) and `Get-AtlasLocalAccounts`
+(local accounts and the members of the groups that grant more than a sign-in). Nothing calls
+the second yet: it is the first step of reading ACCOUNTS from Windows hosts without a task on
+each one. Missing updates are not read here, because Windows Update refuses a search from a
+remote sign-in (`0x80070005`); THREATS on a Windows server still comes from the packages
+collector's scheduled task. Nothing else is
+visible: no other command, no script, no drive. The installer names the computer and asks
+before it changes anything, and refuses a domain controller. The
 command runs as a temporary virtual account that is in `Hyper-V Administrators` and no other
 group, so the account itself needs no group on the host, and the installer takes it out of
 `Hyper-V Administrators` and `Remote Management Users` if it is there (`-KeepGroups` leaves
 them). Each session is transcribed under `C:\ProgramData\AtlasHyperV\Transcripts`, readable by
 administrators only. Registering restarts WinRM. `-OutDir <folder>` writes the two files and
 checks them without registering anything; `-Remove` takes the endpoint away.
+
+To let the reader check it is talking to the host, open WinRM over HTTPS too, with a
+certificate already on the host that names it (the script requests none):
+
+```powershell
+.\Enable-AtlasWinRMHttps.ps1 -Name hv1.corp.example -AllowFrom <reader's address>
+```
+
+It adds an HTTPS listener and one firewall rule for TCP 5986 from those addresses only, and
+leaves the HTTP listener alone; `-Remove` takes both away.
 
 Without `endpoint` the relay opens a full PowerShell session and sends the same read as a
 script, which needs the account in `Hyper-V Administrators` and `Remote Management Users`.

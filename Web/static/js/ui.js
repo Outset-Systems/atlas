@@ -532,7 +532,12 @@ function paintViewMenu() {
   viewMenu.style.setProperty('--view-menu-x', `${Math.max(8, Math.round(r.left))}px`);
   viewMenu.style.setProperty('--view-menu-y', `${Math.max(8, Math.round(r.top))}px`);
   viewMenu.style.left = viewMenu.style.right = '';
-  if (sceneHome.closest('.zoom-stack')) {
+  if (sceneHome.closest('#premise-bar')) {
+    const w = viewMenu.offsetWidth || 240;
+    viewMenu.style.left = `${Math.max(8, Math.min(Math.round(r.left), innerWidth - w - 8))}px`;
+    viewMenu.style.right = 'auto';
+    viewMenu.style.setProperty('--view-menu-y', `${Math.round(r.bottom + 8)}px`);
+  } else if (sceneHome.closest('.zoom-stack')) {
     const leftHalf = r.left + r.width / 2 < innerWidth / 2;
     viewMenu.style.left = leftHalf ? `${Math.round(r.right + 10)}px` : 'auto';
     viewMenu.style.right = leftHalf ? 'auto' : `${Math.round(innerWidth - r.left + 10)}px`;

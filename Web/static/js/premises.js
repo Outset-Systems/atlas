@@ -4,13 +4,14 @@ import {
   boxesOn, crumbLabel, crumbs, descend, hashWithPremise, hiddenAt, leaveTo, lineage, ownHolders,
   planSpots, premiseFromHash, premiseIndex, premiseOfPlan, schematic, standsAt, under,
   floorStack, floorStep, boxFor, boxStop, castAt, manySites, showsByCollection, levelOf, drawnPlans, DRAWN,
-  menuRows, zoomRungs, crumbDoes, siteApart,
+  menuRows, zoomRungs, crumbDoes, siteApart, headLooks, zoomGoes,
 } from './premises-model.js';
 import { floorKey, describe } from './keys-model.js';
 import { groundOf, groundSeen } from './worldmap-model.js';
 
 const SCOPE_KEY = 'atlas.premise';
 const bar = $('premise-bar');
+const barLine = $('pm-trail');
 const sheet = $('premise-sheet');
 const announce = $('premise-announce');
 
@@ -329,11 +330,12 @@ function paintBar() {
     !cl.contains('in-sky') && !cl.contains('depths');
   const on = atStop || bare || (!overWorld && (A.PHONE ? Boolean(ix.size) : (Boolean(at) || inHome) && A.VIEW === 'map'));
   bar.hidden = !on;
+  paintHead();
   document.body.classList.toggle('phone-premises', on && Boolean(A.PHONE));
   if (!on) return;
   if (bare) {
     const site = overWorld && stoodAt ? ix.byId.get(stoodAt) : null;
-    bar.innerHTML = zoomHtml() + (site && !siteInBand()
+    barLine.innerHTML = zoomHtml() + (site && !siteInBand()
       ? `<button type="button" class="rl-crumb rl-here" data-premise="${esc(site.id)}" aria-current="location" ` +
         `title="${esc(`${site.name || site.id}, from an angle`)}">${esc(site.name || site.id)}</button>` : '');
     return;
@@ -343,7 +345,7 @@ function paintBar() {
     const site = lineage(ix, stoodIn)[0] || '';
     const sep = '<span class="rl-sep" aria-hidden="true">›</span>';
     const floors = (ix.children.get(stoodIn) || []).filter((p) => p.level === 'floor');
-    bar.innerHTML = zoomHtml() + (site && !siteInBand() ? `<button type="button" class="rl-crumb" data-premise="${esc(site)}">${esc(ix.byId.get(site)?.name || site)}</button>${sep}` : '') +
+    barLine.innerHTML = zoomHtml() + (site && !siteInBand() ? `<button type="button" class="rl-crumb" data-premise="${esc(site)}">${esc(ix.byId.get(site)?.name || site)}</button>${sep}` : '') +
       `<button type="button" class="rl-crumb rl-here pm-fold" data-fold-stood aria-current="location" aria-expanded="${stoodSheet}" ` +
       `title="${stoodSheet ? 'Hide this, and see only the map' : 'Show what stands here'}">${esc(b?.name || stoodIn)}</button>` +
       (floors.length ? sep + floors.map((f) => `<button type="button" class="rl-crumb pm-floor" data-premise="${esc(f.id)}" ` +
@@ -382,7 +384,7 @@ function paintBar() {
   const homeHtml = inHome
     ? `<span class="rl-crumb rl-here" aria-current="location">${esc(homeName)}</span>`
     : '';
-  bar.innerHTML =
+  barLine.innerHTML =
     (A.PHONE ? `<button type="button" class="rl-crumb pm-open" aria-haspopup="menu" aria-expanded="${menuOpen}" ` +
       'aria-controls="premise-menu">Premises ▾</button>' : zoomHtml() + homeHtml) + crumbHtml +
     (at ? '<button type="button" class="rl-crumb pm-out" data-out title="Back out (Esc)" aria-label="Back out">✕</button>' : '') +
@@ -397,12 +399,14 @@ const ZOOM_GLYPH = {
 };
 function zoomHtml() {
   if (A.PHONE) return '';
-  return '<span class="pm-zooms">' + zoomRungs(groundSeen(A.DATA)).map((z) =>
+  const headed = document.body.classList.contains('chrome-rail');
+  return '<span class="pm-zooms">' + zoomRungs(groundSeen(A.DATA), { headed }).map((z) =>
     `<button type="button" class="pm-zoom" data-zoom="${z.key}" aria-pressed="${z.pressed}" title="${esc(z.word)}" aria-label="${esc(z.word)}">` +
     '<svg class="ci-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" ' +
     `stroke-linejoin="round" aria-hidden="true">${ZOOM_GLYPH[z.key]}</svg></button>`).join('') + '</span>';
 }
 function goZoom(key) {
+  key = zoomGoes(key, { seen: groundSeen(A.DATA), atTop: !premiseScope() && !A.inRegion?.() });
   if (key !== groundSeen(A.DATA)) dispatchEvent(new CustomEvent('atlas:see-ground', { detail: { ground: key } }));
   A.closeCard?.();
   const leaving = Boolean(premiseScope() || A.inRegion?.());
@@ -419,6 +423,32 @@ function showHardware() {
   A.openReliquary?.();
 }
 addEventListener('atlas:ground-seen', () => paintBar());
+
+const HEAD_GLYPHS =
+  '<svg class="pm-head-glyph pm-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" ' +
+  `stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ZOOM_GLYPH.world}</svg>` +
+  '<svg class="pm-head-glyph pm-mark" viewBox="0 0 24 24" aria-hidden="true">' +
+  '<circle class="pm-ring" cx="11" cy="13" r="7.5" pathLength="360"/><circle class="pm-dot" cx="18.5" cy="5.5" r="3"/></svg>';
+function headed() { return Boolean($('scene-home')?.closest('#premise-bar')); }
+function paintHead() {
+  const sceneHome = $('scene-home');
+  const btn = sceneHome?.querySelector('.scene[data-scene="atlas"]');
+  if (!btn) return;
+  if (!btn.querySelector('.pm-head-glyph')) btn.insertAdjacentHTML('afterbegin', HEAD_GLYPHS);
+  const look = headLooks(groundSeen(A.DATA));
+  sceneHome.dataset.ground = look.glyph;
+  if (headed()) { btn.title = look.word; btn.setAttribute('aria-label', look.word); }
+  else { btn.title = headLooks('world').word; btn.removeAttribute('aria-label'); }
+}
+addEventListener('atlas:home-seat', paintHead);
+const sceneHome = $('scene-home');
+sceneHome?.addEventListener('click', (e) => {
+  if (!headed() || !e.target.closest?.('.scene[data-scene="atlas"]')) return;
+  if (headLooks(groundSeen(A.DATA)).does !== 'world') return;
+  e.stopImmediatePropagation();
+  e.preventDefault();
+  goZoom('world');
+}, true);
 
 export function premiseList() {
   const { ix } = tree();

@@ -530,11 +530,22 @@ export function menuRows(index, open = new Set()) {
 }
 
 
-export function zoomRungs(seen) {
+export function zoomRungs(seen, { headed = false } = {}) {
   return [
     { key: 'world', word: '3D map: every site on the streets', pressed: seen === 'world' },
     { key: 'picture', word: '2D map: the picture of every site', pressed: seen === 'picture' },
-  ];
+  ].filter((z) => !headed || z.key === 'picture');
+}
+
+
+export function headLooks(seen) {
+  return seen === 'picture'
+    ? { glyph: 'globe', does: 'world', word: '3D map: every site on the streets, and the views over it' }
+    : { glyph: 'mark', does: 'home', word: 'Atlas: the whole map, and the views over it' };
+}
+
+export function zoomGoes(key, { seen = 'world', atTop = false } = {}) {
+  return key === 'picture' && seen === 'picture' && atTop ? 'world' : key;
 }
 
 export function crumbDoes({ level, here = false, seen = 'world' }) {

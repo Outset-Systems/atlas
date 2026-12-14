@@ -1,14 +1,26 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-  Lets the Atlas relay read this Hyper-V host's inventory, and do nothing else.
+  Lets Atlas read this Hyper-V host's inventory and its local accounts, and do
+  nothing else.
 
 .DESCRIPTION
   Registers a JEA (Just Enough Administration) endpoint, AtlasHyperV by default.
-  Whoever is named with -User can open it and run one command,
-  Get-AtlasHyperVInventory, which reads the host, its virtual machines and their
-  network adapters and answers with JSON. Nothing else is visible in the session:
-  no other command, no script, no provider.
+  Whoever is named with -User can open it and run two commands, neither of
+  which takes a parameter, each answering with JSON:
+
+    Get-AtlasHyperVInventory  the host, its virtual machines and their network
+                              adapters
+    Get-AtlasLocalAccounts    the local accounts (enabled, password rules, days
+                              since last sign-in) and the members of the groups
+                              that grant more than a sign-in
+
+  Nothing else is visible in the session: no other command, no script, no
+  provider. Nothing in them changes anything.
+
+  Missing updates are not read here: Windows Update refuses a search from a
+  remote sign-in (0x80070005, tested 2026-12-13), and the virtual account is
+  not given more groups to get round it.
 
   The command runs as a temporary virtual account that is a member of
   "Hyper-V Administrators" and of no other group. The relay's own account needs
@@ -24,8 +36,13 @@
   Registering the endpoint restarts the WinRM service: open remote sessions to
   this host are dropped.
 
-  The body of Get-AtlasHyperVInventory is the relay's SCRIPT in
-  Web/importers/hyperv_client.py, word for word. A test holds the two equal.
+  Not on a domain controller: there a virtual account's groups are domain
+  groups, so the installer refuses one.
+
+  The body of Get-AtlasHyperVInventory is SCRIPT in
+  Web/importers/hyperv_client.py, and Get-AtlasLocalAccounts is ACCOUNTS_SCRIPT
+  in Web/importers/windows_client.py, word for word. Tests hold each pair
+  equal.
 
 .PARAMETER User
   The account the relay signs in as: a local name (atlas-read), COMPUTER\name or
@@ -117,6 +134,45 @@ $vms = @(Hyper-V\Get-VM | ForEach-Object {
 '@
 # END SCRIPT
 
+$AccountsCommand = 'Get-AtlasLocalAccounts'
+# BEGIN ACCOUNTS: windows_client.ACCOUNTS_SCRIPT, word for word
+$AccountsBody = @'
+$ErrorActionPreference = 'Stop'
+$now = Microsoft.PowerShell.Utility\Get-Date
+$users = @(Microsoft.PowerShell.LocalAccounts\Get-LocalUser | ForEach-Object {
+    [ordered]@{
+        name              = [string]$_.Name
+        enabled           = [bool]$_.Enabled
+        password_required = [bool]$_.PasswordRequired
+        password_expires  = [bool]($null -ne $_.PasswordExpires)
+        last_logon_days   = $(if ($_.LastLogon) { [int]($now - $_.LastLogon).TotalDays } else { -1 })
+        password_age_days = $(if ($_.PasswordLastSet) { [int]($now - $_.PasswordLastSet).TotalDays } else { -1 })
+    }
+})
+$groups = @(foreach ($g in @('Administrators', 'Hyper-V Administrators', 'Remote Desktop Users', 'Remote Management Users', 'Backup Operators')) {
+    $members = $null
+    try {
+        $members = @(Microsoft.PowerShell.LocalAccounts\Get-LocalGroupMember -Group $g | ForEach-Object {
+            [ordered]@{
+                name   = [string]$_.Name
+                kind   = [string]$_.ObjectClass
+                source = [string]$_.PrincipalSource
+            }
+        })
+    } catch {
+        $members = $null
+    }
+    [ordered]@{ group = $g; members = $members }
+})
+[ordered]@{
+    schema   = 1
+    hostname = [System.Net.Dns]::GetHostName().ToLowerInvariant()
+    users    = $users
+    groups   = $groups
+} | Microsoft.PowerShell.Utility\ConvertTo-Json -Depth 5 -Compress
+'@
+# END ACCOUNTS
+
 function Resolve-Principal([string]$Who) {
     if ($Who -notmatch '[\\@]') {
         return "$env:COMPUTERNAME\$Who"
@@ -125,13 +181,16 @@ function Resolve-Principal([string]$Who) {
 }
 
 function Write-RoleCapability([string]$Path) {
-    # One function, no parameters, nothing else visible. ModulesToImport loads
-    # Hyper-V for the function's own use; it makes none of its cmdlets visible.
+    # Two functions, no parameters, nothing else visible. ModulesToImport
+    # loads what the functions call, for their own use; it makes none of those
+    # cmdlets visible.
     New-PSRoleCapabilityFile -Path $Path `
-        -Description 'Atlas relay: read the Hyper-V inventory, nothing else' `
-        -ModulesToImport 'Hyper-V' `
-        -VisibleFunctions $Command `
-        -FunctionDefinitions @{ Name = $Command; ScriptBlock = [scriptblock]::Create($Body) }
+        -Description 'Atlas: read the Hyper-V inventory and local accounts, nothing else' `
+        -ModulesToImport 'Hyper-V', 'Microsoft.PowerShell.LocalAccounts' `
+        -VisibleFunctions $Command, $AccountsCommand `
+        -FunctionDefinitions @(
+            @{ Name = $Command; ScriptBlock = [scriptblock]::Create($Body) },
+            @{ Name = $AccountsCommand; ScriptBlock = [scriptblock]::Create($AccountsBody) })
 }
 
 function Write-SessionConfiguration([string]$Path, [string]$Principal) {
@@ -207,6 +266,11 @@ if ($PSCmdlet.ParameterSetName -eq 'Remove') {
     return
 }
 
+if ((Get-CimInstance -ClassName Win32_OperatingSystem).ProductType -eq 2) {
+    throw 'this is a domain controller: a virtual account here holds domain groups. Atlas reads a directory over LDAPS instead'
+}
+$answer = Read-Host "This registers the $Name endpoint on THIS machine, $env:COMPUTERNAME, and restarts WinRM. Go on? (y/n)"
+if ($answer -notmatch '^(y|yes)$') { Write-Host 'stopped: nothing changed'; return }
 if (-not (Get-Module -ListAvailable -Name 'Hyper-V')) {
     throw 'the Hyper-V PowerShell module is not on this computer: is this a Hyper-V host?'
 }

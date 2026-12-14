@@ -31,19 +31,25 @@ const bandUp = () => Boolean(brand && band && document.documentElement.dataset.b
 const railIsBar = () => Boolean(brand && band && body.classList.contains('overview-up') && bandUp());
 const railHeads = () => Boolean(brand && band && body.classList.contains('overview-up') && !bandUp());
 const labels = $('band-labels');
+const premiseBar = $('premise-bar');
+const barHead = $('pm-head');
+const barUp = () => Boolean(barHead && premiseBar && !premiseBar.hidden && !body.classList.contains('phone') &&
+  !body.classList.contains('scene-open'));
 let seat = '';
 function placeHome() {
   if (!onRail() || !sceneHome || !column) return;
-  const want = railIsBar() ? 'rail' : railHeads() && labels ? 'rail-head' : bandUp() ? 'band' : 'column';
+  const want = railIsBar() ? 'rail' : railHeads() && labels ? 'rail-head' : bandUp() ? 'band' : barUp() ? 'bar' : 'column';
   if (want === seat) return;
   seat = want;
   if (want === 'band') band.prepend(sceneHome);
   else if (want === 'rail' || want === 'rail-head') labels.prepend(sceneHome);
+  else if (want === 'bar') barHead.append(sceneHome);
   else column.prepend(sceneHome);
   const named = want === 'band' || want === 'rail';
   if (brand && band) { if (!named) band.prepend(brand); else sceneHome.prepend(brand); }
   sceneHome.classList.toggle('home-brand', named && Boolean(brand));
   body.classList.toggle('atlas-in-tools', want === 'column');
+  dispatchEvent(new CustomEvent('atlas:home-seat', { detail: { seat: want } }));
 }
 placeHome();
 const homeInTools = () => Boolean(sceneHome?.closest('.zoom-stack'));
@@ -305,6 +311,7 @@ if (onRail() && nav) {
   new MutationObserver(queue).observe(body, { attributes: true, attributeFilter: ['class', 'data-world-tiles'] });
   new MutationObserver(queue).observe(document.documentElement, { attributes: true, attributeFilter: ['data-scheme-pick'] });
   new MutationObserver(() => { placeHome(); queue(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-band'] });
+  if (premiseBar) new MutationObserver(() => { placeHome(); queue(); }).observe(premiseBar, { attributes: true, attributeFilter: ['hidden'] });
   const net = $('btn-net');
   if (net) new MutationObserver(queue).observe(net, { attributes: true, attributeFilter: ['class'] });
   addEventListener('atlas:world', queue);

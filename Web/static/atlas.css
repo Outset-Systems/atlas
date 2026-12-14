@@ -4225,6 +4225,9 @@ body.editor-open .premise-bar { left: calc(76px + var(--editor-clear)); }
 .premise-bar .pm-zoom:is(:hover, :focus-visible) { color: var(--gilt-bright); }
 .premise-bar .pm-zoom:focus-visible { outline: 2px solid var(--gilt-bright); outline-offset: 1px; }
 .premise-bar .pm-hw { cursor: pointer; }
+.premise-bar .pm-trail { display: contents; }
+.premise-bar .pm-head:empty { display: none; }
+.pm-head-glyph { display: none; }
 .floor-stack {
   position: fixed; left: 24px; top: calc(var(--crown-clear) + 156px); z-index: 963;
   display: flex; flex-direction: column; gap: 8px;

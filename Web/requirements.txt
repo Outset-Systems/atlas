@@ -18,3 +18,5 @@ pillow>=10,<14
 pmtiles>=3.8,<4
 # passkeys for local accounts (passkeys.py): WebAuthn checks, the py_webauthn library
 webauthn>=2.8,<3
+# Windows hosts over WinRM (importers/winrm.py): the JEA endpoint's reads, HTTPS and NTLM
+pypsrp>=0.8,<1

@@ -35,6 +35,15 @@ def post_worker_init(worker):
         logging.getLogger("atlas.live.threats").exception(
             "threats: could not start in worker %s; nothing will be matched", getattr(worker, "pid", "?"))
 
+    try:
+        import accounts_seen
+        accounts_seen.start(worker.wsgi)
+    except Exception:
+        import logging
+        logging.getLogger("atlas.live.accounts_seen").exception(
+            "accounts seen: could not start in worker %s; no Windows host will be read",
+            getattr(worker, "pid", "?"))
+
 
 def child_exit(server, worker):
     if not os.environ.get("PROMETHEUS_MULTIPROC_DIR"):

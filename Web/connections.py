@@ -1,10 +1,10 @@
 import requests
 
 import integrations
-from importers import hyperv, komodo, kuma, netbox, portainer, proxmox, unifi
+from importers import hyperv, komodo, kuma, netbox, portainer, proxmox, unifi, windows
 from importers.wire import Refused as _Refused
 
-CONNECTORS = (proxmox, hyperv, portainer, komodo, netbox, unifi, kuma)
+CONNECTORS = (proxmox, hyperv, windows, portainer, komodo, netbox, unifi, kuma)
 
 SYSTEMS = tuple(m.SYSTEM for m in CONNECTORS)
 _BY_KEY = {s["key"]: s for s in SYSTEMS}
