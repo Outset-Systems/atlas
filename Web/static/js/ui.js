@@ -9,6 +9,7 @@ import { premiseList, premiseScope } from './premises.js';
 import { sceneChanged } from './scheme.js';
 import { openRenewals, closeRenewals } from './renewals.js';
 import { openThreats, closeThreats } from './threats.js';
+import { litCount } from './tripwire-model.js';
 
 const drawer = $('index-drawer');
 const toast = $('toast');
@@ -424,14 +425,19 @@ $('btn-fit')?.addEventListener('click', () => {
 });
 $('btn-search')?.addEventListener('click', (e) => { e.stopPropagation(); A.openPalette?.(); });
 
+let tripwiresAt = 0;
 function paintMarks() {
   const feed = A.signalsFeed || {};
-  const tripped = Object.values(feed.stones || {}).filter((s) => s && s.state === 'speaking').length;
+  if (canAdminWrite() && Date.now() - tripwiresAt > 60000) {
+    tripwiresAt = Date.now();
+    A.loadTripwires?.().then((ov) => { if (ov) paintMarks(); });
+  }
+  const tripped = litCount(A.tripwires, feed.stones);
   const down = Object.values(feed.nodes || {}).filter((n) => n && n.state === 'down').length;
   const mark = (scene, n, words) => {
     const b = document.querySelector(`.scene[data-scene="${scene}"]`);
     if (!b) return;
-    if (!b.dataset.rest && b.title) b.dataset.rest = b.title;
+    if (!('rest' in b.dataset) && !b.dataset.mark) b.dataset.rest = b.title || '';
     if (n) { b.dataset.mark = String(n); b.title = words; }
     else { delete b.dataset.mark; if (b.dataset.rest) b.title = b.dataset.rest; else b.removeAttribute('title'); }
   };
@@ -439,6 +445,7 @@ function paintMarks() {
   mark('atlas', down, `${down} ${down === 1 ? 'place is' : 'places are'} down. Back to the whole map`);
 }
 addEventListener('atlas:feed', paintMarks);
+addEventListener('atlas:tripwires', paintMarks);
 
 addEventListener('keydown', (e) => {
   const action = zoomKey(describe(e), { scene: !!A.sceneOpen, deck: document.body.classList.contains('deck') });

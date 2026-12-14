@@ -13,6 +13,7 @@ import { openMapEditorAt } from '../map-editor.js';
 import * as Alerts from '../alert-store.js';
 import { tOr } from '../alert-forms.js';
 import { plural } from '../words-model.js';
+import { setups } from '../connections-model.js';
 
 let root, bodyEl, stepEl, sideEl, countEl;
 let mem = remembered('');
@@ -983,7 +984,7 @@ STEP_DRAW.finish = async function stepFinish() {
     const tok = await Editor.tokens();
     if (mine !== turn) return;
     const access = tok.access || { on: true };
-    const n = (tok.tokens || []).length;
+    const n = (tok.tokens || []).filter((t) => t.profile !== 'relay' && t.profile !== 'packages').length;
     tokenState.textContent = !access.on
       ? `○ agent access is off${access.locked ? ', and locked by the deployment' : ''}`
       : n ? `● ${plural(n, 'token', 'tokens')}` : '○ no tokens';
@@ -1015,6 +1016,9 @@ STEP_DRAW.finish = async function stepFinish() {
     }
   } catch { tokenState.textContent = 'could not be read'; }
 
+  await threatsCard(card, mine);
+  if (mine !== turn) return;
+
   const noted = plan(mem.picked).noted;
   if (noted.length) {
     bodyEl.append(el('div', 'wiz-noted',
@@ -1030,6 +1034,60 @@ STEP_DRAW.finish = async function stepFinish() {
       openTheMap();
     }));
 };
+
+async function threatsCard(card, mine) {
+  const box = card('THREATS · each machine\u2019s packages',
+    'Each machine sends its package list once a day with a token of its own, which reads nothing. ' +
+    'Make one for a machine here, then paste the setup lines on that machine.',
+    'asking…');
+  const state = box.querySelector('.wiz-fin-s');
+  let read = null;
+  let made = 0;
+  try {
+    const [r, tok] = await Promise.all([
+      Editor.threats(7).catch(() => null),
+      Editor.tokens()]);
+    if (mine !== turn) return;
+    read = r;
+    made = (tok.tokens || []).filter((t) => t.profile === 'packages').length;
+  } catch {   }
+  if (mine !== turn) return;
+  const places = read?.summary?.places;
+  let tokens = plural(made, 'packages token', 'packages tokens');
+  state.textContent = !read ? 'could not be read'
+    : !read.enabled ? `○ off · ATLAS_THREATS=1 in .env, then a restart · ${tokens}`
+      : `● on · ${places?.expected ? `${places.reporting} of ${places.expected} machines report` : 'nothing reported yet'} · ${tokens}`;
+  if (!read) return;
+  const row = el('div', 'wiz-side-two');
+  const name = el('input', 'dsk-input');
+  name.placeholder = 'which machine?';
+  name.maxLength = 64;
+  name.setAttribute('aria-label', 'Which machine the token is for');
+  const out = el('div', 'wiz-token');
+  out.hidden = true;
+  row.append(name, button('Make a packages token', '', async (e) => {
+    if (!name.value.trim()) { name.focus(); return; }
+    e.target.disabled = true;
+    try {
+      const fresh = await Editor.issuePackagesToken(`Threats · ${name.value.trim()}`, null);
+      const base = new URL('api/v2/mcp', document.baseURI).href;
+      const lines = setups('', 'packages', base, new URL('api/v2/signals', document.baseURI).href);
+      out.hidden = false;
+      out.innerHTML = 'Copy this now. It will not be shown again. It belongs to the first machine that reports with it.' +
+        `<pre class="wiz-mono">${esc(fresh.secret)}</pre>` +
+        (read.enabled ? '' : '<div class="wiz-needs">THREATS is off: the machine\u2019s reports are refused until ATLAS_THREATS=1 and a restart.</div>') +
+        Object.values(lines).map((l) => `<details class="wiz-setup"><summary class="wiz-side-h">${esc(l.name)} · ${esc(l.lang)}</summary>` +
+          `<div class="wiz-fin-l">${esc(l.note)}</div><pre class="wiz-mono">${esc(l.text)}</pre></details>`).join('');
+      made += 1;
+      const now = plural(made, 'packages token', 'packages tokens');
+      state.textContent = state.textContent.replace(tokens, now);
+      tokens = now;
+      name.value = '';
+    } catch (err) { out.hidden = false; out.textContent = err.message; }
+    e.target.disabled = false;
+  }));
+  box.append(row, out);
+}
 
 export const OPEN_EDITOR = 'atlas.setup.editor';
 function openTheMap() {

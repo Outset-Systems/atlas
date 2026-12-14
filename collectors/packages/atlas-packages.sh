@@ -1,11 +1,20 @@
 #!/bin/sh
 # atlas-packages — send this machine's installed packages to Atlas, for THREATS.
 #
-#   atlas-packages <atlas-url> <token-file>
+#   atlas-packages <atlas-url> <token-file> [ca-file]
 #
-# Debian and Ubuntu (dpkg). Run once a day as root, from cron:
+# Debian and Ubuntu (dpkg). Run once a day, from cron: as root,
 #
 #   17 5 * * * root /usr/local/bin/atlas-packages https://atlas.example/ /etc/atlas-packages/token
+#
+# or, with no sudo, from a user's own crontab (the package list is readable by
+# every user):
+#
+#   17 5 * * * $HOME/.local/bin/atlas-packages https://atlas.example/ $HOME/.config/atlas-packages/token $HOME/.config/atlas-packages/ca.pem
+#
+# [ca-file] is the certificate of the authority that signed Atlas's own, for a
+# machine that does not trust it. It is public, and used only if the file is
+# there, so the same line works before and after it is put in place.
 #
 # It only reads: the package database, /etc/os-release and `uname -r`. It sends one JSON
 # report (schema 1) to <atlas-url>/api/v2/ingest/packages:
@@ -18,18 +27,28 @@
 #
 # Atlas asks OSV about the source packages and versions, never this machine's
 # name. The token is a "packages" token (Settings, Connections): it can send
-# this report and read nothing. Keep its file readable by root alone.
+# this report and read nothing, and only for the first machine that sends with
+# it. Keep its file readable by its reader alone.
 set -eu
 
 ATLAS=${1:-}
 TOKEN_FILE=${2:-}
+CA_FILE=${3:-}
 if [ -z "$ATLAS" ] || [ -z "$TOKEN_FILE" ]; then
-  echo "usage: atlas-packages <atlas-url> <token-file>" >&2
+  echo "usage: atlas-packages <atlas-url> <token-file> [ca-file]" >&2
   exit 2
 fi
 if [ ! -r "$TOKEN_FILE" ]; then
   echo "atlas-packages: cannot read the token file $TOKEN_FILE" >&2
   exit 2
+fi
+# a token others can read is a token others can send with: say so, and carry on
+if [ -n "$(find "$TOKEN_FILE" -perm /077 2>/dev/null)" ]; then
+  echo "atlas-packages: $TOKEN_FILE can be read by others; chmod 600 it" >&2
+fi
+CA_OPT=""
+if [ -n "$CA_FILE" ] && [ -r "$CA_FILE" ]; then
+  CA_OPT="--cacert"
 fi
 command -v dpkg-query >/dev/null 2>&1 || { echo "atlas-packages: no dpkg-query (Debian and Ubuntu only)" >&2; exit 2; }
 command -v curl >/dev/null 2>&1 || { echo "atlas-packages: curl is needed" >&2; exit 2; }
@@ -75,6 +94,7 @@ awk -F '\t' '
 printf 'Authorization: Bearer %s\n' "$(tr -d ' \r\n' <"$TOKEN_FILE")" >"$WORK/auth"
 
 curl -fsS --max-time 120 --retry 3 --retry-delay 30 \
+  ${CA_OPT:+--cacert "$CA_FILE"} \
   -H @"$WORK/auth" -H 'Content-Type: application/json' \
   --data-binary @"$WORK/report.json" \
   "${ATLAS%/}/api/v2/ingest/packages" >/dev/null

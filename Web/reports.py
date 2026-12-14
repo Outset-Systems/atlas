@@ -15,7 +15,15 @@ def _read_report(key):
         return None, None
 
 
+def _map():
+    try:
+        from context import atlas
+        return atlas().dataset()[0]
+    except Exception:
+        return None
+
+
 def _security_scroll():
     body, _ = _read_report("security")
     return ((body or "_No security report has been delivered yet._").rstrip()
-            + "\n\n---\n\n" + threats.known_flaws_now())
+            + "\n\n---\n\n" + threats.known_flaws_now(_map()))

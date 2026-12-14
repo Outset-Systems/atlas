@@ -3,6 +3,9 @@ import { A, $, esc, themeText, mayEditPage } from './config.js';
 
 const mayWrite = mayEditPage;
 import { makeScene } from './scene.js';
+import { stateHTML, tripwiresState } from './scene-state-model.js';
+import { turningOffHTML } from './turning-off-model.js';
+import { foldOpen } from './turning-off.js';
 import { sceneShell, nodeDetail } from './scene-shell.js';
 import { folds, keepFocus } from './fold.js';
 import { opensAtFirst, tripsLoud } from './fold-model.js';
@@ -20,7 +23,7 @@ const word = {
   speaking: () => themeText('tw_lit', 'TRIPPED'),
   stirred: () => themeText('tw_stirred', 'acknowledged'),
   silent: () => themeText('tw_quiet', 'quiet'),
-  unheard: () => 'no word',
+  unheard: () => themeText('tw_unheard', 'unheard'),
 };
 const plural = () => themeText('stones', 'Tripwires');
 
@@ -84,7 +87,8 @@ function rowHTML(t) {
 function sourceLine(name, s) {
   if (!s) return '';
   const label = name === 'decoys' ? themeText('decoy_source', 'Decoy feed') : 'Webhook';
-  const state = { ok: 'answering', lost: 'CONTACT LOST', waiting: 'on, never heard from' }[s.contact] || 'off';
+  const okWord = name === 'decoys' ? 'answering' : 'on';
+  const state = { ok: okWord, lost: 'CONTACT LOST', waiting: 'on, never heard from' }[s.contact] || 'off';
   const heard = s.last_heard ? ` · heard ${esc(ago(s.last_heard) || '')}` : '';
   const trip = s.last_trip ? ` · last trip ${esc(ago(s.last_trip) || '')}` : '';
   return `<span class="gs-src gs-src-${esc(s.contact || 'off')}"><b>${esc(label)}</b> ${state}${heard}${trip}</span>`;
@@ -119,16 +123,21 @@ function headHTML(rows, sources, counts) {
       ? esc(themeText('decoy_source', 'the decoy feed')) : 'the webhook').join(' and ')}: silence
       from it means nothing — a tripwire could be touched right now and this map would not know.</span>`);
   }
+  const unheard = rows.filter((r) => r.voice === 'unheard' && !r.retired).length;
+  if (unheard) {
+    extras.push(`<span class="gs-warn">${unheard} ${unheard === 1 ? 'has' : 'have'} no sender in contact:
+      ${unheard === 1 ? 'its' : 'their'} quiet means nothing</span>`);
+  }
   if ((counts?.unmatched | 0) > 0) {
     extras.push(`<span class="gs-warn">${counts.unmatched | 0} trip${counts.unmatched > 1 ? 's' : ''}
       from a tripwire this map has never charted</span>`);
   }
   const line = lit
     ? `<span class="gs-verdict gs-verdict-loud">${lit} ${esc(plural().toUpperCase())} ${esc(word.speaking())}</span>`
-    : `<span class="gs-verdict gs-verdict-calm">${verdict === 'lost' ? 'PARTLY HEARD' : 'ALL QUIET'}</span>`;
+    : `<span class="gs-verdict gs-verdict-calm">${verdict === 'lost' || unheard ? 'PARTLY HEARD' : 'ALL QUIET'}</span>`;
   return `<div class="gs-head${verdict === 'lost' ? ' gs-head-lost' : ''}">${line}
     <span class="gs-verdict-sub">${verdict === 'ok'
-      ? `every source is answering${lit || extras.length ? '' : ' — nothing has been touched'}`
+      ? `every source is in contact${lit || extras.length ? '' : ' — nothing has been touched'}`
       : 'one source is not answering'}</span>
     ${extras.join('')}${srcs}</div>`;
 }
@@ -282,6 +291,8 @@ function paint() {
   const rows = every.filter((t) => !only || (only === 'speaking' ? t.voice === 'speaking' : byFamily([t])[only].length > 0));
   const sources = ov?.sources || legacySources(A.signalsSources);
   if (headEl) headEl.innerHTML = headHTML(rows, sources, ov?.counts);
+  const stateEl = $('gs-state');
+  if (stateEl) stateEl.innerHTML = stateHTML(tripwiresState(ov));
   const fam = byFamily(rows);
   const kinds = ['honeypot', 'token'].filter((k) => fam[k].length);
   const sections = kinds.length + (Array.isArray(ov?.unmatched) && ov.unmatched.length ? 1 : 0);
@@ -294,10 +305,12 @@ function paint() {
     listEl.innerHTML = unmatchedHTML(ov?.unmatched, sections) + (groups
       || `<div class="ldg-note">no ${esc(plural().toLowerCase())} charted yet — add a honeypot or a
           canary token in the map editor.</div>`)
-      + setupBlock(Boolean(ov));
+      + setupBlock(Boolean(ov))
+      + turningOffHTML('tripwires', false, foldOpen('tripwires'));
   });
   listEl.scrollTop = at;
   wire();
+  dispatchEvent(new CustomEvent('atlas:tripwires'));
 }
 
 let busy = false;

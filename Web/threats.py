@@ -8,6 +8,7 @@ import threading
 import time
 from contextlib import contextmanager
 
+import reporting
 import settings
 import threats_feeds as feeds
 from filelock import LockTimeout, exclusive
@@ -21,7 +22,7 @@ MAX_PACKAGES = 20000
 MAX_UPDATES = 2000
 MAX_REASON = 2000
 RATE_LIMIT = 12
-STALE_DAYS = 3
+STALE_DAYS = 2
 REQUERY_HOURS = 20
 KEV_HOURS = 20
 DETAIL_BUDGET = 400
@@ -128,8 +129,11 @@ def connect():
     with _READY_LOCK:
         if p not in _READY or not os.path.exists(p) or not os.path.getsize(p):
             conn.executescript(_SCHEMA)
-            if "unread" not in {r[1] for r in conn.execute("PRAGMA table_info(hosts)")}:
+            cols = {r[1] for r in conn.execute("PRAGMA table_info(hosts)")}
+            if "unread" not in cols:
                 conn.execute("ALTER TABLE hosts ADD COLUMN unread TEXT")
+            if "token_id" not in cols:
+                conn.execute("ALTER TABLE hosts ADD COLUMN token_id TEXT")
             conn.commit()
             _READY.add(p)
     return conn
@@ -236,23 +240,28 @@ def one_version(versions, kernel=""):
     return vs[-1]
 
 
-def receive(body, now=None):
+def receive(body, now=None, report=None, token_id=None):
     now = now or time.time()
-    r = read_report(body)
+    r = report or read_report(body)
     stamp = iso_utc(now)
     with _db() as conn:
-        row = conn.execute("SELECT id FROM hosts WHERE hostname=?", (r["hostname"],)).fetchone()
+        row = conn.execute("SELECT id, token_id FROM hosts WHERE hostname=?", (r["hostname"],)).fetchone()
         inv = json.dumps(r.get("inventory") or []) if r["platform"] == "linux" else None
         if row:
             host_id = row["id"]
+            if token_id and row["token_id"] and row["token_id"] != token_id:
+                log.warning("threats: %s now reports with token %s (was %s)", r["hostname"], token_id, row["token_id"])
             conn.execute("UPDATE hosts SET platform=?, os_name=?, ecosystem=?, reported_at=?, packages=?, "
-                         "inventory=?, matched_at=CASE WHEN ?='linux' THEN NULL ELSE matched_at END WHERE id=?",
-                         (r["platform"], r["os_name"], r["ecosystem"], stamp, r["packages"], inv, r["platform"], host_id))
+                         "inventory=?, matched_at=CASE WHEN ?='linux' THEN NULL ELSE matched_at END, "
+                         "token_id=COALESCE(?, token_id) WHERE id=?",
+                         (r["platform"], r["os_name"], r["ecosystem"], stamp, r["packages"], inv, r["platform"],
+                          token_id, host_id))
         else:
             host_id = conn.execute(
-                "INSERT INTO hosts(hostname, platform, os_name, ecosystem, reported_at, packages, inventory) "
-                "VALUES(?,?,?,?,?,?,?)",
-                (r["hostname"], r["platform"], r["os_name"], r["ecosystem"], stamp, r["packages"], inv)).lastrowid
+                "INSERT INTO hosts(hostname, platform, os_name, ecosystem, reported_at, packages, inventory, token_id) "
+                "VALUES(?,?,?,?,?,?,?,?)",
+                (r["hostname"], r["platform"], r["os_name"], r["ecosystem"], stamp, r["packages"], inv,
+                 token_id)).lastrowid
         if r["platform"] == "windows":
             items, routine = windows_findings(r["updates"])
             _apply(conn, host_id, items, stamp)
@@ -602,10 +611,14 @@ def _bucket(sev):
     return sev if sev in RANK else "low"
 
 
-def overview(window=DEFAULT_WINDOW, index=None, now=None):
+def overview(window=DEFAULT_WINDOW, index=None, now=None, places=None):
     now = now or time.time()
     if window not in WINDOWS:
         raise Refused(f"window is one of {', '.join(f'{w}d' for w in WINDOWS)}", 422)
+    if not enabled() and not os.path.exists(path()):
+        return shape([], [], [], {}, {"kev_at": None, "kev_count": 0, "osv_at": None, "error": "",
+                                      "worked_at": None}, window, index=index, now=now, on=False,
+                     places=places)
     with _db() as conn:
         hosts = [dict(r) for r in conn.execute("SELECT * FROM hosts ORDER BY hostname")]
         findings = [dict(r) for r in conn.execute("SELECT * FROM findings")]
@@ -613,10 +626,12 @@ def overview(window=DEFAULT_WINDOW, index=None, now=None):
         kev = {r["cve"]: dict(r) for r in conn.execute("SELECT * FROM kev")}
         feeds_ = {"kev_at": _meta(conn, "kev_at"), "kev_count": len(kev), "osv_at": _meta(conn, "osv_at"),
                   "error": _meta(conn, "feed_error") or "", "worked_at": _meta(conn, "worked_at")}
-    return shape(hosts, findings, accs, kev, feeds_, window, index=index, now=now, on=enabled())
+    return shape(hosts, findings, accs, kev, feeds_, window, index=index, now=now, on=enabled(),
+                 places=places)
 
 
-def shape(hosts, findings, accs, kev, feeds_, window=DEFAULT_WINDOW, index=None, now=None, on=True):
+def shape(hosts, findings, accs, kev, feeds_, window=DEFAULT_WINDOW, index=None, now=None, on=True,
+          places=None):
     now = now or time.time()
     today = _today(now)
     acc_of = {(a["host_id"], a["vuln_id"]): a for a in accs}
@@ -638,7 +653,8 @@ def shape(hosts, findings, accs, kev, feeds_, window=DEFAULT_WINDOW, index=None,
 
     out_hosts = []
     summary = {"hosts": len(hosts), "exposed": 0, "kev": 0, "critical": 0, "high": 0, "medium": 0, "low": 0,
-               "accepted": 0, "stale": 0, "pending": 0, "oldest_days": None, "oldest_host": None}
+               "accepted": 0, "stale": 0, "stale_exposed": 0, "stale_kev": 0, "pending": 0,
+               "oldest_days": None, "oldest_host": None}
     for h in hosts:
         open_ = [finding_out(f) for f in by_host.get(h["id"], []) if f["closed_at"] is None]
         open_.sort(key=lambda f: (not f["kev"], -RANK.get(f["severity"], 0), -(f["cvss"] or 0), f["vuln_id"]))
@@ -655,19 +671,27 @@ def shape(hosts, findings, accs, kev, feeds_, window=DEFAULT_WINDOW, index=None,
             state = "accepted"
         else:
             state = "clear"
+        was = state
+        if stale:
+            state = "stale"
         days_open = max((f["days_open"] for f in live), default=None)
         node = match_node(h["hostname"], index or {})
         out_hosts.append({
             "id": h["id"], "hostname": h["hostname"], "node": node, "platform": h["platform"],
             "os": h["os_name"] or "", "ecosystem": h["ecosystem"], "reported_at": h["reported_at"],
             "matched_at": h["matched_at"], "packages": h["packages"], "unfixed": h["unfixed"],
-            "routine": h["routine"], "stale": stale, "state": state, "worst": worst,
-            "kev": any(f["kev"] for f in live), "days_open": days_open,
+            "routine": h["routine"], "stale": stale, "state": state, "was": was, "worst": worst,
+            "kev": any(f["kev"] for f in live) and not stale, "last_kev": any(f["kev"] for f in live),
+            "days_open": days_open,
             "patches": patches_of(live, json.loads(h.get("unread") or "{}")),
             "findings": live[:FINDINGS_SHOWN] + [f for f in open_ if f["accepted"]],
             "live": len(live), "accepted": len(open_) - len(live)})
-        summary["accepted"] += len(open_) - len(live)
         summary["stale"] += int(stale)
+        if stale:
+            summary["stale_exposed"] += int(bool(live))
+            summary["stale_kev"] += int(any(f["kev"] for f in live))
+            continue
+        summary["accepted"] += len(open_) - len(live)
         summary["pending"] += int(state == "pending")
         if live:
             summary["exposed"] += 1
@@ -675,14 +699,31 @@ def shape(hosts, findings, accs, kev, feeds_, window=DEFAULT_WINDOW, index=None,
             summary["kev"] += int(any(f["kev"] for f in live))
             if summary["oldest_days"] is None or days_open > summary["oldest_days"]:
                 summary["oldest_days"], summary["oldest_host"] = days_open, h["hostname"]
-    rank_state = {"exposed": 0, "accepted": 1, "pending": 2, "unsupported": 3, "clear": 4}
+    rank_state = {"exposed": 0, "accepted": 1, "stale": 2, "pending": 3, "unsupported": 4, "clear": 5}
     out_hosts.sort(key=lambda h: (rank_state[h["state"]], not h["kev"], -RANK.get(h["worst"], 0),
                                   -(h["days_open"] or 0), h["hostname"]))
-    return {"enabled": on, "window": window, "today": today, "summary": summary, "hosts": out_hosts,
-            "history": history(window, findings, accs, kev, now), "feeds": feeds_}
+    if places is not None:
+        heard = {h["node"] for h in out_hosts if h["node"] and not h["stale"]}
+        quiet = {h["node"] for h in out_hosts if h["node"] and h["stale"]}
+        summary["places"] = reporting.tally(places, heard, quiet)
+        summary["unplaced"] = sum(1 for h in out_hosts if not h["node"])
+    return {"enabled": on, "window": window, "today": today, "stale_days": STALE_DAYS,
+            "summary": summary, "hosts": out_hosts,
+            "history": history(window, findings, accs, kev, now, quiet_from=_quiet_from(hosts, now)),
+            "feeds": feeds_}
 
 
-def history(window, findings, accs, kev, now):
+def _quiet_from(hosts, now):
+    out = {}
+    for h in hosts:
+        e = _epoch(h["reported_at"])
+        if _older_than(h["reported_at"], STALE_DAYS * 24, now):
+            out[h["id"]] = _today(e + STALE_DAYS * 86400) if e is not None else "0000-00-00"
+    return out
+
+
+def history(window, findings, accs, kev, now, quiet_from=None):
+    quiet_from = quiet_from or {}
     end = dt.date.fromisoformat(_today(now))
     days = [(end - dt.timedelta(days=i)).isoformat() for i in range(window - 1, -1, -1)]
     acc_of = {(a["host_id"], a["vuln_id"]): a for a in accs}
@@ -692,6 +733,8 @@ def history(window, findings, accs, kev, now):
         worst, has_kev = {}, set()
         for f in findings:
             if _day(f["first_seen"]) > d or (f["closed_at"] and _day(f["closed_at"]) <= d):
+                continue
+            if f["host_id"] in quiet_from and quiet_from[f["host_id"]] <= d:
                 continue
             a = acc_of.get((f["host_id"], f["vuln_id"]))
             if a and _active(a, d):
@@ -720,6 +763,8 @@ def kev_nodes(index=None, now=None):
 
 
 def marks_of(body):
+    if not body.get("enabled"):
+        return {"nodes": [], "kev": 0, "exposed": 0}
     nodes = sorted({h["node"] for h in body["hosts"] if h["kev"] and h["node"]})
     return {"nodes": nodes, "kev": body["summary"]["kev"], "exposed": body["summary"]["exposed"]}
 
@@ -745,14 +790,20 @@ def known_flaws(body):
         alarms.append(f"{s['kev']} with a known-exploited flaw")
     if s["critical"] or s["high"]:
         alarms.append(f"{s['critical'] + s['high']} critical or high")
-    lines.append(f"- {s['exposed']} of {s['hosts']} machines have a fix waiting"
+    lines.append(f"- {s['exposed']} of {s['hosts'] - s.get('stale', 0)} machines heard from have a fix waiting"
                  + (f" ({', '.join(alarms)})" if alarms else ""))
+    p = s.get("places")
+    if p and p["expected"]:
+        lines.append(f"- {p['reporting']} of the {p['expected']} machines on the map report"
+                     + (f"; not reporting: {', '.join(p['silent'])}" if p["silent"] else ""))
     if s["oldest_days"] is not None:
         lines.append(f"- the oldest open: {s['oldest_host']}, {s['oldest_days']} "
                      f"day{'s' if s['oldest_days'] != 1 else ''}")
     told = [f"{s['accepted']} accepted" if s["accepted"] else "",
             f"{s['pending']} waiting to be matched" if s["pending"] else "",
-            f"{s['stale']} not heard from in {STALE_DAYS} days" if s["stale"] else ""]
+            (f"{s['stale']} not heard from in {STALE_DAYS} days, so not counted"
+             + (f" ({s.get('stale_kev', 0)} last had a known-exploited flaw)" if s.get("stale_kev") else "")
+             if s["stale"] else "")]
     if any(told):
         lines.append("- " + " · ".join(t for t in told if t))
     lines.append(f"- KEV catalogue read {_day(f.get('kev_at')) or 'not yet'}"
@@ -794,12 +845,16 @@ def known_flaws(body):
         lines += ["", "### Not checked lately", ""]
         why = {"pending": "waiting for its first match", "unsupported": "a system OSV cannot be asked about"}
         for h in unseen:
+            last = ""
+            if h["stale"] and h.get("was") == "exposed":
+                last = (f"; it last had {h['live']} open"
+                        + (", a known-exploited one among them" if h.get("last_kev") else ""))
             lines.append(f"- {h['hostname']}: "
-                         + (f"no report since {_day(h['reported_at'])}" if h["stale"] else why[h["state"]]))
+                         + (f"no report since {_day(h['reported_at'])}{last}" if h["stale"] else why[h["state"]]))
     return "\n".join(lines) + "\n"
 
 
-def known_flaws_now():
+def known_flaws_now(data=None):
     try:
         if not enabled() and not os.path.exists(path()):
             return known_flaws(None)
@@ -807,7 +862,9 @@ def known_flaws_now():
             kept = conn.execute("SELECT 1 FROM hosts LIMIT 1").fetchone()
         if not enabled() and not kept:
             return known_flaws(None)
-        return known_flaws(overview())
+        if data is None:
+            return known_flaws(overview())
+        return known_flaws(overview(index=node_index(data), places=reporting.expected_places(data)))
     except Exception as e:
         log.warning("threats: the report could not read the store: %s", e)
         return "## KNOWN FLAWS\n\n_THREATS could not be read just now: nothing is said about known flaws._\n"
@@ -850,6 +907,24 @@ def unaccept(acc_id, actor):
     if not n:
         raise Refused("no such acceptance", 404)
     log.info("threats: %s withdrew acceptance %s", actor, acc_id)
+
+
+_TABLES = ("acceptances", "findings", "hosts", "vulns", "kev", "meta")
+
+
+def forget_all(actor):
+    if not os.path.exists(path()):
+        return {"hosts": 0, "findings": 0, "acceptances": 0}
+    with _db() as conn:
+        said = {t: conn.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0]
+                for t in ("hosts", "findings", "acceptances")}
+        for t in _TABLES:
+            conn.execute(f"DELETE FROM {t}")
+        conn.commit()
+        conn.execute("VACUUM")
+    log.warning("threats: %s forgot everything (%d machines, %d findings, %d acceptances)",
+                actor, said["hosts"], said["findings"], said["acceptances"])
+    return said
 
 
 def forget(host_id, actor):

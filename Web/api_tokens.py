@@ -210,6 +210,7 @@ def _public(rec):
         "profile": profile_of(rec),
         "untyped": "profile" not in rec,
         "networks": networks_of(rec),
+        "host": rec.get("host"),
     }
 
 
@@ -263,6 +264,22 @@ def revoke(tid, actor):
         _save(kept)
     log.info("api token %s revoked by %s", tid, actor)
     return True
+
+
+def pin_host(tid, hostname):
+    with exclusive(_lock_path()):
+        tokens = _load()
+        for t in tokens:
+            if t.get("id") != tid:
+                continue
+            held = t.get("host")
+            if held:
+                return (held == hostname), held
+            t["host"] = hostname
+            _save(tokens)
+            log.info("packages token %s (%s) is now %s's", tid, t.get("name"), hostname)
+            return True, hostname
+    return False, None
 
 
 def _touch(rec):

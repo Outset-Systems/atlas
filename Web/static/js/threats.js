@@ -5,6 +5,9 @@ import { folds } from './fold.js';
 import { opensAtFirst } from './fold-model.js';
 import { field, input, select, formBox, showProblems, byFieldOf } from './alert-forms.js';
 import * as M from './threats-model.js';
+import { stateHTML, threatsState } from './scene-state-model.js';
+import { turningOffHTML } from './turning-off-model.js';
+import { wireForget, foldOpen } from './turning-off.js';
 import { sceneShell } from './scene-shell.js';
 import { takeKev, watchKev } from './threats-marks.js';
 
@@ -119,8 +122,8 @@ function rowHTML(h) {
     (f.cvss !== null && f.cvss !== undefined ? `<span class="th-badge th-cvss">CVSS ${esc(f.cvss.toFixed(1))}</span>` : '') +
     (h.live > 1 ? `<span class="th-badge th-cvss">+${h.live - 1} more</span>` : '') : '';
   const where = h.node ? '' : '<i class="th-off">not on the map</i>';
-  return `<tr class="th-row ${b.cls}${h.kev ? ' th-row-kev' : ''}" data-row="${esc(hostKey(h))}" data-key="${esc(hostKey(h))}" tabindex="0">
-    <td class="th-node">${esc(h.hostname)}${h.stale ? ' <i class="th-off">stale</i>' : ''}${where}</td>
+  return `<tr class="th-row ${b.cls}${h.kev ? ' th-row-kev' : ''}${h.state === 'stale' ? ' th-row-stale' : ''}" data-row="${esc(hostKey(h))}" data-key="${esc(hostKey(h))}" tabindex="0">
+    <td class="th-node">${esc(h.hostname)}${h.stale ? ` <i class="th-off">last heard ${esc(M.dayOf(h.reported_at))}, not counted</i>` : ''}${where}</td>
     <td><span class="th-pkg" title="${esc(f ? f.package : '')}">${esc(f ? f.package : M.systemWord(h))}</span></td>
     <td class="th-ver">${esc(f ? M.versionWord(f.installed) : '')}</td>
     <td class="th-ver th-fix">${esc(f ? M.versionWord(f.fixed) : '')}</td>
@@ -137,6 +140,7 @@ function blocksHTML() {
       ? 'No machine has reported yet. Make a packages token (Settings, Connections), then run the collector on a machine (collectors/packages in the repository: it only reads).'
       : 'THREATS is off: set ATLAS_THREATS=1 on this Atlas to open the door machines report through and let it read OSV and the KEV catalogue. Then make a packages token (Settings, Connections) and run the collector (collectors/packages).')}</div>`;
   }
+  const silent = S.body.summary?.places?.silent || [];
   return gs.map((g) => {
     const fold = `group:${g.key}`;
     const first = opensAtFirst(g.key === 'exposed' || g.key === 'accepted', gs.length);
@@ -149,19 +153,40 @@ function blocksHTML() {
       <table class="th-table"><thead><tr><th>Node</th><th>Package</th><th>Installed</th><th>Fixed</th><th>CVE</th><th>Badges</th><th class="th-days">Days open</th></tr></thead>
       <tbody>${g.members.map(rowHTML).join('')}</tbody></table>
     </div>`;
-  }).join('');
+  }).join('') + (silent.length ? silentHTML(silent, gs.length) : '');
+}
+
+function silentHTML(names, groups) {
+  const fold = 'group:silent';
+  const first = opensAtFirst(false, groups + 1);
+  return `<div class="ldg-block${F.shut(fold, first)}" data-fold-box style="--z-hue:var(--text-dim)">
+      <div class="ldg-zhead" ${F.head(fold, first, 'not reporting')}>
+        <span class="ldg-fold" aria-hidden="true">▾</span>
+        <span class="ldg-zname">NOT REPORTING</span>
+        <span class="ldg-zcount">${names.length}</span>
+      </div>
+      <div class="ldg-note">${esc(names.join(' · '))}: on the map as machines, and no report has come
+        from any of them. Run the collector there (collectors/packages), or mark the place unmanaged
+        if it is not ours to watch.</div>
+    </div>`;
 }
 
 function drawHead() {
   if (!headEl) return;
+  const stateEl = $('th-state');
+  if (stateEl) stateEl.innerHTML = stateHTML(threatsState(S.body));
   if (!S.body) { headEl.innerHTML = ''; return; }
   const h = M.headParts(S.body);
+  const s = S.body.summary || {};
   const first = h.alarms.length
     ? `<span class="rt-alarm">${esc(h.alarms.join(' · '))}</span>`
-    : `<span class="rt-calm">${h.tracked ? 'no machine is exposed' : 'nothing reported yet'}</span>`;
-  headEl.innerHTML = first + h.facts.map((s) => `<span class="rt-waiting"> · ${esc(s)}</span>`).join('') +
-    (h.error ? `<span class="rt-warn"> · ${esc(h.error)}</span>` : '') +
-    (h.enabled ? '' : '<span class="rt-warn"> · off (ATLAS_THREATS)</span>');
+    : s.stale_exposed
+      ? `<span class="rt-warn">nothing exposed among those heard from; ${esc(String(s.stale_exposed))} not heard from ${s.stale_exposed === 1 ? 'was' : 'were'} when last seen</span>`
+      : `<span class="rt-calm">${!h.tracked ? 'nothing reported yet' : s.stale ? 'no machine heard from is exposed' : 'no machine is exposed'}</span>`;
+  headEl.innerHTML = first + h.facts.map((s) => (s.endsWith('not reporting') && h.silent.length
+    ? `<span class="rt-waiting" title="${esc(h.silent.join(', '))}"> · ${esc(s)}</span>`
+    : `<span class="rt-waiting"> · ${esc(s)}</span>`)).join('') +
+    (h.error ? `<span class="rt-warn"> · ${esc(h.error)}</span>` : '');
 }
 
 function draw() {
@@ -174,7 +199,9 @@ function draw() {
     shell?.refresh?.();
     return;
   }
-  listEl.innerHTML = (S.error ? `<div class="dsk-notice dsk-notice-warn">${esc(`THREATS could not be read again: ${S.error}`)}</div>` : '') + blocksHTML();
+  listEl.innerHTML = (S.error ? `<div class="dsk-notice dsk-notice-warn">${esc(`THREATS could not be read again: ${S.error}`)}</div>` : '') + blocksHTML()
+    + turningOffHTML('threats', canAdminWrite(), foldOpen('threats'));
+  wireForget(listEl, () => load());
   if (S.form?.el) {
     const row = listEl.querySelector(`[data-row="${CSS.escape(S.form.key)}"]`);
     if (row) {

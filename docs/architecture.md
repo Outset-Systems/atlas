@@ -375,7 +375,11 @@ from an allow-list of short, cleaned fields (nothing the sender wrote is kept
 verbatim), and appended to the event history as a `kind: tripwire` event,
 coalesced while a storm lasts. `tripwires.json` beside it keeps when each
 sender was last heard. `GET /api/v2/tripwires` merges those events with the
-decoy feed's live `stones` into one admin-only read model; `redaction.py` and
+decoy feed's live `stones` into one admin-only read model, where a trip
+nobody has acknowledged stays lit at any age and a stone no sender that could
+speak for it is in contact with reads `unheard`, never quiet (the decoy feed
+while it answers; a webhook sender once heard: none sends a heartbeat to age
+it by); `redaction.py` and
 `feeds.py` strip stones, trip events and the decoy source from every other
 viewer.
 

@@ -852,6 +852,7 @@
       <span class="th-window" id="th-window" role="group" aria-label="Window"></span>
       <button class="ldg-close" id="th-close" title="Close (Esc)">&times;</button>
     </div>
+    <div class="sst" id="th-state" aria-live="polite"></div>
     <div class="rt-head" id="th-head"></div>
     <div class="rn-msg" id="th-msg" aria-live="polite"></div>
     <div class="th-top" id="th-top"></div>
@@ -881,6 +882,7 @@
       </svg></span><span>{{ theme.text.stones_on_map }}</span></button>
       <button class="ldg-close" id="gs-close" title="Close (Esc)">&times;</button>
     </div>
+    <div class="sst" id="gs-state" aria-live="polite"></div>
     <div class="rt-head" id="gs-head"></div>
     <div class="ldg-list" id="gs-list"></div>
   </div>
@@ -988,6 +990,7 @@
       <span class="ldg-sub">who holds a key to each place, and how far in</span>
       <button class="ldg-close" id="acc-close" title="Close (Esc)">&times;</button>
     </div>
+    <div class="sst" id="acc-state" aria-live="polite"></div>
     <div class="rt-head" id="acc-head"></div>
     <div class="ldg-list" id="acc-list"></div>
   </div>
@@ -1023,7 +1026,7 @@
       <button class="ldg-close" id="set-close" title="Close (Esc)">&times;</button>
     </div>
     <div class="drawer-tabs set-tabs" id="set-tabs" role="tablist" aria-label="Settings groups">
-      <button class="set-tab" type="button" role="tab" data-tab="accounts">ACCOUNTS</button>
+      <button class="set-tab" type="button" role="tab" data-tab="accounts">SIGN-IN</button>
       <button class="set-tab" type="button" role="tab" data-tab="you">YOU</button>
       <button class="set-tab" type="button" role="tab" data-tab="connections">CONNECTIONS</button>
       <button class="set-tab" type="button" role="tab" data-tab="server">SERVER</button>
@@ -1037,7 +1040,7 @@
     <div class="sp-hint set-none" id="set-none" role="status" hidden>No setting matches those words.</div>
     <div id="settings-panel">
       <div class="sp-group" data-group="accounts">
-      <div class="sp-group-name">ACCOUNTS <span class="sp-sub-plain">· who signs in, and how</span></div>
+      <div class="sp-group-name">SIGN-IN <span class="sp-sub-plain">· who signs in, and how</span></div>
       <div class="sp-account sp-sec" id="sp-account" data-sec="account" hidden></div>
       <div class="sp-sec" id="sp-users" data-sec="users" hidden></div>
       <div class="sp-sec" id="sp-signins" data-sec="signins" hidden></div>

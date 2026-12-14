@@ -18,11 +18,26 @@ Both only read. Neither installs or changes anything.
    `POST /api/v2/ingest/packages` and starts the worker that reads OSV and the
    KEV catalogue.
 2. In Settings, Connections, make a token of the kind **A machine's package
-   list**. It can send a report and read nothing. One token can serve many
-   machines, or make one each so you can revoke one.
-3. Put the token in a file only root (or SYSTEM and Administrators) can read.
-4. Schedule the script daily. Connections shows the cron line and the
-   `Register-ScheduledTask` command with your address filled in.
+   list**, **one for each machine**. It can send a report and read nothing,
+   and it belongs to the first machine that reports with it: a report from
+   any other machine with the same token is refused (403), so a token copied
+   off one machine cannot speak for the rest. The token list says which
+   machine each token sends for. To replace a machine's token, make a new
+   one, put it in place, then revoke the old one.
+3. Put the token in a file only its reader can open. Connections shows the
+   lines for three installs, with your address filled in and the token left
+   out of them (it is typed at a prompt, never written into a cron file or a
+   shell's history):
+   - **Linux, with sudo**: `/usr/local/bin`, `/etc/atlas-packages/token`, a
+     root line in `/etc/cron.d`.
+   - **Linux, no sudo**: `~/.local/bin`, `~/.config/atlas-packages/token`, the
+     user's own crontab. The package list is readable by every user.
+   - **Windows**: `C:\ProgramData\AtlasPackages`, closed to all but SYSTEM and
+     Administrators, and a daily task that runs as SYSTEM.
+4. A machine that does not trust the certificate authority behind your Atlas
+   names that authority's certificate as the Linux script's third argument
+   (`atlas-packages <url> <token-file> [ca-file]`). It is public, and used
+   only when the file is there.
 
 ## What leaves your network
 

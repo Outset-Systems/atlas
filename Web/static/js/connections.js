@@ -34,7 +34,8 @@ function lifeOptions(tok) {
 const F = folds('tokens');
 
 function tokenRow(t) {
-  const when = t.last_used ? `last used ${esc(t.last_used)}` : 'not used yet';
+  const when = (t.last_used ? `last used ${esc(t.last_used)}` : 'not used yet') +
+    (t.profile === 'packages' ? ` · ${t.host ? `sends for ${esc(t.host)} only` : 'not yet tied to a machine'}` : '');
   const ends = t.expired ? 'expired' : t.expires ? `expires ${esc(t.expires)}` : 'never expires';
   const view = t.profile === 'relay' ? 'relay, sends only' : t.profile === 'packages' ? 'packages, sends only' : t.profile === 'cloud' ? 'cloud view'
     : t.untyped ? 'full view, made before tokens had a kind' : 'full view';
@@ -58,10 +59,12 @@ function tokenRow(t) {
   </div>`;
 }
 
+const SENDS_ONLY = new Set(['relay', 'packages']);
 function accessHTML(access, count) {
   const kept = count
-    ? ` The ${count === 1 ? 'token below is' : `${count} tokens below are`} kept, and refused until it is on again.`
+    ? ` The reading ${count === 1 ? 'token below is' : `${count} tokens below are`} kept, and refused until it is on again.`
     : '';
+  const senders = ' Relay and package-list tokens only send, so they still work, and can still be made below.';
   if (access.on) {
     return `<div class="con-access con-access-on">
         <span><strong>Agent access is on.</strong> A tool that holds a token can read this map.</span>
@@ -71,12 +74,12 @@ function accessHTML(access, count) {
   if (access.locked) {
     return `<div class="con-access">
         <span><strong>Agent access is off, and locked.</strong> This deployment sets
-          <code>ATLAS_AGENT_API=0</code>, so it can only be turned on there.${kept}</span>
+          <code>ATLAS_AGENT_API=0</code>, so it can only be turned on there.${kept}${senders}</span>
       </div>`;
   }
   return `<div class="con-access">
-      <span><strong>Agent access is off.</strong> No tool can read this map: every token is refused
-        and the MCP address answers "not found".${kept}</span>
+      <span><strong>Agent access is off.</strong> No tool can read this map: every reading token is refused
+        and the MCP address answers "not found".${kept}${senders}</span>
       <button class="sp-btn sp-btn-go" type="button" id="con-access" data-on="1">Turn on</button>
     </div>`;
 }
@@ -200,10 +203,10 @@ export async function renderConnections() {
   const pick = (value, label, hint) =>
     `<label class="con-check"><input type="radio" name="con-kind" value="${value}"${kind === value ? ' checked' : ''}>
        ${label} <span class="con-meta">${hint}</span></label>`;
-  const making = access.on
-    ? `<div class="con-kinds" role="radiogroup" aria-label="What the token is for">
-       ${pick('full', 'A local model or a script', 'full view, stays on your network')}
-       ${pick('cloud', 'A cloud AI tool', 'reduced view, 30 days at most')}
+  if (!access.on && !SENDS_ONLY.has(kind)) { kind = 'packages'; tab = FIRST_TAB[kind]; }
+  const making = `<div class="con-kinds" role="radiogroup" aria-label="What the token is for">
+       ${access.on ? pick('full', 'A local model or a script', 'full view, stays on your network') : ''}
+       ${access.on ? pick('cloud', 'A cloud AI tool', 'reduced view, 30 days at most') : ''}
        ${pick('relay', 'A relay on another network', 'sends only, reads nothing')}
        ${pick('packages', 'A machine\u2019s package list', 'sends only, for THREATS')}
      </div>
@@ -217,8 +220,7 @@ export async function renderConnections() {
        <button class="sp-btn sp-btn-go" type="button" id="con-issue">Create</button>
      </div>
      <div class="dir-result" id="con-result"></div>
-     <div id="con-setup">${setupHTML()}</div>`
-    : '<div class="dir-result" id="con-result"></div>';
+     <div id="con-setup">${setupHTML()}</div>`;
   el.innerHTML =
     `<button class="sp-sub" type="button">CONNECTIONS <span class="sp-sub-plain">· AI tools, scripts and other systems</span></button>
      <div class="sp-sec-body">
@@ -226,7 +228,7 @@ export async function renderConnections() {
      <div class="acct-note">A token is read-only and sees no more than a viewer with no groups: no accounts,
        no tripwires, no restricted places. <em>A cloud tool sends what it reads to its model's vendor,
        so say which kind of tool a token is for.</em> A local model keeps the map here.</div>
-     ${accessHTML(access, tok.tokens.length)}
+     ${accessHTML(access, tok.tokens.filter((t) => !SENDS_ONLY.has(t.profile)).length)}
      <div id="con-fresh" class="con-fresh" ${issued ? '' : 'hidden'}>Copy this now. It will not be shown again.
        <pre class="con-code">${esc(issued)}</pre></div>
      <div class="con-tokens" id="con-tokens">${tok.tokens.map((t) => tokenRow(t)).join('') || '<div class="acct-note">No tokens yet.</div>'}</div>

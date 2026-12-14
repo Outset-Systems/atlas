@@ -455,6 +455,18 @@ def _webhook_source():
             "by": by}
 
 
+_SPEAKS_FOR = {"honeypot": ("opencanary", "generic"), "token": ("canarytokens", "generic")}
+
+
+def _hearing(sources):
+    w = sources["webhook"]
+    by = w["by"] if w["contact"] == "ok" else {}
+    out = {fam: any((by.get(n) or {}).get("last_heard") for n in names)
+           for fam, names in _SPEAKS_FOR.items()}
+    out["decoys"] = sources["decoys"]["contact"] == "ok"
+    return out
+
+
 def overview(data, feed, now=None):
     now = time.time() if now is None else now
     cutoff = now - LIT_HOURS * 3600
@@ -471,7 +483,10 @@ def overview(data, feed, now=None):
         else:
             unmatched.append(ev)
 
-    out_stones, counts = [], {"charted": len(stones), "lit": 0, "stirred": 0,
+    sources = {"decoys": _decoy_source(feed, {k: v for k, v in live.items() if v}),
+               "webhook": _webhook_source()}
+    heard_by = _hearing(sources)
+    out_stones, counts = [], {"charted": len(stones), "lit": 0, "stirred": 0, "unheard": 0,
                               "unacked": 0, "unmatched": len(unmatched), "expired": 0}
     for s in stones:
         sid = str(s["id"])
@@ -479,9 +494,11 @@ def overview(data, feed, now=None):
         recent = [e for e in evs if _epoch((e.get("trip") or {}).get("last_at") or e.get("at")) >= cutoff]
         decoy = live.get(sid)
         unacked = sum(1 for e in evs if not e.get("ack"))
-        lit = any(not e.get("ack") for e in recent) or bool(decoy and decoy["state"] == "speaking")
+        lit = any(not e.get("ack") for e in evs) or bool(decoy and decoy["state"] == "speaking")
         stirred = not lit and (bool(recent) or bool(decoy and decoy["state"] == "stirred"))
-        state = "lit" if lit else ("stirred" if stirred else "quiet")
+        family = schema.stone_family(s)
+        heard = bool(decoy) and heard_by["decoys"] or heard_by[family]
+        state = "lit" if lit else ("stirred" if stirred else ("quiet" if heard else "unheard"))
         views = [_trip_view(e) for e in evs[:RECENT_PER_TRIPWIRE]]
         if decoy and decoy["state"] != "silent":
             views.insert(0, {"event": None, "tripwire": sid, "name": s.get("name"),
@@ -494,7 +511,7 @@ def overview(data, feed, now=None):
         row = {k: s.get(k) for k in _STONE_FIELDS}
         row["retired"] = bool(s.get("retired"))
         row.update({
-            "family": schema.stone_family(s),
+            "family": family,
             "state": state, "lit": lit, "unacked": unacked,
             "trips_in_window": len(recent),
             "last_trip": _latest(*([(e.get("trip") or {}).get("last_at") for e in evs[:1]]
@@ -505,6 +522,7 @@ def overview(data, feed, now=None):
         })
         counts["lit"] += lit
         counts["stirred"] += stirred
+        counts["unheard"] += state == "unheard" and not row["retired"]
         counts["unacked"] += unacked
         counts["expired"] += row["expired"]
         out_stones.append(row)
@@ -513,8 +531,7 @@ def overview(data, feed, now=None):
         "generated": iso_utc(now), "lit_window_hours": LIT_HOURS,
         "tripwires": out_stones,
         "unmatched": [_trip_view(e) for e in unmatched[:UNMATCHED_SHOWN]],
-        "sources": {"decoys": _decoy_source(feed, {k: v for k, v in live.items() if v}),
-                    "webhook": _webhook_source()},
+        "sources": sources,
         "counts": counts,
     }
 

@@ -528,3 +528,24 @@ export function menuRows(index, open = new Set()) {
   walk(index.tops, 0, true);
   return out;
 }
+
+
+export function zoomRungs(seen) {
+  return [
+    { key: 'world', word: '3D map: every site on the streets', pressed: seen === 'world' },
+    { key: 'picture', word: '2D map: the picture of every site', pressed: seen === 'picture' },
+  ];
+}
+
+export function crumbDoes({ level, here = false, seen = 'world' }) {
+  if (level === 'floor') return here ? 'hardware' : '';
+  if ((level === 'site' || level === 'building') && seen !== 'world') return 'world';
+  return '';
+}
+
+export function siteApart(trail) {
+  const [first, ...rest] = trail;
+  const site = first?.skipped?.[0];
+  if (!site || site.level !== 'site') return trail;
+  return [{ ...site, skipped: [] }, { ...first, skipped: first.skipped.slice(1) }, ...rest];
+}

@@ -5,6 +5,7 @@ from flask import Blueprint, abort, jsonify, request
 import api_tokens
 import atlas_auth
 import ingest
+import reporting
 import settings
 import threats
 from context import atlas
@@ -21,12 +22,16 @@ def _refusal(exc):
     return jsonify({"error": str(exc)}), exc.status
 
 
-def _index():
+def _map():
     try:
         data, _, _ = atlas().dataset()
     except (OSError, ValueError):
-        return {}
-    return threats.node_index(data)
+        return {}, None
+    return threats.node_index(data), reporting.expected_places(data)
+
+
+def _index():
+    return _map()[0]
 
 
 def _window():
@@ -40,7 +45,8 @@ def _window():
 @admin_bp.route("/threats")
 def threats_read():
     try:
-        return jsonify(threats.overview(_window(), index=_index()))
+        index, places = _map()
+        return jsonify(threats.overview(_window(), index=index, places=places))
     except threats.Refused as e:
         return _refusal(e)
 
@@ -83,13 +89,23 @@ def threats_forget(host_id):
     return jsonify({"ok": True})
 
 
+@admin_bp.route("/threats", methods=["DELETE"])
+@write_required
+def threats_forget_all():
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict) or body.get("forget") != "everything" or len(body) != 1:
+        return jsonify({"error": 'send {"forget": "everything"} to forget every machine'}), 400
+    return jsonify({"ok": True, "forgot": threats.forget_all(actor())})
+
+
 @bp.route("/threats")
 def threats_demo_read():
     import demothreats
     if not demothreats.enabled():
         abort(404)
     try:
-        return jsonify(demothreats.overview(_window(), index=_index()))
+        index, places = _map()
+        return jsonify(demothreats.overview(_window(), index=index, places=places))
     except threats.Refused as e:
         return _refusal(e)
 
@@ -137,7 +153,17 @@ def receive():
     except (UnicodeDecodeError, ValueError):
         return jsonify({"error": "expected a JSON object"}), 422
     try:
-        out = threats.receive(body)
+        report = threats.read_report(body)
+    except threats.Refused as e:
+        return _refusal(e)
+    ok, held = api_tokens.pin_host(rec["id"], report["hostname"])
+    if not ok:
+        log.warning("threats: token %s (%s's) refused a report for %s", rec["id"], held, report["hostname"])
+        if held is None:
+            return jsonify({"error": "a packages token is required"}), 401
+        return jsonify({"error": f"this token sends for {held} only: make a token for this machine"}), 403
+    try:
+        out = threats.receive(body, report=report, token_id=rec["id"])
     except threats.Refused as e:
         return _refusal(e)
     log.info("threats: report from %s with token %s", out["host"], rec["id"])

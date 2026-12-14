@@ -1,7 +1,7 @@
 
 import { agoSince } from './words-model.js';
 
-const VOICE_OF_STATE = { lit: 'speaking', stirred: 'stirred', quiet: 'silent' };
+const VOICE_OF_STATE = { lit: 'speaking', stirred: 'stirred', quiet: 'silent', unheard: 'unheard' };
 const RANK = { speaking: 0, stirred: 1, unheard: 1.5, silent: 2 };
 
 const voiceOf = (v) => (v in RANK ? v : 'unheard');
@@ -22,6 +22,14 @@ export function listening(sources) {
   const waiting = w.contact === 'waiting';
   if (!on.length && !lost.length) return { verdict: waiting ? 'waiting' : 'unset', on, lost, waiting };
   return { verdict: lost.length ? 'lost' : 'ok', on, lost, waiting };
+}
+
+export function litCount(overview, feedStones) {
+  const speaking = Object.entries(feedStones || {}).filter(([, s]) => s && s.state === 'speaking');
+  if (!overview || !Array.isArray(overview.tripwires)) return speaking.length;
+  const charted = new Set(overview.tripwires.map((t) => String(t.id)));
+  const lit = overview.tripwires.filter((t) => t.lit && !t.retired).length;
+  return lit + speaking.filter(([id]) => !charted.has(String(id))).length;
 }
 
 export function legacySources(signalsSources) {
@@ -87,12 +95,13 @@ export function expiryNote(t) {
 
 export function watchByNode(rows, lost) {
   const nodes = new Map();
-  let unplaced = 0, speaking = 0, total = 0;
+  let unplaced = 0, speaking = 0, total = 0, unheard = 0;
   for (const r of rows) {
     if (r.retired) continue;
     total++;
     const voice = lost ? 'unheard' : r.voice;
     if (voice === 'speaking') speaking++;
+    if (voice === 'unheard') unheard++;
     if (!r.host) { unplaced++; continue; }
     const cur = nodes.get(r.host);
     if (!cur) nodes.set(r.host, { voice, count: 1 });
@@ -101,5 +110,5 @@ export function watchByNode(rows, lost) {
       if (RANK[voice] < RANK[cur.voice]) cur.voice = voice;
     }
   }
-  return { nodes, unplaced, speaking, total };
+  return { nodes, unplaced, speaking, total, unheard };
 }

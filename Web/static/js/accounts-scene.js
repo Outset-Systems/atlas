@@ -4,6 +4,10 @@ import { makeScene } from './scene.js';
 import { folds } from './fold.js';
 import { opensAtFirst } from './fold-model.js';
 import { sceneShell, nodeDetail } from './scene-shell.js';
+import { expectedPlaces } from './reporting-model.js';
+import { stateHTML, accountsState } from './scene-state-model.js';
+import { turningOffHTML } from './turning-off-model.js';
+import { foldOpen } from './turning-off.js';
 
 let listEl, headEl;
 const F = folds('accounts');
@@ -22,7 +26,7 @@ const SOURCE_WORD = {
 const sudoOf = (a) => SUDO[a && a.sudo] || (a && a.sudo ? SUDO_UNKNOWN : SUDO.none);
 
 function hosts() {
-  return (A.DATA.nodes || []).filter((n) => n.kind !== 'network');
+  return expectedPlaces(A.DATA.nodes);
 }
 
 function accountHTML(a, node) {
@@ -45,24 +49,25 @@ function accountHTML(a, node) {
 function build() {
   if (!listEl) return;
   const all = hosts();
-  const charted = all.filter((n) => Array.isArray(n.accounts) && n.accounts.length);
+  const charted = (A.DATA.nodes || []).filter((n) => Array.isArray(n.accounts) && n.accounts.length);
+  const surveyed = all.filter((n) => charted.includes(n)).length;
   const accounts = charted.flatMap((n) => n.accounts);
   const loud = accounts.filter((a) => sudoOf(a) === SUDO.nopasswd).length;
 
+  const stateEl = $('acc-state');
+  if (stateEl) stateEl.innerHTML = stateHTML(accountsState(surveyed, all.length));
   if (headEl) {
     if (!charted.length) {
       headEl.innerHTML =
         `<span class="rt-waiting">nothing charted yet — `
         + `${all.length} place${all.length === 1 ? '' : 's'} could hold a roster</span>`;
     } else {
-      const gap = all.length - charted.length;
-      const cover = `<span class="rt-calm">${charted.length} of ${all.length} `
-        + `place${all.length === 1 ? '' : 's'} surveyed</span>`
-        + (gap ? `<span class="rt-waiting"> · ${gap} not yet charted</span>` : '');
-      headEl.innerHTML = cover + (loud
-        ? `<span class="rt-alarm"> · ${loud} account${loud === 1 ? '' : 's'} `
+      const gap = all.length - surveyed;
+      headEl.innerHTML = (loud
+        ? `<span class="rt-alarm">${loud} account${loud === 1 ? '' : 's'} `
           + `elevate${loud === 1 ? 's' : ''} without a password</span>`
-        : `<span class="rt-waiting"> · none elevates without a password</span>`);
+        : `<span class="rt-calm">none elevates without a password</span>`)
+        + (gap ? `<span class="rt-waiting"> · ${gap} not yet charted</span>` : '');
     }
   }
 
@@ -95,6 +100,7 @@ function build() {
     </div>`;
   }).join('') || `<div class="ldg-note">no accounts charted — add them in the map editor,
     on each place's own form. Chart the posture, never a credential.</div>`;
+  listEl.insertAdjacentHTML('beforeend', turningOffHTML('accounts', false, foldOpen('accounts')));
 }
 
 const scene = makeScene({ id: 'accounts', closeId: 'acc-close', build: () => build() });

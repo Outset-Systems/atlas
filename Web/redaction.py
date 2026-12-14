@@ -590,6 +590,10 @@ def redact_for_groups(data):
         if not security.is_admin():
             out = dict(out)
             _drop_report_doors(out)
+            if isinstance(out.get("nodes"), list):
+                out["nodes"] = [{k: v for k, v in n.items() if k != "accounts"}
+                                if isinstance(n, dict) and "accounts" in n else n
+                                for n in out["nodes"]]
             key += "+no-admin"
     return out, key
 

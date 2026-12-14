@@ -79,7 +79,7 @@ A.toggleDecoys = function toggleDecoys(force) {
   if (!on) return;
   paint();
   A.loadTripwires?.().then((ov) => { if (ov && on) { paint(); tellWorld(false); } });
-  const { nodes, unplaced, speaking, total, lost, waiting } = watchByNode();
+  const { nodes, unplaced, speaking, total, lost, waiting, unheard } = watchByNode();
   if (!total) {
     A.showToast?.(`No ${say(themeText('stones', 'decoys')).toLowerCase()} are known — none charted, and ${themeText('decoy_source', 'the decoy feed')} names none.`);
   } else if (waiting) {
@@ -88,6 +88,8 @@ A.toggleDecoys = function toggleDecoys(force) {
     A.showToast?.('CONTACT LOST — the watch is not answering. The marks are drawn from the chart, not the wire.');
   } else if (speaking) {
     A.showToast?.(`${speaking} ${say(themeText('stones', 'tripwires')).toLowerCase()} ${themeText('tw_lit', 'TRIPPED')} — the marks show where.`);
+  } else if (unheard) {
+    A.showToast?.(`${unheard} of ${total} ${say(themeText('stones', 'tripwires')).toLowerCase()} have no sender in contact — their quiet means nothing.`);
   } else {
     A.showToast?.(`All quiet — ${nodes.size} place${nodes.size === 1 ? '' : 's'} under the watch` +
       (unplaced ? ` (+${unplaced} ${say(unplaced === 1 ? 'stone' : 'stones')} unplaced)` : '') + '.');

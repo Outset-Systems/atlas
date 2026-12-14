@@ -5,19 +5,41 @@ export function setups(token, forKind, url, readUrl) {
   if (forKind === 'relay') {
     return {
       relay: { name: 'Relay', lang: 'relay.toml',
-        note: 'For atlas-relay on a network this Atlas cannot reach (Hyper-V over WinRM). It also needs ATLAS_INGEST_ENABLED=1 here. The token goes in the file the relay names, readable by the relay alone.',
-        text: `[server]\nurl = "${url.replace(/api\/v2\/mcp$/, '')}"\ntoken_file = "/etc/atlas-relay/token"\n\n# /etc/atlas-relay/token holds one line:\n${shown}` },
+        note: 'For atlas-relay on a network this Atlas cannot reach (Hyper-V over WinRM). It also needs ATLAS_INGEST_ENABLED=1 here. Write the token into the file the relay names, readable by the relay alone: paste it, then Enter and Ctrl-D.',
+        text: `[server]\nurl = "${url.replace(/api\/v2\/mcp$/, '')}"\ntoken_file = "/etc/atlas-relay/token"\n\n` +
+          `# the token: paste it, then Enter and Ctrl-D. Then give the file to the relay's user.\n` +
+          `#   sudo install -d -m 700 /etc/atlas-relay\n` +
+          `#   sudo sh -c 'umask 077; cat > /etc/atlas-relay/token'` },
     };
   }
   if (forKind === 'packages') {
     const base = url.replace(/api\/v2\/mcp$/, '');
+    const tokenLine = 'paste the token, then Enter and Ctrl-D (it is never on a command line or in your history)';
     return {
-      linux: { name: 'Linux', lang: '/etc/cron.d/atlas-packages',
-        note: 'Debian or Ubuntu. Copy collectors/packages/atlas-packages.sh to /usr/local/bin/atlas-packages, put the token in /etc/atlas-packages/token (chmod 600), then add this line. It sends the installed packages once a day; this Atlas also needs ATLAS_THREATS=1.',
-        text: `# /etc/atlas-packages/token holds one line:\n# ${shown}\n17 5 * * * root /usr/local/bin/atlas-packages ${base} /etc/atlas-packages/token` },
+      linux: { name: 'Linux', lang: 'shell, with sudo',
+        note: 'Debian or Ubuntu, from a copy of collectors/packages/atlas-packages.sh. It sends the installed packages once a day as root; this Atlas also needs ATLAS_THREATS=1. If the machine does not trust the authority that signed this Atlas\'s certificate, add that authority\'s certificate file (public, not secret) as a third argument on the cron line.',
+        text: `sudo install -m 755 atlas-packages.sh /usr/local/bin/atlas-packages\n` +
+          `sudo install -d -m 700 /etc/atlas-packages\n` +
+          `# ${tokenLine}\n` +
+          `sudo sh -c 'umask 077; cat > /etc/atlas-packages/token'\n` +
+          `echo '17 5 * * * root /usr/local/bin/atlas-packages ${base} /etc/atlas-packages/token' | sudo tee /etc/cron.d/atlas-packages >/dev/null` },
+      user: { name: 'Linux, no sudo', lang: 'shell, as the user who runs it',
+        note: 'For a machine where you have no sudo: the package list is readable by every user, so the collector runs from your own crontab. The certificate file is used only if it is there: put the authority\'s certificate (public, not secret) in it when the machine does not trust the authority that signed this Atlas\'s certificate.',
+        text: `install -D -m 755 atlas-packages.sh ~/.local/bin/atlas-packages\n` +
+          `mkdir -p -m 700 ~/.config/atlas-packages\n` +
+          `# ${tokenLine}\n` +
+          `(umask 077; cat > ~/.config/atlas-packages/token)\n` +
+          `# only if needed: the authority's certificate, in ~/.config/atlas-packages/ca.pem\n` +
+          `(crontab -l 2>/dev/null; echo "17 5 * * * $HOME/.local/bin/atlas-packages ${base} $HOME/.config/atlas-packages/token $HOME/.config/atlas-packages/ca.pem") | crontab -` },
       windows: { name: 'Windows', lang: 'PowerShell, as an administrator',
-        note: 'Copy collectors/packages/atlas-packages.ps1 to C:\\ProgramData\\AtlasPackages, put the token in token.txt beside it (readable by SYSTEM and Administrators only), then register the daily task. It sends the updates Windows Update says are missing.',
-        text: `Register-ScheduledTask -TaskName 'Atlas packages' -User 'SYSTEM' -RunLevel Highest \`\n  -Trigger (New-ScheduledTaskTrigger -Daily -At 5:17am) \`\n  -Action (New-ScheduledTaskAction -Execute 'powershell.exe' \`\n    -Argument '-NoProfile -ExecutionPolicy Bypass -File C:\\ProgramData\\AtlasPackages\\atlas-packages.ps1 -Atlas ${base} -TokenFile C:\\ProgramData\\AtlasPackages\\token.txt')\n# token.txt holds one line:\n# ${shown}` },
+        note: 'From a copy of collectors/packages/atlas-packages.ps1. The folder is closed to everyone but SYSTEM and Administrators, the token is typed at a prompt (not kept in history), and the daily task sends the updates Windows Update says are missing.',
+        text: `$dir = 'C:\\ProgramData\\AtlasPackages'\n` +
+          `New-Item -ItemType Directory -Force $dir | Out-Null\n` +
+          `icacls $dir /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' | Out-Null\n` +
+          `Copy-Item .\\atlas-packages.ps1 $dir\n` +
+          `$t = Read-Host 'Paste the token' -AsSecureString\n` +
+          `[Net.NetworkCredential]::new('', $t).Password | Set-Content -NoNewline -Encoding ascii "$dir\\token.txt"\n` +
+          `Register-ScheduledTask -TaskName 'Atlas packages' -User 'SYSTEM' -RunLevel Highest \`\n  -Trigger (New-ScheduledTaskTrigger -Daily -At 5:17am) \`\n  -Action (New-ScheduledTaskAction -Execute 'powershell.exe' \`\n    -Argument "-NoProfile -ExecutionPolicy Bypass -File $dir\\atlas-packages.ps1 -Atlas ${base} -TokenFile $dir\\token.txt")` },
     };
   }
   if (forKind !== 'cloud') {
@@ -43,6 +65,22 @@ export function setups(token, forKind, url, readUrl) {
     other: { name: 'Another cloud tool', lang: 'any MCP client',
       note: 'Any client that speaks MCP over HTTP. What this token reads is sent to that tool\u2019s vendor.',
       text: `URL:    ${url}\nHeader: Authorization: Bearer ${shown}` },
+  };
+}
+
+export function removals(forKind) {
+  if (forKind !== 'packages') return {};
+  return {
+    linux: { name: 'Linux', lang: 'shell, with sudo',
+      text: 'sudo rm -f /etc/cron.d/atlas-packages /usr/local/bin/atlas-packages\n' +
+        'sudo rm -rf /etc/atlas-packages' },
+    user: { name: 'Linux, no sudo', lang: 'shell, as the user who ran it',
+      text: 'crontab -l 2>/dev/null | grep -v atlas-packages | crontab -\n' +
+        'rm -f ~/.local/bin/atlas-packages\n' +
+        'rm -rf ~/.config/atlas-packages' },
+    windows: { name: 'Windows', lang: 'PowerShell, as an administrator',
+      text: "Unregister-ScheduledTask -TaskName 'Atlas packages' -Confirm:$false\n" +
+        "Remove-Item -Recurse -Force 'C:\\ProgramData\\AtlasPackages'" },
   };
 }
 

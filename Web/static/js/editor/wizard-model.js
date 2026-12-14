@@ -47,7 +47,8 @@ export const STEPS = [
 export const GROUPS = [
   { id: 'machines', label: 'Machines and guests', line: 'hypervisors, containers, device managers' },
   { id: 'network', label: 'Network', line: 'who is on which wire' },
-  { id: 'health', label: 'Health and safety', line: 'built-in checks, charts, decoys' },
+  { id: 'health', label: 'Health', line: 'built-in checks, charts, logs' },
+  { id: 'security', label: 'Security', line: 'tripwires, decoys, known flaws' },
   { id: 'notes', label: 'Notes', line: 'where each place is written up' },
 ];
 
@@ -86,15 +87,21 @@ export const CATALOGUE = [
   { id: 'loki', group: 'health', name: 'Loki', how: 'source', kind: 'loki',
     about: 'Log lines on a card.', pick: 'URL',
     fields: [{ key: 'ATLAS_LOKI_URL', label: 'URL', kind: 'url', hint: 'http://loki.lab.example:3100' }] },
-  { id: 'decoys', group: 'health', name: 'Decoy feed', how: 'source', kind: 'decoys',
+  { id: 'decoys', group: 'security', name: 'Decoy feed', how: 'source', kind: 'decoys',
     about: 'What your decoys have seen.', pick: 'URL and key',
     fields: [{ key: 'ATLAS_DECOYS_URL', label: 'URL', kind: 'url', hint: 'https://decoys.lab.example' },
       { key: 'ATLAS_DECOYS_KEY', label: 'Key', kind: 'secret' }] },
-  { id: 'tripwires', group: 'health', name: 'Tripwires', how: 'env',
+  { id: 'tripwires', group: 'security', name: 'Tripwires', how: 'env',
     about: 'OpenCanary and Canarytokens report in.', pick: 'set in .env', needs: '.env + restart',
     steps: ['Set ATLAS_TRIPWIRES_WEBHOOK=1 and ATLAS_TRIPWIRES_SECRET in .env.',
       'Restart this Atlas.',
       'Run cli.py tripwires-key for the address and key a decoy posts to.'] },
+  { id: 'threats', group: 'security', name: 'THREATS', how: 'env',
+    about: 'Known flaws with a fix waiting, from each machine\u2019s own package list.', pick: 'set in .env',
+    needs: '.env + restart',
+    steps: ['Set ATLAS_THREATS=1 in .env.',
+      'Restart this Atlas.',
+      'In Finish, make a packages token for each machine and paste its setup lines on that machine.'] },
 
   { id: 'obsidian', group: 'notes', name: 'Obsidian vault', how: 'path',
     about: 'Each place links to its note.', pick: 'folder path',

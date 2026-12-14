@@ -372,6 +372,9 @@
 .wiz-fin-s { color: var(--text-dim); margin-bottom: 4px; }
 .wiz-token { font-family: 'Alegreya Sans', sans-serif; font-size: 0.84rem; color: var(--text); }
 .wiz-token pre { margin: 6px 0 0; padding: 8px 10px; border: 1px solid var(--ink-line); border-radius: 4px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; }
+.wiz-setup { margin-top: 10px; }
+.wiz-setup summary { cursor: pointer; }
+.wiz-setup .wiz-fin-l { margin-top: 6px; }
 .wiz-noted { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border: 1px solid var(--ink-line); border-radius: 4px; font-family: 'Alegreya Sans', sans-serif; font-size: 0.9rem; color: var(--text); }
 .wiz-site { display: flex; flex-direction: column; gap: 8px; }
 .wiz-site[hidden] { display: none; }

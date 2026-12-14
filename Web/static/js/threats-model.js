@@ -12,6 +12,7 @@ export function band(h) {
     if (row.worst === 'critical' || row.worst === 'high') return { cls: 's-lapsed', word: row.worst };
     return { cls: 's-soon', word: row.worst || 'exposed' };
   }
+  if (row.state === 'stale') return { cls: 's-unknown', word: 'not heard' };
   if (row.state === 'accepted') return { cls: 's-unknown', word: 'accepted' };
   if (row.state === 'pending') return { cls: 's-unknown', word: 'matching' };
   if (row.state === 'unsupported') return { cls: 's-unknown', word: 'not matched' };
@@ -43,7 +44,8 @@ export function cards(summary) {
   const ch = (s.critical || 0) + (s.high || 0);
   return [
     { key: 'exposed', label: 'Exposed nodes', value: String(s.exposed || 0), tone: 'gilt',
-      note: `of ${s.hosts || 0} reporting${s.accepted ? ` · ${s.accepted} accepted` : ''}` },
+      note: `of ${Math.max(0, (s.hosts || 0) - (s.stale || 0))} reporting${s.accepted ? ` · ${s.accepted} accepted` : ''}` +
+        (s.stale ? ` · ${s.stale} not heard` : '') },
     { key: 'kev', label: 'KEV', value: String(s.kev || 0), tone: s.kev ? 'critical' : 'quiet', note: 'known exploited' },
     { key: 'ch', label: 'Critical or high', value: String(ch), tone: ch ? 'high' : 'quiet',
       note: `${s.critical || 0} critical · ${s.high || 0} high` },
@@ -59,12 +61,21 @@ export function headParts(body) {
   if (s.kev) alarms.push(`${s.kev} with a known-exploited flaw`);
   if (s.critical || s.high) alarms.push(`${(s.critical || 0) + (s.high || 0)} critical or high`);
   const facts = [];
-  if (s.hosts) facts.push(`${s.hosts} ${s.hosts === 1 ? 'machine reports' : 'machines report'}`);
+  const p = s.places;
+  if (p && p.expected) {
+    if (p.silent?.length) facts.push(`${p.silent.length} not reporting`);
+    if (s.unplaced) facts.push(`${s.unplaced} not on the map`);
+  }
   if (s.pending) facts.push(`${s.pending} waiting to be matched`);
-  if (s.stale) facts.push(`${s.stale} not heard from in 3 days`);
+  if (s.stale) {
+    const days = Number(body?.stale_days) || 2;
+    facts.push(`${s.stale} not heard from in ${days} days, not counted` +
+      (s.stale_kev ? ` (${s.stale_kev} last had a known-exploited flaw)` : ''));
+  }
   const f = body?.feeds || {};
   if (f.kev_at) facts.push(`catalogue read ${dayOf(f.kev_at)}`);
-  return { alarms, facts, tracked: Boolean(s.hosts), error: f.error || '', enabled: body?.enabled !== false };
+  return { alarms, facts, tracked: Boolean(s.hosts), error: f.error || '', enabled: body?.enabled !== false,
+           silent: p?.silent || [] };
 }
 
 export function split(summary) {
@@ -130,7 +141,7 @@ export function barWords(bar) {
 
 export function groups(hosts) {
   const order = [
-    ['exposed', 'EXPOSED NOW'], ['accepted', 'ACCEPTED'], ['pending', 'WAITING TO BE MATCHED'],
+    ['exposed', 'EXPOSED NOW'], ['accepted', 'ACCEPTED'], ['stale', 'NOT HEARD FROM'], ['pending', 'WAITING TO BE MATCHED'],
     ['unsupported', 'NOT MATCHED'], ['clear', 'CLEAR'],
   ];
   return order.map(([key, head]) => ({ key, head, members: list(hosts).filter((h) => h.state === key) }))

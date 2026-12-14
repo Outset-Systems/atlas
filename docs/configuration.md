@@ -473,6 +473,19 @@ The policy that lists dataset origins is only sent to signed-in viewers in
 | `ATLAS_BEATS` | `<data dir>/heartbeats.json` | Where received heartbeats are stored. | no | no |
 | `ATLAS_BEATS_DIR` | `<data dir>/beats` | Drop directory: a job that cannot reach the app reports by creating a file named after its key here (`touch /data/beats/<key>`). The app picks the file up and deletes it. | no | no |
 
+## The security scenes: what each is called where
+
+The scenes keep their names on screen; a theme may give TRIPWIRES a word of
+its own (`stones`, its scene name in the theme file), and the code, settings
+and files use older names still. Each row is one feature under every name it goes by.
+
+| On screen | Also called | Turned on by | Kept in | Sent by |
+|---|---|---|---|---|
+| TRIPWIRES | a theme's own word for it, `stones` (the map's section, `stones.js`), decoys (the decoy feed) | `ATLAS_TRIPWIRES_WEBHOOK` + `ATLAS_TRIPWIRES_SECRET`; or the decoy feed, `ATLAS_DECOYS_URL` + `ATLAS_DECOYS_KEY` (Settings, Sources) | trips in the event history (`ATLAS_EVENTS`), senders in `ATLAS_TRIPWIRES_STATE`, the stones in the map | OpenCanary, Canarytokens, a script, or a decoy service's feed |
+| THREATS | packages (the token kind and the collectors), KEV, known flaws (the report) | `ATLAS_THREATS=1` | `ATLAS_THREATS_FILE` (`threats.db`) | `collectors/packages/atlas-packages.sh` and `.ps1`, each with a packages token |
+| ACCOUNTS | `accounts` on each place (its roster) | nothing to turn on: charted by hand on a place's form | the map (`nodes[].accounts`) | a person |
+| SIGN-IN (Settings) | `accounts` (the tab's id, the auth mode, `ATLAS_ACCOUNTS_DB`) | `ATLAS_AUTH_MODE` | `ATLAS_ACCOUNTS_DB` | not part of the security scenes: who signs in to this Atlas |
+
 ## Threats
 
 THREATS (an admin's scene) shows which machines have a package with a known
@@ -480,8 +493,9 @@ vulnerability and a fix waiting, which of those are in CISA's Known Exploited
 Vulnerabilities catalogue (KEV), and for how long. Machines report their own
 packages once a day with the collectors in `collectors/packages` (a shell
 script for Debian and Ubuntu, a PowerShell one for Windows), each with a
-**packages** token from Settings, Connections: it can send a report and read
-nothing.
+**packages** token from Settings, Connections, or from the THREATS card in
+guided setup's last step, which shows each machine's setup lines beside it:
+it can send a report and read nothing.
 
 | Variable | Default | What it does | Secret | Settings screen |
 |---|---|---|---|---|
@@ -506,6 +520,26 @@ A finding closes when a later report no longer has the package at an affected
 version. An admin can accept one with a reason and an optional end date: it
 stays listed, marked accepted, and leaves the counts and the map's blink until
 that day. A machine with an open KEV match blinks on the map, for admins only.
+
+### Turning THREATS off, and removing it
+
+The scene's own *Turning this off* fold says the same, with the lines below.
+
+- **Stops:** unset `ATLAS_THREATS` and restart. The ingest door answers 404,
+  nothing is asked of OSV or the KEV catalogue, and the map stops blinking.
+- **Stays:** what was kept stays in `threats.db`, and the scene still shows
+  it as kept, until an admin presses **Forget everything** twice at the foot
+  of the scene (`DELETE /api/v2/admin/threats`), which works with THREATS off.
+  Each machine's packages token stays until it is revoked in Settings,
+  Connections. Backups and snapshots of the file still hold what it held.
+- **Left on each machine:** the collector, its token file and its daily
+  schedule. Until they are removed each machine keeps sending, and is refused.
+
+| Installed as | Removed with |
+|---|---|
+| Linux, with sudo | `sudo rm -f /etc/cron.d/atlas-packages /usr/local/bin/atlas-packages` then `sudo rm -rf /etc/atlas-packages` |
+| Linux, no sudo | `crontab -l 2>/dev/null \| grep -v atlas-packages \| crontab -` then `rm -f ~/.local/bin/atlas-packages` and `rm -rf ~/.config/atlas-packages` |
+| Windows | `Unregister-ScheduledTask -TaskName 'Atlas packages' -Confirm:$false` then `Remove-Item -Recurse -Force 'C:\ProgramData\AtlasPackages'` |
 
 ## Tripwires
 
@@ -544,6 +578,23 @@ in it.
 | `ATLAS_TRIPWIRES_WEBHOOK` | (unset) | `1` turns the webhook on. It stays off (404) until a credential could be valid: a secret, or the `db` backend for site tokens. | no | no |
 | `ATLAS_TRIPWIRES_SECRET` | (unset) | The webhook secret, at least 16 characters (`python cli.py tripwires-key --new-secret` prints a random one). Signs `X-Atlas-Signature` and derives the webhook key. | yes, `ATLAS_TRIPWIRES_SECRET_FILE` | no |
 | `ATLAS_TRIPWIRES_STATE` | `<events dir>/tripwires.json` | When each sender (OpenCanary, Canarytokens, generic) was last heard and last tripped. Small; one row per sender. | no | no |
+
+### Turning tripwires off, and removing them
+
+- **Stops:** unset `ATLAS_TRIPWIRES_WEBHOOK` (and the secret) and restart,
+  and take the decoy feed out of Settings, Sources. Nothing is heard and no
+  trip reaches the map.
+- **Stays:** trips already heard stay in the event history; the tripwires
+  stay on the map until they are removed in the map editor; when each sender
+  was last heard stays in `ATLAS_TRIPWIRES_STATE`.
+- **Left elsewhere:** the honeypots and canary tokens themselves, and the
+  webhook address set in each (OpenCanary's logger handler, each Canarytoken's
+  alert URL). Retire them where they were made.
+
+### Accounts has no switch
+
+ACCOUNTS has nothing to turn off: nothing runs and nothing calls out. Each
+roster is part of its place in the map and is removed on that place's form.
 
 ## Alerts
 

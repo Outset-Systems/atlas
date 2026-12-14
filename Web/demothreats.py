@@ -99,9 +99,9 @@ def platform_of(name):
     return next(h[1] for h in _HOSTS if h[0] == name)
 
 
-def overview(window=threats.DEFAULT_WINDOW, index=None, now=None):
+def overview(window=threats.DEFAULT_WINDOW, index=None, now=None, places=None):
     if window not in threats.WINDOWS:
         raise threats.Refused(f"window is one of {', '.join(f'{w}d' for w in threats.WINDOWS)}", 422)
-    body = threats.shape(*rows(now), window, index=index, now=now, on=True)
+    body = threats.shape(*rows(now), window, index=index, now=now, on=True, places=places)
     body["demo"] = True
     return body
