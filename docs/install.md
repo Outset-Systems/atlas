@@ -118,8 +118,8 @@ sign-in page that loops. For anything lasting, use a
    CSV device list, or by hand), confirm the networks, then the devices. After that, every change to
    the map is recorded and the last 50 can be undone. Moved markers and
    rearranged racks are saved apart, with no undo.
-5. To add a place later: **ATLAS → RECORDS**
-   (or press `E`), then **+ new place**. Id, name, kind, realm, position and
+5. To add a host later: **ATLAS → RECORDS**
+   (or press `E`), then **+ new host**. Id, name, kind, realm, position and
    role are required; the rest can wait.
 
 **Turn on TOTP for admins.** Add `ATLAS_MFA_REQUIRED=admins` (or `all`) to
@@ -247,7 +247,7 @@ failover clusters and SCVMM are not built.
 
 ## Turn on charts
 
-The Atlas draws numbers but does not collect them. CPU and memory on a place's
+The Atlas draws numbers but does not collect them. CPU and memory on a host's
 card, its patch line and most built-in charts come from a Prometheus you run.
 The log charts come from Loki. Neither ships in the Atlas image, and the map
 works without them.
@@ -436,7 +436,7 @@ this keeps 35. Past 10 GB, older data is dropped sooner.
 
 Three label rules decide whether the numbers find their place:
 
-- **Scrape node-exporter at the place's charted address, port 9100.** A card
+- **Scrape node-exporter at the host's charted address, port 9100.** A card
   asks for `instance="<address>:9100"`. A different name, another port or a
   relabelled `instance` leaves its CPU and memory empty.
 - **Give every target a `host` label.** The upgrades chart names its lines by it.
@@ -454,11 +454,11 @@ Three label rules decide whether the numbers find their place:
 
 ### 5. Switch on the cards and add the charts
 
-The patch line needs nothing more. CPU and memory show only on places that ask
+The patch line needs nothing more. CPU and memory show only on hosts that ask
 for them, and a built-in chart only after the map has a record that names it.
 Press `E` to open the records, then:
 
-1. Under **PLACES**, edit each place you want vitals for, tick
+1. Under **HOSTS**, edit each host you want vitals for, tick
    **Show live vitals** and save.
 2. Choose **WATCHINGS** for a chart in the sky, or **SCRYINGS** for one in the
    depths. With standard words on, the sidebar keeps these names but their
@@ -480,7 +480,7 @@ For the cards:
 |---|---|---|
 | CPU | `node_cpu_seconds_total` | `instance="<address>:9100"`, `mode` |
 | Memory | `node_memory_MemAvailable_bytes`, `node_memory_MemTotal_bytes` | `instance="<address>:9100"` |
-| Patch line | `apt_upgrades_pending`, `apt_upgrades_security_pending`, `node_reboot_required`, `patch_checked_timestamp_seconds` | `instance` whose part before the colon is exactly the place's address |
+| Patch line | `apt_upgrades_pending`, `apt_upgrades_security_pending`, `node_reboot_required`, `patch_checked_timestamp_seconds` | `instance` whose part before the colon is exactly the host's address |
 
 For the charts this guide sets up:
 
@@ -619,7 +619,7 @@ whole volume. The files that matter:
 
 | Path in `/data` | What it is |
 |---|---|
-| `lab-data.json` | The dataset: your places, services, networks, racks. |
+| `lab-data.json` | The dataset: your hosts, services, networks, racks. |
 | `positions.json`, `rack.json` | Hand-placed marker positions and rack layout. |
 | `revisions/` | Snapshots of the dataset after every change. |
 | `saved-map-<id>.json` | The maps saved by name in the map editor, one file each, beside the dataset. Back them up with it. |

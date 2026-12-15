@@ -155,7 +155,7 @@ export function foldWords(s) {
   if (!s || !s.count) return '';
   const said = { down: 'down', degraded: 'degraded', maintenance: 'in maintenance', slumbering: 'slumbering' };
   const ills = FOLD_ILLS.filter((st) => s[st] > 0).map((st) => `${s[st]} ${said[st]}`);
-  return [`${s.count} ${s.count === 1 ? 'place' : 'places'}`, ...ills].join(', ');
+  return [`${s.count} ${s.count === 1 ? 'host' : 'hosts'}`, ...ills].join(', ');
 }
 
 

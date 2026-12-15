@@ -44,7 +44,7 @@ one.
 - **It reads.** There is no write scope. Changes to the map are made by a
   person in a session.
 - **It sees no more than a signed-in viewer with no groups, and a little
-  less.** Places marked for a group are removed, along with every route,
+  less.** Hosts marked for a group are removed, along with every route,
   address, job and event that names them. Account rosters and tripwires are
   never sent to a token. Three more things a person reads and a token does not:
   - **Credentials in a URL.** A charted URL reaches a token without
@@ -75,7 +75,7 @@ one.
 - **Everything it reads is written down.** Each request a token makes adds a
   line to `token-reads.jsonl` in the data directory: when, which token, the
   address, the path or the MCP tool with its arguments, the answer's status,
-  size and SHA-256, and how many charted places the answer named. A refusal of
+  size and SHA-256, and how many charted hosts the answer named. A refusal of
   a valid token is logged with its reason. The answers themselves are not
   kept. An admin reads the lines for a token in Settings, Connections ("What it
   read") or at `GET /api/v2/admin/tokens/reads`. Lines are kept for
@@ -105,12 +105,12 @@ Atlas checks who is asking in every mode that has sign-in: `accounts`, and
 
 | Path | What it answers |
 |---|---|
-| `GET /api/v2/lab-data` | The whole map: places, zones, routes, addresses, racks, certificates, scheduled jobs |
-| `GET /api/v2/signals` | Live health of places and services, and whether each source answered |
+| `GET /api/v2/lab-data` | The whole map: hosts, zones, routes, addresses, racks, certificates, scheduled jobs |
+| `GET /api/v2/signals` | Live health of hosts and services, and whether each source answered |
 | `GET /api/v2/rites` | Every scheduled job and whether it ran |
 | `GET /api/v2/events` | The history of state changes, newest first |
-| `GET /api/v2/places/roster` | Every place, one row each: live state, network, addresses, review, repairs, nearest certificate, collections |
-| `GET /api/v2/overview` | The realm at a glance: places by state, what is down and what depends on it, unacknowledged events, what went down in the last 30 days, repairs this week, lapsing certificates, review, changes, sources, favourites |
+| `GET /api/v2/places/roster` | Every host, one row each: live state, network, addresses, review, repairs, nearest certificate, collections |
+| `GET /api/v2/overview` | The realm at a glance: hosts by state, what is down and what depends on it, unacknowledged events, what went down in the last 30 days, repairs this week, lapsing certificates, review, changes, sources, favourites |
 | `GET /api/v2/maps` | The pictures the map can be drawn on |
 | `GET /api/v2/openapi.json` | The reference for this list |
 | `POST /api/v2/mcp` | The MCP endpoint, for AI tools |
@@ -119,15 +119,15 @@ Atlas checks who is asking in every mode that has sign-in: `accounts`, and
 
 One JSON document. The sections you will use most:
 
-- `nodes`: the places. Each has an `id`, a `name`, a `zone`, usually an `ip`
+- `nodes`: the hosts. Each has an `id`, a `name`, a `zone`, usually an `ip`
   and a `role`, and `links`, which are the services on it.
-- `zones`: the network segments places sit in.
-- `routes`: which place connects to which, as `from` and `to`.
-- `cables`: the physical wiring, port to port. Each end is a place (`a`, `b`)
+- `zones`: the network segments hosts sit in.
+- `routes`: which host connects to which, as `from` and `to`.
+- `cables`: the physical wiring, port to port. Each end is a host (`a`, `b`)
   or a stub (`a_stub`, `b_stub`), with its port (`a_port`, `b_port`), and the
   cable's `kind`, `vlan`, `tagged`, `poe_w`, `speed` and `state`. `stubs` are
-  the gear the cables reach that is not a place (`id`, `name`, `kind`). A cable
-  with a place you may not see at either end is not sent, and while anything is
+  the gear the cables reach that is not a host (`id`, `name`, `kind`). A cable
+  with a host you may not see at either end is not sent, and while anything is
   hidden from you a cable's `note` is not sent either.
 - `prefixes`, `interfaces`, `racks`, `certs`, `rites`: addresses, ports, the
   rack, certificates and scheduled jobs.
@@ -136,7 +136,7 @@ One JSON document. The sections you will use most:
 No field is promised present. Atlas serves a hand-edited dataset as it is and
 keeps keys it does not know, so read defensively.
 
-Each place may carry `provenance`, stamped by Atlas whenever the place changes:
+Each host may carry `provenance`, stamped by Atlas whenever the host changes:
 
 ```json
 "provenance": {
@@ -146,13 +146,13 @@ Each place may carry `provenance`, stamped by Atlas whenever the place changes:
 }
 ```
 
-`reviewed` is false for a place an import wrote and nobody has checked, and
+`reviewed` is false for a host an import wrote and nobody has checked, and
 true once a person saves it by hand or marks it as checked in the Desk
-(`reviewed_at` says when). `changed_since_review: true` is added when a place has
+(`reviewed_at` says when). `changed_since_review: true` is added when a host has
 changed since it was reviewed, most often because an import added to it: the
 review stands, and what changed is unconfirmed until the next one. Who charted,
-changed and reviewed a place is kept too, and shown to admins only: a token
-is told when and whether, not who. A place with no `provenance` was charted before Atlas kept it:
+changed and reviewed a host is kept too, and shown to admins only: a token
+is told when and whether, not who. A host with no `provenance` was charted before Atlas kept it:
 treat who and when as unknown. Nothing a client sends under this key is kept.
 
 The reply carries an `ETag`. Send it back as `If-None-Match` and an unchanged
@@ -174,40 +174,40 @@ curl -s -H "Authorization: Bearer $TOKEN" "$ATLAS/api/v2/signals"
 `slumbering` or `maintenance`. `sources` names each monitoring source as `ok`
 or `silent`.
 
-**A place with no entry is unknown, not healthy.** If a source is `silent`,
+**A host with no entry is unknown, not healthy.** If a source is `silent`,
 nothing it watches can be called fine. This call never fails: a source that
 does not answer is reported, and the rest of the feed is still sent.
 
-`confirmed_by` maps a place's id to the source whose answer gave it its state
-in this feed. A place under repair is not in it: its state comes from the
+`confirmed_by` maps a host's id to the source whose answer gave it its state
+in this feed. A host under repair is not in it: its state comes from the
 window.
 
 `sources_at` gives each source the time it last answered, or null if it has
 not since the server started. Each server process keeps its own, in memory.
 
-### The places table: `/api/v2/places/roster`
+### The hosts table: `/api/v2/places/roster`
 
 ```sh
 curl -s -H "Authorization: Bearer $TOKEN" "$ATLAS/api/v2/places/roster"
 ```
 
-One row per place, made from the map and the live health above and cut the
-same way, so a place a token may not see has no row and is not named in any
+One row per host, made from the map and the live health above and cut the
+same way, so a host a token may not see has no row and is not named in any
 other. Each row holds:
 
 - `state` and `cause` from the live health, and `confirmed_by`, the source
   that gave the state.
 - `zone` and `zone_name`, `kind`, `role`.
-- `addresses`: the place's `ip` and `mac`, then `ipv6`, `hostname` and `fqdn`
+- `addresses`: the host's `ip` and `mac`, then `ipv6`, `hostname` and `fqdn`
   when a hand edit added them. Only the ones with a value.
-- `services`: how many services the place lists.
+- `services`: how many services the host lists.
 - `charted_source`, `reviewed`, `reviewed_at`, `changed_since_review` and
   `unchecked`, from its `provenance`. Who reviewed it is for admins.
 - `maintenance`: `now` when a repair window is open on it, and `next`, when
   the next one opens.
-- `cert`: the certificate tied to this place that lapses first, with `days`
+- `cert`: the certificate tied to this host that lapses first, with `days`
   left (negative once lapsed). Only a certificate whose `place` names the
-  place counts; one that names it only in `host` is not guessed at.
+  host counts; one that names it only in `host` is not guessed at.
 - `collections`: the collections it is in, and `depends_on`.
 - `premise`: the premise it stands in (its own `premise`, its rack's, its
   host's, or the one premise its older `location` text names), or null;
@@ -218,10 +218,10 @@ other. Each row holds:
   floor's); `headline`, true when it is one of the few things its site shows
   first.
 
-Beside the rows: `zones`, `collections` (named lists of places; a collection
+Beside the rows: `zones`, `collections` (named lists of hosts; a collection
 is not an access group), `premises` (every premise: `id`, `name`, `level`,
 `parent`) and `stamp`, the map's version. A collection carries its own
-`shows` when it sets one for its places.
+`shows` when it sets one for its hosts.
 
 With no query the answer is every row. Any of these parameters asks the
 server to filter, sort and page instead, and the answer then also carries
@@ -229,11 +229,11 @@ server to filter, sort and page instead, and the answer then also carries
 
 - `text`: words to look for in a row.
 - `state`, `zone`, `kind`, `collection`: keep rows with that value.
-- `premise=<id>` keeps the places in that premise or under it,
+- `premise=<id>` keeps the hosts in that premise or under it,
   `device=<word>` one kind of device, and `shows=site` or `shows=floor` one
   level.
-- `unchecked=1`: only places waiting to be checked. `stale_days=<n>`: only
-  places with no review in that many days.
+- `unchecked=1`: only hosts waiting to be checked. `stale_days=<n>`: only
+  hosts with no review in that many days.
 - `sort`: `name` (the default), `state`, `zone`, `kind`, `addresses`,
   `services`, `confirmed_by`, `reviewed`, `maintenance`, `cert` or
   `collections`. `dir`: `asc` (the default) or `desc`.
@@ -243,7 +243,7 @@ A parameter the server cannot use answers 400 with one sentence.
 
 The map's `premises` section is where things physically stand: `site`,
 `building`, `floor`, `room`, `desk`, each with a `parent` of a broader level.
-A premise named after a place a reader may not see is not sent to them, and a
+A premise named after a host a reader may not see is not sent to them, and a
 site's `lat` and `lon` are sent to admins only. A map file that still has a
 `sets` section is read as collections and saved back as `collections`; the
 query parameter `set` is read as `collection`.
@@ -255,15 +255,15 @@ curl -s -H "Authorization: Bearer $TOKEN" "$ATLAS/api/v2/overview"
 ```
 
 The facts OVERVIEW shows, made from the map and the live health above and cut
-the same way, so a place a token may not see is in no part of it. It stores
+the same way, so a host a token may not see is in no part of it. It stores
 nothing and asks no source anything new.
 
-- `states`: how many of your places are `healthy`, `degraded`, `down`,
+- `states`: how many of your hosts are `healthy`, `degraded`, `down`,
   `slumbering` or under `maintenance`, how many have no state (`unknown`, not
   healthy) and the `total`.
-- `down`: each place that is down or degraded on its own account, down first.
-  A place whose fault another place you can see explains is that place's
-  fallout and is left out. `downstream` lists every place that needs it,
+- `down`: each host that is down or degraded on its own account, down first.
+  A host whose fault another host you can see explains is that host's
+  fallout and is left out. `downstream` lists every host that needs it,
   directly or through another, from `parent` and `depends_on` only.
   `declared: false` means nothing is declared to depend on it, which is not the
   same as nothing being affected.
@@ -274,20 +274,20 @@ nothing and asks no source anything new.
   `target`, `name`, `to`, the `place` it is on, and how it stands now
   (`status`: `cleared`, with `cleared_at` and the state it went to in
   `after`, or `down`, or `unknown` when it is no longer watched). A fault
-  that another place's fault explains is not listed. `since` is set only when
+  that another host's fault explains is not listed. `since` is set only when
   the kept history starts inside the 30 days, so the list cannot speak for
   the time before it. `latest` is the newest nine such events however old,
   in the same shape, for a list that is not cut to the 30 days.
 - `maintenance`: repair windows open now (`now: true`) or opening within seven
-  days, with this occurrence's `starts` and `ends` and the places in each. A
-  window that names only places you may not see is left out, and so is one
+  days, with this occurrence's `starts` and `ends` and the hosts in each. A
+  window that names only hosts you may not see is left out, and so is one
   whose reason names one.
 - `certs`: certificates with 30 days or fewer left, lapsed ones included
-  (`days` is negative), soonest first, with the place each is tied to.
+  (`days` is negative), soonest first, with the host each is tied to.
 - `review`: `unchecked` (written or changed by an import and not checked
   since), `stale` (no review, or none in 90 days) and up to eight of the stale
   ones, never-reviewed first. When, never who.
-- `changes`: for a token, `count_7d`, how many of its places changed in seven
+- `changes`: for a token, `count_7d`, how many of its hosts changed in seven
   days. It names nobody. An admin in the browser gets the change log instead.
 - `sources`: `all_ok` and how many are `silent`. Which one is silent, when
   each last answered and where its own console opens (`url`, `open_in`) are
@@ -297,7 +297,7 @@ nothing and asks no source anything new.
   open_in, place, opens}`, the most opened first and otherwise in the map's
   order. `opens` counts how often the page opened it, for everyone on this
   Atlas together. Only services the reader may see, and an address charted on
-  two places is listed once.
+  two hosts is listed once.
 
 `generated_at` says when it was made. `admin` is always false for a token, and
 the map's drift from its sources, which an admin also sees here, is not sent.
@@ -321,7 +321,7 @@ curl -s -H "Authorization: Bearer $TOKEN" "$ATLAS/api/v2/events?limit=20&unacked
 
 Each event says what changed (`kind`, `target`, `name`), from which state to
 which, and when it was first observed. A `cause` means another fault explains
-this one. `outlived: true` marks a place still down after the fault that
+this one. `outlived: true` marks a host still down after the fault that
 explained it has cleared: its own outage starts there, so `from` and `to` are
 both `down`. `ack.at` is when someone acknowledged it; who, and what they wrote,
 are for admins, and so is where an alert about it was sent.
@@ -388,28 +388,28 @@ admin only; writes carry `X-Atlas-Write: 1`.
 
 | Path | What it does |
 |---|---|
-| `GET /api/v2/admin/threats?window=21d` | `{enabled, window, today, summary, hosts, history, feeds}`. `window` is `7d`, `21d` or `30d`. Each host carries `state` (`exposed`, `accepted`, `pending`, `unsupported`, `clear`), `node` (the place it matched by name, or null), `worst`, `kev`, `days_open`, `stale` (no report in 2 days, twice the collectors' daily round: listed with what it last said, its `state` is `stale` and `was` keeps the one before, `kev` is false and `last_kev` says if it had one, and it counts in none of the figures, the chart's days after it went quiet, or the marks), `unfixed` (advisories with no fix yet, not listed), `patches` (one a package: `installed`, the newest `fixed` among its advisories, `count`, the worst `severity`, `kev`, the first ids and the known-exploited ones) and its open `findings`, the worst 60 and every accepted one, each with `vuln_id`, `package`, `installed`, `fixed`, `severity`, `cvss`, `kev`, `kev_added`, `kev_name` and `accepted`. `summary` counts `hosts`, `exposed`, `kev`, `critical`, `high`, `medium`, `low`, `accepted`, `stale` (with `stale_exposed` and `stale_kev`, what those last had), `pending` and the oldest open finding, and `places` (`{expected, reporting, stale, silent}`): the map's machines expected to report, how many do, how many went quiet, and the names of those never heard from, with `unplaced` the reporters that match no place. A place is expected when it is `physical` or `vm`, a computer by its device type (blank, `server`, `storage`, `desktop`, `laptop` or `kiosk`), not `planned` and not `unmanaged`. With THREATS off and nothing kept no store is made. `history.days` is one entry a day of exposed machines by their worst severity, with the KEV part of each; `history.marks` are the days a matched CVE joined the KEV catalogue. |
-| `GET /api/v2/admin/threats/marks` | `{nodes, kev, exposed}`: the places with an open, unaccepted KEV match on a machine heard from (what blinks on the map). Empty while THREATS is off, even over a kept store. |
+| `GET /api/v2/admin/threats?window=21d` | `{enabled, window, today, summary, hosts, history, feeds}`. `window` is `7d`, `21d` or `30d`. Each host carries `state` (`exposed`, `accepted`, `pending`, `unsupported`, `clear`), `node` (the charted host it matched by name, or null), `worst`, `kev`, `days_open`, `stale` (no report in 2 days, twice the collectors' daily round: listed with what it last said, its `state` is `stale` and `was` keeps the one before, `kev` is false and `last_kev` says if it had one, and it counts in none of the figures, the chart's days after it went quiet, or the marks), `unfixed` (advisories with no fix yet, not listed), `patches` (one a package: `installed`, the newest `fixed` among its advisories, `count`, the worst `severity`, `kev`, the first ids and the known-exploited ones) and its open `findings`, the worst 60 and every accepted one, each with `vuln_id`, `package`, `installed`, `fixed`, `severity`, `cvss`, `kev`, `kev_added`, `kev_name` and `accepted`. `summary` counts `hosts`, `exposed`, `kev`, `critical`, `high`, `medium`, `low`, `accepted`, `stale` (with `stale_exposed` and `stale_kev`, what those last had), `pending` and the oldest open finding, and `places` (`{expected, reporting, stale, silent}`): the map's machines expected to report, how many do, how many went quiet, and the names of those never heard from, with `unplaced` the reporters that match no charted host. A charted host is expected when it is `physical` or `vm`, a computer by its device type (blank, `server`, `storage`, `desktop`, `laptop` or `kiosk`), not `planned` and not `unmanaged`. With THREATS off and nothing kept no store is made. `history.days` is one entry a day of exposed machines by their worst severity, with the KEV part of each; `history.marks` are the days a matched CVE joined the KEV catalogue. |
+| `GET /api/v2/admin/threats/marks` | `{nodes, kev, exposed}`: the hosts with an open, unaccepted KEV match on a machine heard from (what blinks on the map). Empty while THREATS is off, even over a kept store. |
 | `GET /api/v2/threats`, `GET /api/v2/threats/marks` | The same two answers for every visitor, from an invented store, on a look-only demo only (`ATLAS_DEMO_FIGURES=1` with the bundled demo shown); `demo: true` rides on the first. 404 anywhere else. |
 | `POST /api/v2/admin/threats/acceptances` | `{host_id, vuln_id, reason, expires_at}`. `reason` is required; `expires_at` (`YYYY-MM-DD`, after today) is optional. 201. 404 for a finding that is not open; 409 if it is already accepted. |
 | `DELETE /api/v2/admin/threats/acceptances/<id>` | Withdraws an acceptance: the finding counts again. |
 | `DELETE /api/v2/admin/threats/hosts/<id>` | Forgets a machine and its findings. If it reports again it starts afresh. |
 | `DELETE /api/v2/admin/threats` | Forget everything: every machine, finding and acceptance, and the cached OSV and KEV records, then the file compacted. The body must be exactly `{"forget": "everything"}` (400 otherwise). Works with THREATS off, and makes no file where there is none. Answers `{ok, forgot: {hosts, findings, acceptances}}`. The packages tokens, and the machine each is tied to, stay in the token store; backups and snapshots of the file still hold what it held. |
 | `GET /api/v2/admin/activity/pressure` | Who is pushing at each machine, beside THREATS and never counted in it: `{read_at, sources: {loki, prom}, hosts, places, apt_silent}`. `hosts` is by the sources' `host` label, `places` the same joined to the map by exact name. A machine carries only what was read for it: `ssh: {refused, accepted}` (the last 24 h, only when its auth log is in Loki), `crowdsec: {decisions}` (decisions its own engine made, not the community blocklist), `apt` (upgrades waiting). `apt_silent` lists machines with upgrades waiting that THREATS has not heard from in 2 days; empty with THREATS off. Kept five minutes; a source that is unset or fails answers nothing, with `error` when it failed. Admin-only. |
-| `GET /api/v2/admin/activity/sign-ins` | When each account last signed in over SSH: `{read_at, days, hosts, places}`, `places` being `{place id: {account: time}}` to the hour, over the `days` Loki keeps (30). A place listed with no account in it is read and nobody signed in; a place not listed is not read. No address is read. Kept fifteen minutes. Admin-only, like the roster. |
+| `GET /api/v2/admin/activity/sign-ins` | When each account last signed in over SSH: `{read_at, days, hosts, places}`, `places` being `{place id: {account: time}}` to the hour, over the `days` Loki keeps (30). A charted host listed with no account in it is read and nobody signed in; one not listed is not read. No address is read. Kept fifteen minutes. Admin-only, like the roster. |
 | `POST /api/v2/ingest/packages` | A collector's daily report, with a **packages** token (`Authorization: Bearer`). Schema 1: `{schema, hostname, os: {id, version_id, name}, kernel, packages: [[name, version, source, source version], ...]}` from Debian or Ubuntu, or `{..., os: {id: "windows"}, updates: [{kb, title, severity, cves}]}` from Windows. At most 4 MB and 12 reports a minute a token. A token belongs to the first machine (`hostname`) it reports for: a report for any other machine with it is refused, 403, and changes nothing. 404 unless `ATLAS_THREATS=1`; 403 on a read-only Atlas. The collectors are in `collectors/packages`. |
 
 A packages token reads nothing: on any read route it answers 403.
 
 ## One check: the page's, never a token
 
-Atlas's own checks answer through `/api/v2/signals`; the first two routes here ask about one of them, the third asks one place's chain. They belong to the page, and none is a token's door: a token is not looked at on them, so the request is refused as one with no session.
+Atlas's own checks answer through `/api/v2/signals`; the first two routes here ask about one of them, the third asks one host's chain. They belong to the page, and none is a token's door: a token is not looked at on them, so the request is refused as one with no session.
 
 | Route | What it does |
 |---|---|
-| `GET /api/v2/checks/<key>` | The last answer of the check the map gives `key` (a place id, or a service key: `<place id>/<label>`, or the monitor its link names), for any signed-in viewer: `key`, `thing` (place or service), `authority` (`place`, `service`, or `shadow`/`shadow-place` beside a monitor, admins only), `type`, `asks` (the URL, address and port, or name, in words), `url`, `host`, `port`, `expect`, `every`, `retries`, `timeout`, `state` (what the live feed serves now), `stale`, `said` (the last answer), `fails`, `since`, `asked_at`, `heard_at`, `ms`, `error` (fixed words, never what the service sent), `status`, `tls` (the certificate seen; its `names` only for a viewer who sees everything) and `on` (the checks source is on). An unknown key, a thing with no check and a thing the viewer may not see all answer the same 404 `{"error": "no such check"}`. |
+| `GET /api/v2/checks/<key>` | The last answer of the check the map gives `key` (a host id, or a service key: `<place id>/<label>`, or the monitor its link names), for any signed-in viewer: `key`, `thing` (place or service), `authority` (`place`, `service`, or `shadow`/`shadow-place` beside a monitor, admins only), `type`, `asks` (the URL, address and port, or name, in words), `url`, `host`, `port`, `expect`, `every`, `retries`, `timeout`, `state` (what the live feed serves now), `stale`, `said` (the last answer), `fails`, `since`, `asked_at`, `heard_at`, `ms`, `error` (fixed words, never what the service sent), `status`, `tls` (the certificate seen; its `names` only for a viewer who sees everything) and `on` (the checks source is on). An unknown key, a thing with no check and a thing the viewer may not see all answer the same 404 `{"error": "no such check"}`. |
 | `POST /api/v2/admin/checks/run` | `{"key": ...}` and nothing else (400 otherwise): ask that check now and store the answer where a round would, so one failed ask is one failure of its retries. Admins only, with the write rules of every admin POST. Answers the GET's shape plus `asked: true`; `asked: false, stored: true` with the stored answer when another worker holds the store; 429 with `Retry-After` when the check was asked less than 20 seconds ago or `ATLAS_CHECKS_PER_MINUTE` checks were asked in the last minute; 409 with `why` when a Kuma monitor watches it (`kuma`, and the `monitor`) and "Check beside Kuma" is off, when it is unmanaged, or when the checks source is off; 404 as above. |
-| `POST /api/v2/admin/diagnose` | Where does it break? `{"id": "<place id>"}` and nothing else (400 otherwise: the body names a place, never an address). Asks one place's chain from the Atlas host, in order, and stops at the first step that fails: each thing on its path from the head of the network down to it, nearest the head first (`hop`); its charted DNS name, when its own check or one of its services names one (`dns`); the place itself, by its own check asked as `checks/run` asks it (and stored the same way), else a tcp connection to its address on a port the map charts for it (`place`); and, only when `ATLAS_DIAGNOSE_OUTSIDE` names an outside address, that address (`internet`). Each step asked costs one check of the `ATLAS_CHECKS_PER_MINUTE` budget; only the place's own check is stored. Admins only, with the write rules of every admin POST. Answers `{id, name, asked: true, steps, broke_at, path}`: each step is `{step, thing, name, asks, state, why, ms, error}`, `state` is `up`, `down` or `skipped`, `why` says why a step was skipped (`stub`, `no-address`, `no-port` (no check of its own, and no service Atlas asks at its address to lend a port), `off` (its check is `off`), `hidden` (its `thing` and `name` are null), `planned`, `unmanaged`, `kuma` (a Kuma monitor watches it and "Check beside Kuma" is off), `not-asked` (its address may not be asked, or it gave no answer at all), `busy` (another worker asked its check a moment ago), `stopped` (an earlier step failed), `late` (the steps before it took the chain past 45 seconds)), `error` says in fixed words why a step was down; `broke_at` is the index of the step that failed, or null; `path` is `{things, links}`, head first, null in place of anything that names a place the viewer may not see, and empty for a place nothing reaches. 429 with `Retry-After` and `why`: `soon` when the place, or its own check, was asked less than 20 seconds ago, `spent` when the minute's budget cannot cover every step (nothing is asked). The steps are weighed and counted against the budget together, before the first is asked. A hop asked less than 20 seconds ago is not asked again: its last answer stands. 409 with `why`: `unmanaged`, `planned`, or `off` (the checks source is off). 404 `{"error": "no such place"}` for an id that is no place the viewer may see. |
+| `POST /api/v2/admin/diagnose` | Where does it break? `{"id": "<place id>"}` and nothing else (400 otherwise: the body names a host, never an address). Asks one host's chain from the machine Atlas runs on, in order, and stops at the first step that fails: each thing on its path from the head of the network down to it, nearest the head first (`hop`); its charted DNS name, when its own check or one of its services names one (`dns`); the host itself, by its own check asked as `checks/run` asks it (and stored the same way), else a tcp connection to its address on a port the map charts for it (`place`); and, only when `ATLAS_DIAGNOSE_OUTSIDE` names an outside address, that address (`internet`). Each step asked costs one check of the `ATLAS_CHECKS_PER_MINUTE` budget; only the host's own check is stored. Admins only, with the write rules of every admin POST. Answers `{id, name, asked: true, steps, broke_at, path}`: each step is `{step, thing, name, asks, state, why, ms, error}`, `state` is `up`, `down` or `skipped`, `why` says why a step was skipped (`stub`, `no-address`, `no-port` (no check of its own, and no service Atlas asks at its address to lend a port), `off` (its check is `off`), `hidden` (its `thing` and `name` are null), `planned`, `unmanaged`, `kuma` (a Kuma monitor watches it and "Check beside Kuma" is off), `not-asked` (its address may not be asked, or it gave no answer at all), `busy` (another worker asked its check a moment ago), `stopped` (an earlier step failed), `late` (the steps before it took the chain past 45 seconds)), `error` says in fixed words why a step was down; `broke_at` is the index of the step that failed, or null; `path` is `{things, links}`, head first, null in place of anything that names a host the viewer may not see, and empty for a host nothing reaches. 429 with `Retry-After` and `why`: `soon` when the host, or its own check, was asked less than 20 seconds ago, `spent` when the minute's budget cannot cover every step (nothing is asked). The steps are weighed and counted against the budget together, before the first is asked. A hop asked less than 20 seconds ago is not asked again: its last answer stands. 409 with `why`: `unmanaged`, `planned`, or `off` (the checks source is off). 404 `{"error": "no such host"}` for an id that is no host the viewer may see. |
 
 ## WIRING's layout: the page's, never a token
 
@@ -417,16 +417,16 @@ Where an admin put each card on the WIRING canvas (the view the code calls `topo
 
 | Route | What it does |
 |---|---|
-| `GET /api/v2/topology/layout` | `{v: 1, cards: {<id>: {x, y}}, stamp}` for any signed-in viewer: the cards of the places and stubs on that viewer's own map only, so a place hidden from them, and a stub whose every cable reaches one, is left out. `x` and `y` are the card's top-left corner in the canvas's units (a card is 176 by 64). `stamp` is a short hash of the file. A thing with no card here is laid out by the canvas itself. |
-| `POST /api/v2/topology/layout` | `{cards, expect, replace}`. `cards` maps an id to `{x, y}` (finite numbers within 1,000,000, kept to a tenth) or to `null` (forget that card, so it is laid out again); `replace: true` makes `cards` the whole layout, so `{"cards": {}, "replace": true}` throws it away. `expect` is the `stamp` you read: a layout changed since answers 409 `{error, stamp}` with the stamp on file now, and nothing is saved. An id that is no place or stub on the map is not kept. Answers `{ok, saved, total, stamp}`. A body of another shape is a 400 with one sentence. Admins only, with the write rules of every admin POST (`X-Atlas-Write`, same origin, `ATLAS_READONLY` refuses it). |
+| `GET /api/v2/topology/layout` | `{v: 1, cards: {<id>: {x, y}}, stamp}` for any signed-in viewer: the cards of the hosts and stubs on that viewer's own map only, so a host hidden from them, and a stub whose every cable reaches one, is left out. `x` and `y` are the card's top-left corner in the canvas's units (a card is 176 by 64). `stamp` is a short hash of the file. A thing with no card here is laid out by the canvas itself. |
+| `POST /api/v2/topology/layout` | `{cards, expect, replace}`. `cards` maps an id to `{x, y}` (finite numbers within 1,000,000, kept to a tenth) or to `null` (forget that card, so it is laid out again); `replace: true` makes `cards` the whole layout, so `{"cards": {}, "replace": true}` throws it away. `expect` is the `stamp` you read: a layout changed since answers 409 `{error, stamp}` with the stamp on file now, and nothing is saved. An id that is no host or stub on the map is not kept. Answers `{ok, saved, total, stamp}`. A body of another shape is a 400 with one sentence. Admins only, with the write rules of every admin POST (`X-Atlas-Write`, same origin, `ATLAS_READONLY` refuses it). |
 
 ## WIRING's connections sheet: the page's, never a token
 
-The WIRING view's Connections CSV button. Any signed-in viewer may ask, and gets the rows of their own map: it is built from the dataset as `/api/v2/lab-data` gives that viewer, so a place hidden from them is in no column, not as a row, not as what a row is connected to, and not inside another row's path (its cables went with it, and the row that hung from it is left blank). It is not a token's door: a token is not looked at here, so a request with only a token is refused as one with no session. A tool reads the same thing from `/api/v2/lab-data`.
+The WIRING view's Connections CSV button. Any signed-in viewer may ask, and gets the rows of their own map: it is built from the dataset as `/api/v2/lab-data` gives that viewer, so a host hidden from them is in no column, not as a row, not as what a row is connected to, and not inside another row's path (its cables went with it, and the row that hung from it is left blank). It is not a token's door: a token is not looked at here, so a request with only a token is refused as one with no session. A tool reads the same thing from `/api/v2/lab-data`.
 
 | Route | What it does |
 |---|---|
-| `GET /api/v2/topology/connections.csv` | One row per place, and per stub that has a cable, sorted by name. The columns are Device, Connected to, Port, Far port, VLAN, PoE (W) and Path to the head: the cable the device hangs from on its way up to the head of the network, its own port and the port at the other end, the cable's VLANs as the canvas writes them (`U10`, `U1 T10,20`), its watts, and the names from the device up to the head joined with ` › `. A device that hangs by no cable (a head, or one joined only by a route or a host) has those columns blank: never a guess. A cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return is written with a `'` before it, so a spreadsheet does not run it. UTF-8 with a byte-order mark, CRLF lines, `Content-Disposition: attachment; filename="<map>-connections-<YYYY-MM-DD>.csv"` (the server's own day), `Cache-Control: no-store`. |
+| `GET /api/v2/topology/connections.csv` | One row per host, and per stub that has a cable, sorted by name. The columns are Device, Connected to, Port, Far port, VLAN, PoE (W) and Path to the head: the cable the device hangs from on its way up to the head of the network, its own port and the port at the other end, the cable's VLANs as the canvas writes them (`U10`, `U1 T10,20`), its watts, and the names from the device up to the head joined with ` › `. A device that hangs by no cable (a head, or one joined only by a route or as a guest to its hypervisor) has those columns blank: never a guess. A cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return is written with a `'` before it, so a spreadsheet does not run it. UTF-8 with a byte-order mark, CRLF lines, `Content-Disposition: attachment; filename="<map>-connections-<YYYY-MM-DD>.csv"` (the server's own day), `Cache-Control: no-store`. |
 
 ## THE NAMES: the page's, never a token
 
@@ -438,7 +438,7 @@ on a rule ("not decided yet"). A token is sent neither the section nor the list.
 
 | Route | What it does |
 |---|---|
-| `GET /api/v2/names` | For any signed-in viewer, built from their own map: `{generated_at, names, counts}`. One row per name a service's URL, a check or a certificate uses: `name`, `intent` (`public`, `internal`, `vpn`, `unset`, or `outside` when no entry covers it), `rule` (the entry that decided), `wildcard`, `in_use` (a URL or a check uses it, not only a certificate), `found` (`url`, `check`, `cert`), `uses` (`{place, place_name, service, via}`: `service` is null for a place's own check, `via` says `url` and/or `check`) and `cert` (the nearest certificate that vouches for it: `{name, expires, days}`, or null). `counts` has one number per intent and the `total`. An address and a single-label host are not names. Never stored. |
+| `GET /api/v2/names` | For any signed-in viewer, built from their own map: `{generated_at, names, counts}`. One row per name a service's URL, a check or a certificate uses: `name`, `intent` (`public`, `internal`, `vpn`, `unset`, or `outside` when no entry covers it), `rule` (the entry that decided), `wildcard`, `in_use` (a URL or a check uses it, not only a certificate), `found` (`url`, `check`, `cert`), `uses` (`{place, place_name, service, via}`: `service` is null for a host's own check, `via` says `url` and/or `check`) and `cert` (the nearest certificate that vouches for it: `{name, expires, days}`, or null). `counts` has one number per intent and the `total`. An address and a single-label host are not names. Never stored. |
 
 ## Every other route
 
@@ -453,7 +453,7 @@ Under `/api/v2` (every path in this table has that prefix):
 
 | Routes | Who | What they do |
 |---|---|---|
-| `GET /health` | anyone | Liveness, for a monitor or a container health check: the version, whether the map reads cleanly, counts of places, networks and services, and whether the background poll runs. No names or addresses. |
+| `GET /health` | anyone | Liveness, for a monitor or a container health check: the version, whether the map reads cleanly, counts of hosts, networks and services, and whether the background poll runs. No names or addresses. |
 | `GET /manifest` | anyone | The app manifest. Its schedule is sent to a verified caller only. |
 | `GET /mcp`, `DELETE /mcp` | any caller | 405 with `Allow: POST`: the MCP endpoint has no stream to open and no session to end. |
 | `GET /calendar?day=` | viewer | One day of scheduled jobs, laid out for the CALENDAR. |
@@ -472,7 +472,7 @@ Under `/api/v2` (every path in this table has that prefix):
 | `POST /auth/passkey/options`, `/auth/passkey/verify`; `POST /auth/passkey/register/options`, `/auth/passkey/register/verify`, `/auth/passkey/remove`; `GET /auth/passkey/list` | the person signing in | Passkeys (WebAuthn) for local accounts: sign in with one, and add, list or remove your own. Only where `ATLAS_PUBLIC_URL` is an `https://` address (configuration.md, Passkeys). |
 | `GET` and `POST /auth/users`; `POST /auth/users/<name>/admin`, `/active`, `/groups`, `/reset-mfa`, `/password` (a local account's new password; the admin sends their own `current` password, and a `code` when they have an authenticator); `DELETE /auth/users/<name>` (or `POST /auth/users/<name>/delete`, the same act, for a caller whose proxy drops a DELETE's body); `GET /auth/audit` | admin | User management and the sign-in audit. Every call that changes another account (create, `/admin`, `/active`, `/groups`, `/reset-mfa`, `/password`, delete) carries the acting admin's own `current` password in its JSON body, and a `code` when that admin has an authenticator; a single sign-on admin must have signed in within the last five minutes. |
 | `GET /admin/context`, `/admin/dataset`, `/admin/dependents`, `/admin/revisions`; `POST /admin/ops`, `/admin/revisions/<id>/revert` | admin | The editor: read the map whole, write a list of typed changes, the change log and undo. |
-| `GET /admin/saved-maps`; `POST /admin/saved-maps`, `/admin/saved-maps/<id>/open`; `DELETE /admin/saved-maps/<id>` | admin | Saved maps: the whole map kept under a name (`{"name": ...}`; the same name again replaces it, 24 are kept). Opening one puts it in the live map's place as one revision, so `revert` brings back the map that was up; `expect` (the stamp) refuses it if the map has moved on. The pictures and the places' spots on a picture are not part of a saved map. |
+| `GET /admin/saved-maps`; `POST /admin/saved-maps`, `/admin/saved-maps/<id>/open`; `DELETE /admin/saved-maps/<id>` | admin | Saved maps: the whole map kept under a name (`{"name": ...}`; the same name again replaces it, 24 are kept). Opening one puts it in the live map's place as one revision, so `revert` brings back the map that was up; `expect` (the stamp) refuses it if the map has moved on. The pictures and the hosts' spots on a picture are not part of a saved map. |
 | `GET` and `POST /admin/maintenance`; `POST /admin/events/<id>/ack` | admin | Repair windows, and acknowledging an event. |
 | `GET /admin/discovery`; `POST /admin/discovery/scan`, `/leases`, `/connection`, `/decide`, `/as-nodes`; `POST /admin/import/csv` | admin | Found devices waiting to be charted: scans, lease files, a connected system's list, and the CSV import. |
 | `GET` and `POST /admin/map-art`; `POST /admin/map-art/survey`, `/admin/map-art/<name>/layout`; `DELETE /admin/map-art/<name>` | admin | Map pictures: list, upload, draw one from OpenStreetMap (`{"query", "country"?}`; `country` is two letters, the country a bare zip code is looked for in first), save a style's layout, remove. |

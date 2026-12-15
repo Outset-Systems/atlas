@@ -79,7 +79,7 @@ def _with_monitors(rows, notes):
                               "so no monitors come with this review."]
     watched = review.watch(rows, monitors)
     if watched:
-        notes = notes + [f"Kuma watches {watched} of these place{'' if watched == 1 else 's'}. "
+        notes = notes + [f"Kuma watches {watched} of these host{'' if watched == 1 else 's'}. "
                          "Their monitors land with them."]
     return rows, notes
 

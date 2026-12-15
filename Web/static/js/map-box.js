@@ -100,8 +100,8 @@ function showForm() {
   if (!form || !box) return;
   const n = box.ids.length;
   const on = box.level ? ` on ${box.level.name}` : '';
-  $('mbx-found').textContent = n === 0 ? `No place stands inside the box${on}.`
-    : n === 1 ? `1 place stands inside the box${on}.` : `${n} places stand inside the box${on}.`;
+  $('mbx-found').textContent = n === 0 ? `No host stands inside the box${on}.`
+    : n === 1 ? `1 host stands inside the box${on}.` : `${n} hosts stand inside the box${on}.`;
   $('mbx-known').innerHTML = knownLocations(box.store.data, fallback()).map((name) => `<option value="${esc(name)}"></option>`).join('');
   $('mbx-name').value = '';
 

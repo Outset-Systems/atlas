@@ -8,7 +8,7 @@ export async function drawMapArt(form) {
   const wrap = el('div', 'dsk-mapart');
   wrap.append(el('div', 'dsk-mapart-head',
     '<strong>THE BACKDROP</strong><span>the picture the map is drawn on — '
-    + 'places are positioned in fractions of it, so swapping keeps every marker '
+    + 'hosts are positioned in fractions of it, so swapping keeps every marker '
     + 'where it is</span>'));
   const gallery = el('div', 'dsk-mapart-grid');
   const errors = el('div', 'dsk-form-errors');

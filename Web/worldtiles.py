@@ -176,7 +176,7 @@ def cut(data, out, *, source=None):
 
     points = points_of(data)
     if not points:
-        raise TilesError("No site has a place on the map yet. Build map stands one first.")
+        raise TilesError("No site stands on the map yet. Build map stands one first.")
     left_out = max(0, len(points) - MAX_SITES)
     points = points[:MAX_SITES]
     want = {zxy_to_tileid(*zxy) for zxy in wanted(points)}

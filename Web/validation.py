@@ -193,10 +193,10 @@ def _check_cables(problems, data, strict):
         for side in ("a", "b"):
             place, stub = c.get(side), c.get(side + "_stub")
             if place not in (None, "") and stub not in (None, ""):
-                problems.append(f"{label}: end {side.upper()} names both a place and a stub; "
+                problems.append(f"{label}: end {side.upper()} names both a host and a stub; "
                                 "an end is one or the other")
             elif place in (None, "") and stub in (None, ""):
-                problems.append(f"{label}: end {side.upper()} names no place and no stub")
+                problems.append(f"{label}: end {side.upper()} names no host and no stub")
             ends[side] = _end(c, side)
         a, b = ends["a"], ends["b"]
         if a is not None and a == b and _port(c, "a") == _port(c, "b"):
@@ -246,7 +246,7 @@ def _check_cables(problems, data, strict):
     places = _ids(data, "nodes")
     for i, s in enumerate(stubs if isinstance(stubs, list) else []):
         if isinstance(s, dict) and isinstance(s.get("id"), str) and s["id"] in places:
-            problems.append(f"{_label('stubs', s, i)}: id {s['id']!r} is also a place's id; "
+            problems.append(f"{_label('stubs', s, i)}: id {s['id']!r} is also a host's id; "
                             "a cable's end would read as either")
 
 
@@ -357,11 +357,11 @@ def _check_regions(problems, data):
         if places in (None, ""):
             continue
         if not isinstance(places, dict):
-            problems.append(f"{label}: `places` must be an object of place-id → {{x, y}}")
+            problems.append(f"{label}: `places` must be an object of host-id → {{x, y}}")
             continue
         for pid, pos in places.items():
             if pid not in node_ids:
-                problems.append(f"{label}: pins an unknown place '{pid}'")
+                problems.append(f"{label}: pins an unknown host '{pid}'")
             elif not (isinstance(pos, dict) and all(
                     isinstance(pos.get(k), (int, float)) and -50 <= pos.get(k) <= 150
                     for k in ("x", "y"))):

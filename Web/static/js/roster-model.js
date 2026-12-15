@@ -38,7 +38,7 @@ export function sentence(entry) {
   return parts.join(' ');
 }
 
-export function waiting(entries, plural = 'places') {
+export function waiting(entries, plural = 'hosts') {
   const pending = entries.filter((e) => standing(e) !== 'checked');
   if (!pending.length) return '';
   const unknown = pending.filter((e) => standing(e) === 'unknown').length;

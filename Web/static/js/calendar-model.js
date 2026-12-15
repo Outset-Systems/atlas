@@ -376,11 +376,11 @@ export function placeOf(rite, nodes) {
   const node = riteNode(rite, nodes);
   if (node) return String(node.name || node.id);
   const said = String(rite?.host ?? '').trim();
-  if (!said || /^none\b/i.test(said)) return 'No place';
+  if (!said || /^none\b/i.test(said)) return 'No host';
   if (/\bguests?\b/i.test(said)) return 'Guests';
   const first = said.split(/\s+[·•(—–-]\s*|\s*\(/)[0].trim();
   const named = riteNode({ host: first }, nodes);
-  return named ? String(named.name || named.id) : (first || 'No place');
+  return named ? String(named.name || named.id) : (first || 'No host');
 }
 
 export function weekRuns(rites, monday, now = new Date()) {

@@ -25,7 +25,7 @@
       "get": {
         "operationId": "getDataset",
         "summary": "The whole map",
-        "description": "Places, zones, routes, addresses, racks, certificates and scheduled jobs, in one document. Send `If-None-Match` with the last `ETag` to get a 304 when nothing changed.",
+        "description": "Hosts, zones, routes, addresses, racks, certificates and scheduled jobs, in one document. Send `If-None-Match` with the last `ETag` to get a 304 when nothing changed.",
         "responses": {
           "200": {
             "description": "The dataset.",
@@ -72,7 +72,7 @@
       "get": {
         "operationId": "listMaps",
         "summary": "The pictures the map can be drawn on",
-        "description": "Each image, with where it seats the places a token may see.",
+        "description": "Each image, with where it seats the hosts a token may see.",
         "responses": {
           "200": {
             "description": "The pictures.",
@@ -100,7 +100,7 @@
       "get": {
         "operationId": "getSignals",
         "summary": "Live health",
-        "description": "Never fails: a source that does not answer is listed as `silent` and its places have no entry. Reading it can record a state change in the event history.",
+        "description": "Never fails: a source that does not answer is listed as `silent` and its hosts have no entry. Reading it can record a state change in the event history.",
         "responses": {
           "200": {
             "description": "The feed.",
@@ -209,8 +209,8 @@
     "/api/v2/places/roster": {
       "get": {
         "operationId": "getPlacesTable",
-        "summary": "Every place, one row each",
-        "description": "The places this reader may see, each with its live state, network, addresses, review, repair windows, nearest certificate and collections. Made from the map and the live health, cut the same way as those two. Any parameter below filters, sorts and pages the rows by the places table's own rules and adds `total`, `offset` and `limit`; with none, every row comes back. Text sorts in a natural order (numbers as numbers, accents and case after the letters), which a browser's own locale may order differently for some names.",
+        "summary": "Every host, one row each",
+        "description": "The hosts this reader may see, each with its live state, network, addresses, review, repair windows, nearest certificate and collections. Made from the map and the live health, cut the same way as those two. Any parameter below filters, sorts and pages the rows by the hosts table's own rules and adds `total`, `offset` and `limit`; with none, every row comes back. Text sorts in a natural order (numbers as numbers, accents and case after the letters), which a browser's own locale may order differently for some names.",
         "responses": {
           "200": {
             "description": "The table.",
@@ -284,7 +284,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "A premise's id: the places standing in it or anywhere under it."
+            "description": "A premise's id: the hosts standing in it or anywhere under it."
           },
           {
             "name": "device",
@@ -304,7 +304,7 @@
                 "floor"
               ]
             },
-            "description": "The zoom level the map draws a place at."
+            "description": "The zoom level the map draws a host at."
           },
           {
             "name": "kind",
@@ -331,7 +331,7 @@
                 "0"
               ]
             },
-            "description": "`1`: only places waiting for a person to check them."
+            "description": "`1`: only hosts waiting for a person to check them."
           },
           {
             "name": "stale_days",
@@ -340,7 +340,7 @@
               "type": "integer",
               "minimum": 0
             },
-            "description": "Only places nobody has checked in this many days."
+            "description": "Only hosts nobody has checked in this many days."
           },
           {
             "name": "sort",
@@ -401,7 +401,7 @@
       "get": {
         "operationId": "getOverview",
         "summary": "The realm at a glance",
-        "description": "Places by state, what is down and what depends on it, events nobody has acknowledged, repair windows in the next 7 days, certificates lapsing within 30, places unchecked or not reviewed in 90, how many places changed this week and whether every source answered. Made from the map and the live health, cut the same way as those two.",
+        "description": "Hosts by state, what is down and what depends on it, events nobody has acknowledged, repair windows in the next 7 days, certificates lapsing within 30, hosts unchecked or not reviewed in 90, how many hosts changed this week and whether every source answered. Made from the map and the live health, cut the same way as those two.",
         "responses": {
           "200": {
             "description": "The tiles.",
@@ -536,7 +536,7 @@
               },
               "carry_service_renames": {
                 "type": "boolean",
-                "description": "When a service is renamed (its label, its monitor, or its place's id), the collections, repair windows and alert rules naming it follow the new name. Off, they keep the old one, and Atlas says what was left behind."
+                "description": "When a service is renamed (its label, its monitor, or its host's id), the collections, repair windows and alert rules naming it follow the new name. Off, they keep the old one, and Atlas says what was left behind."
               },
               "shadow_kuma": {
                 "type": "boolean",
@@ -563,7 +563,7 @@
               },
               "map_image": {
                 "type": "string",
-                "description": "The picture the map is drawn on — a bare filename, e.g. `floor-2.webp`. Blank uses the render the Atlas ships with. Upload your own in the Desk. Places are positioned in fractions of the image, so swapping it keeps every marker where it is."
+                "description": "The picture the map is drawn on — a bare filename, e.g. `floor-2.webp`. Blank uses the render the Atlas ships with. Upload your own in the Desk. Hosts are positioned in fractions of the image, so swapping it keeps every marker where it is."
               },
               "tribute": {
                 "type": "object",
@@ -586,7 +586,7 @@
                     "description": "Logical processors — what a vCPU is actually assigned against. This is the denominator of the vCPU score, so a wrong number here reads as false headroom."
                   }
                 },
-                "description": "One machine's numbers, from before a place could carry its own (Memory, Cores and Threads on the place). They still stand for a map with one host that declares none: set them on the place instead, and leave these."
+                "description": "One machine's numbers, from before a host could carry its own (Memory, Cores and Threads on the host). They still stand for a map with one host that declares none: set them on the host instead, and leave these."
               }
             },
             "description": "The atlas settings."
@@ -693,14 +693,14 @@
                 },
                 "fold": {
                   "type": "boolean",
-                  "description": "On the map this region sits on, draw only its places that have a route to somewhere outside it. The rest are drawn once you open the region."
+                  "description": "On the map this region sits on, draw only its hosts that have a route to somewhere outside it. The rest are drawn once you open the region."
                 },
                 "hidden": {
                   "type": "boolean",
                   "description": "Not drawn until a viewer shows it (ATLAS, MAP EDITOR, Zoom maps): no frame, no opening by zoom, and no folding. A viewer's own choice is kept in their browser."
                 },
                 "places": {
-                  "description": "`{\"place-id\": {\"x\": 40, \"y\": 62}}` — where a place sits on THIS map. Leave blank when the detailed map is a true enlargement: places are then mapped through the rectangle. Drag them in edit mode to pin."
+                  "description": "`{\"host-id\": {\"x\": 40, \"y\": 62}}` — where a host sits on THIS map. Leave blank when the detailed map is a true enlargement: hosts are then mapped through the rectangle. Drag them in edit mode to pin."
                 },
                 "standalone": {
                   "type": "boolean",
@@ -857,7 +857,7 @@
                 },
                 "ip": {
                   "type": "string",
-                  "description": "Its address, or `—` for none. A whole prefix is allowed for a place that *is* a network (an overlay's 100.64.0.0/10)."
+                  "description": "Its address, or `—` for none. A whole prefix is allowed for a host that *is* a network (an overlay's 100.64.0.0/10)."
                 },
                 "hw": {
                   "type": "string",
@@ -885,7 +885,7 @@
                 },
                 "premise": {
                   "type": "string",
-                  "description": "Where it stands: a room, a desk, a floor. A machine in a rack is where the rack is; a guest is where its host is. Replaces Location, which is still read when this is blank. Names an entry in `premises`."
+                  "description": "Where it stands: a room, a desk, a floor. A machine in a rack is where the rack is; a guest is where its hypervisor is. Replaces Location, which is still read when this is blank. Names an entry in `premises`."
                 },
                 "device": {
                   "type": "string",
@@ -929,7 +929,7 @@
                 },
                 "mac": {
                   "type": "string",
-                  "description": "Its hardware address, e.g. `02:00:5e:10:20:30`. A connection import fills it in; a later review knows the place by it even after its address changes."
+                  "description": "Its hardware address, e.g. `02:00:5e:10:20:30`. A connection import fills it in; a later review knows the host by it even after its address changes."
                 },
                 "hue": {
                   "type": "string",
@@ -952,7 +952,7 @@
                   "items": {
                     "type": "string"
                   },
-                  "description": "Places this one cannot work without. When one of them goes dark, this place's alarm folds into theirs instead of adding to the noise. Declare only real needs — a guessed dependency hides a real outage. Names an entry in `nodes`."
+                  "description": "Hosts this one cannot work without. When one of them goes dark, this host's alarm folds into theirs instead of adding to the noise. Declare only real needs — a guessed dependency hides a real outage. Names an entry in `nodes`."
                 },
                 "children": {
                   "type": "array",
@@ -966,7 +966,7 @@
                   "items": {
                     "type": "string"
                   },
-                  "description": "Places it can talk to. Lights the reachability web. Names an entry in `nodes`."
+                  "description": "Hosts it can talk to. Lights the reachability web. Names an entry in `nodes`."
                 },
                 "scroll": {
                   "type": "string",
@@ -982,11 +982,11 @@
                 },
                 "off_map": {
                   "type": "boolean",
-                  "description": "Charted, but not drawn. Its services still list in THE INDEX; its marker and its routes are skipped. For a place that is decided but not yet laid."
+                  "description": "Charted, but not drawn. Its services still list in THE INDEX; its marker and its routes are skipped. For a host that is decided but not yet laid."
                 },
                 "require_group": {
                   "type": "string",
-                  "description": "Hide this place from anyone whose Hub groups don't include it."
+                  "description": "Hide this host from anyone whose Hub groups don't include it."
                 },
                 "unmanaged": {
                   "type": "boolean",
@@ -1002,11 +1002,11 @@
                     "json",
                     "off"
                   ],
-                  "description": "How Atlas asks this place itself. Blank: no check of its own; it takes the worst of its services. http = a GET judged by its status · tcp = a port answers · dns = a name resolves · keyword = the page holds some text · json = a JSON answer holds a value · off = never asked. Kuma's own monitor, where one is named, wins."
+                  "description": "How Atlas asks this host itself. Blank: no check of its own; it takes the worst of its services. http = a GET judged by its status · tcp = a port answers · dns = a name resolves · keyword = the page holds some text · json = a JSON answer holds a value · off = never asked. Kuma's own monitor, where one is named, wins."
                 },
                 "check_host": {
                   "type": "string",
-                  "description": "What it asks: an address or a name (tcp, dns), or a full http(s) address (http, keyword, json). Blank: this place's IP."
+                  "description": "What it asks: an address or a name (tcp, dns), or a full http(s) address (http, keyword, json). Blank: this host's IP."
                 },
                 "check_port": {
                   "type": "integer",
@@ -1044,7 +1044,7 @@
                       },
                       "desc": {
                         "type": "string",
-                        "description": "What this service is *for*, in a sentence or two. Shown on its own pane when you open it from a place's card. Leave it blank and the pane falls back to stating where it runs — which the epigraph already said."
+                        "description": "What this service is *for*, in a sentence or two. Shown on its own pane when you open it from a host's card. Leave it blank and the pane falls back to stating where it runs — which the epigraph already said."
                       },
                       "hue": {
                         "type": "string",
@@ -1064,7 +1064,7 @@
                           "service",
                           "container"
                         ],
-                        "description": "What it is in NODES: a container (Docker) or another service. Blank: a container when it names one above, else a service. Neither is a place."
+                        "description": "What it is in NODES: a container (Docker) or another service. Blank: a container when it names one above, else a service. Neither is a host."
                       },
                       "check": {
                         "type": "string",
@@ -1080,7 +1080,7 @@
                       },
                       "check_host": {
                         "type": "string",
-                        "description": "What it asks: an address or a name (tcp, dns), or a full http(s) address (http, keyword, json). Blank: the service's own address, else its place's IP."
+                        "description": "What it asks: an address or a name (tcp, dns), or a full http(s) address (http, keyword, json). Blank: the service's own address, else its host's IP."
                       },
                       "check_port": {
                         "type": "integer",
@@ -1107,14 +1107,14 @@
                         "items": {
                           "type": "string"
                         },
-                        "description": "Places this one service talks to. Narrows the reach web in TOPOLOGY. Names an entry in `nodes`."
+                        "description": "Hosts this one service talks to. Narrows the reach web in TOPOLOGY. Names an entry in `nodes`."
                       },
                       "path": {
                         "type": "array",
                         "items": {
                           "type": "string"
                         },
-                        "description": "The hops its traffic actually takes, IN ORDER, starting from this place — e.g. `router, proxy, internet` for something reached from the internet. Drawn as a chain instead of a star, so the map can say *through*. Every consecutive pair must be a charted route, or the map is drawing a route that isn't there. Names an entry in `nodes`."
+                        "description": "The hops its traffic actually takes, IN ORDER, starting from this host — e.g. `router, proxy, internet` for something reached from the internet. Drawn as a chain instead of a star, so the map can say *through*. Every consecutive pair must be a charted route, or the map is drawing a route that isn't there. Names an entry in `nodes`."
                       },
                       "open_in": {
                         "type": "string",
@@ -1159,7 +1159,7 @@
                 "provenance": {
                   "type": "object",
                   "additionalProperties": true,
-                  "description": "When this place was charted and whether a person has checked it. Written by the server at each change. Absent on a place charted before the map kept it: treat that as unknown. The names (who) are kept too and are not sent to a token.",
+                  "description": "When this host was charted and whether a person has checked it. Written by the server at each change. Absent on a host charted before the map kept it: treat that as unknown. The names (who) are kept too and are not sent to a token.",
                   "properties": {
                     "charted_at": {
                       "type": "string",
@@ -1180,7 +1180,7 @@
                     },
                     "reviewed": {
                       "type": "boolean",
-                      "description": "False until a person saves the place by hand."
+                      "description": "False until a person saves the host by hand."
                     },
                     "reviewed_at": {
                       "type": "string",
@@ -1188,13 +1188,13 @@
                     },
                     "changed_since_review": {
                       "type": "boolean",
-                      "description": "Present and true when the place has changed since a person reviewed it, most often because an import added to it. `reviewed` stays true; what changed is unconfirmed until the next review."
+                      "description": "Present and true when the host has changed since a person reviewed it, most often because an import added to it. `reviewed` stays true; what changed is unconfirmed until the next review."
                     }
                   }
                 }
               }
             },
-            "description": "The places."
+            "description": "The hosts."
           },
           "routes": {
             "type": "array",
@@ -1297,7 +1297,7 @@
               "properties": {
                 "device": {
                   "type": "string",
-                  "description": "Which place owns this port. Names an entry in `nodes`."
+                  "description": "Which host owns this port. Names an entry in `nodes`."
                 },
                 "name": {
                   "type": "string",
@@ -1352,23 +1352,23 @@
                 },
                 "a": {
                   "type": "string",
-                  "description": "The place at one end. Leave blank when this end is a stub. Names an entry in `nodes`."
+                  "description": "The host at one end. Leave blank when this end is a stub. Names an entry in `nodes`."
                 },
                 "a_stub": {
                   "type": "string",
-                  "description": "The stub at this end, when it is not a place. Names an entry in `stubs`."
+                  "description": "The stub at this end, when it is not a host. Names an entry in `stubs`."
                 },
                 "a_port": {
                   "type": "string",
-                  "description": "The port at this end, e.g. `8` or `eth0`. The name of one of the place's ports when it has them; any name is allowed."
+                  "description": "The port at this end, e.g. `8` or `eth0`. The name of one of the host's ports when it has them; any name is allowed."
                 },
                 "b": {
                   "type": "string",
-                  "description": "The place at the other end. Leave blank when this end is a stub. Names an entry in `nodes`."
+                  "description": "The host at the other end. Leave blank when this end is a stub. Names an entry in `nodes`."
                 },
                 "b_stub": {
                   "type": "string",
-                  "description": "The stub at this end, when it is not a place. Names an entry in `stubs`."
+                  "description": "The stub at this end, when it is not a host. Names an entry in `stubs`."
                 },
                 "b_port": {
                   "type": "string",
@@ -1509,7 +1509,7 @@
                 },
                 "node": {
                   "type": "string",
-                  "description": "The place this vessel is, if it's charted on the map. Names an entry in `nodes`."
+                  "description": "The host this vessel is, if it's charted on the map. Names an entry in `nodes`."
                 },
                 "desc": {
                   "type": "string",
@@ -1578,7 +1578,7 @@
               "properties": {
                 "id": {
                   "type": "string",
-                  "description": "The charted place this vassal is. Must match a place id. Names an entry in `nodes`."
+                  "description": "The charted host this vassal is. Must match a host id. Names an entry in `nodes`."
                 },
                 "host": {
                   "type": "string",
@@ -1617,7 +1617,7 @@
             "additionalProperties": true,
             "properties": {
               "kuma": {
-                "description": "`{\"Monitor Name\": \"place-id\"}` — ties a Kuma monitor to a marker."
+                "description": "`{\"Monitor Name\": \"host-id\"}` — ties a Kuma monitor to a marker."
               },
               "drift_ignore": {
                 "type": "array",
@@ -1627,7 +1627,7 @@
                 "description": "Kuma monitors you deliberately don't chart. Keeps the drift chip honest. ⚠ Matched EXACTLY against the monitor name — an entry with a note appended (`Checks [STALE: …]`) silences nothing, because no monitor is called that. Put the reason in the commit, not in the string. Charting a monitor on a link already clears it, so an entry for a charted monitor is redundant too."
               }
             },
-            "description": "Which monitor watches which place. Not the live feed."
+            "description": "Which monitor watches which host. Not the live feed."
           },
           "chronicle": {
             "type": "array",
@@ -1786,7 +1786,7 @@
                 },
                 "asks": {
                   "type": "string",
-                  "description": "The place whose model this rite calls, if it calls one: the GPU box. Naming it puts the rite on that place's calendar. Names an entry in `nodes`."
+                  "description": "The host whose model this rite calls, if it calls one: the GPU box. Naming it puts the rite on that host's calendar. Names an entry in `nodes`."
                 },
                 "model": {
                   "type": "string",
@@ -1836,11 +1836,11 @@
                 },
                 "host": {
                   "type": "string",
-                  "description": "Where it is presented from."
+                  "description": "Where it is presented from: a name or address and port."
                 },
                 "place": {
                   "type": "string",
-                  "description": "The place this certificate is for Names an entry in `nodes`."
+                  "description": "The host this certificate is for Names an entry in `nodes`."
                 },
                 "expires": {
                   "type": "string",
@@ -1877,7 +1877,7 @@
                   "items": {
                     "type": "string"
                   },
-                  "description": "The places in this collection, by id. Names an entry in `nodes`."
+                  "description": "The hosts in this collection, by id. Names an entry in `nodes`."
                 },
                 "note": {
                   "type": "string",
@@ -1888,11 +1888,11 @@
                   "items": {
                     "type": "string"
                   },
-                  "description": "Services in this collection. By key: a Kuma monitor's name, or `<place id>/<label>` for a built-in check (the key the feed files the service under)."
+                  "description": "Services in this collection. By key: a Kuma monitor's name, or `<host id>/<label>` for a built-in check (the key the feed files the service under)."
                 },
                 "unmanaged": {
                   "type": "boolean",
-                  "description": "Every place and service in it is unmanaged: on the map, greyed, watched by nothing."
+                  "description": "Every host and service in it is unmanaged: on the map, greyed, watched by nothing."
                 },
                 "shows": {
                   "type": "string",
@@ -1900,14 +1900,14 @@
                     "site",
                     "floor"
                   ],
-                  "description": "The zoom level the map draws its places at: `site` or `floor`. A place's own Shows at wins; with several collections, the first in this list."
+                  "description": "The zoom level the map draws its hosts at: `site` or `floor`. A host's own Shows at wins; with several collections, the first in this list."
                 }
               }
             },
             "description": "The collections."
           }
         },
-        "description": "The whole map. No field is promised present: a hand-edited dataset is served as it is, and keys the catalogue does not know are kept. Places a token may not see are removed, with everything that names them."
+        "description": "The whole map. No field is promised present: a hand-edited dataset is served as it is, and keys the catalogue does not know are kept. Hosts a token may not see are removed, with everything that names them."
       },
       "Maps": {
         "type": "object",
@@ -1957,7 +1957,7 @@
                 "places": {
                   "type": "object",
                   "additionalProperties": true,
-                  "description": "Where this picture seats each place, by id."
+                  "description": "Where this picture seats each host, by id."
                 },
                 "zones": {
                   "type": "object",
@@ -1982,7 +1982,7 @@
       "Signals": {
         "type": "object",
         "additionalProperties": true,
-        "description": "Live health, merged from every source this Atlas is pointed at. A place or service with no entry is unknown, not healthy.",
+        "description": "Live health, merged from every source this Atlas is pointed at. A host or service with no entry is unknown, not healthy.",
         "properties": {
           "generated": {
             "type": "number",
@@ -2027,7 +2027,7 @@
                 }
               }
             },
-            "description": "Places by id."
+            "description": "Hosts by id."
           },
           "services": {
             "type": "object",
@@ -2072,14 +2072,14 @@
           "causes": {
             "type": "object",
             "additionalProperties": true,
-            "description": "For a place that is down because another is: which one."
+            "description": "For a host that is down because another is: which one."
           },
           "confirmed_by": {
             "type": "object",
             "additionalProperties": {
               "type": "string"
             },
-            "description": "Places by id: the source whose answer gave the place its state in this feed. Absent for a place under repair, whose state comes from the window."
+            "description": "Hosts by id: the source whose answer gave the host its state in this feed. Absent for a host under repair, whose state comes from the window."
           },
           "maintenance": {
             "type": "array",
@@ -2093,14 +2093,14 @@
             "items": {
               "type": "string"
             },
-            "description": "Places by id that are not watched on purpose: they have no state here."
+            "description": "Hosts by id that are not watched on purpose: they have no state here."
           },
           "maintenance_services": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "Services by key under a repair window now, their place left watched."
+            "description": "Services by key under a repair window now, their host left watched."
           },
           "repairs": {
             "type": "object",
@@ -2214,7 +2214,7 @@
                 },
                 "kind": {
                   "type": "string",
-                  "description": "What changed state: a place, a service, a job."
+                  "description": "What changed state: a host, a service, a job."
                 },
                 "target": {
                   "type": "string"
@@ -2247,7 +2247,7 @@
                 },
                 "outlived": {
                   "type": "boolean",
-                  "description": "Present and true on a place still down after the fault that explained it has cleared: its own outage starts here, so `from` and `to` are both `down`. It names no cause."
+                  "description": "Present and true on a host still down after the fault that explained it has cleared: its own outage starts here, so `from` and `to` are both `down`. It names no cause."
                 },
                 "ack": {
                   "type": [
@@ -2339,7 +2339,7 @@
           },
           "collections": {
             "type": "array",
-            "description": "Named lists of places. Not access.",
+            "description": "Named lists of hosts. Not access.",
             "items": {
               "type": "object",
               "properties": {
@@ -2360,21 +2360,21 @@
                 },
                 "unmanaged": {
                   "type": "boolean",
-                  "description": "Every place and service in it is unmanaged."
+                  "description": "Every host and service in it is unmanaged."
                 },
                 "shows": {
                   "type": [
                     "string",
                     "null"
                   ],
-                  "description": "The zoom level its places are drawn at, `site` or `floor`; null when it sets none."
+                  "description": "The zoom level its hosts are drawn at, `site` or `floor`; null when it sets none."
                 },
                 "services": {
                   "type": "array",
                   "items": {
                     "type": "string"
                   },
-                  "description": "Its services by key: a monitor's name, or <place id>/<label>."
+                  "description": "Its services by key: a monitor's name, or <host id>/<label>."
                 },
                 "places": {
                   "type": "array",
@@ -2387,7 +2387,7 @@
           },
           "rows": {
             "type": "array",
-            "description": "One per place (one page of them, when asked).",
+            "description": "One per host (one page of them, when asked).",
             "items": {
               "type": "object",
               "additionalProperties": true,
@@ -2420,7 +2420,7 @@
                     "string",
                     "null"
                   ],
-                  "description": "The place whose fault explains this one's, when one does."
+                  "description": "The host whose fault explains this one's, when one does."
                 },
                 "zone": {
                   "type": [
@@ -2457,32 +2457,32 @@
                   "items": {
                     "type": "string"
                   },
-                  "description": "The place's `ip` and `mac`, then `ipv6`, `hostname` and `fqdn` when present. Only those with a value."
+                  "description": "The host's `ip` and `mac`, then `ipv6`, `hostname` and `fqdn` when present. Only those with a value."
                 },
                 "services": {
                   "type": "integer",
-                  "description": "How many services the place lists."
+                  "description": "How many services the host lists."
                 },
                 "confirmed_by": {
                   "type": [
                     "string",
                     "null"
                   ],
-                  "description": "The source whose answer gave the place its state."
+                  "description": "The source whose answer gave the host its state."
                 },
                 "charted_source": {
                   "type": [
                     "string",
                     "null"
                   ],
-                  "description": "`hand`, or the import that wrote the place."
+                  "description": "`hand`, or the import that wrote the host."
                 },
                 "reviewed": {
                   "type": [
                     "boolean",
                     "null"
                   ],
-                  "description": "Null for a place charted before the map kept provenance."
+                  "description": "Null for a host charted before the map kept provenance."
                 },
                 "reviewed_at": {
                   "type": [
@@ -2503,7 +2503,7 @@
                 },
                 "unchecked": {
                   "type": "boolean",
-                  "description": "Never reviewed, or reviewed and changed by an import since. False for a place charted before the map kept provenance."
+                  "description": "Never reviewed, or reviewed and changed by an import since. False for a host charted before the map kept provenance."
                 },
                 "maintenance": {
                   "type": "object",
@@ -2533,7 +2533,7 @@
                     "object",
                     "null"
                   ],
-                  "description": "The certificate tied to this place (its `place`) that lapses first. `days` is whole days left, negative once lapsed, null when its date is not charted.",
+                  "description": "The certificate tied to this host (its `place`) that lapses first. `days` is whole days left, negative once lapsed, null when its date is not charted.",
                   "properties": {
                     "name": {
                       "type": [
@@ -2560,14 +2560,14 @@
                   "items": {
                     "type": "string"
                   },
-                  "description": "The collections this place is in."
+                  "description": "The collections this host is in."
                 },
                 "depends_on": {
                   "type": "array",
                   "items": {
                     "type": "string"
                   },
-                  "description": "Places this one cannot work without."
+                  "description": "Hosts this one cannot work without."
                 },
                 "unmanaged": {
                   "type": "boolean",
@@ -2658,7 +2658,7 @@
           },
           "states": {
             "type": "object",
-            "description": "The reader's places by live state. `unknown` is a place with no state, not a healthy one.",
+            "description": "The reader's hosts by live state. `unknown` is a host with no state, not a healthy one.",
             "properties": {
               "healthy": {
                 "type": "integer"
@@ -2685,7 +2685,7 @@
           },
           "down": {
             "type": "array",
-            "description": "Places down or degraded on their own account, down first, then by name. A place whose fault another visible place explains is that place's fallout and is not listed.",
+            "description": "Hosts down or degraded on their own account, down first, then by name. A host whose fault another visible host explains is that host's fallout and is not listed.",
             "items": {
               "type": "object",
               "properties": {
@@ -2710,7 +2710,7 @@
                     "string",
                     "null"
                   ],
-                  "description": "Always null here: a place with a visible cause is not a root."
+                  "description": "Always null here: a host with a visible cause is not a root."
                 },
                 "downstream": {
                   "type": "array",
@@ -2728,11 +2728,11 @@
                       }
                     }
                   },
-                  "description": "Every visible place that needs this one, directly or through another, from `parent` and `depends_on` only."
+                  "description": "Every visible host that needs this one, directly or through another, from `parent` and `depends_on` only."
                 },
                 "declared": {
                   "type": "boolean",
-                  "description": "Whether any visible place declares that it needs this one. False means nothing is declared to depend on it, not that nothing is affected."
+                  "description": "Whether any visible host declares that it needs this one. False means nothing is declared to depend on it, not that nothing is affected."
                 }
               }
             }
@@ -2787,7 +2787,7 @@
           },
           "critical": {
             "type": "object",
-            "description": "What went down on its own account in the last 30 days (2026-11-21): every grave event in the annals the reader may see (a place, service or job down, not one explained by another place's fault; a grave trip for an admin only), newest first.",
+            "description": "What went down on its own account in the last 30 days (2026-11-21): every grave event in the annals the reader may see (a host, service or job down, not one explained by another host's fault; a grave trip for an admin only), newest first.",
             "properties": {
               "days": {
                 "type": "integer",
@@ -2850,7 +2850,7 @@
                           ]
                         }
                       },
-                      "description": "The place, for a place or a charted service."
+                      "description": "The host, for a host or a charted service."
                     },
                     "status": {
                       "type": "string",
@@ -2884,7 +2884,7 @@
           },
           "maintenance": {
             "type": "array",
-            "description": "Repair windows open now or opening within 7 days, soonest first, with the reader's places in each. A window that names only places the reader may not see is not listed.",
+            "description": "Repair windows open now or opening within 7 days, soonest first, with the reader's hosts in each. A window that names only hosts the reader may not see is not listed.",
             "items": {
               "type": "object",
               "properties": {
@@ -2985,11 +2985,11 @@
             "properties": {
               "unchecked": {
                 "type": "integer",
-                "description": "Places an import wrote or changed that no person has checked since."
+                "description": "Hosts an import wrote or changed that no person has checked since."
               },
               "stale": {
                 "type": "integer",
-                "description": "Places with no review, or none in 90 days."
+                "description": "Hosts with no review, or none in 90 days."
               },
               "items": {
                 "type": "array",
@@ -3019,7 +3019,7 @@
           },
           "changes": {
             "type": "object",
-            "description": "For an admin, the last 8 entries in the change log. For anyone else, a token included, how many of their places changed in 7 days, with no names.",
+            "description": "For an admin, the last 8 entries in the change log. For anyone else, a token included, how many of their hosts changed in 7 days, with no names.",
             "properties": {
               "items": {
                 "type": "array",
@@ -3101,7 +3101,7 @@
           },
           "favourites": {
             "type": "object",
-            "description": "The reader's services marked as a favourite (`links[].favourite`), the most opened first, otherwise in the map's order. An address charted on two places is listed once.",
+            "description": "The reader's services marked as a favourite (`links[].favourite`), the most opened first, otherwise in the map's order. An address charted on two hosts is listed once.",
             "properties": {
               "internal": {
                 "type": "array",

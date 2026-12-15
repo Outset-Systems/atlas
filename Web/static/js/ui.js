@@ -469,7 +469,7 @@ function paintMarks() {
     else { delete b.dataset.mark; if (b.dataset.rest) b.title = b.dataset.rest; else b.removeAttribute('title'); }
   };
   mark('stones', tripped, `${tripped} tripped`);
-  mark('atlas', down, `${down} ${down === 1 ? 'place is' : 'places are'} down. Back to the whole map`);
+  mark('atlas', down, `${down} ${down === 1 ? 'host is' : 'hosts are'} down. Back to the whole map`);
 }
 addEventListener('atlas:feed', paintMarks);
 addEventListener('atlas:tripwires', paintMarks);
@@ -882,16 +882,16 @@ if (spSearXNG) {
 $('sp-editmode').addEventListener('change', (e) => {
   A.setEditMode(e.target.checked);
   $('sp-edit-hint').hidden = !e.target.checked;
-  if (e.target.checked && !A.netOn()) A.showToast('Move the dots — drag any place to reposition it.');
+  if (e.target.checked && !A.netOn()) A.showToast('Move the dots — drag any host to reposition it.');
 });
 $('sp-save').addEventListener('click', async (e) => {
   e.stopPropagation();
   try {
     const res = await A.savePositions();
     const what = `${res.saved} ${res.saved === 1 ? 'spot' : 'spots'}`;
-    A.showToast(!res.saved ? 'No places have been moved yet.'
+    A.showToast(!res.saved ? 'No hosts have been moved yet.'
       : res.style ? `Saved ${what} to ${res.style}. Everyone who views this map style sees them there.`
-      : `Saved ${res.saved} ${res.saved === 1 ? 'place' : 'places'} to the map — permanent for everyone.`);
+      : `Saved ${res.saved} ${res.saved === 1 ? 'host' : 'hosts'} to the map — permanent for everyone.`);
   } catch (err) {
     A.showToast(`Could not save: ${err.message || err}`);
   }
@@ -899,8 +899,8 @@ $('sp-save').addEventListener('click', async (e) => {
 $('sp-copy').addEventListener('click', (e) => {
   e.stopPropagation();
   const n = A.copyPositions();
-  A.showToast(n ? `${n} moved ${n === 1 ? 'place' : 'places'} copied to clipboard.`
-                : 'No places have been moved yet.');
+  A.showToast(n ? `${n} moved ${n === 1 ? 'host' : 'hosts'} copied to clipboard.`
+                : 'No hosts have been moved yet.');
 });
 let resetArmed = 0;
 const disarmReset = () => {
@@ -914,7 +914,7 @@ const disarmReset = () => {
 $('sp-reset').addEventListener('click', (e) => {
   e.stopPropagation();
   const n = movedCount();
-  if (!n) { A.showToast('No places have been moved yet.'); return; }
+  if (!n) { A.showToast('No hosts have been moved yet.'); return; }
   if (!resetArmed) {
     const b = $('sp-reset');
     b.classList.add('armed');

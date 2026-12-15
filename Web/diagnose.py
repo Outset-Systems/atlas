@@ -18,7 +18,7 @@ STEPS = ("hop", "dns", "place", "internet")
 UP, DOWN, SKIPPED = "up", "down", "skipped"
 
 WHY = {
-    "hidden": "a place you may not see",
+    "hidden": "a host you may not see",
     "stub": "a stub: there is no address to ask",
     "no-address": "it has no address on the map",
     "no-port": "no port is charted for it: it has no check of its own and no service at its address",

@@ -43,7 +43,7 @@ def card():
         healthy=healthy and not problems,
         summary={
             "headline_metric": nodes,
-            "headline_label": "Places Charted",
+            "headline_label": "Hosts Charted",
             "secondary_metrics": [
                 {"label": "Realms", "value": zones},
                 {"label": "Services", "value": services},

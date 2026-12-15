@@ -548,6 +548,11 @@ export function zoomGoes(key, { seen = 'world', atTop = false } = {}) {
   return key === 'picture' && seen === 'picture' && atTop ? 'world' : key;
 }
 
+export function zoomLooks(key, { seen = 'world', atTop = false, headInBar = false } = {}) {
+  const glyph = headInBar ? key : zoomGoes(key, { seen, atTop });
+  return { glyph, pressed: glyph === seen };
+}
+
 export function crumbDoes({ level, here = false, seen = 'world' }) {
   if (level === 'floor') return here ? 'hardware' : '';
   if ((level === 'site' || level === 'building') && seen !== 'world') return 'world';

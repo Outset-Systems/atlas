@@ -68,7 +68,7 @@ function render() {
         `<span class="pal-label">${esc(it.label)}</span>` +
         `<span class="pal-sub">${esc(it.sub)}</span></button>`
       )).join('')
-    : `<div class="pal-empty">No place or service by that name.</div>`;
+    : `<div class="pal-empty">No host or service by that name.</div>`;
 
   for (const row of listEl.children) {
     if (!row.dataset) continue;

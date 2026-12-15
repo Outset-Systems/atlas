@@ -161,14 +161,14 @@ export async function drawSurvey(still = () => true) {
 
 async function draftReview(keys) {
   const { nodes } = await Editor.draftsFrom(keys);
-  drawDrafts(nodes, `${nodes.length} place${nodes.length === 1 ? '' : 's'} from the survey`,
+  drawDrafts(nodes, `${nodes.length} host${nodes.length === 1 ? '' : 's'} from the survey`,
     'A survey can say a thing answered, not what it is: each lands as <code>unknown</code> ' +
     'unless its maker or its own name suggests a type, and then its role line says why. ' +
     say('Check those, give them names and realms now, or later.'));
 }
 
 function drawDrafts(nodes, headline, caveat, premises = []) {
-  desk.setHead('CHART THESE PLACES', 'nothing is written until you say so');
+  desk.setHead('CHART THESE HOSTS', 'nothing is written until you say so');
   desk.body.innerHTML = '';
   if (!nodes.length) { desk.body.append(notice('Nothing to chart.')); return; }
   desk.body.append(el('div', 'dsk-bar', `<span class="dsk-bar-sub">${esc(headline)}. ` +
@@ -225,7 +225,7 @@ function drawDrafts(nodes, headline, caveat, premises = []) {
 export async function reviewCsv(text) {
   const { nodes, premises = [] } = await Editor.importCsv(text);
   await desk.open();
-  drawDrafts(nodes, `${nodes.length} place${nodes.length === 1 ? '' : 's'} from your list`,
+  drawDrafts(nodes, `${nodes.length} host${nodes.length === 1 ? '' : 's'} from your list`,
     'Positions default to the middle of the map — drag them where they belong afterwards, ' +
     'or set them here.', premises);
 }

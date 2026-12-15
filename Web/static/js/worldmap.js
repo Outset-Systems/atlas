@@ -22,7 +22,7 @@ try { localStorage.removeItem('atlas.world'); } catch {   }
 const DOT = { down: 'h-down', degraded: 'h-degraded' };
 const dotFor = (state) => (state && DOT[state] ? `<span class="svc-health ${DOT[state]}" aria-hidden="true"></span>` : '');
 function siteWhat(s) {
-  const what = [`${s.count} ${s.count === 1 ? 'place' : 'places'}`];
+  const what = [`${s.count} ${s.count === 1 ? 'host' : 'hosts'}`];
   if (s.buildings > 1) what.unshift(`${s.buildings} buildings`);
   if (s.trouble) what.push(`${s.trouble} in trouble`);
   return what;
@@ -423,11 +423,11 @@ function emptySiteNote(sites) {
   if (!s) return '';
   const { count } = looseToSite(A.DATA, s.id);
   if (!count) return '';
-  const them = count === 1 ? '1 place on this map stands' : `${count} places on this map stand`;
+  const them = count === 1 ? '1 host on this map stands' : `${count} hosts on this map stand`;
   const act = mayEditMap()
     ? ` <button type="button" class="wm-fan-open wm-put" data-put-site="${esc(s.id)}">Put ${count === 1 ? 'it' : 'them'} at ${esc(s.name)} ›</button>`
     : ' Someone who may edit the map can put them at a site.';
-  return `<p class="wm-note wm-note-empty">${esc(s.name)} holds no places: ${them} in no premise, ` +
+  return `<p class="wm-note wm-note-empty">${esc(s.name)} holds no hosts: ${them} in no premise, ` +
     `and with more than one site Atlas does not guess which holds them.${act}</p>`;
 }
 async function putAtSite(btn) {
@@ -440,8 +440,8 @@ async function putAtSite(btn) {
     await Editor.load();
     const fresh = looseToSite(Editor.data, id);
     if (!fresh.ops.length) { paint(); return; }
-    await Editor.apply(fresh.ops, `${fresh.count} ${fresh.count === 1 ? 'place' : 'places'} in no premise put at ${site.name || id} (3D map)`);
-    A.showToast?.(`${fresh.count} ${fresh.count === 1 ? 'place stands' : 'places stand'} at ${site.name || id} now.`);
+    await Editor.apply(fresh.ops, `${fresh.count} ${fresh.count === 1 ? 'host' : 'hosts'} in no premise put at ${site.name || id} (3D map)`);
+    A.showToast?.(`${fresh.count} ${fresh.count === 1 ? 'host stands' : 'hosts stand'} at ${site.name || id} now.`);
   } catch (err) {
     A.showToast?.(`Not saved: ${err.message || err}`);
     btn.disabled = false;
@@ -534,7 +534,7 @@ function paint() {
       'Give a site its latitude and longitude under MAP EDITOR, Premises, to put it where it is.</p>'
     : !sites.length && !missing
     ? '<p class="wm-note">No site is on the world yet. Add one, with its latitude and longitude, under MAP EDITOR, Premises. ' +
-      'Places with no site are not drawn here: to see them on a picture, set that under MAP EDITOR, The map.</p>'
+      'Hosts with no site are not drawn here: to see them on a picture, set that under MAP EDITOR, The map.</p>'
     : missing
       ? `<p class="wm-note">${missing} ${missing === 1 ? 'site has' : 'sites have'} no coordinates yet, and ${missing === 1 ? 'is' : 'are'} not drawn here. ` +
         'Find them under Premises, in the Index.</p>' : '');
@@ -609,7 +609,10 @@ layer?.addEventListener('click', (e) => {
     return;
   }
   if (fanned && !e.target.closest('.wm-fan')) { fanned = ''; paint(); return; }
-  if (ground?.at() && !dragged && !e.target.closest('.wm-fan, button, a')) ground.toAll();
+  if (!ground?.at() || dragged || e.target.closest('.wm-fan, button, a')) return;
+  if (inside) { leaveBuilding(); return; }
+  if (above) { const site = above; above = ''; facing = SITE_VIEW.bearing; ground.toSite(site); paint(); return; }
+  ground.toAll();
 });
 let downAt = null, dragged = false;
 layer?.addEventListener('pointerdown', (e) => { downAt = { x: e.clientX, y: e.clientY }; dragged = false; }, true);

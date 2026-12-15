@@ -212,7 +212,7 @@ def problems(windows):
             found.append(f"window {label}: it ends before it starts")
         names = [window.get(k) for k in ("nodes", "collections", "services")]
         if not any(isinstance(v, list) and v for v in names):
-            found.append(f"window {label}: it names no place, no collection and no service")
+            found.append(f"window {label}: it names no host, no collection and no service")
         if window.get("open") is True:
             if window.get("ends"):
                 found.append(f"window {label}: maintenance mode has no end; turn it off instead")

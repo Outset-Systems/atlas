@@ -56,7 +56,7 @@ def candidates(monitors):
 
 SYSTEM = {
     "key": "kuma", "name": "Uptime Kuma",
-    "about": "Which monitor watches which place. The same address and key THE SOURCES uses.",
+    "about": "Which monitor watches which host. The same address and key THE SOURCES uses.",
     "credential": "Settings → API Keys. A key opens /metrics and nothing else: it cannot "
                   "add, pause or delete a monitor.",
     "fields": (("ATLAS_KUMA_URL", "URL", "http://kuma.example:3001", "url"),

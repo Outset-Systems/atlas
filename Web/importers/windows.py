@@ -61,6 +61,6 @@ def probe(base, creds, verify=True):
 
 
 def survey(base, creds, verify=True):
-    raise Refused("A Windows host's accounts are readings, not places: Atlas reads them on a "
+    raise Refused("A Windows machine's accounts are readings, not hosts: Atlas reads them on a "
                   "schedule and keeps them apart from the map. Test the connection to read "
                   "it once.")

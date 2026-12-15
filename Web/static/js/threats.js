@@ -178,7 +178,7 @@ function silentHTML(names, groups) {
         <span class="ldg-zcount">${names.length}</span>
       </div>
       <div class="ldg-note">${esc(names.join(' · '))}: on the map as machines, and no report has come
-        from any of them. Run the collector there (collectors/packages), or mark the place unmanaged
+        from any of them. Run the collector there (collectors/packages), or mark the host unmanaged
         if it is not ours to watch.</div>
     </div>`;
 }
@@ -350,7 +350,7 @@ function describeRow(row) {
     name: `Missing patches on ${h.hostname}`,
     state: { 's-lapsed': 'down', 's-soon': 'degraded', 's-calm': 'healthy' }[b.cls] || '',
     stateWord: b.word,
-    facts: [['On the map', h.node ? h.node : 'no place has this name'], ['System', M.systemWord(h)],
+    facts: [['On the map', h.node ? h.node : 'no host has this name'], ['System', M.systemWord(h)],
       ['Reported', M.dayOf(h.reported_at)], ['Matched', h.platform === 'linux' ? (M.dayOf(h.matched_at) || 'not yet') : ''],
       ['Open', h.days_open !== null && h.days_open !== undefined ? M.daysWord(h.days_open) : '']],
     html: ((h.patches || []).length || accepted.length

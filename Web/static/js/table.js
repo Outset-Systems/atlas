@@ -159,7 +159,7 @@ A.buildCartographer = buildTable;
 const isStyle = (m) => Object.keys(m.places || {}).length > 0 || Object.keys(m.zones || {}).length > 0 ||
   (Array.isArray(m.regions) && m.regions.length > 0);
 
-const OWN_SAY = 'What everyone sees who has chosen no background of their own. Places and zoom maps keep their spots on it, so a picture of another shape may need them moved. The page loads again to draw it.';
+const OWN_SAY = 'What everyone sees who has chosen no background of their own. Hosts and zoom maps keep their spots on it, so a picture of another shape may need them moved. The page loads again to draw it.';
 function drawOwn(maps, admin) {
   const own = $('med-own');
   const sayEl = $('med-own-say');
@@ -173,7 +173,7 @@ function drawOwn(maps, admin) {
   const styles = maps.length - offered.length;
   sayEl.textContent = [
     OWN_SAY,
-    styles ? `${styles === 1 ? 'One map style is' : `${styles} map styles are`} not offered: a style would lose its own places and zoom maps.` : '',
+    styles ? `${styles === 1 ? 'One map style is' : `${styles} map styles are`} not offered: a style would lose where it seats each host, and its zoom maps.` : '',
     CFG.DEFAULT_STYLE ? `This Atlas starts every browser on ${CFG.DEFAULT_STYLE.label || CFG.DEFAULT_STYLE.name} (ATLAS_DEFAULT_STYLE), which comes before the map's own.` : '',
     admin ? '' : 'Off here: it needs an admin, on an Atlas that takes changes.',
   ].filter(Boolean).join(' ');

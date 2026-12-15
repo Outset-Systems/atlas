@@ -226,7 +226,7 @@ export async function renderConnections() {
      <div class="sp-sec-body">
      <div class="sp-sub-h">Let a tool read this map</div>
      <div class="acct-note">A token is read-only and sees no more than a viewer with no groups: no accounts,
-       no tripwires, no restricted places. <em>A cloud tool sends what it reads to its model's vendor,
+       no tripwires, no restricted hosts. <em>A cloud tool sends what it reads to its model's vendor,
        so say which kind of tool a token is for.</em> A local model keeps the map here.</div>
      ${accessHTML(access, tok.tokens.filter((t) => !SENDS_ONLY.has(t.profile)).length)}
      <div id="con-fresh" class="con-fresh" ${issued ? '' : 'hidden'}>Copy this now. It will not be shown again.

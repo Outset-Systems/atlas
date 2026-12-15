@@ -17,11 +17,11 @@ SEALED = frozenset({
     "monitors", "os", "scroll", "container", "embed", "subnet", "vlan", "cidr", "location",
     "peer", "accounts", "source_ip"})
 
-INSTRUCTIONS = (" This token has the reduced view for a cloud tool. It lists only places a "
+INSTRUCTIONS = (" This token has the reduced view for a cloud tool. It lists only hosts a "
                 "person has checked and nothing has changed since, and it withholds every "
                 "address, service URL, hardware detail and note. atlas_overview says how many "
-                "places are withheld. A place that is not listed may still exist, so never "
-                "conclude that the lab has nothing else, and you cannot look a place up by "
+                "hosts are withheld. A host that is not listed may still exist, so never "
+                "conclude that the lab has nothing else, and you cannot look a host up by "
                 "its address.")
 
 

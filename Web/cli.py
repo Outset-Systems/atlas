@@ -485,7 +485,7 @@ def _add_dataset_commands(sub):
     p.add_argument("--strict", action="store_true", help="refuse import on validation problems")
     p.add_argument("--keep-stamps", action="store_true",
                    help="restoring or moving a map: keep the file's own record of who charted "
-                        "and checked each place (otherwise every new place starts unchecked)")
+                        "and checked each host (otherwise every new host starts unchecked)")
     p.set_defaults(fn=cmd_import_json)
 
     p = sub.add_parser("import-netbox", help="read-only sync from a NetBox instance")

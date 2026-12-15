@@ -65,7 +65,7 @@ function reviewHTML(view) {
     ${lists}
     ${ignored.length ? `<details class="con-ignored"><summary class="con-meta">Ignored (${ignored.length})</summary>
       ${ignored.map((r) => reviewRow(r, zones)).join('')}</details>` : ''}
-    ${fresh ? `<label class="dir-row"><span class="dir-label">${say('Realm for a place whose address names none')}</span>
+    ${fresh ? `<label class="dir-row"><span class="dir-label">${say('Realm for a host whose address names none')}</span>
       <select class="dir-input" data-fallback><option value="">Uncharted</option>${choices}</select></label>
     <div class="sp-actions"><button class="sp-btn sp-btn-go" type="button" data-import disabled>Add to the map</button></div>` : ''}`;
 }

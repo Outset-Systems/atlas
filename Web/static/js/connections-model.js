@@ -99,11 +99,11 @@ export function kindNote(tok, kind) {
       + 'route. For a model or a script that runs on your own network.';
   }
   const v = tok.cloud_view;
-  const count = v && (v.readable + v.withheld) ? ` That is ${v.readable} of ${v.readable + v.withheld} places on this map.` : '';
-  const empty = v && !v.readable && v.withheld ? ' Check places in the Desk first, or the tool reads an empty map.' : '';
-  return 'Reads only places a person has checked and nothing has changed since.' + count + empty
+  const count = v && (v.readable + v.withheld) ? ` That is ${v.readable} of ${v.readable + v.withheld} hosts on this map.` : '';
+  const empty = v && !v.readable && v.withheld ? ' Check hosts in the Desk first, or the tool reads an empty map.' : '';
+  return 'Reads only hosts a person has checked and nothing has changed since.' + count + empty
     + ' No addresses, MAC addresses, URLs, hardware or notes, and through the MCP address only.'
-    + ' The names of those places, what they are for and how they connect still go to the tool\u2019s vendor.';
+    + ' The names of those hosts, what they are for and how they connect still go to the tool\u2019s vendor.';
 }
 
 
@@ -200,7 +200,7 @@ export function readLine(row) {
   const bits = [row.at, `from ${row.ip || 'an unknown address'}`, what];
   if (row.refused) bits.push(`refused: ${row.refused}`);
   else {
-    if (typeof row.places === 'number') bits.push(`${row.places} place${row.places === 1 ? '' : 's'}`);
+    if (typeof row.places === 'number') bits.push(`${row.places} host${row.places === 1 ? '' : 's'}`);
     if (typeof row.bytes === 'number') bits.push(size(row.bytes));
     if (row.status >= 400) bits.push(`answered ${row.status}`);
   }

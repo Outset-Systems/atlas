@@ -110,11 +110,11 @@ def uptime(data, feed, now=None):
         "_An invented status page for the demo lab, read from the same feed the map wears._",
         "",
         f"- as of {now.strftime('%Y-%m-%d %H:%M')} UTC",
-        f"- {len(nodes)} places: {summary}",
+        f"- {len(nodes)} hosts: {summary}",
         "",
-        "## Places",
+        "## Hosts",
         "",
-        f"  {'place':<18} {'now':<12} 30 days",
+        f"  {'host':<18} {'now':<12} 30 days",
         *rows,
     ]
     if watched:

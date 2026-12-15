@@ -515,7 +515,7 @@ async function needs(ids, picks) {
       if (!same && merged.length) ops.push({ op: 'upsert', section: 'nodes', id, body: { depends_on: merged } });
     }
     if (!ops.length) { tell(t('nodes_n_unchanged')); return; }
-    const { done, stopped } = await applyOps(ops, 'said what these places need');
+    const { done, stopped } = await applyOps(ops, 'said what these hosts need');
     if (stopped) return;
     S.form = '';
     const line = done === 1 ? t('nodes_n_done_one') : t('nodes_n_done_many', { n: done });

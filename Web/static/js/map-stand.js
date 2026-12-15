@@ -3,7 +3,7 @@ import { A, CFG, $, esc, mayEditPage } from './config.js';
 import { standChoices, standOps } from './location-set-model.js';
 import { premiseIndex, premiseOfPlan, under } from './premises-model.js';
 
-const WHY = 'Off here: putting a place in a premise needs an admin, on an Atlas that takes changes.';
+const WHY = 'Off here: putting a host in a premise needs an admin, on an Atlas that takes changes.';
 const fallback = () => CFG.THEME?.text?.rack_location || '';
 const editor = () => import('./editor/index.js').then((m) => m.Editor);
 
@@ -94,7 +94,7 @@ save?.addEventListener('click', async () => {
     if (!ops.length) { say('It already stands there.'); return; }
     const path = fresh.options.find((o) => o.id === premiseId)?.path || premiseId;
     const name = (Editor.data.nodes || []).find((n) => n && n.id === id)?.name || id;
-    await Editor.apply(ops, `${name} put in ${path} (MAP EDITOR, PLACES)`);
+    await Editor.apply(ops, `${name} put in ${path} (MAP EDITOR, HOSTS)`);
     say(`Saved: ${name} stands in ${path}. Undo it under RECORDS.`);
   } catch (err) {
     say(`Not saved: ${err.message || err}`);

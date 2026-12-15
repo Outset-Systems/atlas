@@ -170,7 +170,7 @@ review.
 A connection lets Atlas read a system you already run (Proxmox, UniFi, NetBox)
 and offer what it finds for review. Atlas never scans, and a connection never
 writes to the map on its own: it produces rows, an admin ticks the ones to
-keep, and those land as unreviewed places.
+keep, and those land as unreviewed hosts.
 
 One system is one module in `Web/importers/`, named for its key. Read
 `Web/importers/portainer.py` first: it is the smallest complete one. A module

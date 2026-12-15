@@ -28,13 +28,13 @@ Every picture is in [the README](../README.md); every setting is in
   with a suggested type from its maker or its name, marked for you to check.
 - **Edit in the browser.** There is a form for every field and an undo for
   the last 50 changes; every change is validated and recorded. The map editor
-  changes how the map looks: its ground, a network's colour, a place's marker,
+  changes how the map looks: its ground, a network's colour, a host's marker,
   and a box you draw on the map to make a room or a rack its own zoom map. Its
   Build map stands a site on the 3D map from a zip code or an address and
   fetches the streets and buildings round it for the 3D map to draw, and its
   PREMISES section builds the tree of sites, buildings, floors and rooms in
-  place, one press away from PLACES and the box tools while you move things;
-  a place you drag can be put in a premise right there (dropped on a floor's
+  place, one press away from HOSTS and the box tools while you move things;
+  a host you drag can be put in a premise right there (dropped on a floor's
   plan, that floor is offered first). An empty Atlas can also begin from a starting map. **Saved maps:** the map
   editor keeps the whole map under a name (up to 24), and opening one is a
   single recorded change you can undo. On the `db` backend, NetBox
@@ -42,8 +42,8 @@ Every picture is in [the README](../README.md); every setting is in
 
 ## See the whole lab
 
-- **One map of everything.** Places grouped into network zones, the links
-  between them, and the services each one runs. Pan, zoom and open any place
+- **One map of everything.** Hosts grouped into network zones, the links
+  between them, and the services each one runs. Pan, zoom and open any host
   for its card. Rooms and racks open as their own maps as you zoom in (with
   links straight to one, `#region=<id>`).
 - **Sites, buildings and floors.** By default the map stands on a world map,
@@ -55,32 +55,32 @@ Every picture is in [the README](../README.md); every setting is in
 - **Everything one press away.** A rail of scenes stands at the right, the
   map's tools and layers at the left, and a status band across the top shows
   the map's name, the clock, live status and counts of sites, buildings,
-  places, uplinks, degraded places and answering sources. The band can fold
+  hosts, uplinks, degraded hosts and answering sources. The band can fold
   into the index, and the rails can swap sides. A phone gets a band of tabs,
   and each scene folds to a list and a sheet. The search (or `/`) finds any
-  place, service or scene.
+  host, place, service or scene.
 - **Filters on the map.** Among the map's tools: TRIPWIRES draws your
-  tripwires where they stand, NETWORK the routes between places, TERRAIN the
+  tripwires where they stand, NETWORK the routes between hosts, TERRAIN the
   ground under the map, PRINTERS where the printers are, and WI-FI each
   access point with a circle round its building for its reach. PRINTERS and
-  WI-FI are only there when some place on the map is a printer or an
+  WI-FI are only there when some host on the map is a printer or an
   access point (its `device`).
-- **Overview.** What wants attention, drawn over the live map: places by
+- **Overview.** What wants attention, drawn over the live map: hosts by
   state, what is down and what depends on it, what went down in the last 30
   days, unacknowledged events, and your favourite services.
 - **Wiring.** Every device as a card with its live state, every cable with
   the port at each end, its VLANs written as `U1 T10,20`, and PoE. An admin
   drags cards, draws, changes and removes cables, and adds stubs for what is
   not charted yet; the UniFi import offers the cables it can see. Switch to
-  the infrastructure view, find a place, address or port, and export the
+  the infrastructure view, find a host, address or port, and export the
   drawing as SVG or PNG, the connections as CSV, or a site report for the
   printer.
 - **Topology.** The network from the internet inwards, in tiers: every route
   by kind (WAN, edge, VLAN, mesh, telemetry), with a guest hanging under its
   host. Trace any hop.
-- **Nodes.** Every place and service in one table, with its state, network,
+- **Nodes.** Every host and service in one table, with its state, network,
   kind, addresses, who watches it and when a person last reviewed it. Filter
-  by state, network or kind, save filters, group places into collections, and
+  by state, network or kind, save filters, group hosts into collections, and
   open one menu per row to check it now, ask *where does it break?* (each step
   from the gateway down), set a maintenance window or an alert.
 - **Hardware, addresses and the rest.** Rack elevations in 2D and 3D, from
@@ -97,7 +97,7 @@ Every picture is in [the README](../README.md); every setting is in
   list, and for how long: four figures, a bar a day by severity, and each
   machine's missing patches. Machines report daily with a small collector
   (Debian, Ubuntu, Windows); Atlas asks OSV by package name and version only.
-  A known-exploited match blinks its place on the map, and the security report
+  A known-exploited match blinks its host on the map, and the security report
   has a KNOWN FLAWS section from the same list. With Loki and Prometheus set
   up, each machine also shows who is pushing at it (SSH refused, CrowdSec
   decisions, upgrades apt sees waiting), beside the flaws and never counted in
@@ -106,17 +106,17 @@ Every picture is in [the README](../README.md); every setting is in
 
 ## Know what is happening
 
-- **Live health.** With no monitoring at all, Atlas checks the places and
+- **Live health.** With no monitoring at all, Atlas checks the hosts and
   services you charted itself (HTTP, TCP, DNS, a keyword or a JSON value, and
   when a certificate runs out), each on its own interval: it asks only what
   is on the map, so it still never scans. Prometheus and Loki fill the cards'
   vitals and charts, a UniFi controller can say what is connected right now,
   and Uptime Kuma can still drive the markers if you run it. A source that
   goes down only removes its markers; the map keeps working.
-- **Alerts.** Per place, network or collection, to Discord, ntfy, Gotify or a
+- **Alerts.** Per host, network or collection, to Discord, ntfy, Gotify or a
   webhook, with an optional daily digest. A touched tripwire and a renewal
   coming due can send too. Off until an operator turns them on.
-- **Know what a person checked.** Every place records when it was charted,
+- **Know what a person checked.** Every host records when it was charted,
   where it came from and whether a person has reviewed it. An import is a
   guess until someone checks it.
 - **Tripwires.** Chart your honeypots (OpenCanary, a fake share) and canary
@@ -139,7 +139,7 @@ Every picture is in [the README](../README.md); every setting is in
 - **Real sign-in.** Local accounts with TOTP, LDAPS directory sign-in,
   single sign-on with OpenID Connect (Entra ID, Keycloak, Authentik, Authelia
   and others, with groups mapped to admins), or a reverse proxy that signs
-  each request. Places can be hidden from viewers outside a group.
+  each request. Hosts can be hidden from viewers outside a group.
 - **Small.** One container, one volume, no database server, no telemetry.
   Plain JavaScript, no build step. It calls only the services you point it at,
   and public whois servers when a viewer asks (`ATLAS_WHOIS=0` turns that

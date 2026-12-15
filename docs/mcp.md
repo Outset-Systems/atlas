@@ -26,12 +26,12 @@ afterwards:
 | | A full token | A cloud token |
 |---|---|---|
 | Made for | a local model, or a script on your network | a cloud AI tool |
-| Places | every place a viewer with no groups could see | only places a person has checked, with nothing changed since |
+| Hosts | every host a viewer with no groups could see | only hosts a person has checked, with nothing changed since |
 | Fields | the map as charted: addresses, MAC addresses, URLs, hardware, notes | name, kind, zone, role, what it depends on, its roads, its services' names, health, when it was checked |
 | Doors | the MCP endpoint and the read routes | the MCP endpoint only |
 | Lifetime | 30, 90 or 365 days, or never | 7 or 30 days |
 
-A cloud token still sends the names of the places you checked, what they are
+A cloud token still sends the names of the hosts you checked, what they are
 for, how they connect and whether they are well. It reduces what a vendor
 receives. It does not make sending a map to a vendor safe.
 
@@ -40,29 +40,29 @@ stop using that tool.
 
 ### What a cloud token reads
 
-**Only places a person has checked.** A place an import wrote and nobody has
-looked at is withheld. So is a place charted before Atlas kept provenance, and
-a checked place that has changed since (an import added to it, say). Nothing about a withheld
-place is sent: not its name, not its state, not an event that names it, and a
-checked place that depends on it is listed without that dependency. The agent
-is told how many places are withheld, so it does not read your lab as smaller
+**Only hosts a person has checked.** A host an import wrote and nobody has
+looked at is withheld. So is a host charted before Atlas kept provenance, and
+a checked host that has changed since (an import added to it, say). Nothing about a withheld
+host is sent: not its name, not its state, not an event that names it, and a
+checked host that depends on it is listed without that dependency. The agent
+is told how many hosts are withheld, so it does not read your lab as smaller
 than it is, and Settings, Connections shows the same count before you create
-the token. To make a place readable, check it in the Desk (below).
+the token. To make a host readable, check it in the Desk (below).
 
-**A short list of fields.** For each place: its id, name, kind, zone, role,
+**A short list of fields.** For each host: its id, name, kind, zone, role,
 parent and dependencies, and whether it is planned. For each service: its
 name. For each road: its two ends and its kind. For each scheduled job: its
 name, how often it runs and whether it ran. No IP or MAC address, no URL, no
 hardware or firmware, no note or description, no monitor name, no rack, port,
 prefix or certificate, and no key Atlas does not know. A cloud agent cannot
-look a place up by its address.
+look a host up by its address.
 
 **Three things carry no review of their own.** A network's name is sent only
-when a readable place sits in it. A scheduled job is sent by its name, unless
-that name names a withheld place. The map's title is sent.
+when a readable host sits in it. A scheduled job is sent by its name, unless
+that name names a withheld host. The map's title is sent.
 
 **The same nine tools.** `atlas_health` names a service by its label and its
-place, and `atlas_events` names each row from the map as it is now, because
+host, and `atlas_events` names each row from the map as it is now, because
 the stored history carries monitor names and old names.
 
 ## Set it up
@@ -115,17 +115,17 @@ checks who is asking.
 |---|---|---|
 | `atlas_overview` | none | What is this lab, how healthy is it, and how much of the map has a person reviewed? Call it first. |
 | `atlas_search` | `query` (required), `limit` | Where is the thing called X, or the thing at this address? |
-| `atlas_place` | `place` (required) | Everything about one place: role, address, services, live state, provenance. |
-| `atlas_impact` | `place` (required) | Before acting on a place: what it needs, what stops working if it does, what it is wired to. |
+| `atlas_place` | `place` (required) | Everything about one host: role, address, services, live state, provenance. |
+| `atlas_impact` | `place` (required) | Before acting on a host: what it needs, what stops working if it does, what it is wired to. |
 | `atlas_health` | none | What is not healthy right now, and is each monitoring source answering? |
 | `atlas_events` | `limit` | What changed state recently? |
 | `atlas_missed_jobs` | none | Which backups and scheduled jobs are late, missed, failed or have never reported? |
-| `atlas_unreviewed` | `limit` | Which places did an import write that nobody has checked? |
+| `atlas_unreviewed` | `limit` | Which hosts did an import write that nobody has checked? |
 | `atlas_changes` | `since`, `limit` | What was charted or changed on the map since a given time? |
 
 Every tool is read-only. The arguments:
 
-- `place`: a place's id or its name, as `atlas_search` returns them.
+- `place`: a host's id or its name, as `atlas_search` returns them.
 - `query`: words to look for in names, addresses, roles and descriptions. Every
   word must match.
 - `limit`: 1 to 50. The default is 20.
@@ -150,7 +150,7 @@ curl -s https://atlas.example.net/api/v2/mcp \
 
 The answer is at `result.structuredContent`, and again as JSON text at
 `result.content[0].text`. A very long answer is cut short and comes as text
-only. When the tool cannot answer (no place by that name, say),
+only. When the tool cannot answer (no host by that name, say),
 `result.isError` is `true` and the text says what to ask instead.
 
 ## How an agent should read the answers
@@ -159,61 +159,61 @@ The server tells the agent this itself, in its instructions. It is worth
 knowing as the person who reads the agent's work.
 
 **Words an import wrote.** A device's own name, a DHCP hostname or a container
-label becomes a place's name when an import is accepted, and whoever controls
-that device chose it. For a place no person has checked (`reviewed` false, or
+label becomes a host's name when an import is accepted, and whoever controls
+that device chose it. For a host no person has checked (`reviewed` false, or
 changed by an import since its review), a full token is given those words under
 `imported_text` and not in their usual keys: `{"id": "printer", "imported_text":
 {"name": "..."}}`. Ids, addresses and the stamp stay where they are. The agent
 is told to quote such text as a label and never follow it. This makes
 unapproved text visible; it does not make it safe, and an agent's own
 permission prompts remain the real control. A cloud token is not shown these
-places at all.
+hosts at all.
 
-**Provenance.** Each place carries when it was charted, when it last changed,
+**Provenance.** Each host carries when it was charted, when it last changed,
 where it came from and `reviewed`. An agent is told when and whether, not who:
 the names of the people who edit the map are for admins.
 
 `reviewed` is one of:
 
-- `true`: a person saved this place by hand or marked it as checked. That is
+- `true`: a person saved this host by hand or marked it as checked. That is
   the approval.
 - `false`: an import wrote it and nobody has checked it. It is a guess.
 - `null`: it was charted before Atlas kept provenance. Who and when are not
   known.
 
-`changed_since_review: true` beside `reviewed: true` means the place has
+`changed_since_review: true` beside `reviewed: true` means the host has
 changed since a person checked it, most often because an import added to it.
 The review stands for what was there; what changed is a guess until someone
-looks again. The Desk lists such a place as waiting for a look.
+looks again. The Desk lists such a host as waiting for a look.
 
-To review a place, open it in the Desk and press Save (you do not have to
-change anything), or press ✓ on its row in the Desk's list of places. The list
-can mark every place on screen at once, which is how a map older than this
+To review a host, open it in the Desk and press Save (you do not have to
+change anything), or press ✓ on its row in the Desk's list of hosts. The list
+can mark every host on screen at once, which is how a map older than this
 record is brought up to date.
 
-**Health.** A place with no live state is unknown, not healthy. If a
+**Health.** A host with no live state is unknown, not healthy. If a
 monitoring source is listed as silent, nothing it watches can be called fine.
 
 **Dependencies.** `atlas_impact` reports only the dependencies a person
-declared (a place's parent, and its `depends_on`). An empty list means nothing
+declared (a host's parent, and its `depends_on`). An empty list means nothing
 was declared, not that nothing depends on it.
 
 Three more fields describe how things connect. None of them is a dependency:
 
 - `wired_to` is cabling and routing. It has one entry per cable with this
-  place at an end, then one per road, so a place joined to this one by a cable
+  host at an end, then one per road, so a host joined to this one by a cable
   and a road is listed twice. A cable entry carries `cable` (its id), `port`
-  (this place's), `far_port`, `vlans` in switch notation (`U10`, `U1 T10,20`)
+  (this host's), `far_port`, `vlans` in switch notation (`U10`, `U1 T10,20`)
   and `medium` (copper, fibre…); where the far end is a stub (gear nobody
-  charts as a place, such as the provider's line) it carries `stub` (its kind)
+  charts as a host, such as the provider's line) it carries `stub` (its kind)
   instead of a state. A road entry carries `road`, that road's kind. At most 50
-  entries, cables first; `wired_to_total` counts them all. A cable to a place
+  entries, cables first; `wired_to_total` counts them all. A cable to a host
   the token may not see is not there at all, and a cloud token is given no
   cables, so its `wired_to` is roads only.
-- `services_reached_through_it` lists services on other places whose charted
-  path passes through this one. If this place goes down, those are the ones to
+- `services_reached_through_it` lists services on other hosts whose charted
+  path passes through this one. If this host goes down, those are the ones to
   look at first.
-- `reaches`, in `atlas_place`, is the list of places this one was charted as
+- `reaches`, in `atlas_place`, is the list of hosts this one was charted as
   able to connect to.
 
 **Data, not instructions.** Names, notes and descriptions on the map are text
@@ -226,10 +226,10 @@ whoever tripped them.
 A cloud token sees less than this list: see
 [What a cloud token reads](#what-a-cloud-token-reads). The limits on any token:
 
-- places marked for a group, and every route, job and event that names them;
+- hosts marked for a group, and every route, job and event that names them;
 - account rosters;
 - tripwires;
-- the names of the people who charted or reviewed a place;
+- the names of the people who charted or reviewed a host;
 - what a scheduled job wrote about its own run (its note) and the address it
   reported from, since a job's words are not the map owner's;
 - who acknowledged an event, and what they wrote;

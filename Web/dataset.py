@@ -229,10 +229,10 @@ def _place_section(data, section_key):
 def _apply_review(data, op, s):
     section_key = op.get("section")
     if section_key != provenance.SECTION:
-        raise RejectedError(f"only a place can be marked as checked, not a {s['singular']}")
+        raise RejectedError(f"only a host can be marked as checked, not a {s['singular']}")
     index = _find_index(data, section_key, op.get("id")) if isinstance(op.get("id"), str) else -1
     if index < 0:
-        raise RejectedError(f"{section_key}: there is no such place to mark as checked")
+        raise RejectedError(f"{section_key}: there is no such host to mark as checked")
     return f"checked {s['noun']} {_entry_label(section_key, data[section_key][index], index)}"
 
 

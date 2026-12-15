@@ -79,7 +79,7 @@ function build() {
     if (!charted.length) {
       headEl.innerHTML =
         `<span class="rt-waiting">nothing charted yet — `
-        + `${all.length} place${all.length === 1 ? '' : 's'} could hold a roster</span>`;
+        + `${all.length} host${all.length === 1 ? '' : 's'} could hold a roster</span>`;
     } else {
       const gap = all.length - surveyed;
       headEl.innerHTML = (loud
@@ -119,7 +119,7 @@ function build() {
       ${rows.map((a) => accountHTML(a, node)).join('')}
     </div>`;
   }).join('') || `<div class="ldg-note">no accounts charted — add them in the map editor,
-    on each place's own form. Chart the posture, never a credential.</div>`;
+    on each host's own form. Chart the posture, never a credential.</div>`;
   listEl.insertAdjacentHTML('beforeend', turningOffHTML('accounts', false, foldOpen('accounts')));
 }
 
@@ -155,5 +155,5 @@ A.buildAccountsScene = function buildAccountsScene() {
   listEl = $('acc-list');
   headEl = $('acc-head');
   F.wire(listEl);
-  sceneShell($('accounts'), { rows: '.acc-row[data-key]', describe: describeAccount, allLabel: 'Every place', hint: 'Pick an account to see what it may do.' });
+  sceneShell($('accounts'), { rows: '.acc-row[data-key]', describe: describeAccount, allLabel: 'Every host', hint: 'Pick an account to see what it may do.' });
 };

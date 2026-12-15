@@ -178,7 +178,7 @@
   <button class="chrome" id="btn-fit" title="Show every site" aria-label="Show every site"><svg class="ci-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9V5h4M19 9V5h-4M5 15v4h4M19 15v4h-4"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/></svg></button>
   <span class="tool-groups" id="tool-groups" role="group" aria-label="Layers on the map">
     <button class="chrome rail-group" type="button" title="Tripwires: drawn where they stand" data-group="tripwires" aria-haspopup="menu" aria-expanded="false">{{ rail_icon('tripwires') }}<span class="scene-name">TRIPWIRES</span><span class="rail-count" aria-hidden="true"></span></button>
-    <button class="chrome rail-group" type="button" title="Network: the routes between places" data-group="network" aria-haspopup="menu" aria-expanded="false">{{ rail_icon('network') }}<span class="scene-name">NETWORK</span><span class="rail-count" aria-hidden="true"></span></button>
+    <button class="chrome rail-group" type="button" title="Network: the routes between hosts" data-group="network" aria-haspopup="menu" aria-expanded="false">{{ rail_icon('network') }}<span class="scene-name">NETWORK</span><span class="rail-count" aria-hidden="true"></span></button>
     <button class="chrome rail-group" type="button" title="Terrain: the ground under the map" data-group="terrain" aria-haspopup="menu" aria-expanded="false">{{ rail_icon('terrain') }}<span class="scene-name">TERRAIN</span><span class="rail-count" aria-hidden="true"></span></button>
     <button class="chrome rail-group" type="button" title="Printers: where they stand" data-group="printers" aria-haspopup="menu" aria-expanded="false">{{ rail_icon('printers') }}<span class="scene-name">PRINTERS</span><span class="rail-count" aria-hidden="true"></span></button>
     <button class="chrome rail-group" type="button" title="Wi-Fi: the access points and their reach" data-group="wifi" aria-haspopup="menu" aria-expanded="false">{{ rail_icon('wifi') }}<span class="scene-name">WI-FI</span><span class="rail-count" aria-hidden="true"></span></button>
@@ -228,8 +228,8 @@
   <button class="rail-fold rail-only" id="rail-fold" type="button" aria-expanded="false" aria-keyshortcuts="[">{{ rail_icon('unfold') }}{{ rail_icon('fold') }}<span class="scene-name">FOLD</span></button>
   <div class="rail-flag rail-only" id="rail-flag" role="tooltip" hidden><span class="rail-flag-name"></span><span class="rail-flag-line"></span></div>
   <span class="band-tail" id="band-tail">
-  <button class="chrome ci-search" id="btn-search" type="button" title="Search places and scenes (/)"
-          aria-label="Search places and scenes" aria-keyshortcuts="/"><svg class="ci-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg></button>
+  <button class="chrome ci-search" id="btn-search" type="button" title="Search hosts, places and scenes (/)"
+          aria-label="Search hosts, places and scenes" aria-keyshortcuts="/"><svg class="ci-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg></button>
   <span class="menu-tools" id="menu-tools">
     <button class="chrome ci-gear" id="btn-menu-settings" data-scene="settings"
             title="Settings" aria-label="Settings"><svg class="ci-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5.6"/><circle cx="12" cy="12" r="2.1"/><path stroke-width="3" stroke-linecap="butt" d="M12 3.2v3.2M12 17.6v3.2M3.2 12h3.2M17.6 12h3.2M5.78 5.78l2.26 2.26M15.96 15.96l2.26 2.26M18.22 5.78l-2.26 2.26M8.04 15.96l-2.26 2.26"/></svg></button>
@@ -392,7 +392,7 @@
             <input type="color" id="med-look-net" class="med-swatch"></label>
           <label class="sp-row med-gap"><span>Draw its name on the map</span>
             <input type="checkbox" id="med-look-name"></label>
-          <label class="rel-add-field med-look-next"><span>Place</span>
+          <label class="rel-add-field med-look-next"><span>Host</span>
             <select id="med-look-node" class="dir-input"></select></label>
           <div class="sp-row med-gap"><span id="med-look-shape-label">Its marker</span></div>
           <div class="sp-scheme" id="med-look-shape" role="radiogroup" aria-labelledby="med-look-shape-label">
@@ -409,13 +409,13 @@
         </div>
       </div>
       <div class="sp-sec" data-sec="survey">
-        <button class="sp-sub" type="button">PLACES <span class="sp-sub-plain" id="sp-moved-head">· drag them on the map</span></button>
+        <button class="sp-sub" type="button">HOSTS <span class="sp-sub-plain" id="sp-moved-head">· drag them on the map</span></button>
         <div class="sp-sec-body">
           <label class="sp-row">
-            <span>Drag places on the map</span>
+            <span>Drag hosts on the map</span>
             <input type="checkbox" id="sp-editmode">
           </label>
-          <div class="sp-hint" id="sp-edit-hint" hidden>Drag any place to move it. Moves stay in this browser until you save.</div>
+          <div class="sp-hint" id="sp-edit-hint" hidden>Drag any host to move it. Moves stay in this browser until you save.</div>
           <div class="sp-hint med-moved" id="sp-moved" role="status" hidden></div>
           <div id="sp-stand" hidden>
             <div class="sp-hint" id="sp-stand-what" role="status"></div>
@@ -577,7 +577,7 @@
               <span>Site name</span>
               <input type="text" id="med-prem-site" class="dsk-input" value="Home" autocomplete="off">
             </label>
-            <div class="sp-hint">Makes one site, and a room in it for each location your racks and places already name. Each rack and place is pointed at its room. The locations' text is kept.</div>
+            <div class="sp-hint">Makes one site, and a room in it for each location your racks and hosts already name. Each rack and host is pointed at its room. The locations' text is kept.</div>
             <div class="sp-actions">
               <button class="sp-btn" id="med-prem-make" type="button">Make premises from your locations</button>
             </div>
@@ -604,7 +604,7 @@
         <div class="sp-sec-body">
           <label class="rel-add-field"><span>Your background</span>
             <select id="sp-mine" class="dir-input"></select></label>
-          <div class="sp-hint">The map's own picture, or another one, for you alone. A map style puts each place where it stands on its picture, and may bring zoom maps and words of its own.</div>
+          <div class="sp-hint">The map's own picture, or another one, for you alone. A map style puts each host where it stands on its picture, and may bring zoom maps and words of its own.</div>
         </div>
       </div>
       <div class="sp-sec" data-sec="words">
@@ -934,11 +934,11 @@
 </div>
 
 <div id="palette" aria-hidden="true">
-  <div class="pal-panel" role="dialog" aria-label="Find a place or service">
+  <div class="pal-panel" role="dialog" aria-label="Find a host or service">
     <div class="pal-input-wrap">
       <span class="pal-glyph" aria-hidden="true">⌕</span>
       <input id="pal-input" type="text" autocomplete="off" spellcheck="false"
-             placeholder="Find a place or service…" aria-label="Find a place or service"
+             placeholder="Find a host or service…" aria-label="Find a host or service"
              role="combobox" aria-expanded="true" aria-controls="pal-list">
       <span class="pal-hint" aria-hidden="true">↑↓ · ↵ · esc</span>
     </div>
@@ -986,10 +986,10 @@
 </button>
 
 <div id="accounts" aria-hidden="true">
-  <div class="ldg-panel" role="dialog" aria-label="Accounts — who can reach each place">
+  <div class="ldg-panel" role="dialog" aria-label="Accounts — who can reach each host">
     <div class="ldg-head">
       <span class="ldg-title">ACCOUNTS</span>
-      <span class="ldg-sub">who holds a key to each place, and how far in</span>
+      <span class="ldg-sub">who holds a key to each host, and how far in</span>
       <button class="ldg-close" id="acc-close" title="Close (Esc)">&times;</button>
     </div>
     <div class="sst" id="acc-state" aria-live="polite"></div>

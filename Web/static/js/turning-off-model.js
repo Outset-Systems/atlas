@@ -25,7 +25,7 @@ const OFF = {
   accounts: {
     stops: 'There is nothing to turn off: nothing runs and nothing calls out. With no roster charted, '
       + 'the scene is empty.',
-    stays: 'Each roster is part of its place in the map; remove it on that place’s form.',
+    stays: 'Each roster is part of its host in the map; remove it on that host’s form.',
     left: 'Nothing: nothing was installed on a machine.',
     commands: () => [],
     forget: '',

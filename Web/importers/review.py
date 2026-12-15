@@ -314,12 +314,12 @@ def _annotate_port(row, host, chart):
 
 def _annotate_route(row, a, b, chart):
     row["status"] = NEW
-    if not (_stands_on(row, a, "place") and _stands_on(row, b, "place")):
+    if not (_stands_on(row, a, "host") and _stands_on(row, b, "host")):
         return
     row["name"] = clean(f"{a['name']} ↔ {b['name']}")
     if a["status"] == CHARTED and b["status"] == CHARTED:
         if a["matched"] == b["matched"]:
-            row.update(blocked=True, note="Both ends are the same place on the map.")
+            row.update(blocked=True, note="Both ends are the same host on the map.")
         elif frozenset((a["matched"], b["matched"])) in chart.routes:
             row.update(status=CHARTED, matched=f"{a['matched']} ↔ {b['matched']}")
 
@@ -353,7 +353,7 @@ def _annotate_monitor(row, chart):
         return
     node = chart.watched_by(row)
     if node is None:
-        row.update(blocked=True, note=f"No place on the map answers to {row.get('host') or 'its address'}.")
+        row.update(blocked=True, note=f"No host on the map answers to {row.get('host') or 'its address'}.")
     else:
         row.update(place=node.get("id"), note=f"watches {node.get('name') or node.get('id')}")
 

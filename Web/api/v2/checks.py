@@ -21,7 +21,7 @@ KEY_MAX = 512
 
 NOT_FOUND = {"error": "no such check"}
 
-BAD_BODY = {"error": 'expected {"key": "<a place id or a service key>"} and nothing else'}
+BAD_BODY = {"error": 'expected {"key": "<a host id or a service key>"} and nothing else'}
 UNREADABLE = {"error": "lab data unreadable"}
 OFF = {"error": "Atlas's own checks are off: turn the checks source on to ask one", "why": "off"}
 UNMANAGED = {"error": "this is marked unmanaged: Atlas does not watch it", "why": "unmanaged"}
@@ -125,10 +125,10 @@ def check_run():
 
 
 
-DIAGNOSE_BAD_BODY = {"error": 'expected {"id": "<a place id>"} and nothing else'}
-NO_PLACE = {"error": "no such place"}
-PLANNED = {"error": "this place is planned, not built: there is nothing to ask yet", "why": "planned"}
-DIAGNOSE_SOON = {"error": "this place was asked a moment ago: ask again shortly", "why": "soon"}
+DIAGNOSE_BAD_BODY = {"error": 'expected {"id": "<a host id>"} and nothing else'}
+NO_PLACE = {"error": "no such host"}
+PLANNED = {"error": "this host is planned, not built: there is nothing to ask yet", "why": "planned"}
+DIAGNOSE_SOON = {"error": "this host was asked a moment ago: ask again shortly", "why": "soon"}
 DIAGNOSE_SPENT = {"error": "the checks' budget for this minute cannot cover these steps: ask again shortly",
                   "why": "spent"}
 

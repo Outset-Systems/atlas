@@ -18,14 +18,14 @@ export function tally(ids, feedNodes) {
 export function colophonText(dark, caused, firstName) {
   if (dark > 0) {
     const behind = caused
-      ? ` — ${caused} place${caused === 1 ? '' : 's'} behind ${dark === 1 ? 'it' : 'them'}`
+      ? ` — ${caused} host${caused === 1 ? '' : 's'} behind ${dark === 1 ? 'it' : 'them'}`
       : '';
     return dark === 1
       ? `⚠ ${firstName} has gone dark${behind}`
-      : `⚠ ${dark} places are dark${behind}`;
+      : `⚠ ${dark} hosts are dark${behind}`;
   }
   if (caused > 0) {
-    return `⚠ ${caused} place${caused === 1 ? '' : 's'} still unreachable`;
+    return `⚠ ${caused} host${caused === 1 ? '' : 's'} still unreachable`;
   }
   return '';
 }

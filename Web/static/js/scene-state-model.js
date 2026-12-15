@@ -53,7 +53,7 @@ export function tripwiresState(ov, now = Date.now()) {
 
 export function accountsState(surveyed, expected) {
   if (!surveyed) return line('○', 'WAITING', ['no roster charted yet']);
-  return line('●', 'CHARTED', [`${surveyed} of ${expected} places charted`]);
+  return line('●', 'CHARTED', [`${surveyed} of ${expected} hosts charted`]);
 }
 
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };

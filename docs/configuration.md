@@ -74,7 +74,7 @@ beside `ATLAS_DATA` and rarely need changing.
 | `ATLAS_ACCOUNTS_DB` | `<data dir>/accounts.db` | The SQLite accounts store (`accounts` and `hybrid` modes): users, password hashes, encrypted TOTP secrets, the sign-in audit log. | no | no |
 | `ATLAS_AUTH_CONFIG` | `<data dir>/auth-config.json` | Where Directory settings saved on the Settings screen are stored. | no | no |
 | `ATLAS_INTEGRATIONS` | `<data dir>/integrations.json` | Where Sources and Realm settings saved on the Settings screen are stored. Secrets in it are encrypted with the master key. | no | no |
-| `ATLAS_SCROLL_ROOT` | (unset) | A path prefix trimmed off document paths (the `scroll` field on a place) when they are displayed. The full path is still copied. | no | yes (Realm) |
+| `ATLAS_SCROLL_ROOT` | (unset) | A path prefix trimmed off document paths (the `scroll` field on a host) when they are displayed. The full path is still copied. | no | yes (Realm) |
 
 ### Keys the app generates
 
@@ -103,7 +103,7 @@ the default only when you run the code directly from a checkout (development).
 |---|---|---|---|---|
 | `ATLAS_AUTH_MODE` | `accounts` in the image, `standalone` from a checkout | `standalone`, `accounts`, `hub` or `hybrid`. Any other value makes every gated request fail with a 500 (fail closed). | no | no |
 | `ATLAS_ADMIN_GROUP` | `atlas-admins` | The group that makes a viewer an Atlas admin when the identity comes from the hub. Also the default for `ATLAS_LDAP_ADMIN_GROUPS` and `ATLAS_OIDC_ADMIN_GROUPS`. | no | no |
-| `ATLAS_LINK_DEFAULT_GROUP` | (empty) | The group that sees a service link, and its favourite, when the link names no group of its own. Empty: every reader sees it. Places are unaffected and admins see everything. Give a link `*` as its group to show it to everyone. Read at start. | no | no |
+| `ATLAS_LINK_DEFAULT_GROUP` | (empty) | The group that sees a service link, and its favourite, when the link names no group of its own. Empty: every reader sees it. Hosts are unaffected and admins see everything. Give a link `*` as its group to show it to everyone. Read at start. | no | no |
 | `ATLAS_TRUSTED_PROXIES` | (unset) | Comma-separated IPs or CIDRs of the reverse proxies whose `X-Forwarded-Proto` and `X-Forwarded-For` headers the app believes, for example `172.18.0.2` or `172.18.0.0/16`. `X-Forwarded-Proto` tells the app the browser is on https; `X-Forwarded-For` feeds the sign-in throttle, token network checks and the audit log. Unset trusts no proxy: forwarded headers are dropped and the socket peer is used. A bare number (a hop count) is refused and logged. See [install.md](install.md#put-it-behind-a-reverse-proxy). | no | no |
 | `ATLAS_INSECURE_COOKIES` | (unset) | `1` (or `true`, `yes`) drops the `Secure` flag from the session cookie, for testing over plain http. Without it, most browsers discard the cookie on plain http to anything but `localhost`, and sign-in returns you to the sign-in page. Do not use behind TLS. | no | no |
 
@@ -287,7 +287,7 @@ and its name is listed in `ATLAS_SIGNALS_SOURCES`. A source that is down or
 misconfigured only removes its markers; the map still draws.
 
 The `unifi` source reports what is connected to a UniFi Network controller
-right now, for places on the map that no Kuma monitor watches. A place the
+right now, for hosts on the map that no Kuma monitor watches. A host the
 controller does not list is unknown, not down: only a UniFi device the
 controller itself shows as offline is marked down. It uses the UniFi
 connection's saved address and credential (`ATLAS_UNIFI_URL` and its API key
@@ -295,7 +295,7 @@ or local user, under Connections).
 
 The `checks` source is Atlas's own monitoring, for whatever nothing else
 watches. It asks only what the map charts: each service URL (not a link that
-names a Kuma monitor), and any check set on a service or a place in the map
+names a Kuma monitor), and any check set on a service or a host in the map
 editor: `http` (judged by its status), `tcp` (a port answers), `dns` (a name
 resolves), `keyword` (the page holds some text) or `json` (a JSON answer holds
 a value). Each check has its own interval, retries and timeout (60 s, 1 and
@@ -364,40 +364,40 @@ knows with the saved settings, so save first, and lists it beside what the map a
 Nothing reaches the map until you tick it and press **Add to the map**. It runs when
 you press it and never in the background, so the map does not change under you.
 
-What you add arrives unreviewed. Each place is stamped with the system it came from, and
+What you add arrives unreviewed. Each host is stamped with the system it came from, and
 stays marked as unchecked, to people and to API tokens alike, until someone checks it.
 
-To check a place, open it in the Desk and save it, or press ✓ on its row in the list of
-places. The list says how many places nobody has checked. **Show only these** narrows it
+To check a host, open it in the Desk and save it, or press ✓ on its row in the list of
+hosts. The list says how many hosts nobody has checked. **Show only these** narrows it
 to them, and **Mark the ones shown as checked** does every row on screen after a second
 press to confirm, so search first to check a group at a time. A map charted before Atlas
-kept this record starts with every place unchecked, and this is how to clear it.
+kept this record starts with every host unchecked, and this is how to clear it.
 
-The command-line importers stamp what they write the same way: a place added by
+The command-line importers stamp what they write the same way: a host added by
 `cli.py import-nmap --promote`, `import-csv`, `import-netbox` or `import-json` starts
 unchecked. When you restore a backup or move a map between backends, add `--keep-stamps`
-to `import-json` so each place keeps the record the file holds.
+to `import-json` so each host keeps the record the file holds.
 
 UniFi is read through the controller's unofficial API, the one its own app uses. Ubiquiti
 does not document it for outside use and can change it in any release, so this connection
 can stop returning data until Atlas catches up. Nothing it does changes your devices.
 
-| System | Places | Other |
+| System | Hosts | Other |
 |---|---|---|
 | Proxmox VE | nodes, virtual machines, containers | a guest's host is set as its `parent` |
 | Hyper-V | hosts, virtual machines | a virtual machine's host is set as its `parent`; read by the relay, see below |
 | Portainer | environments | stacks, as services on their environment |
 | Komodo | servers | stacks, as services on their server |
 | NetBox | devices, virtual machines | VLANs, as realms, with the subnet of their first prefix |
-| UniFi Network | the gateway, switches, access points and power strips; every client connected now | networks, as realms; each device's ports, with what is on the other end; a power strip's outlets; links between them; cables, port to port, between places already on the map |
+| UniFi Network | the gateway, switches, access points and power strips; every client connected now | networks, as realms; each device's ports, with what is on the other end; a power strip's outlets; links between them; cables, port to port, between hosts already on the map |
 
 - **Already on the map** means the same record was imported before, or the address matches,
   or the name matches. Those rows cannot be ticked. A tick only adds: an import never
   changes or removes what is already charted. The one exception is a cable the same
   connection wrote, below.
 - **Cables** (UniFi) are offered for each wire the controller states: a device's
-  uplink, an LLDP neighbour, a wired client's switch port. Only between two places the map
-  already has, so they come at the review after the places land. Each says only what the
+  uplink, an LLDP neighbour, a wired client's switch port. Only between two hosts the map
+  already has, so they come at the review after the hosts land. Each says only what the
   controller states (ports, speed, PoE draw, untagged VLAN; fibre for an SFP port, wireless
   for a wireless uplink) and is `confirmed`, `source: "unifi"`. A cable a person drew is never
   changed: where UniFi reads it otherwise it is listed under **Cables the map has otherwise**,
@@ -405,13 +405,13 @@ can stop returning data until Atlas catches up. Nothing it does changes your dev
   or ignore. A cable UniFi wrote and now reads differently is offered as an update of that
   cable. A client gets no cable when it shares its port with another client (something
   uncharted sits between them) or is a hypervisor's guest.
-- **Same name, different address** is listed with a warning. Tick it to add a second place.
-- **What a system adds** lists what it knows about a place or a port the map already has: a
+- **Same name, different address** is listed with a warning. Tick it to add a second host.
+- **What a system adds** lists what it knows about a host or a port the map already has: a
   MAC address, the networks an access point broadcasts, what is plugged into a port. Tick a
   row to add it. It fills blanks only. What a person typed is never replaced, and the hardware
-  line is offered only on a place that system imported.
-- **A place is known by its MAC** once it has one, so a machine that changes address is still
-  the same place at the next review.
+  line is offered only on a host that system imported.
+- **A host is known by its MAC** once it has one, so a machine that changes address is still
+  the same host at the next review.
 - **A gateway** is charted at one of its LAN addresses and matched by any of them. Its WAN
   address is never read onto the map.
 - **A hypervisor's guests** show on its switch port. Each is listed as a virtual machine with
@@ -426,14 +426,14 @@ can stop returning data until Atlas catches up. Nothing it does changes your dev
   the last one, and Review lists it with how old it is. So this connection has no URL and no
   credential to save, and its button says Check, not Test. Standalone hosts only: failover
   clusters and SCVMM are not built. A virtual machine is known by its Hyper-V id, so a rename
-  does not make a second place; a replica is left out. The push needs `ATLAS_INGEST_ENABLED=1`
+  does not make a second host; a replica is left out. The push needs `ATLAS_INGEST_ENABLED=1`
   and, on the `file` backend, a relay token (Settings, Connections, "A relay on another
   network"). Without either, `python cli.py hyperv-load hyperv.json` keeps a snapshot file
   the relay wrote.
 - **A guest's address** is best effort. Proxmox lists no addresses for guests, so a running
   container is asked directly, and a virtual machine needs the QEMU guest agent and a role
   that may read it. A guest that does not say lands with no address.
-- A place whose address falls in no realm's subnet lands in the realm you choose, or in
+- A host whose address falls in no realm's subnet lands in the realm you choose, or in
   Uncharted, which is created if the map has not got it.
 
 An import is one entry in the change log, with the note `imported from <system>`, and can be
@@ -490,7 +490,7 @@ and files use older names still. Each row is one feature under every name it goe
 |---|---|---|---|---|
 | TRIPWIRES | a theme's own word for it, `stones` (the map's section, `stones.js`), decoys (the decoy feed) | `ATLAS_TRIPWIRES_WEBHOOK` + `ATLAS_TRIPWIRES_SECRET`; or the decoy feed, `ATLAS_DECOYS_URL` + `ATLAS_DECOYS_KEY` (Settings, Sources) | trips in the event history (`ATLAS_EVENTS`), senders in `ATLAS_TRIPWIRES_STATE`, the stones in the map | OpenCanary, Canarytokens, a script, or a decoy service's feed |
 | THREATS | packages (the token kind and the collectors), KEV, known flaws (the report) | `ATLAS_THREATS=1` | `ATLAS_THREATS_FILE` (`threats.db`) | `collectors/packages/atlas-packages.sh` and `.ps1`, each with a packages token |
-| ACCOUNTS | `accounts` on each place (its roster) | nothing to turn on: charted by hand on a place's form | the map (`nodes[].accounts`) | a person |
+| ACCOUNTS | `accounts` on each host (its roster) | nothing to turn on: charted by hand on a host's form | the map (`nodes[].accounts`) | a person |
 | SIGN-IN (Settings) | `accounts` (the tab's id, the auth mode, `ATLAS_ACCOUNTS_DB`) | `ATLAS_AUTH_MODE` | `ATLAS_ACCOUNTS_DB` | not part of the security scenes: who signs in to this Atlas |
 
 ## Threats
@@ -552,7 +552,7 @@ What it reads, and what it expects there:
 | CrowdSec decisions | Prometheus | `cs_active_decisions` labelled `host` and `origin`; only `crowdsec` and `cscli` decisions count, not the community blocklist |
 | Upgrades waiting | Prometheus | `apt_upgrades_pending` labelled `host` |
 
-A machine is matched to a place by its exact name, as THREATS matches
+A machine is matched to a host by its exact name, as THREATS matches
 reports. Nothing is shown for a machine whose log or series is missing, and
 an Atlas with neither source shows none of it: "0 refused" is only said of a
 machine whose auth log is read. Both reads are admin-only.
@@ -630,16 +630,16 @@ in it.
 ### Accounts has no switch
 
 ACCOUNTS has nothing to turn off: nothing runs and nothing calls out. Each
-roster is part of its place in the map and is removed on that place's form.
+roster is part of its host's entry in the map and is removed on that host's form.
 
 ## Alerts
 
-Alerts send a short message to ntfy, Gotify, a JSON webhook or Discord when a place, a
+Alerts send a short message to ntfy, Gotify, a JSON webhook or Discord when a host, a
 collection or a network changes state and stays in it for as long as a rule says,
 plus an optional daily digest. Each kind of destination is declared once in
 `Web/senders/`; every kind goes through the same checks in `Web/alert_send.py`.
 An admin makes a rule in NODES, from the bell
-beside a place or beside a collection or a network, and sets up where word goes
+beside a host or beside a collection or a network, and sets up where word goes
 (the destinations, the daily digest, and the log of sends) in Settings › Alerts.
 They are **off** until the operator sets both `ATLAS_ALERTS=1`
 and a non-empty `ATLAS_ALERT_HOSTS`. While either is missing nothing is sent,
@@ -664,18 +664,18 @@ long a state must last is measured in polls, so a rule's minutes are only as
 fine as the poll interval (60 seconds by default).
 
 What a message may say is what a viewer with no access groups may see. A rule
-on a place, collection or network that viewer cannot see is refused when it is saved.
-A place they cannot see is never named, listed or counted in a message, and a
-rule's own name and note are never sent. A message about a place behind
-another place that is down names that root once and lists what went with it,
-instead of one message per place. A place inside a maintenance window sends
+on a host, collection or network that viewer cannot see is refused when it is saved.
+A host they cannot see is never named, listed or counted in a message, and a
+rule's own name and note are never sent. A message about a host behind
+another host that is down names that root once and lists what went with it,
+instead of one message per host. A host inside a maintenance window sends
 nothing. Acknowledging an event in the ANNALS stops it sending again. At most 6
 messages a minute go to one destination and 30 an hour in all; anything over
 that is sent as one "and N more changes, see Atlas" message at the next poll.
 
 The daily digest (at an hour the admin picks, in the server's local time; RENEWALS counts
 its days from the server's local date too, so set `TZ` on the container to your own zone)
-lists certificates near lapsing, places nobody has reviewed in a number of
+lists certificates near lapsing, hosts nobody has reviewed in a number of
 days, and, if chosen, the monitors the map has not charted. Devices a survey
 saw but the map has not charted are not in it yet: no feed the poll builds
 carries them.
@@ -726,7 +726,7 @@ puts the rail of scenes on the right, under a status band, and the map tools
 (the Atlas button, zoom and the map's layers) on the left. The band runs
 across the top: the map's name (or the
 site you have zoomed into), the clock, live status, and counts of sites,
-buildings, places, uplinks, degraded places and answering sources. The
+buildings, hosts, uplinks, degraded hosts and answering sources. The
 search and the index button sit at its right-hand end. While the index is
 open it takes the rail's place. Two buttons beside Settings in the index's
 head change the layout, and the browser remembers both. One folds the band
@@ -821,9 +821,9 @@ in your dataset takes the same key. An image a region names
 is left out of the style list, because you reach it by zooming in. A file that cannot be read costs
 the style its zoom, never the map.
 
-A style can also arrange the map to suit its picture. `places` moves markers, by place id, and
+A style can also arrange the map to suit its picture. `places` moves markers, by host id, and
 `zones` moves the network names, by network id, in percent of the map. A region takes `places` too,
-in percent of the region's own picture, for where a place sits once you zoom in:
+in percent of the region's own picture, for where a host sits once you zoom in:
 
 ```json
 {
@@ -833,10 +833,10 @@ in percent of the region's own picture, for where a place sits once you zoom in:
 }
 ```
 
-This changes the picture only, never your data. A place the file does not name stays where it is.
+This changes the picture only, never your data. A host the file does not name stays where it is.
 
-You do not have to write the spots by hand. Choose the style, turn on **Drag places on the map**
-under PLACES in the map editor's panel (**ATLAS**, **MAP EDITOR**), and drag the places and the network names; open a region to place
+You do not have to write the spots by hand. Choose the style, turn on **Drag hosts on the map**
+under HOSTS in the map editor's panel (**ATLAS**, **MAP EDITOR**), and drag the hosts and the network names; open a region to place
 them on its own picture. **Save to map** writes the spots into the style's `.style.json` and leaves
 the rest of the file as it was. An admin can save; a read-only Atlas cannot (the button is drawn
 off there, and says so), so a shared or demo map keeps the layout it was given. A style built into the image cannot be saved this way: copy its
@@ -848,10 +848,10 @@ Plain words only, up to 40 of them, and they change the Atlas's own labels, neve
 data. A viewer who turns on **Use standard words** in the map editor's panel (in Settings, on a phone) gets standard words on
 every map instead. `"tripwire": "eye"` swaps the symbol that marks a tripwire for an eye.
 
-A style can give a place a sigil. `logos` maps a place id to an icon the Atlas ships in
-`static/icons/` (`{"my-server": "moon"}`): on this picture that place's marker takes the
-icon's shape, in the place's own colour, and its card shows the icon. An emblem a theme lists in
+A style can give a host a sigil. `logos` maps a host id to an icon the Atlas ships in
+`static/icons/` (`{"my-server": "moon"}`): on this picture that host's marker takes the
+icon's shape, in the host's own colour, and its card shows the icon. An emblem a theme lists in
 `scenery_logos` belongs to the theme's own map and stands down on every other style.
 
 `"bright": true` tells the Atlas the picture is a light one. Names then sit on a dark plate, and the
-picture dims while the network layer is up or a place is split into its services.
+picture dims while the network layer is up or a host is split into its services.

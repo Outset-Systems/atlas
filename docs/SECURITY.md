@@ -71,7 +71,7 @@ name nor, through its Content Security Policy, the services the map links
 to. In **hub** mode the Atlas trusts a reverse proxy that signs each request
 with a shared secret; whoever the hub lets through can see the map, and
 anyone who can reach the port directly and knows the secret could claim any
-identity. **Hybrid** accepts either. In every mode, places and links marked
+identity. **Hybrid** accepts either. In every mode, hosts and links marked
 `require_group` are hidden from viewers outside that group, only admins can
 write, and every write must come from the Atlas's own page (a custom header
 plus `Sec-Fetch-Site`), which blocks cross-site request forgery. Secrets

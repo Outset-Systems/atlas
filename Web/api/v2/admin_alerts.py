@@ -148,7 +148,7 @@ def alerts_test(dest_id):
     hidden = alerts.hidden_pattern(data)
     sender = _sender()
     if hidden and any(hidden.search(t) for t in (message["title"], message["body"])):
-        result = {"outcome": "blocked", "status": None, "why": "would name a hidden place"}
+        result = {"outcome": "blocked", "status": None, "why": "would name a hidden host"}
     else:
         result = sender.send(dest, message) or {}
     outcome = {"outcome": result.get("outcome") or "unreachable",

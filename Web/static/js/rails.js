@@ -52,7 +52,7 @@ if (ON) {
     const { step, note } = e.detail || {};
     if (step === 'survey') {
       const c = paintSurvey();
-      mark('survey', `${c.places} places`);
+      mark('survey', `${c.places} hosts`);
     } else if (step === 'map') {
       mark('map', note || '');
     } else if (step === 'draw') {

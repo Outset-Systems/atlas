@@ -87,7 +87,7 @@ STONE_ZONES = ["internal", "wan"]
 STONE_SEVERITIES = ["info", "low", "medium", "high", "critical"]
 
 def _check_fields(on_place):
-    whose = "this place" if on_place else "this service"
+    whose = "this host" if on_place else "this service"
     return [
         f("check", "select", options=CHECK_TYPES, default="", label="Check",
           help=("How Atlas asks " + whose + " itself. Blank: "
@@ -100,7 +100,7 @@ def _check_fields(on_place):
         f("check_host", "text", label="Check address",
           help=("What it asks: an address or a name (tcp, dns), or a full http(s) "
                 "address (http, keyword, json). Blank: "
-                + ("this place's IP." if on_place else "the service's own address, else its place's IP."))),
+                + ("this host's IP." if on_place else "the service's own address, else its host's IP."))),
         f("check_port", "int", label="Check port", min=1, max=65535,
           help="The port a tcp check opens. Blank: the address's own port."),
         f("check_expect", "text", label="Check expects",
@@ -126,7 +126,7 @@ LINK_FIELDS = [
                          "blank when its check is tcp or dns."),
     f("desc", "longtext", label="Description",
       help="What this service is *for*, in a sentence or two. Shown on its own "
-           "pane when you open it from a place's card. Leave it blank and the "
+           "pane when you open it from a host's card. Leave it blank and the "
            "pane falls back to stating where it runs — which the epigraph "
            "already said."),
     f("hue", "color", help="A colour for this service's dot. Defaults to the realm's."),
@@ -137,13 +137,13 @@ LINK_FIELDS = [
       help="Docker container name, if cAdvisor scrapes it — powers 'view its metrics'."),
     f("kind", "select", options=LINK_KINDS, default="",
       help="What it is in NODES: a container (Docker) or another service. Blank: a "
-           "container when it names one above, else a service. Neither is a place."),
+           "container when it names one above, else a service. Neither is a host."),
     *_check_fields(False),
     f("connects", "strings", label="Reaches", ref="nodes",
-      help="Places this one service talks to. Narrows the reach web in TOPOLOGY."),
+      help="Hosts this one service talks to. Narrows the reach web in TOPOLOGY."),
     f("path", "strings", label="Route out", ref="nodes",
       help="The hops its traffic actually takes, IN ORDER, starting from this "
-           "place — e.g. `router, proxy, internet` for "
+           "host — e.g. `router, proxy, internet` for "
            "something reached from the internet. Drawn as a chain instead of a "
            "star, so the map can say *through*. Every consecutive pair must be a "
            "charted route, or the map is drawing a route that isn't there."),
@@ -199,7 +199,7 @@ SECTIONS = {
     "zones": section(
         "zones", "realm", "realms", noun="zone",
         lore="every realm of the map — a VLAN, a broadcast domain, a colour",
-        subtitle="VLANs / network segments. Every place belongs to one.",
+        subtitle="VLANs / network segments. Every host belongs to one.",
         fields=[
             f("id", "slug", required=True, help="Short unique key, e.g. `monitoring`."),
             f("name", "text", required=True, help="Display name, e.g. `Monitoring`."),
@@ -249,15 +249,15 @@ SECTIONS = {
               help="Zooming in until the rectangle fills the window opens it. "
                    "Off = only the frame's button opens it."),
             f("fold", "bool", label="Fold on the parent map",
-              help="On the map this region sits on, draw only its places that have a route "
+              help="On the map this region sits on, draw only its hosts that have a route "
                    "to somewhere outside it. The rest are drawn once you open the region."),
             f("hidden", "bool", label="Hidden to start with",
               help="Not drawn until a viewer shows it (ATLAS, MAP EDITOR, Zoom maps): no "
                    "frame, no opening by zoom, and no folding. A viewer's own choice is "
                    "kept in their browser."),
-            f("places", "json", label="Pinned places",
-              help="`{\"place-id\": {\"x\": 40, \"y\": 62}}` — where a place sits on THIS "
-                   "map. Leave blank when the detailed map is a true enlargement: places "
+            f("places", "json", label="Pinned hosts",
+              help="`{\"host-id\": {\"x\": 40, \"y\": 62}}` — where a host sits on THIS "
+                   "map. Leave blank when the detailed map is a true enlargement: hosts "
                    "are then mapped through the rectangle. Drag them in edit mode to pin."),
             f("standalone", "bool", label="Opened only from its premise",
               help="A premise's plan whose parent has no picture: drawn as no frame on any "
@@ -267,7 +267,7 @@ SECTIONS = {
     "premises": section(
         "premises", "premise", "premises", noun="premise",
         lore="where the iron and the desks stand: site, building, floor, room",
-        subtitle="Sites, buildings, floors, rooms and desks. A place or a rack names the "
+        subtitle="Sites, buildings, floors, rooms and desks. A host or a rack names the "
                  "one it is in; every scene can be narrowed to one.",
         fields=[
             f("id", "slug", required=True, help="Short unique key, e.g. `hq-b2-f3`."),
@@ -310,9 +310,9 @@ SECTIONS = {
         ]),
 
     "nodes": section(
-        "nodes", "place", "places", noun="node",
-        lore="every place charted — hosts, appliances, vassals, the world beyond",
-        subtitle="Hosts, VMs, network gear. The markers on the map.",
+        "nodes", "host", "hosts", noun="node",
+        lore="every host charted — servers, appliances, vassals, the world beyond",
+        subtitle="Servers, VMs, network gear. The markers on the map.",
         fields=[
             f("id", "slug", required=True, help="Short unique key, e.g. `app-host`."),
             f("name", "text", required=True, help="Display name. Shown in UPPERCASE."),
@@ -329,7 +329,7 @@ SECTIONS = {
             f("lore", "longtext", label="Notes", help="A line about it, shown on its card."),
             f("ip", "ip", label="IP",
               help="Its address, or `—` for none. A whole prefix is allowed for a "
-                   "place that *is* a network (an overlay's 100.64.0.0/10)."),
+                   "host that *is* a network (an overlay's 100.64.0.0/10)."),
             f("hw", "text", label="Hardware", help="The mono data line: OS · RAM · disks."),
             f("location", "text", label="Location",
               help="Where it physically stands, e.g. `Home office`, for a machine that is "
@@ -350,7 +350,7 @@ SECTIONS = {
                    "the denominator of the vCPU count."),
             f("premise", "ref", ref="premises", label="Premise",
               help="Where it stands: a room, a desk, a floor. A machine in a rack is where "
-                   "the rack is; a guest is where its host is. Replaces Location, which is "
+                   "the rack is; a guest is where its hypervisor is. Replaces Location, which is "
                    "still read when this is blank."),
             f("device", "select", options=DEVICE_KINDS, default="",
               help="What it is as a device. A laptop, desktop or phone is inventory: "
@@ -367,7 +367,7 @@ SECTIONS = {
               help="Its serial number, what a device manager knows it by."),
             f("mac", "text", label="MAC",
               help="Its hardware address, e.g. `02:00:5e:10:20:30`. A connection import "
-                   "fills it in; a later review knows the place by it even after its "
+                   "fills it in; a later review knows the host by it even after its "
                    "address changes."),
             f("hue", "color", help="Override the marker colour. Defaults to the realm's."),
             f("shape", "select", options=NODE_SHAPES,
@@ -376,21 +376,21 @@ SECTIONS = {
               help="Its host, if this is a vassal. Draws it as a child in TOPOLOGY, "
                    "and means its alarms fold into the host's when the host goes dark."),
             f("depends_on", "strings", ref="nodes", label="Depends on",
-              help="Places this one cannot work without. When one of them goes dark, "
-                   "this place's alarm folds into theirs instead of adding to the noise. "
+              help="Hosts this one cannot work without. When one of them goes dark, "
+                   "this host's alarm folds into theirs instead of adding to the noise. "
                    "Declare only real needs — a guessed dependency hides a real outage."),
             f("children", "strings", ref="nodes",
               help="The reverse of parent — rarely needed, kept for hand-edited maps."),
             f("reaches", "strings", ref="nodes",
-              help="Places it can talk to. Lights the reachability web."),
+              help="Hosts it can talk to. Lights the reachability web."),
             f("scroll", "path", help="Path to its documentation. Click-to-copy on the card."),
             f("spark", "bool", label="Show live vitals",
               help="Draw a CPU + RAM gauge on its card (needs node-exporter and LAN HTTP)."),
             f("planned", "bool", help="Charted but not yet built — drawn faint."),
             f("off_map", "bool", label="Off the map",
-              help="Charted, but not drawn. Its services still list in THE INDEX; its marker and its routes are skipped. For a place that is decided but not yet laid."),
+              help="Charted, but not drawn. Its services still list in THE INDEX; its marker and its routes are skipped. For a host that is decided but not yet laid."),
             f("require_group", "text", label="Requires group",
-              help="Hide this place from anyone whose Hub groups don't include it."),
+              help="Hide this host from anyone whose Hub groups don't include it."),
             f("unmanaged", "bool", label="Unmanaged",
               help="Not ours to watch: it stays on the map, greyed, takes no state from "
                    "any source and raises nothing. (Maintenance is 'expected down, for now'.)"),
@@ -402,7 +402,7 @@ SECTIONS = {
                    "The worst of them wins. A connection review fills this in; "
                    "`signals.kuma` still works beside it."),
             f("accounts", "objects", of=ACCOUNT_FIELDS, label="Accounts",
-              help="Who can get into this place, and how far in. Drawn in the "
+              help="Who can get into this host, and how far in. Drawn in the "
                    "ACCOUNTS scene. Redacted for anyone not cleared to see "
                    "everything — chart the posture, never a credential."),
             f("origin", "text", label="Imported from",
@@ -413,7 +413,7 @@ SECTIONS = {
     "routes": section(
         "routes", "route", "routes", noun="route",
         id_field=None, title_field=None,
-        lore="the routes between places — what the network layer draws",
+        lore="the routes between hosts — what the network layer draws",
         subtitle="Network links. Drawn on the map's ◈ layer and in TOPOLOGY.",
         fields=[
             f("from", "ref", ref="nodes", required=True),
@@ -426,23 +426,23 @@ SECTIONS = {
     "cables": section(
         "cables", "cable", "cables", noun="cable",
         title_field=None,
-        lore="the cables between places, port to port, as they are laid",
+        lore="the cables between hosts, port to port, as they are laid",
         subtitle="Physical connections: which port is plugged into which. "
-                 "Each end is a place or a stub.",
+                 "Each end is a host or a stub.",
         fields=[
             f("id", "slug", required=True,
               help="Short unique key, e.g. `gw-to-switch`. How the cable is named in the change log."),
-            f("a", "ref", ref="nodes", label="End A: place", follows=True,
-              help="The place at one end. Leave blank when this end is a stub."),
+            f("a", "ref", ref="nodes", label="End A: host", follows=True,
+              help="The host at one end. Leave blank when this end is a stub."),
             f("a_stub", "ref", ref="stubs", label="End A: stub", follows=True,
-              help="The stub at this end, when it is not a place."),
+              help="The stub at this end, when it is not a host."),
             f("a_port", "text", label="End A: port",
               help="The port at this end, e.g. `8` or `eth0`. The name of one of the "
-                   "place's ports when it has them; any name is allowed."),
-            f("b", "ref", ref="nodes", label="End B: place", follows=True,
-              help="The place at the other end. Leave blank when this end is a stub."),
+                   "host's ports when it has them; any name is allowed."),
+            f("b", "ref", ref="nodes", label="End B: host", follows=True,
+              help="The host at the other end. Leave blank when this end is a stub."),
             f("b_stub", "ref", ref="stubs", label="End B: stub", follows=True,
-              help="The stub at this end, when it is not a place."),
+              help="The stub at this end, when it is not a host."),
             f("b_port", "text", label="End B: port",
               help="The port at this end."),
             f("kind", "select", options=CABLE_KINDS, default="copper",
@@ -467,8 +467,8 @@ SECTIONS = {
 
     "stubs": section(
         "stubs", "stub", "stubs", noun="stub",
-        lore="what the cables reach that is not a place",
-        subtitle="Gear on the wiring that is not charted as a place: the line in, a "
+        lore="what the cables reach that is not a host",
+        subtitle="Gear on the wiring that is not charted as a host: the line in, a "
                  "wall jack, a desk switch. No marker, no row in NODES, never watched.",
         fields=[
             f("id", "slug", required=True, help="Short unique key, e.g. `isp-line`."),
@@ -505,7 +505,7 @@ SECTIONS = {
         lore="every port on every vessel — the copper truth",
         subtitle="Physical and virtual ports. Draws the port map in ADDRESSES.",
         fields=[
-            f("device", "ref", ref="nodes", required=True, help="Which place owns this port."),
+            f("device", "ref", ref="nodes", required=True, help="Which host owns this port."),
             f("name", "text", required=True, help="Port name or number, e.g. `1` or `eth0`."),
             f("kind", "select", options=IFACE_KINDS, default="rj45"),
             f("vlan", "scalar", label="VLAN", help="The VLAN on this port; blank for a trunk."),
@@ -546,7 +546,7 @@ SECTIONS = {
             f("name", "text", required=True, help="What sits here."),
             f("size", "int", default=1, min=1, max=48, help="How many U it occupies."),
             f("node", "ref", ref="nodes",
-              help="The place this vessel is, if it's charted on the map."),
+              help="The host this vessel is, if it's charted on the map."),
             f("desc", "text", label="Description",
               help="What this slot holds, in your words. Shown in the HARDWARE pane "
                    "for every vessel; for an uncharted one it also stands in for the role."),
@@ -578,7 +578,7 @@ SECTIONS = {
         subtitle="Virtual machines and their allocations. RESOURCES draws these.",
         fields=[
             f("id", "ref", ref="nodes", required=True,
-              help="The charted place this vassal is. Must match a place id."),
+              help="The charted host this vassal is. Must match a host id."),
             f("host", "ref", ref="nodes", required=True, help="The hypervisor carrying it."),
             f("vcpu", "int", label="vCPU", required=True, min=1),
             f("ram_gb", "number", label="RAM (GB)", required=True, min=0),
@@ -600,9 +600,9 @@ SECTIONS = {
             f("kind", "select", options=CERT_KINDS, required=True, default="tls"),
             f("issuer", "text", required=True,
               help="Who signed it: `Let's Encrypt`, `Example CA`."),
-            f("host", "text", help="Where it is presented from."),
-            f("place", "ref", ref="nodes", label="Place",
-              help="The place this certificate is for"),
+            f("host", "text", label="Presented from", help="Where it is presented from: a name or address and port."),
+            f("place", "ref", ref="nodes", label="Host",
+              help="The host this certificate is for"),
             f("expires", "text", required=True,
               help="The day it lapses, ISO: `2026-09-02`."),
             f("renews", "text",
@@ -632,8 +632,8 @@ SECTIONS = {
               help="How late it may be before it counts as missed. Blank = a "
                    "quarter of the interval, never under 15m."),
             f("asks", "ref", ref="nodes", label="Asks",
-              help="The place whose model this rite calls, if it calls one: the GPU box. "
-                   "Naming it puts the rite on that place's calendar."),
+              help="The host whose model this rite calls, if it calls one: the GPU box. "
+                   "Naming it puts the rite on that host's calendar."),
             f("model", "text",
               help="What it asks for: `mistral:7b · 8k`. Colours the lane — a "
                    "very large model is drawn in the warning tone."),
@@ -670,7 +670,7 @@ SECTIONS = {
             f("kind", "select", options=STONE_KINDS, required=True,
               default="web-bug", help="What sort of bait it is."),
             f("host", "ref", ref="nodes", label="Guards",
-              help="The place this stone watches. Internal bookkeeping — unlike "
+              help="The host this stone watches. Internal bookkeeping — unlike "
                    "`name`, this never leaves the realm, which is why it may say "
                    "what it really is."),
             f("zone", "select", options=STONE_ZONES, required=True,
@@ -709,22 +709,22 @@ SECTIONS = {
 
     "collections": section(
         "collections", "collection", "collections", noun="collection",
-        lore="named lists of places, for the table and for alerts",
-        subtitle="Named lists of places, for the table and for alerts. Not access: "
-                 "who may see a place is its access group.",
+        lore="named lists of hosts, for the table and for alerts",
+        subtitle="Named lists of hosts, for the table and for alerts. Not access: "
+                 "who may see a host is its access group.",
         fields=[
             f("id", "slug", required=True, help="Short unique key, e.g. `storage`."),
             f("name", "text", required=True,
               help="What the collection is called, e.g. `Storage`."),
-            f("places", "strings", ref="nodes", label="Places",
-              help="The places in this collection, by id."),
+            f("places", "strings", ref="nodes", label="Hosts",
+              help="The hosts in this collection, by id."),
             f("note", "longtext", help="What the collection is for."),
             f("services", "strings", label="Services",
-              help="Services in this collection. By key: a Kuma monitor's name, or `<place id>/<label>` for a built-in check (the key the feed files the service under)."),
+              help="Services in this collection. By key: a Kuma monitor's name, or `<host id>/<label>` for a built-in check (the key the feed files the service under)."),
             f("unmanaged", "bool", label="Unmanaged",
-              help="Every place and service in it is unmanaged: on the map, greyed, watched by nothing."),
+              help="Every host and service in it is unmanaged: on the map, greyed, watched by nothing."),
             f("shows", "select", options=SHOWS_AT, default="", label="Shows at",
-              help="The zoom level the map draws its places at: `site` or `floor`. A place's "
+              help="The zoom level the map draws its hosts at: `site` or `floor`. A host's "
                    "own Shows at wins; with several collections, the first in this list."),
         ]),
 
@@ -813,13 +813,13 @@ SECTIONS = {
             f("id", "slug", required=True, help="Short unique key, e.g. `sunday-patching`."),
             f("reason", "text", required=True,
               help="What the work is. Shown wherever the window is."),
-            f("nodes", "strings", ref="nodes", label="Places",
-              help="Which places are down for it. Their alarms stay quiet while it's open. "
-                   "Name places, collections, or both."),
+            f("nodes", "strings", ref="nodes", label="Hosts",
+              help="Which hosts are down for it. Their alarms stay quiet while it's open. "
+                   "Name hosts, collections, or both."),
             f("collections", "strings", ref="collections", label="Collections",
               help="Whole collections: whatever is in one when the window is open is covered."),
             f("services", "strings", label="Services",
-              help="Single services, its place left watched. By key: a Kuma monitor's name, or `<place id>/<label>` for a built-in check (the key the feed files the service under)."),
+              help="Single services, its host left watched. By key: a Kuma monitor's name, or `<host id>/<label>` for a built-in check (the key the feed files the service under)."),
             f("starts", "datetime", required=True, help="When it opens (UTC)."),
             f("ends", "datetime",
               help="When it closes (UTC). Required on purpose for every window but "
@@ -841,7 +841,7 @@ SECTIONS = {
         fields=[
             f("title", "text", required=True, help="The name of this atlas."),
             f("carry_service_renames", "bool", label="Carry service renames",
-              help="When a service is renamed (its label, its monitor, or its place's id), "
+              help="When a service is renamed (its label, its monitor, or its host's id), "
                    "the collections, repair windows and alert rules naming it follow the new "
                    "name. Off, they keep the old one, and Atlas says what was left behind."),
             f("shadow_kuma", "bool", label="Check beside Kuma",
@@ -863,7 +863,7 @@ SECTIONS = {
             f("map_image", "text", label="Base render",
               help="The picture the map is drawn on — a bare filename, e.g. "
                    "`floor-2.webp`. Blank uses the render the Atlas ships with. "
-                   "Upload your own in the Desk. Places are positioned in fractions "
+                   "Upload your own in the Desk. Hosts are positioned in fractions "
                    "of the image, so swapping it keeps every marker where it is."),
             f("tribute", "object", label="Resources", of=[
                 f("total_gb", "number", label="Host memory (GB)", min=0,
@@ -877,16 +877,16 @@ SECTIONS = {
                   help="Logical processors — what a vCPU is actually assigned "
                        "against. This is the denominator of the vCPU score, so a "
                        "wrong number here reads as false headroom."),
-              ], help="One machine's numbers, from before a place could carry its own "
-                      "(Memory, Cores and Threads on the place). They still stand for "
-                      "a map with one host that declares none: set them on the place "
+              ], help="One machine's numbers, from before a host could carry its own "
+                      "(Memory, Cores and Threads on the host). They still stand for "
+                      "a map with one host that declares none: set them on the host "
                       "instead, and leave these."),
         ]),
 }
 
 SIGNAL_FIELDS = [
-    f("kuma", "json", label="Monitor → place map",
-      help="`{\"Monitor Name\": \"place-id\"}` — ties a Kuma monitor to a marker."),
+    f("kuma", "json", label="Monitor → host map",
+      help="`{\"Monitor Name\": \"host-id\"}` — ties a Kuma monitor to a marker."),
     f("drift_ignore", "strings", label="Silenced monitors",
       help="Kuma monitors you deliberately don't chart. Keeps the drift chip "
            "honest. ⚠ Matched EXACTLY against the monitor name — an entry with "

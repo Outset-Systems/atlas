@@ -35,7 +35,7 @@ Web/                  the app (this is what the image runs)
   labdata.py          the read path (cached, validated, hot-reloaded)
   dataset.py          the write path (typed ops, strict validation, revisions)
   overlays.py         positions.json and rack.json merged over the dataset
-  layoutgrid.py       where an imported place lands on the map (no database imports)
+  layoutgrid.py       where an imported host lands on the map (no database imports)
   schema.py           the field catalogue: what the dataset is
   validation.py       the catalogue applied to a dataset
   store/              SQLAlchemy models for the db backend
@@ -59,7 +59,7 @@ Web/                  the app (this is what the image runs)
   cli.py              the command line: imports, exports, accounts, relay tokens, MCP over stdio
   importers/          one module per system an Atlas reads, plus nmap, CSV and lease parsers
   connections.py      the registry of those systems
-  provenance.py       who charted a place, and whether a person has checked it
+  provenance.py       who charted a host, and whether a person has checked it
   api_tokens.py       API tokens: the gate, the kinds, the network binding, the limit
   token_log.py        what each token read (token-reads.jsonl)
   mcp_tools.py        the tools an AI agent may call (the endpoint is api/v2/mcp.py)
@@ -81,8 +81,8 @@ this one explain how the main ones work together.
 | The map's data | `schema.py` and `validation.py` (the field catalogue and its rules), `labdata.py` (read), `dataset.py` (write), `store/` and `migrations/` (the db backend), `overlays.py`, `layoutgrid.py`, `provenance.py`, `jsonio.py` (atomic JSON writes), `jsonstore.py` (one small JSON file under its own lock), `filelock.py`, `jsonl_log.py` (a capped JSON-lines log: the alert delivery log and the token read log) |
 | Places in the world | `premises.py` (the tree of sites, buildings, floors, rooms and desks), `addresslookup.py` (a site's address to coordinates, when a lookup service is set), `worldsurvey.py` (a map picture drawn from OpenStreetMap buildings), `worldtiles.py` (the street map's 3D tiles, cut round every placed site), `worldbuildings.py` (Overture's building outlines put in those tiles in the street map's place), `outbound.py` (the one no-redirect, size-capped fetch those three make), `mapart.py` (uploaded map pictures and styles), `starters.py` (starting maps an empty Atlas can begin from) |
 | Wiring and names | `topology.py` (the wiring as a graph: paths to the head, the connections sheet), `topology_layout.py` (where an admin put each card on the WIRING canvas), `names.py` (every DNS name the map uses and what it is meant to be), `renames.py` (when a service is renamed, moves the collections, repair windows and alert rules that name it; off unless the map turns it on), `certs.py` (days left on a certificate) |
-| Live health | `signals.py` and `engines/` (the sources and the merged feed), `watch.py` (Atlas's own checks), `shadow.py` (those checks counted beside Kuma's monitors), `diagnose.py` (one place asked as a chain, "where does it break?"), `annalist.py` (the background poll), `events.py` (the event history), `dependencies.py`, `heartbeats.py` and `maintenance.py` (scheduled jobs and repair windows) |
-| What the page reads | `overview.py` (OVERVIEW's facts), `roster_query.py` (filter, sort and page for the places table), `favourite_opens.py` (how often each favourite is opened), `chart_catalogue.py` and `demofigures.py` (charts, and the demo lab's invented ones), `embeddable.py` (may this service be shown in a pane?), `whois.py` |
+| Live health | `signals.py` and `engines/` (the sources and the merged feed), `watch.py` (Atlas's own checks), `shadow.py` (those checks counted beside Kuma's monitors), `diagnose.py` (one host asked as a chain, "where does it break?"), `annalist.py` (the background poll), `events.py` (the event history), `dependencies.py`, `heartbeats.py` and `maintenance.py` (scheduled jobs and repair windows) |
+| What the page reads | `overview.py` (OVERVIEW's facts), `roster_query.py` (filter, sort and page for the hosts table), `favourite_opens.py` (how often each favourite is opened), `chart_catalogue.py` and `demofigures.py` (charts, and the demo lab's invented ones), `embeddable.py` (may this service be shown in a pane?), `whois.py` |
 | Alerts, tripwires, renewals | `alerts.py` (rules, the digest, what a message may say), `alert_send.py` (the allow-list, the send, the delivery log), `senders/` (one module per kind of destination: ntfy, Gotify, webhook, Discord), `tripwires.py`, `renewals.py` |
 | Bringing things in | `connections.py` and `importers/` (systems an Atlas reads, for review), `discovery.py` (scans, leases and the survey inbox), `suggest.py` (a suggested type for a found device), `ingest.py` (the relay's token gate and limits), `relayed.py` (the last snapshot a relay pushed for review), `integrations.py` (source settings saved from the page) |
 | Scripts and AI agents | `api_tokens.py`, `token_log.py`, `cloud_view.py` (the reduced view a cloud token reads), `mcp_tools.py`, `mcp_stdio.py` (`cli.py mcp`, a pipe to the endpoint), `openapi.py`, `cli.py` |
@@ -179,8 +179,8 @@ per surface, each attaching routes to it:
 | `reads.py` | `/lab-data` (the dataset as this viewer may see it), `/maps` |
 | `writes.py` | `/positions`, `/rack` (layout overlays) |
 | `feeds.py` | `/signals`, `/rites`, `/events` |
-| `roster.py` | `/places/roster` (one row per place this viewer may see, from the redacted map and the redacted live feed) |
-| `checks.py` | `/checks/<key>` (one check's last answer, cut like the feed), `/admin/checks/run` (ask one check now; admin) and `/admin/diagnose` (ask one place's chain; admin). The logic is plain functions in `Web/watch.py` and `Web/diagnose.py` |
+| `roster.py` | `/places/roster` (one row per host this viewer may see, from the redacted map and the redacted live feed) |
+| `checks.py` | `/checks/<key>` (one check's last answer, cut like the feed), `/admin/checks/run` (ask one check now; admin) and `/admin/diagnose` (ask one host's chain; admin). The logic is plain functions in `Web/watch.py` and `Web/diagnose.py` |
 | `admin_shadow.py` | `/admin/shadow` (how often Atlas's own checks agreed with Kuma's monitors; `Web/shadow.py`) |
 | `overview.py` | `/overview` (OVERVIEW's facts from the redacted map and live feed; they are built in `Web/overview.py`, which `atlas_overview` reads too) |
 | `favourites.py` | `/favourites/open` (the page reports that a favourite was opened, so OVERVIEW can list the most used first) |
@@ -260,7 +260,7 @@ what an edit means.
 **Overlays, `overlays.py`.** `positions.json` (marker positions) and
 `rack.json` (rack slots) are per-deployment layout, kept outside the dataset
 and merged over it at serve time. The overlay wins; when the editor writes a
-place's position it clears the overlay entry so the edit is not undone. Overlay
+host's position it clears the overlay entry so the edit is not undone. Overlay
 writes make no revision, so the change log cannot undo them.
 
 **Redaction, `redaction.py`.** Any node or service link with
@@ -277,7 +277,7 @@ in daily use.
 hold several sites and accept pushes from relay agents. Schema changes are
 Alembic migrations in `migrations/versions/`. `cli.py import-json` and
 `export` move a dataset between the two backends (`import-json --keep-stamps`
-keeps each place's record of who charted and checked it), and a round-trip test
+keeps each host's record of who charted and checked it), and a round-trip test
 guards that export renders exactly like the file it came from.
 
 ### Other files under `/data`
@@ -342,7 +342,7 @@ own token checks instead.
 `engines/` has one small adapter per source, a module each, and `signals.py`
 imports them back under their old names: `PrometheusAdapter`,
 `KumaAdapter` (Kuma's `/metrics`), `UniFiAdapter` (what is connected now, for
-charted places no monitor watches), `ChecksAdapter` (built-in checks),
+charted hosts no monitor watches), `ChecksAdapter` (built-in checks),
 `DeceptionAdapter` (the decoy feed), `RelayAdapter` (the latest push stored by
 ingest) and `StaticFileAdapter`. `ChecksAdapter` asks only the service URLs
 charted on the map that name no Kuma monitor, and keeps its last round in
@@ -357,7 +357,7 @@ served at `/api/v2/signals`.
 
 Each source declares itself once, in `engines/registry.py`: its name, the
 word NODES shows under "Watched by", the setting it needs, what it can give a
-state for (a place, a service, a stone) and how it is built.
+state for (a host, a service, a stone) and how it is built.
 `integrations.SOURCES`, `integrations.SOURCE_NEEDS` and `signals._BUILDERS`
 are read from that registry, so a new source is one module and one entry.
 
@@ -386,15 +386,15 @@ viewer.
 `annalist.py` polls the feed in the background (every `ATLAS_ANNALS_POLL`
 seconds) so the event history and missed-job checks advance even when nobody
 has the map open. `events.py` records only state transitions, and
-`dependencies.py` works out which places are unreachable because something in
+`dependencies.py` works out which hosts are unreachable because something in
 front of them is down.
 
 **Checks.** `watch.py` is the `checks` source: it asks only what the map
-charts (a service's URL, or a check set on a place or a service), each on its
+charts (a service's URL, or a check set on a host or a service), each on its
 own interval, and never discovers anything. With the map's "Check beside
 Kuma" on, `shadow.py` counts how often those checks agree with Kuma's
 monitors without letting them reach the feed. `diagnose.py` answers "where
-does it break?" for one place: it asks each thing on the place's path from
+does it break?" for one host: it asks each thing on the host's path from
 the head of the network down, and stops at the first step that fails.
 `engines/authority.py` holds the rule for which source speaks for a thing
 when more than one could.
@@ -429,7 +429,7 @@ flowchart TD
     ATLAS --> VIEWS[views.js<br/>overview.js, nodes.js, topology.js]
     ATLAS --> UI[ui.js<br/>index drawer, flyouts, toasts]
     ATLAS --> PAL[palette.js<br/>search]
-    ATLAS --> CARD[card.js<br/>place card]
+    ATLAS --> CARD[card.js<br/>host card]
     ATLAS --> SIG[signals.js<br/>live health polling]
     ATLAS --> ACC[account.js<br/>Settings: account, users,<br/>directory, sources]
     ATLAS --> SCENES[scene modules]
@@ -469,7 +469,7 @@ flowchart TD
   band into the index and swap the two side columns; the browser remembers
   both. `rails.js` does nothing in the `classic` shell.
 - **Search** (`palette.js`, `palette-model.js`) is one command palette for
-  places, services and scenes, opened with `/` or the search button beside
+  hosts, places, services and scenes, opened with `/` or the search button beside
   the menu button.
 - **Views** are chosen from the Atlas button (`views.js`, `views-model.js`):
   the map, overview, nodes and wiring. Nodes (`nodes.js` and its `nodes-*`
@@ -555,7 +555,7 @@ out, and the glass also takes a `frame-src` violation report as a refusal.
 ## The theme layer
 
 Everything that names a particular lab (the app's name, the map image, the
-wording of a few labels, per-place logos, which zones start folded) lives in
+wording of a few labels, per-host logos, which zones start folded) lives in
 `Web/themes/<name>.json`, chosen by `ATLAS_THEME`. `theme.py` loads the
 chosen theme merged over `plain.json`, so a theme lists only the keys it
 changes and a key added to `plain.json` can never leave another theme with a

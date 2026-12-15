@@ -74,13 +74,13 @@ def vitals(node_id):
     node = next((n for n in data.get("nodes", [])
                  if n.get("id") == node_id), None)
     if node is None or not cleared(node, viewer_groups()):
-        return jsonify({"error": "no such place"}), 404
+        return jsonify({"error": "no such host"}), 404
 
     now = time.time()
     if demo:
         week = demofigures.vitals(node_id, int(now))
         if not week:
-            return jsonify({"error": "the demo has no vitals for this place"}), 404
+            return jsonify({"error": "the demo has no vitals for this host"}), 404
         return no_store(jsonify({"window": "7d", "step": _STEP_S, **week, "demo": True,
                                  "now": {"cpu": week["cpu"][-1][1] if week["cpu"] else None,
                                          "ram": week["ram"][-1][1] if week["ram"] else None}}))
@@ -90,10 +90,10 @@ def vitals(node_id):
             return no_store(jsonify(hit[1]))
     ip = str(node.get("ip") or "").split("/")[0].strip()
     if not ip or ip == "—":
-        return jsonify({"error": "this place has no address to ask about"}), 404
+        return jsonify({"error": "this host has no address to ask about"}), 404
     inst = f"{ip}:9100"
     if not _INST_OK.match(inst):
-        return jsonify({"error": "this place's address is not askable"}), 404
+        return jsonify({"error": "this host's address is not askable"}), 404
 
     start, end = int(now) - _WINDOW_S, int(now)
     try:

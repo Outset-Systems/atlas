@@ -270,7 +270,7 @@ const streetsFetch = () => document.body.dataset.streetsFetch === '1';
 const STREETS_HAVE = 'The 3D map draws the streets and buildings round the sites they were fetched for. '
   + 'Fetch streets adds any site stood since.';
 const STREETS_NONE = 'No streets yet: the sites stand on plain ground. Fetch streets gets them '
-  + 'round every site that has a place on the map.';
+  + 'round every site that stands on the map.';
 function drawStreets(can) {
   const row = $('med-streets'), say = $('med-streets-say');
   if (!row || !say) return;
@@ -340,7 +340,7 @@ $('med-build-match')?.addEventListener('change', (e) => {
   paintWhere();
 });
 
-const SAVED_SAY = 'A saved map is this whole setup: every site, building, place, network and route. '
+const SAVED_SAY = 'A saved map is this whole setup: every site, building, host, network and route. '
   + 'Opening one replaces the map on screen; the change log can undo it.';
 let savedRows = null, savedArmed = '';
 const savedWhen = (iso) => {
@@ -352,7 +352,7 @@ function paintSaved(msg = '') {
   if (!list || !say) return;
   const rows = savedRows || [];
   list.innerHTML = rows.length ? rows.map((m) => {
-    const what = [`${m.places} ${m.places === 1 ? 'place' : 'places'}`, m.sites ? `${m.sites} ${m.sites === 1 ? 'site' : 'sites'}` : '',
+    const what = [`${m.places} ${m.places === 1 ? 'host' : 'hosts'}`, m.sites ? `${m.sites} ${m.sites === 1 ? 'site' : 'sites'}` : '',
       savedWhen(m.saved_at) ? `saved ${savedWhen(m.saved_at)}` : ''].filter(Boolean).join(' · ');
     const arm = (act) => savedArmed === `${act}:${m.id}`;
     return `<div class="med-saved-row" role="listitem">

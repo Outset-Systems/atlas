@@ -91,7 +91,7 @@ A.toggleDecoys = function toggleDecoys(force) {
   } else if (unheard) {
     A.showToast?.(`${unheard} of ${total} ${say(themeText('stones', 'tripwires')).toLowerCase()} have no sender in contact — their quiet means nothing.`);
   } else {
-    A.showToast?.(`All quiet — ${nodes.size} place${nodes.size === 1 ? '' : 's'} under the watch` +
+    A.showToast?.(`All quiet — ${nodes.size} host${nodes.size === 1 ? '' : 's'} under the watch` +
       (unplaced ? ` (+${unplaced} ${say(unplaced === 1 ? 'stone' : 'stones')} unplaced)` : '') + '.');
   }
 };

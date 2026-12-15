@@ -123,7 +123,7 @@ const slug = (name) => String(name || '').toLowerCase().normalize('NFKD').replac
   .replace(/^-+|-+$/g, '').slice(0, 40) || 'site';
 
 function holds(s) {
-  const parts = [plural(s.places || 0, 'place', 'places'), plural(s.networks || 0, 'network', 'networks')];
+  const parts = [plural(s.places || 0, 'host', 'hosts'), plural(s.networks || 0, 'network', 'networks')];
   if (s.premises) parts.push(plural(s.premises, 'premise', 'premises'));
   return `${parts.join(' · ')} · ${s.ground === 'world' ? 'on the world map' : 'on a picture'}`;
 }
@@ -446,9 +446,9 @@ function drawSource(c, again, away) {
   }
   if (c.how === 'switch') {
     const on = state === 'connected';
-    box.insertBefore(blurb('Built in, with nothing to install: each place can be given a web, port, DNS or ' +
+    box.insertBefore(blurb('Built in, with nothing to install: each host can be given a web, port, DNS or ' +
       'certificate check, and its marker takes the answer. Turning it on adds no checks by itself; ' +
-      'add them to a place in the map editor.'), box.lastChild);
+      'add them to a host in the map editor.'), box.lastChild);
     acts.append(button(on ? 'Turn off' : 'Turn on', on ? '' : 'go', async (e) => {
       e.target.disabled = true;
       try {
@@ -689,7 +689,7 @@ STEP_DRAW.review = async function stepReview() {
     frame('review', `${t.all} found · ${t.charted} already on the map`);
     if (!systems.length) {
       bodyEl.append(el('div', 'dsk-notice',
-        'Nothing is connected yet, so there is nothing to review. Go back to Connect, or carry on and add places by hand in the map editor.'));
+        'Nothing is connected yet, so there is nothing to review. Go back to Connect, or carry on and add hosts by hand in the map editor.'));
     } else {
       bodyEl.append(blurb('Everything your sources know, as one list. A machine seen by two sources is one row. ' +
         'Untick anything you do not want on the map.'));
@@ -701,7 +701,7 @@ STEP_DRAW.review = async function stepReview() {
     }
     if (rows.length) {
       const chips = el('div', 'wiz-chips');
-      for (const [key, label] of [['all', `All · ${t.all}`], ['place', `Places · ${t.places}`], ['zone', `Networks · ${t.networks}`]]) {
+      for (const [key, label] of [['all', `All · ${t.all}`], ['place', `Hosts · ${t.places}`], ['zone', `Networks · ${t.networks}`]]) {
         const chip = el('button', `wiz-chip${key === only ? ' on' : ''}`, esc(label));
         chip.type = 'button';
         chip.setAttribute('aria-pressed', String(key === only));
@@ -720,7 +720,7 @@ STEP_DRAW.review = async function stepReview() {
         const tr = el('tr', ok ? '' : 'wiz-off',
           `<td><input type="checkbox" aria-label="Add ${esc(row.name)}"${row.ticked && ok ? ' checked' : ''}${ok ? '' : ' disabled'}></td>` +
           `<td>${esc(row.name)}</td>` +
-          `<td class="wiz-dim">${esc(row.type === 'zone' ? 'network' : (row.detail || row.group || 'place'))}</td>` +
+          `<td class="wiz-dim">${esc(row.type === 'zone' ? 'network' : (row.detail || row.group || 'host'))}</td>` +
           `<td class="wiz-mono">${esc(row.ip || '')}</td>` +
           `<td>${row.seen.map((s) => `<span class="wiz-seen">${esc(s)}</span>`).join('')}</td>` +
           `<td class="wiz-mono wiz-state-${row.status === 'charted' ? 'on' : row.note || row.status === 'clash' ? 'warn' : 'new'}">${esc(state)}</td>`);
@@ -755,7 +755,7 @@ STEP_DRAW.review = async function stepReview() {
         const places = view.rows.filter((r) => r.type === 'place').length;
         const nets = view.rows.filter((r) => r.type === 'zone').length;
         list.append(el('li', '', `<span>${esc(view.name)}</span><span class="wiz-mono">${esc(
-          [nets ? plural(nets, 'network', 'networks') : '', plural(places, 'place', 'places')].filter(Boolean).join(' · '))}</span>`));
+          [nets ? plural(nets, 'network', 'networks') : '', plural(places, 'host', 'hosts')].filter(Boolean).join(' · '))}</span>`));
       }
       const noted = plan(mem.picked).noted;
       if (noted.length) list.append(el('li', 'wiz-dim', `<span>${esc(noted.map((c) => c.name).join(', '))}</span><span class="wiz-mono">not built yet</span>`));
@@ -812,7 +812,7 @@ STEP_DRAW.review = async function stepReview() {
       }
     }
     say.textContent = total
-      ? 'Added. Each place is marked as not yet checked by a person; the map editor lists them.'
+      ? 'Added. Each host is marked as not yet checked by a person; the map editor lists them.'
       : 'Nothing was added.';
     mem.done.review = `${total} added`;
     keep();
@@ -847,8 +847,8 @@ STEP_DRAW.alerts = async function stepAlerts() {
   frame('alerts', dests.length ? plural(dests.length, 'sender', 'senders') : 'no sender yet');
   const wrap = el('div', 'wiz-narrow');
   bodyEl.append(wrap);
-  wrap.append(blurb('Where a down place is announced: ntfy, Discord, Gotify or a webhook. ' +
-    'Which places raise an alert is set on each place, in NODES.'));
+  wrap.append(blurb('Where a down host is announced: ntfy, Discord, Gotify or a webhook. ' +
+    'Which hosts raise an alert is set on each host, in NODES.'));
   if (!body.status.on) {
     wrap.append(el('div', 'wiz-needs',
       'Alerts are switched on in the deployment, not from this page. In .env set ATLAS_ALERTS=1 and list the ' +
@@ -943,10 +943,10 @@ const SIGNIN = { local: 'local accounts', ldap: 'your directory (LDAP)', oidc: '
 STEP_DRAW.finish = async function stepFinish() {
   const mine = turn;
   const charted = Editor.entries('nodes').length;
-  frame('finish', plural(charted, 'place charted', 'places charted'));
+  frame('finish', plural(charted, 'host charted', 'hosts charted'));
   bodyEl.append(blurb(charted
     ? 'The map is charted. These make it safe to share and keep it live. Each is optional.'
-    : 'Nothing is on the map yet, and that is fine: the map editor is where places are added by hand. ' +
+    : 'Nothing is on the map yet, and that is fine: the map editor is where hosts are added by hand. ' +
       'These make an Atlas safe to share and keep it live. Each is optional.'));
   const grid = el('div', 'wiz-finish');
   bodyEl.append(grid);

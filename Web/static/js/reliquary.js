@@ -507,7 +507,7 @@ function openAddBox(on) {
   const can = rackable(A.DATA, where);
   const group = (label, list) => (list.length ? `<optgroup label="${label}">${list.map(option).join('')}</optgroup>` : '');
   $('rel-add-what').innerHTML = group('Machines', can.filter((n) => n.kind === 'physical'))
-    + group('Other places on the map', can.filter((n) => n.kind !== 'physical'))
+    + group('Other hosts on the map', can.filter((n) => n.kind !== 'physical'))
     + '<option value="">Something that is not on the map…</option>';
   $('rel-add-type').innerHTML = '<option value="">Not said</option>' + DEVICE_GROUPS.map((g) =>
     `<optgroup label="${esc(g.label)}">${g.types.map((t) => `<option value="${esc(t.id)}">${esc(t.label)}</option>`).join('')}</optgroup>`).join('');

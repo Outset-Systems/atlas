@@ -21,7 +21,7 @@ def section(data, sign_ins=None, index=None, now=None):
     charted = _rosters(data)
     if not charted:
         return head + (f"_No roster is charted: {len(expected)} of the map's machines could hold one. "
-                       "Rosters are charted on each place's own form in the map editor._\n")
+                       "Rosters are charted on each host's own form in the map editor._\n")
     ids = {p["id"] for p in expected}
     surveyed = sum(1 for n in charted if n["id"] in ids)
     read_at = (sign_ins or {}).get("read_at") if ((sign_ins or {}).get("sources") or {}).get("loki", True) else None

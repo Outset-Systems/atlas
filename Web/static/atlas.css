@@ -1708,14 +1708,18 @@ body.editor-open .rl-locator { left: calc(24px + var(--editor-clear)); }
   scrollbar-width: thin; scrollbar-color: var(--ink-line) transparent;
 }
 .svc-row {
-  display: flex; align-items: center; gap: 10px; width: 100%;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; width: 100%;
   color: var(--text); text-decoration: none;
   border: 1px solid transparent; border-radius: 4px; padding: 7px 10px;
   transition: background 150ms, border-color 150ms;
 }
 .svc-row:hover { background: rgba(var(--gilt-rgb), 0.06); border-color: rgba(var(--gilt-rgb), 0.18); }
-.svc-name { font-size: 0.9rem; }
-.svc-host { margin-left: auto; font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; color: var(--text-dim); }
+.svc-name { font-size: 0.9rem; min-width: 0; overflow-wrap: anywhere; }
+.svc-host {
+  margin-left: auto; min-width: 0; max-width: 100%;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; color: var(--text-dim);
+}
 .svc-health {
   width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0;
   display: inline-block; margin-left: 7px; vertical-align: middle;
@@ -1727,7 +1731,7 @@ body.editor-open .rl-locator { left: calc(24px + var(--editor-clear)); }
 .svc-health.h-maint { background: var(--sem-warn); opacity: 0.7; }
 .svc-health.h-slumber { background: var(--sem-slumber); }
 .svc-row-wrap { display: flex; align-items: center; }
-.svc-row-wrap .svc-row { flex: 1; }
+.svc-row-wrap .svc-row { flex: 1; min-width: 0; }
 .svc-pin {
   background: none; border: none; cursor: pointer; padding: 4px 8px;
   font-size: 0.9rem; line-height: 1; color: var(--ink-soft);
@@ -1740,7 +1744,8 @@ body.editor-open .rl-locator { left: calc(24px + var(--editor-clear)); }
   font-family: 'Cinzel', serif; font-weight: 400; font-size: 0.78rem;
   text-transform: uppercase; letter-spacing: 0.28em;
   color: color-mix(in srgb, var(--zone-hue, var(--text-dim)) var(--hue-on-ground, 100%), var(--text));
-  margin: 16px 8px 6px; display: flex; align-items: baseline; gap: 8px;
+  margin: 16px 8px 6px; display: flex; align-items: baseline; gap: 0 8px;
+  flex-wrap: wrap;
 }
 .idx-zone .sub { font-family: 'JetBrains Mono', monospace; font-style: normal; font-size: 0.72rem; color: var(--text-dim); }
 .idx-item {
@@ -4505,9 +4510,11 @@ body:is([data-view="overview"], [data-view="nodes"], [data-view="topology"]) #co
 :root:not([data-scheme="light"]) #card {
   --parchment: var(--crumb-glass); --parchment-dim: var(--crumb-glass); --card-ink: var(--text);
   --card-ink-soft: var(--text-dim); --brass: var(--gilt); --warn-ink: var(--sem-warn);
-  border: 1px solid rgba(var(--gilt-rgb), 0.35); border-radius: 8px; box-shadow: var(--crumb-shadow);
-  backdrop-filter: blur(6px);
 }
+:root:not([data-scheme="light"]) #card .card-sheet {
+  border: 1px solid rgba(var(--gilt-rgb), 0.35); border-radius: 8px 8px 0 0; box-shadow: var(--crumb-shadow);
+}
+:root:not([data-scheme="light"]) #card:is(.no-tabs, .svc-open) .card-sheet { border-radius: 8px; }
 .wm-links { position: absolute; inset: 0; pointer-events: none; }
 .wm-links line { stroke: var(--gilt); stroke-width: 1.6; stroke-dasharray: 5 5; opacity: 0.75; }
 .wm-note.wm-note-net { bottom: 168px; }

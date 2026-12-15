@@ -4,7 +4,7 @@ import {
   boxesOn, crumbLabel, crumbs, descend, hashWithPremise, hiddenAt, leaveTo, lineage, ownHolders,
   planSpots, premiseFromHash, premiseIndex, premiseOfPlan, schematic, standsAt, under,
   floorStack, floorStep, boxFor, boxStop, castAt, manySites, showsByCollection, levelOf, drawnPlans, DRAWN,
-  menuRows, zoomRungs, crumbDoes, siteApart, headLooks, zoomGoes,
+  menuRows, zoomRungs, crumbDoes, siteApart, headLooks, zoomGoes, zoomLooks,
 } from './premises-model.js';
 import { floorKey, describe } from './keys-model.js';
 import { groundOf, groundSeen } from './worldmap-model.js';
@@ -400,10 +400,16 @@ const ZOOM_GLYPH = {
 function zoomHtml() {
   if (A.PHONE) return '';
   const headed = document.body.classList.contains('chrome-rail');
-  return '<span class="pm-zooms">' + zoomRungs(groundSeen(A.DATA), { headed }).map((z) =>
-    `<button type="button" class="pm-zoom" data-zoom="${z.key}" aria-pressed="${z.pressed}" title="${esc(z.word)}" aria-label="${esc(z.word)}">` +
-    '<svg class="ci-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" ' +
-    `stroke-linejoin="round" aria-hidden="true">${ZOOM_GLYPH[z.key]}</svg></button>`).join('') + '</span>';
+  const seen = groundSeen(A.DATA);
+  const rungs = zoomRungs(seen, { headed });
+  const where = { seen, atTop: !premiseScope() && !A.inRegion?.(), headInBar: Boolean($('scene-home')?.closest('#premise-bar')) };
+  return '<span class="pm-zooms">' + rungs.map((z) => {
+    const look = rungs.length === 1 ? zoomLooks(z.key, where) : { glyph: z.key, pressed: z.pressed };
+    const word = zoomRungs(seen).find((r) => r.key === look.glyph).word;
+    return `<button type="button" class="pm-zoom" data-zoom="${z.key}" aria-pressed="${look.pressed}" title="${esc(word)}" aria-label="${esc(word)}">` +
+      '<svg class="ci-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" ' +
+      `stroke-linejoin="round" aria-hidden="true">${ZOOM_GLYPH[look.glyph]}</svg></button>`;
+  }).join('') + '</span>';
 }
 function goZoom(key) {
   key = zoomGoes(key, { seen: groundSeen(A.DATA), atTop: !premiseScope() && !A.inRegion?.() });
@@ -440,7 +446,7 @@ function paintHead() {
   if (headed()) { btn.title = look.word; btn.setAttribute('aria-label', look.word); }
   else { btn.title = headLooks('world').word; btn.removeAttribute('aria-label'); }
 }
-addEventListener('atlas:home-seat', paintHead);
+addEventListener('atlas:home-seat', () => { paintBar(); paintHead(); });
 const sceneHome = $('scene-home');
 sceneHome?.addEventListener('click', (e) => {
   if (!headed() || !e.target.closest?.('.scene[data-scene="atlas"]')) return;
@@ -565,7 +571,7 @@ function paintSheet() {
     return `<button type="button" class="pm-tile" data-premise="${esc(k.id)}">` +
       `<span class="pm-tile-level">${esc(LEVEL_WORD[k.level] || k.level)}${k.kind ? ` · ${esc(k.kind)}` : ''}</span>` +
       `<span class="pm-tile-name">${dot}${esc(k.name)}</span>` +
-      `<span class="pm-tile-n">${k.count} ${k.count === 1 ? 'place' : 'places'}${esc(trouble)}</span></button>`;
+      `<span class="pm-tile-n">${k.count} ${k.count === 1 ? 'host' : 'hosts'}${esc(trouble)}</span></button>`;
   }).join('');
   const places = cast.map((g) => `<h3 class="pm-sub">${esc(g.title)}</h3><ul class="pm-places">${g.items.map((n) => {
     const dot = n.state && DOT[n.state] ? `<span class="svc-health ${DOT[n.state]}" aria-hidden="true"></span>` : '<span class="pm-dot-none" aria-hidden="true"></span>';

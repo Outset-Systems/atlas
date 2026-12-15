@@ -238,11 +238,11 @@ const placeKey = (r) => placeOf(r, A.DATA?.nodes);
 function placesOf(rites) {
   const count = new Map();
   for (const r of rites) { const p = placeKey(r); count.set(p, (count.get(p) || 0) + 1); }
-  const named = [...count.keys()].filter((p) => p !== 'No place')
+  const named = [...count.keys()].filter((p) => p !== 'No host')
     .sort((a, b) => count.get(b) - count.get(a) || a.localeCompare(b));
-  if (count.has('No place')) named.push('No place');
+  if (count.has('No host')) named.push('No host');
   let hue = 0;
-  return named.map((p) => ({ name: p, n: count.get(p), hue: p !== 'No place' && hue < PLACE_HUES ? hue++ : -1 }));
+  return named.map((p) => ({ name: p, n: count.get(p), hue: p !== 'No host' && hue < PLACE_HUES ? hue++ : -1 }));
 }
 const hueVar = (place) => {
   const p = wk.places.find((x) => x.name === place);
@@ -310,7 +310,7 @@ function weekMarksHTML(day, ctx) {
     `<i class="cal-wkcross" id="cal-wkcross"></i><svg class="cal-wkthread" id="cal-wkthread" aria-hidden="true"></svg></div>` +
     `<div class="cal-wklegend"><span>UTC</span><span><i class="cal-wkkey"></i> its time has passed</span>` +
     `<span><i class="cal-wkkey ahead"></i> still to come</span><span><i class="cal-wkkey badge"></i> its latest run missed (amber: late)</span>` +
-    `<span><i class="cal-wkkey meets"></i> meets another at ${esc(say('the forge'))}</span><span>colour: the place it runs on</span>` +
+    `<span><i class="cal-wkkey meets"></i> meets another at ${esc(say('the forge'))}</span><span>colour: the host it runs on</span>` +
     (off.length ? `<span>Not on the clock: ${esc(off.join('; '))}</span>` : '') + `</div>`;
 }
 
@@ -475,7 +475,7 @@ function paintWeek(day, ctx) {
     listEl.innerHTML = `<div class="cal-wk">
       <nav class="cal-tasks" aria-label="Tasks">
         <div class="cal-tfind">
-          <input type="search" id="cal-tq" placeholder="Find a task, place or model" autocomplete="off" aria-label="Find a task, place or model">
+          <input type="search" id="cal-tq" placeholder="Find a task, host or model" autocomplete="off" aria-label="Find a task, host or model">
           <div class="cal-tfocus" id="cal-tfocus"></div>
         </div>
         <div class="cal-tlist" id="cal-tlist"></div>

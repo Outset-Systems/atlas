@@ -21,8 +21,8 @@ health from the monitoring you already run, or from Atlas's own checks.
 
 | | | |
 |---|---|---|
-| ![A place's card on the map](docs/img/card.png) **A place's card, on the map** | ![Wiring](docs/img/wiring.png) **Wiring: cards, cables, ports and VLANs** | ![Topology](docs/img/topology.png) **Topology, from the internet in** |
-| ![Nodes](docs/img/nodes.png) **Nodes: every place, its state and its checks** | ![Guided setup](docs/img/setup.png) **Guided setup in six steps, read-only connections** | ![Hardware](docs/img/racks.png) **Hardware: racks in 2D and 3D** |
+| ![A place's card on the map](docs/img/card.png) **A host's card, on the map** | ![Wiring](docs/img/wiring.png) **Wiring: cards, cables, ports and VLANs** | ![Topology](docs/img/topology.png) **Topology, from the internet in** |
+| ![Nodes](docs/img/nodes.png) **Nodes: every host, its state and its checks** | ![Guided setup](docs/img/setup.png) **Guided setup in six steps, read-only connections** | ![Hardware](docs/img/racks.png) **Hardware: racks in 2D and 3D** |
 | ![Addresses](docs/img/addresses.png) **Addresses on real CIDR maths** | ![Calendar](docs/img/calendar.png) **A calendar that notices a missed job** | ![Tripwires](docs/img/tripwires.png) **Tripwires that light up when touched** |
 
 Every name and address in these pictures is invented: they are the Fernhill
@@ -51,7 +51,7 @@ command again. TLS behind Caddy or nginx, backups and upgrades are in
 ## Why a map
 
 - **A dashboard shows tiles.** Atlas shows where each thing is, what it runs
-  and what it depends on, so "the gateway is down, and nine places behind it"
+  and what it depends on, so "the gateway is down, and nine hosts behind it"
   reads as one problem, not ten.
 - **A drawn diagram goes stale.** Atlas's markers change with what is
   answering, and it says so when a source stops answering.
@@ -74,7 +74,7 @@ Uptime Kuma, Prometheus and Loki, Connections for the rest.
 | Portainer | Docker environments and stacks | Access token from a read-only user |
 | Komodo | Servers and stacks | API key for a read-only user |
 | Prometheus and Loki | Vitals and charts on each card | URL ([turn on charts](docs/install.md#turn-on-charts)) |
-| Uptime Kuma | Which monitor watches which place | API key, which opens `/metrics` only |
+| Uptime Kuma | Which monitor watches which host | API key, which opens `/metrics` only |
 | Files you bring | An nmap sweep you ran, DHCP leases (ISC, dnsmasq, Kea, Windows Server), a CSV | Guided setup or the map editor |
 
 With no monitoring at all, **Atlas checks what you charted itself**: HTTP,
@@ -84,7 +84,7 @@ interval, asking only what is on the map.
 **Sign-in:** local accounts with TOTP, LDAPS, OpenID Connect single sign-on
 (Entra ID, Keycloak, Authentik, Authelia and others, with groups mapped to
 admins: [set it up](docs/install.md#sign-in-with-single-sign-on)), or a
-reverse proxy that signs each request. Places can be hidden from people
+reverse proxy that signs each request. Hosts can be hidden from people
 outside a group.
 
 ## For scripts and AI agents
@@ -93,7 +93,7 @@ A documented read-only API and an MCP server let a script or an AI agent ask
 the map what is here, what depends on it, whether it is healthy and whether a
 person has checked it, before it acts. Agent access is off until an admin
 turns it on; tokens are read-only, expire, and see no accounts, tripwires or
-hidden places. Atlas never calls a model itself. See
+hidden hosts. Atlas never calls a model itself. See
 [the API guide](docs/api.md) and [Atlas for AI agents](docs/mcp.md).
 
 ## New in 0.2

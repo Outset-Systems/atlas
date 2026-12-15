@@ -26,6 +26,11 @@ def rule_on(rule):
 
 def target_kind(kind):
     return OLD_TARGET_KINDS.get(kind, kind) if isinstance(kind, str) else kind
+
+
+def _kind_word(kind):
+    kind = target_kind(kind)
+    return "host" if kind == "place" else kind
 MAX_RULES = 100
 TIMER_FAULTS = 3
 UNSEEN_KEEP_S = 3600
@@ -254,11 +259,11 @@ def validate(doc, data):
         target = r.get("target")
         if not (isinstance(target, dict) and target_kind(target.get("kind")) in TARGET_KINDS
                 and isinstance(target.get("id"), str) and target["id"]):
-            problems.append(f"rule {label}: its target must be a place, a collection, a network or a service")
+            problems.append(f"rule {label}: its target must be a host, a collection, a network or a service")
         elif not _target_in(target, visible) and (
                 not isinstance(rid, str)
                 or stored.get(rid) != (target_kind(target.get("kind")), target.get("id"))):
-            problems.append(f"rule {label}: that {target_kind(target['kind'])} cannot be alerted on. It is "
+            problems.append(f"rule {label}: that {_kind_word(target['kind'])} cannot be alerted on. It is "
                             "not on the map, or a viewer with no access groups cannot see it, "
                             "and a message about it could not be sent without naming it")
         to = r.get("to")
@@ -661,7 +666,7 @@ class _Run:
                or (self.hidden_slugs and self.hidden_slugs.in_text(t))
                for t in _texts(message)):
             self.logs.append(self._entry(rule_id, dest, event_ids, "blocked",
-                                         why="would name a hidden place", folded=folded))
+                                         why="would name a hidden host", folded=folded))
             return "blocked"
         if not self.allowed(dest["id"]):
             self.fold(dest, event_ids)
@@ -909,7 +914,7 @@ def _tick_locked(run, doc, feed, data, now, ctx):
         except Exception:
             faults = (t.get("faults") if isinstance(t.get("faults"), int) else 0) + 1
             if faults >= TIMER_FAULTS:
-                log.warning("alerts: dropped a timer after %d faults (rule %s, place %s)",
+                log.warning("alerts: dropped a timer after %d faults (rule %s, host %s)",
                             faults, t.get("rule"), t.get("target"), exc_info=True)
             else:
                 if faults == 1:

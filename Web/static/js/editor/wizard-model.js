@@ -49,7 +49,7 @@ export const GROUPS = [
   { id: 'network', label: 'Network', line: 'who is on which wire' },
   { id: 'health', label: 'Health', line: 'built-in checks, charts, logs' },
   { id: 'security', label: 'Security', line: 'tripwires, decoys, known flaws' },
-  { id: 'notes', label: 'Notes', line: 'where each place is written up' },
+  { id: 'notes', label: 'Notes', line: 'where each host is written up' },
 ];
 
 export const CATALOGUE = [
@@ -80,7 +80,7 @@ export const CATALOGUE = [
   { id: 'checks', group: 'health', name: 'Atlas checks', how: 'switch', source: 'checks',
     about: 'Built in: web, port, DNS, certificates.', pick: 'built in' },
   { id: 'kuma', group: 'health', name: 'Uptime Kuma', how: 'connector', key: 'kuma',
-    about: 'Its monitors, tied to places.', pick: 'API key' },
+    about: 'Its monitors, tied to hosts.', pick: 'API key' },
   { id: 'prometheus', group: 'health', name: 'Prometheus', how: 'source', kind: 'prometheus',
     about: 'Charts on a card.', pick: 'URL',
     fields: [{ key: 'ATLAS_PROM_URL', label: 'URL', kind: 'url', hint: 'http://prometheus.lab.example:9090' }] },
@@ -104,7 +104,7 @@ export const CATALOGUE = [
       'In Finish, make a packages token for each machine and paste its setup lines on that machine.'] },
 
   { id: 'obsidian', group: 'notes', name: 'Obsidian vault', how: 'path',
-    about: 'Each place links to its note.', pick: 'folder path',
+    about: 'Each host links to its note.', pick: 'folder path',
     fields: [{ key: 'ATLAS_SCROLL_ROOT', label: 'Vault folder', kind: 'text', hint: 'the folder your notes are in' }] },
   { id: 'wiki', group: 'notes', name: 'Wiki', how: 'later',
     about: 'BookStack, Wiki.js, Markdown.' },

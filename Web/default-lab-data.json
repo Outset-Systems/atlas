@@ -1813,7 +1813,7 @@
     {
       "title": "Uptime board",
       "url": "report/uptime",
-      "note": "Every place and service, up or not."
+      "note": "Every host and service, up or not."
     },
     {
       "title": "Traffic",
