@@ -30,11 +30,13 @@ function zoneHeader(list, hue, html) {
   list.appendChild(head);
 }
 
-function buildPremises(list) {
+function buildPremises() {
+  const list = $('premises-list');
+  list.innerHTML = '';
   const rows = premiseList();
+  premisesTab(rows.length > 0);
   if (!rows.length) return;
   const at = premiseScope();
-  zoneHeader(list, 'var(--gilt)', 'Premises');
   const row = (id, name, word, depth, search) => {
     const btn = document.createElement('button');
     btn.className = 'idx-item idx-prem';
@@ -46,7 +48,7 @@ function buildPremises(list) {
     list.appendChild(btn);
     return btn;
   };
-  row('', 'Every premise', '', 0, 'every premise');
+  row('', 'Every place', '', 0, 'every place every premise');
   for (const p of rows) {
     const room = p.level === 'room';
     const btn = row(p.id, p.name, room && p.within ? p.within : p.word, p.depth, `${p.name} ${p.word} ${p.kind}`);
@@ -55,12 +57,12 @@ function buildPremises(list) {
 }
 function markPremise() {
   const at = premiseScope();
-  for (const b of $('index-list').querySelectorAll('.idx-prem')) {
+  for (const b of $('premises-list').querySelectorAll('.idx-prem')) {
     if (b.dataset.premise === at) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
   }
 }
 addEventListener('atlas:premise', markPremise);
-$('index-list').addEventListener('click', (e) => {
+$('premises-list').addEventListener('click', (e) => {
   const b = e.target.closest('.idx-prem');
   if (!b) return;
   A.toggleDrawer(false);
@@ -71,7 +73,7 @@ $('index-list').addEventListener('click', (e) => {
 function buildIndex() {
   const list = $('index-list');
   list.innerHTML = '';
-  buildPremises(list);
+  buildPremises();
   for (const z of A.DATA.zones) {
     const nodes = A.DATA.nodes.filter(n => n.zone === z.id);
     if (!nodes.length) continue;
@@ -162,9 +164,10 @@ function buildServices() {
   applyIndexSearch?.();
 }
 
-const LIST_TABS = ['places', 'services'];
+const LIST_TABS = ['premises', 'hosts', 'services'];
 const LAST_TAB_KEY = 'atlas-drawer-tab';
-let lastListTab = 'places';
+let lastListTab = 'premises';
+let shownTab = 'premises';
 try {
   const saved = localStorage.getItem(LAST_TAB_KEY);
   if (LIST_TABS.includes(saved)) lastListTab = saved;
@@ -234,9 +237,11 @@ drawerIdle = idleRollup(drawer, [drawer, $('btn-menu'), $('idx-search-wrap')].fi
   rollUp: () => A.toggleDrawer(false),
 });
 
-const DRAWER_SECTIONS = { places: 'index-list', services: 'services-list' };
-function selectDrawerTab(name) {
-  if (LIST_TABS.includes(name)) {
+const DRAWER_SECTIONS = { premises: 'premises-list', hosts: 'index-list', services: 'services-list' };
+const tabButton = (name) => document.querySelector(`.dtab[data-tab="${name}"]`);
+function selectDrawerTab(name, { remember = true } = {}) {
+  shownTab = name;
+  if (remember && LIST_TABS.includes(name)) {
     lastListTab = name;
     try { localStorage.setItem(LAST_TAB_KEY, name); } catch {   }
   }
@@ -248,12 +253,20 @@ function selectDrawerTab(name) {
   updateSeekRow();
 }
 
+function premisesTab(any) {
+  const tab = tabButton('premises');
+  if (!tab) return;
+  tab.hidden = !any;
+  if (!any && shownTab === 'premises') selectDrawerTab('hosts', { remember: false });
+  else if (any && lastListTab === 'premises' && shownTab !== 'premises') selectDrawerTab('premises', { remember: false });
+}
+
 document.querySelectorAll('.dtab').forEach(tab => {
   tab.addEventListener('click', () => selectDrawerTab(tab.dataset.tab));
 });
 
 function filterList(listEl, q) {
-  let header = null, headerMatch = false, shown = 0;
+  let header = null, headerMatch = false, shown = 0, hits = 0;
   const flush = () => { if (header) header.hidden = shown === 0 && !headerMatch; };
   for (const el of listEl.children) {
     if (el.classList.contains('idx-zone')) {
@@ -265,17 +278,31 @@ function filterList(listEl, q) {
     const hay = el.dataset.search || el.textContent.toLowerCase();
     const match = el.dataset.seek ? Boolean(q) && hay.includes(q) : !q || headerMatch || hay.includes(q);
     el.hidden = !match;
-    if (match) shown++;
+    if (match) { shown++; if (q) hits++; }
   }
   flush();
+  return hits;
 }
 
 const idxSearch = $('idx-search'), idxClear = $('idx-search-clear');
 applyIndexSearch = function () {
   const q = idxSearch.value.trim().toLowerCase();
   idxClear.hidden = !q;
-  filterList($('index-list'), q);
-  filterList($('services-list'), q);
+  const hits = {};
+  for (const [key, id] of Object.entries(DRAWER_SECTIONS)) hits[key] = filterList($(id), q);
+  for (const key of LIST_TABS) {
+    const badge = tabButton(key)?.querySelector('.dtab-hits');
+    if (!badge) continue;
+    badge.hidden = !q;
+    badge.textContent = q ? String(hits[key]) : '';
+  }
+  const open = (key) => !tabButton(key)?.hidden;
+  if (q && !hits[shownTab]) {
+    const other = LIST_TABS.find((key) => hits[key] && open(key));
+    if (other) selectDrawerTab(other, { remember: false });
+  } else if (!q && shownTab !== lastListTab && open(lastListTab)) {
+    selectDrawerTab(lastListTab, { remember: false });
+  }
   updateSeekRow();
 };
 
@@ -313,7 +340,7 @@ idxSearch.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { e.stopPropagation(); if (idxSearch.value) { idxSearch.value = ''; applyIndexSearch(); } else idxSearch.blur(); }
 });
 idxClear.addEventListener('click', () => { idxSearch.value = ''; applyIndexSearch(); idxSearch.focus(); });
-if (lastListTab !== 'places') selectDrawerTab(lastListTab);
+if (lastListTab !== 'premises') selectDrawerTab(lastListTab, { remember: false });
 
 
 function setSceneActive(name) {

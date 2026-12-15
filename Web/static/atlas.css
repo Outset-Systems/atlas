@@ -1699,7 +1699,10 @@ body.editor-open .rl-locator { left: calc(24px + var(--editor-clear)); }
 }
 .dtab:hover { color: var(--text); }
 .dtab.active { color: var(--gilt); background: rgba(var(--gilt-rgb), 0.08); border-color: rgba(var(--gilt-rgb), 0.2); }
-#index-list, #services-list {
+.dtab[hidden] { display: none; }
+.dtab-hits { margin-left: 0.5em; font-family: 'JetBrains Mono', monospace; font-weight: 400; font-size: 0.66rem; letter-spacing: 0; }
+.dtab-hits[hidden] { display: none; }
+#premises-list, #index-list, #services-list {
   padding: 10px 12px 24px;
   overflow-y: auto; min-height: 0;
   scrollbar-width: thin; scrollbar-color: var(--ink-line) transparent;

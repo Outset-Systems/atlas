@@ -215,19 +215,19 @@ body.chrome-rail .zoom-stack .rail-group:is(.lit, [aria-expanded="true"]) { back
 body.chrome-rail .zoom-stack .rail-count { top: -3px; right: -3px; }
 body.chrome-rail .floor-stack { left: auto; right: var(--tools-right); top: calc(var(--tools-top) + 104px + var(--tools-extra, 0px)); }
 body.chrome-rail.editor-open :is(.zoom-stack, .floor-stack, .premise-bar) { transform: none; }
-body.chrome-rail.editor-right.editor-open :is(.zoom-stack, .floor-stack, .premise-bar),
-body.chrome-rail.drawer-open :is(.zoom-stack, .floor-stack, .premise-bar) { transform: translateX(calc(-1 * var(--drawer-clear))); }
+body.chrome-rail.editor-right.editor-open :is(.zoom-stack, .floor-stack),
+body.chrome-rail.drawer-open :is(.zoom-stack, .floor-stack) { transform: translateX(calc(-1 * var(--drawer-clear))); }
 body.chrome-rail :is(.zoom-stack, .floor-stack, .premise-bar) { transition: opacity 250ms, transform 220ms var(--glide); }
 body.chrome-rail.drawer-open:not(.editor-open) :is(.zoom-stack, .floor-stack) { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 150ms, visibility 0s linear 150ms; }
 
 body.chrome-rail .premise-bar,
 body.chrome-rail.editor-open .premise-bar,
 body.chrome-rail.region-open:not(.premise-plan-open) .premise-bar {
-  left: auto; right: var(--tools-step); top: var(--tools-top);
+  right: auto; left: var(--rail-clear); top: var(--tools-top);
   height: 42px; box-sizing: border-box; padding: 0 10px 0 16px; border-radius: 21px;
   flex-wrap: nowrap; white-space: nowrap; max-width: calc(100vw - var(--rail-clear) - 140px);
 }
-body.chrome-rail .premise-bar .pm-head { display: inline-flex; align-items: center; margin-left: -6px; margin-right: 2px; }
+body.chrome-rail .premise-bar .pm-head { display: inline-flex; align-items: center; margin: 0 2px 0 -6px; }
 body.chrome-rail .premise-bar .scene-home { flex-direction: row; align-items: center; }
 body.chrome-rail .premise-bar .scene,
 body.chrome-rail .premise-bar .scene.active {
@@ -245,8 +245,7 @@ body.chrome-rail .premise-bar .scene:is(:hover, :focus-visible) .pm-ring { strok
 body.chrome-rail .premise-bar .scene:focus-visible { outline: 2px solid var(--gilt-bright); outline-offset: 1px; }
 body.chrome-rail .premise-bar .scene-more { width: 18px; height: 26px; }
 
-body.chrome-rail.premise-plan-open:is(*, .editor-open) .premise-bar { right: auto; left: var(--rail-clear); transform: none; }
-body.chrome-rail.premise-plan-open.editor-open:not(.editor-right) .premise-bar { left: calc(var(--rail-clear) + var(--editor-clear, 0px)); }
+body.chrome-rail.editor-open .premise-bar { left: calc(var(--rail-clear) + var(--editor-clear, 0px)); }
 body.chrome-rail #region-lens .rl-crumbs { left: calc(var(--rail-clear) + 6px); }
 body.chrome-rail .premise-sheet { left: calc(var(--rail-clear) + 6px); right: calc(var(--tools-right) + 58px); }
 

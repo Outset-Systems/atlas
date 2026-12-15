@@ -234,7 +234,7 @@ body.chrome-rail .cs-swap { display: inline-flex; align-items: center; justify-c
 :root[data-sides="swapped"] body.chrome-rail :is(.zoom-stack, .floor-stack) { left: auto; right: 18px; }
 :root[data-sides="swapped"] body.chrome-rail .premise-bar,
 :root[data-sides="swapped"] body.chrome-rail.editor-open .premise-bar,
-:root[data-sides="swapped"] body.chrome-rail.region-open:not(.premise-plan-open) .premise-bar { left: auto; right: calc(18px + 68px); }
+:root[data-sides="swapped"] body.chrome-rail.region-open:not(.premise-plan-open) .premise-bar { right: auto; left: var(--rail-clear); }
 :root[data-sides="swapped"] body.chrome-rail #first-survey.fs-demo { left: auto; right: calc(18px + 68px); }
 :root[data-sides="swapped"] body.chrome-rail .premise-sheet { left: calc(var(--rail-clear) + 6px); right: var(--tools-clear); }
 :root[data-sides="swapped"] body.chrome-rail #region-lens .rl-crumbs { left: calc(var(--rail-clear) + 6px); }
@@ -251,7 +251,7 @@ body.chrome-rail .cs-swap { display: inline-flex; align-items: center; justify-c
 :root[data-sides="swapped"][data-band="folded"] body.chrome-rail .floor-stack { left: auto; right: calc(18px + 68px); }
 :root[data-sides="swapped"][data-band="folded"] body.chrome-rail .premise-bar,
 :root[data-sides="swapped"][data-band="folded"] body.chrome-rail.editor-open .premise-bar,
-:root[data-sides="swapped"][data-band="folded"] body.chrome-rail.region-open:not(.premise-plan-open) .premise-bar { left: auto; right: 18px; }
+:root[data-sides="swapped"][data-band="folded"] body.chrome-rail.region-open:not(.premise-plan-open) .premise-bar { right: auto; left: var(--rail-clear); }
 :root[data-sides="swapped"][data-band="folded"] body.chrome-rail #first-survey.fs-demo { left: auto; right: 18px; }
 :root[data-sides="swapped"]:not([data-band="folded"]) body.chrome-rail.overview-up #scenes-list { left: 18px; right: 18px; }
 
@@ -324,7 +324,7 @@ body.chrome-rail:not(.overview-up) #scenes-list .rail-fold,
 :root:not([data-sides="swapped"]) body.chrome-rail.editor-open:not(.editor-right) #map-drawer { left: 18px; }
 :root:not([data-sides="swapped"]) body.chrome-rail.editor-open:not(.editor-right) :is(.zoom-stack, .floor-stack, .premise-bar, #first-survey.fs-demo) { transform: translateX(330px); }
 :root[data-sides="swapped"] body.chrome-rail.editor-open.editor-right #map-drawer { left: auto; right: 18px; }
-:root[data-sides="swapped"] body.chrome-rail.editor-open.editor-right :is(.zoom-stack, .floor-stack, .premise-bar, #first-survey.fs-demo) { transform: translateX(-330px); }
+:root[data-sides="swapped"] body.chrome-rail.editor-open.editor-right :is(.zoom-stack, .floor-stack, #first-survey.fs-demo) { transform: translateX(-330px); }
 
 body.chrome-rail:not(.overview-up) :is(#ledger, #calendar, #seals, #renewals, #threats, #stones, #tribute, #reliquary, #accounts, #trust, #settings, #annals),
 :root[data-band="folded"] body.chrome-rail :is(#ledger, #calendar, #seals, #renewals, #threats, #stones, #tribute, #reliquary, #accounts, #trust, #settings, #annals) {
@@ -340,11 +340,7 @@ body.chrome-rail:not(.overview-up) :is(#ledger, #calendar, #seals, #renewals, #t
 }
 :root:not([data-band="folded"]) body.chrome-rail.overview-up #path .pth-panel { inset: var(--rail-top) 18px 18px 18px; }
 
-:root body.chrome-rail.premise-plan-open:is(*, .editor-open:not(.editor-right)) .premise-bar,
-:root[data-band="folded"] body.chrome-rail.premise-plan-open:is(*, .editor-open:not(.editor-right)) .premise-bar { left: auto; right: var(--rail-clear); }
-:root[data-sides="swapped"] body.chrome-rail.premise-plan-open:is(*, .editor-open:not(.editor-right)) .premise-bar,
-:root[data-sides="swapped"][data-band="folded"] body.chrome-rail.premise-plan-open:is(*, .editor-open:not(.editor-right)) .premise-bar { right: auto; left: var(--rail-clear); }
-:root[data-sides="swapped"]:is(*, [data-band="folded"]) body.chrome-rail.premise-plan-open.editor-open:not(.editor-right) .premise-bar { right: auto; left: calc(var(--rail-clear) + 332px); }
+:root[data-sides="swapped"]:is(*, [data-band="folded"]) body.chrome-rail.editor-open:not(.editor-right) .premise-bar { right: auto; left: calc(var(--rail-clear) + 332px); }
 
 :root[data-band="folded"] body.chrome-rail.overview-up { --ov-l: 18px; --ov-r: var(--rail-clear); }
 :root[data-sides="swapped"][data-band="folded"] body.chrome-rail.overview-up { --ov-l: var(--rail-clear); --ov-r: 18px; }
