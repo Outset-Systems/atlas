@@ -17,11 +17,11 @@ health from the monitoring you already run, or from Atlas's own checks.
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![Stars](https://img.shields.io/github/stars/Outset-Systems/atlas?style=social)](https://github.com/Outset-Systems/atlas/stargazers)
 
-![A tour of the demo lab: the map, a place's card, the wiring, the topology, the node list, a rack, the calendar and the guided setup](docs/img/tour.gif)
+![A tour of the demo lab: the map, a host's card, the wiring, the topology, the node list, a rack, the calendar and the guided setup](docs/img/tour.gif)
 
 | | | |
 |---|---|---|
-| ![A place's card on the map](docs/img/card.png) **A host's card, on the map** | ![Wiring](docs/img/wiring.png) **Wiring: cards, cables, ports and VLANs** | ![Topology](docs/img/topology.png) **Topology, from the internet in** |
+| ![A host's card on the map](docs/img/card.png) **A host's card, on the map** | ![Wiring](docs/img/wiring.png) **Wiring: cards, cables, ports and VLANs** | ![Topology](docs/img/topology.png) **Topology, from the internet in** |
 | ![Nodes](docs/img/nodes.png) **Nodes: every host, its state and its checks** | ![Guided setup](docs/img/setup.png) **Guided setup in six steps, read-only connections** | ![Hardware](docs/img/racks.png) **Hardware: racks in 2D and 3D** |
 | ![Addresses](docs/img/addresses.png) **Addresses on real CIDR maths** | ![Calendar](docs/img/calendar.png) **A calendar that notices a missed job** | ![Tripwires](docs/img/tripwires.png) **Tripwires that light up when touched** |
 
