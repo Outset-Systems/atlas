@@ -1,5 +1,5 @@
 
-import { A, CFG, $, esc, glassAttrs, isMixed, getJSON } from './config.js';
+import { A, CFG, $, esc, glassAttrs, isMixed, getJSON, visibleInterval } from './config.js';
 import { say } from './words.js';
 import { drawChart, destroyChart, toggleTwin } from './charts.js';
 
@@ -173,7 +173,7 @@ function buildButtons(items, bwrap) {
 
 function makeCarousel(p) {
   const stage = $(p.stage), dots = $(p.dots), viewer = document.querySelector(p.viewer);
-  let idx = 0, timer = 0, n = 0, items = [], arrowsWired = false;
+  let idx = 0, stopAuto, n = 0, items = [], arrowsWired = false;
   const inWarmWindow = (slideIdx) => {
     if (n <= 1) return true;
     const d = Math.abs(slideIdx - idx);
@@ -213,7 +213,10 @@ function makeCarousel(p) {
     const frames = slide.querySelectorAll ? [...slide.querySelectorAll('iframe')] : [e.target];
     if (frames.every((f) => f.dataset.loaded)) settleScry(e.target, slide);
   }, true);
-  function auto() { clearInterval(timer); if (n > 1) timer = setInterval(() => show(idx + 1), CFG.CHRONICLE_ROTATE_MS); }
+  function auto() {
+    stopAuto?.();
+    stopAuto = n > 1 ? visibleInterval(() => show(idx + 1), CFG.CHRONICLE_ROTATE_MS) : null;
+  }
   if (stage) stage.addEventListener('click', (e) => {
     const pane = e.target.closest('.chron-pane');
     const ip = e.target.closest('.chart-ip');
@@ -285,7 +288,7 @@ function makeCarousel(p) {
   function render(embeds) {
     items = embeds; n = embeds.length;
     if (!stage) return;
-    if (!n) { if (viewer) viewer.hidden = true; if (dots) dots.hidden = true; return; }
+    if (!n) { auto(); if (viewer) viewer.hidden = true; if (dots) dots.hidden = true; return; }
     if (viewer) viewer.hidden = false;
     if (dots) dots.hidden = false;
     for (const box of stage.querySelectorAll('.chron-native')) destroyChart(box);

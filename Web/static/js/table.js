@@ -1,5 +1,5 @@
 
-import { A, CFG, $, esc, canAdminWrite, getJSON, mayEditMap } from './config.js';
+import { STATIC, A, CFG, $, esc, canAdminWrite, getJSON, mayEditMap } from './config.js';
 import { say, setStyleWords } from './words.js';
 
 const WALLPAPER_KEY = 'atlas-wallpaper';
@@ -84,7 +84,7 @@ const mapBase = $('map-base');
   wear(pick);
   if (!mapBase || !pick?.url) { if (pick?.theme) applyTheme(pick.theme); return; }
   mapBase.dataset.realmSrc = mapBase.src;
-  mapBase.src = pick.url;
+  mapBase.src = pick.url.replace(/^static\/(?:~[^/]+\/)?map\//, `${STATIC}map/`);
   applyTheme(pick.theme || null);
   mapBase.addEventListener('error', () => {
     store(null);

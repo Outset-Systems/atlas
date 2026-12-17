@@ -3,11 +3,12 @@ import os
 import sys
 import threading
 
-from flask import Flask, jsonify
+from flask import jsonify
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import api_tokens
+import assets
 import atlas_auth
 from api import status as api_status
 from api import v2 as api_v2
@@ -154,6 +155,10 @@ def _build_context():
 def _install_gate(app):
     if atlas_auth.sessions_enabled():
         _configure_sessions(app)
+        import accounts
+        import passkeys
+        for uid in accounts.missing_passkey_handles():
+            accounts.pin_passkey_handle(uid, passkeys.user_handle(uid, app.secret_key))
     app.config["METRICS_ENABLED"] = metrics.init_app(app)
     session_gate = atlas_auth.require_atlas_auth(
         exempt_paths=list(api_v2.EXEMPT_PATHS) + [metrics.METRICS_PATH],
@@ -189,7 +194,8 @@ def _install_template_context(app):
         return {
             "app_brand": settings.APP_BRAND,
             "theme": theme.T,
-            "v": settings.APP_VERSION,
+            "asset_dir": assets.DIRECTORY,
+            "preload": assets.PRELOAD,
         }
 
 
@@ -257,7 +263,7 @@ def _install_security_headers(app):
 
 def create_app():
     _require_hub_secret()
-    app = Flask(__name__)
+    app = assets.AtlasApp(__name__)
     _install_proxy_and_limits(app)
     context = app.extensions["atlas"] = _build_context()
     _install_gate(app)

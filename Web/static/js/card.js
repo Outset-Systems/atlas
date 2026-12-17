@@ -1,5 +1,6 @@
 
-import { A, CFG, $, esc, host, glassAttrs, svcKey, zoneById, nodeById, FALLBACK_HUE, canAdminWrite, themeText, getJSON, mayEditPage } from './config.js';
+import { unheardTitle } from './unheard.js';
+import { STATIC, A, CFG, $, esc, host, glassAttrs, svcKey, zoneById, nodeById, FALLBACK_HUE, canAdminWrite, themeText, getJSON, mayEditPage } from './config.js';
 import { lineage, premiseIndex, standsAt } from './premises-model.js';
 import { openPremise } from './premises.js';
 import { mayLocate, setLocation } from './location-set.js';
@@ -72,7 +73,7 @@ A.nodeLogo = nodeLogo;
 
 function setPortrait(n) {
   const slug = nodeLogo(n) || 'waypoints';
-  $('card-portrait').innerHTML = `<img class="portrait-logo" src="static/icons/${slug}.svg" alt="">`;
+  $('card-portrait').innerHTML = `<img class="portrait-logo" src="${STATIC}icons/${slug}.svg" alt="">`;
 }
 
 const PANES = { services: 'card-links', pulse: 'card-vitals', details: 'card-data', schedule: 'card-forge' };
@@ -201,12 +202,12 @@ function fillHead(n, zone) {
   }
 }
 
-function fillStrip(info) {
+function fillStrip(info, unheard = '') {
   const cells = [];
   if (info?.state) {
     cells.push(['State', `<span class="svc-health ${A.svcHealthClass?.[info.state] || ''}"></span>` +
       esc(cap(HEALTH_LABEL[info.state] || info.state)), '']);
-  }
+  } else if (unheard) cells.push(['State', `<span title="${esc(unheard)}">Not heard</span>`, 'stale']);
   if (typeof info?.uptime_30d === 'number') cells.push(['30 days', `${info.uptime_30d.toFixed(2)}%`, 'mono']);
   let patchLine = '';
   if (info && info.patches_pending != null) {
@@ -427,7 +428,7 @@ A.openCard = function openCard(n) {
   const zone = zoneById(n.zone);
   fillHead(n, zone);
   const info = A.signalsFeed?.nodes?.[n.id];
-  const patchLine = fillStrip(info);
+  const patchLine = fillStrip(info, unheardTitle(n.id));
   const entries = A.serviceEntriesFor?.(n.id) || [];
   fillFromView(n);
   fillActions(n, entries);

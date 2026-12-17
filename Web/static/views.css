@@ -381,7 +381,7 @@ th[aria-sort="descending"] .nv-sort::after { content: ' ▼'; font-size: 0.8em; 
 .nv-mono {
   font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; font-variant-numeric: tabular-nums;
 }
-.nv-dim { color: var(--ink-soft); }
+.nv-dim { color: var(--text-dim); }
 .nv-quiet { color: var(--text-dim); }
 .nv-now { color: var(--sem-warn); }
 .nv-cert-warn { color: var(--sem-warn); }

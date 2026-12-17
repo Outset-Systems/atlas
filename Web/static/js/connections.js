@@ -116,7 +116,7 @@ function systemCard(sys) {
     : (sys.configured ? 'set up' : 'not set up');
   const idle = sys.relay ? 'A relay has to report first' : 'Save a URL and credential first';
   return `<details class="con-system" data-system="${esc(sys.key)}"${sys.configured ? ' open' : ''}>
-      <summary><span class="con-name">${esc(sys.name)}</span>
+      <summary><span class="ldg-fold" aria-hidden="true">▾</span><span class="con-name">${esc(sys.name)}</span>
         <span class="con-meta">${state} · ${esc(sys.about)}</span></summary>
       <div class="acct-note">${esc(sys.credential)}</div>
       ${rows}
@@ -154,14 +154,14 @@ async function testSystem(key, card, box, btn) {
   }
 }
 
-async function saveSystem(card, box, btn) {
+async function saveSystem(card, box, btn, redraw) {
   const { r, j } = await post('api/v2/admin/integrations', { settings: systemValues(card) }, { button: btn });
   if (!r.ok) {
     box.className = 'dir-result dir-bad';
     box.textContent = j.error || 'Could not save.';
     return;
   }
-  await renderConnections();
+  await redraw();
   const fresh = document.querySelector(`[data-sys-result="${card.dataset.system}"]`);
   if (fresh) { fresh.className = 'dir-result dir-ok'; fresh.textContent = 'Saved.'; }
 }
@@ -189,7 +189,8 @@ function wireSetup(el) {
   });
 }
 
-export async function renderConnections() {
+export async function renderConnections(askProof) {
+  const redraw = () => renderConnections(askProof);
   const el = $('sp-connections');
   if (!el) return;
   el.hidden = !CFG.AUTH.admin;
@@ -219,6 +220,7 @@ export async function renderConnections() {
        <select class="dir-input con-life" id="con-life" aria-label="Lifetime">${lifeOptions(tok)}</select>
        <button class="sp-btn sp-btn-go" type="button" id="con-issue">Create</button>
      </div>
+     <div class="con-ask" id="con-issue-ask"></div>
      <div class="dir-result" id="con-result"></div>
      <div id="con-setup">${setupHTML()}</div>`;
   el.innerHTML =
@@ -229,6 +231,7 @@ export async function renderConnections() {
        no tripwires, no restricted hosts. <em>A cloud tool sends what it reads to its model's vendor,
        so say which kind of tool a token is for.</em> A local model keeps the map here.</div>
      ${accessHTML(access, tok.tokens.filter((t) => !SENDS_ONLY.has(t.profile)).length)}
+     <div class="con-ask" id="con-access-ask"></div>
      <div id="con-fresh" class="con-fresh" ${issued ? '' : 'hidden'}>Copy this now. It will not be shown again.
        <pre class="con-code">${esc(issued)}</pre></div>
      <div class="con-tokens" id="con-tokens">${tok.tokens.map((t) => tokenRow(t)).join('') || '<div class="acct-note">No tokens yet.</div>'}</div>
@@ -242,18 +245,26 @@ export async function renderConnections() {
 
   wireSetup(el);
   F.wire($('con-tokens'));
-  $('con-access')?.addEventListener('click', async (e) => {
+  function refused(proof, message) {
+    if (proof) throw new Error(message);
+    const box = $('con-result');
+    box.className = 'dir-result dir-bad';
+    box.textContent = message;
+  }
+  $('con-access')?.addEventListener('click', (e) => {
     const on = e.target.dataset.on === '1';
     if (!on && !confirm('Turn agent access off? Every tool reading this map stops at once. Tokens are kept.')) return;
-    const { r, j } = await post('api/v2/admin/tokens/access', { on }, { button: e.target });
-    if (!r.ok) {
-      const box = $('con-result');
-      box.className = 'dir-result dir-bad';
-      box.textContent = j.error || 'Could not change agent access.';
-      return;
+    const run = async (proof) => {
+      const { r, j } = await post('api/v2/admin/tokens/access', { on, ...proof }, { button: e.target });
+      if (!r.ok) return refused(proof, j.error || 'Could not change agent access.');
+      if (!on) forgetIssued();
+      await redraw();
+    };
+    if (on && CFG.AUTH.canSignOut) {
+      askProof($('con-access-ask'), { title: 'Turn on agent access', go: 'Turn on', run });
+    } else {
+      run();
     }
-    if (!on) forgetIssued();
-    await renderConnections();
   });
   for (const radio of el.querySelectorAll('input[name="con-kind"]')) {
     radio.addEventListener('change', () => {
@@ -265,21 +276,23 @@ export async function renderConnections() {
       wireSetup(el);
     });
   }
-  $('con-issue')?.addEventListener('click', async () => {
-    const box = $('con-result');
+  async function issue(proof) {
     const days = $('con-life').value;
     const { r, j } = await post('api/v2/admin/tokens',
       { name: $('con-name').value, days: days ? Number(days) : null, profile: kind,
-        networks: $('con-lan').checked ? 'lan' : null }, { button: $('con-issue') });
-    if (!r.ok) {
-      box.className = 'dir-result dir-bad';
-      box.textContent = j.error || 'Could not create a token.';
-      return;
-    }
+        networks: $('con-lan').checked ? 'lan' : null, ...proof }, { button: $('con-issue') });
+    if (!r.ok) return refused(proof, j.error || 'Could not create a token.');
     issued = j.secret;
-    issuedKind = kind;
+    issuedKind = j.token?.profile || kind;
     issuedId = j.token?.id || '';
-    await renderConnections();
+    await redraw();
+  }
+  $('con-issue')?.addEventListener('click', () => {
+    if (CFG.AUTH.canSignOut) {
+      askProof($('con-issue-ask'), { title: 'Create a token', go: 'Create', run: issue });
+    } else {
+      issue();
+    }
   });
   for (const b of el.querySelectorAll('[data-reads]')) {
     b.addEventListener('click', async () => {
@@ -307,14 +320,14 @@ export async function renderConnections() {
         return;
       }
       if (issuedId && b.dataset.revoke === issuedId) forgetIssued();
-      await renderConnections();
+      await redraw();
     });
   }
   for (const card of el.querySelectorAll('[data-system]')) {
     const key = card.dataset.system;
     const box = card.querySelector('[data-sys-result]');
     card.querySelector('[data-sys-test]').addEventListener('click', (e) => testSystem(key, card, box, e.target));
-    card.querySelector('[data-sys-save]')?.addEventListener('click', (e) => saveSystem(card, box, e.target));
+    card.querySelector('[data-sys-save]')?.addEventListener('click', (e) => saveSystem(card, box, e.target, redraw));
     card.querySelector('[data-sys-review]').addEventListener('click', (e) => reviewSystem(key, card, box, e.target));
   }
   A.applySettingsFolds?.();

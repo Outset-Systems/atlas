@@ -367,6 +367,9 @@ def _schemas():
                                  "description": ("Hosts by id: the source whose answer gave the host "
                                                  "its state in this feed. Absent for a host under "
                                                  "repair, whose state comes from the window.")},
+                "unheard": {"type": "object", "additionalProperties": {"type": "string"},
+                            "description": ("Hosts by id with no state because the source that speaks "
+                                            "for them is silent: that source's name.")},
                 "maintenance": {"type": "array", "items": _ANY_OBJECT},
                 "unmanaged": {"type": "array", "items": {"type": "string"}, "description": (
                     "Hosts by id that are not watched on purpose: they have no state here.")},

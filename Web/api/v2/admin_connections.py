@@ -2,6 +2,7 @@ import logging
 
 from flask import jsonify, request
 
+import atlas_auth
 import discovery
 import token_log
 from context import atlas
@@ -10,7 +11,7 @@ from security import actor
 
 from . import _body, _part
 from .admin import (
-    _commit, _probe_allowed, _read, _secret_stays_home, _valid_url, admin_bp,
+    _access_proof, _commit, _probe_allowed, _read, _secret_stays_home, _valid_url, admin_bp,
 )
 from .auth import revoke_required, write_required
 
@@ -57,14 +58,21 @@ def tokens_access():
     body = _body()
     if not isinstance(body.get("on"), bool):
         return jsonify({"error": "Send on: true or on: false."}), 422
-    if body["on"]:
-        refusal = security.write_refusal()
-        if refusal:
-            return refusal
     try:
+        if body["on"]:
+            refusal = security.write_refusal()
+            if refusal:
+                return refusal
+            api_tokens.check_access_on()
+            refusal = _access_proof("agent access", "turn on agent access")
+            if refusal:
+                return refusal
         state = api_tokens.set_access(body["on"], actor())
     except ValueError as e:
         return jsonify({"error": str(e)}), 422
+    if atlas_auth.sessions_enabled():
+        import accounts
+        accounts.audit("agent_access", actor(), atlas_auth.client_ip(), "on" if body["on"] else "off")
     return jsonify({"ok": True, "access": state})
 
 
@@ -74,11 +82,20 @@ def tokens_issue():
     import api_tokens
     body = _body()
     try:
-        record, raw = api_tokens.issue(body.get("name"), body.get("days"), actor(),
-                                       profile=body.get("profile", api_tokens.FULL),
-                                       networks=body.get("networks", api_tokens.LAN))
+        spec = dict(name=body.get("name"), days=body.get("days"),
+                    profile=body.get("profile", api_tokens.FULL),
+                    networks=body.get("networks", api_tokens.LAN))
+        api_tokens.validate_issue(**spec)
+        refusal = _access_proof("API token", "create a token")
+        if refusal:
+            return refusal
+        record, raw = api_tokens.issue(**spec, actor=actor())
     except ValueError as e:
         return jsonify({"error": str(e)}), 422
+    if atlas_auth.sessions_enabled():
+        import accounts
+        accounts.audit("token_issued", actor(), atlas_auth.client_ip(),
+                       f"{record['name']} ({record['profile']})")
     return jsonify({"ok": True, "token": record, "secret": raw})
 
 
@@ -117,8 +134,10 @@ def connections_test():
         return str(typed.get(name) or "").strip() or integrations.get(name)
 
     url = value(connections.field(key, "url")[0])
-    if url and not _valid_url(url):
-        return jsonify({"ok": False, "error": "That is not an http(s) URL with a host."}), 400
+    schemes = connections.schemes(key)
+    if url and not _valid_url(url, schemes):
+        said = "an ldaps:// address" if schemes == ("ldaps",) else "an http(s) URL"
+        return jsonify({"ok": False, "error": f"That is not {said} with a host."}), 400
     if integrations.moves_secret(connections.field(key, "url")[0], typed):
         return jsonify({"ok": False, "error": _secret_stays_home()}), 400
     creds = connections.credentials(key, value)

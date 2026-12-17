@@ -1,5 +1,6 @@
 
 import { A, $, esc } from '../config.js';
+import { focusDialog, restoreFocus } from '../scene.js';
 import { say } from '../words.js';
 import Editor from './store.js';
 import { buildForm, makeEl as el } from './form.js';
@@ -385,6 +386,7 @@ export async function openDesk(sectionKey) {
   if (!root) return;
   root.classList.add('open');
   root.setAttribute('aria-hidden', 'false');
+  focusDialog(root);
   A.closeCard?.();
   if (!booted) {
     bodyEl.innerHTML = '<div class="dsk-notice">Opening the map editor…</div>';
@@ -443,6 +445,7 @@ export async function removePremise(id) {
 
 export function closeDesk() {
   if (!root) return;
+  restoreFocus(root);
   root.classList.remove('open');
   root.setAttribute('aria-hidden', 'true');
 }

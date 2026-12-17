@@ -3,9 +3,10 @@
   position: fixed; inset: 0; z-index: 990;
   display: flex; align-items: center; justify-content: center;
   padding: 3vh 3vw; background: rgba(6,5,3,0.74);
-  opacity: 0; pointer-events: none; transition: opacity 200ms ease;
+  opacity: 0; pointer-events: none; visibility: hidden;
+  transition: opacity 200ms ease, visibility 0s linear 200ms;
 }
-#desk.open, #wizard.open { opacity: 1; pointer-events: auto; }
+#desk.open, #wizard.open { opacity: 1; pointer-events: auto; visibility: visible; transition-delay: 0s; }
 
 .dsk-panel, .wiz-panel {
   display: flex; flex-direction: column;
@@ -44,7 +45,7 @@
 .dsk-nav-name { flex: 1; }
 .dsk-nav-n {
   font-family: 'JetBrains Mono', monospace; font-size: 0.72rem;
-  color: var(--ink-soft); font-variant-numeric: tabular-nums;
+  color: var(--text-dim); font-variant-numeric: tabular-nums;
 }
 .dsk-nav.on .dsk-nav-n { color: var(--gilt); }
 .dsk-nav-rule { height: 1px; margin: 10px 16px; background: var(--ink-line); }
@@ -73,7 +74,7 @@
 }
 .dsk-table tr:hover td { background: rgba(var(--gilt-rgb),0.05); }
 .dsk-table tr.dsk-overridden td:first-child { box-shadow: inset 2px 0 0 var(--sem-warn); }
-.dsk-table tr.dsk-dim-row td { color: var(--ink-soft); }
+.dsk-table tr.dsk-dim-row td { color: var(--text-dim); }
 .dsk-mono, .dsk-table code {
   font-family: 'JetBrains Mono', monospace; font-size: 0.8rem;
   font-variant-numeric: tabular-nums;
@@ -201,7 +202,7 @@
 .dsk-deps-head { font-family: 'Alegreya Sans', sans-serif; font-size: 0.86rem; color: var(--text); }
 .dsk-deps .dsk-field-bool { margin-top: 12px; }
 .dsk-deps .dsk-label { color: var(--text-dim); }
-.dsk-dim { color: var(--ink-soft); }
+.dsk-dim { color: var(--text-dim); }
 .dsk-warn { color: var(--sem-warn); }
 .dsk-ok { color: var(--sem-up); }
 
@@ -295,7 +296,7 @@
 .wiz-pick-l, .wiz-card-l, .wiz-tick-l { font-family: 'Alegreya Sans', sans-serif; font-size: 0.82rem; line-height: 1.35; color: var(--text-dim); }
 .wiz-from { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-top: 14px; border-top: 1px solid var(--ink-line); font-family: 'Alegreya Sans', sans-serif; font-size: 0.9rem; color: var(--text-dim); }
 .wiz-group { display: flex; flex-direction: column; gap: 8px; }
-.wiz-group-l { font-family: 'Alegreya Sans', sans-serif; font-size: 0.82rem; letter-spacing: 0; text-transform: none; color: var(--ink-soft); margin-left: 8px; }
+.wiz-group-l { font-family: 'Alegreya Sans', sans-serif; font-size: 0.82rem; letter-spacing: 0; text-transform: none; color: var(--text-dim); margin-left: 8px; }
 .wiz-ticks, .wiz-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
 .wiz-tick { gap: 10px; align-items: flex-start; padding: 12px 14px; min-height: 44px; }
 .wiz-tick input { margin-top: 4px; accent-color: var(--gilt); }
@@ -472,7 +473,7 @@ body.world-open #first-survey { z-index: 930; }
 .ann-filter.on { color: var(--gilt); border-color: var(--gilt); }
 .ann-counts {
   margin-left: auto; font-family: 'JetBrains Mono', monospace;
-  font-size: 0.72rem; color: var(--ink-soft);
+  font-size: 0.72rem; color: var(--text-dim);
 }
 .ann-row {
   display: grid; grid-template-columns: 86px 1fr auto auto; gap: 12px; align-items: baseline;
@@ -489,10 +490,10 @@ body.world-open #first-survey { z-index: 930; }
   font-family: 'JetBrains Mono', monospace; font-size: 0.72rem;
   color: var(--text-dim); font-variant-numeric: tabular-nums;
 }
-.ann-from { color: var(--ink-soft); font-size: 0.82em; }
+.ann-from { color: var(--text-dim); font-size: 0.82em; }
 .ann-kind {
   font-family: 'Cinzel', serif; font-size: 0.72rem; letter-spacing: 0.14em;
-  text-transform: uppercase; color: var(--ink-soft);
+  text-transform: uppercase; color: var(--text-dim);
 }
 .ann-ack { font-style: italic; font-size: 0.82rem; color: var(--sem-up); }
 .ann-ack-btn {
@@ -509,8 +510,9 @@ body.world-open #first-survey { z-index: 930; }
 .dsk-table tr.dsk-w-invalid td:first-child { box-shadow: inset 2px 0 0 var(--sem-down); }
 
 @media (prefers-reduced-motion: reduce) {
-  #annals, #ledger, #calendar, #seals, #stones, #tribute, #reliquary, #path, #accounts, #trust, #settings,
+  #annals, #ledger, #calendar, #seals, #renewals, #threats, #stones, #tribute, #reliquary, #path, #accounts, #trust, #settings,
   #annals .ldg-panel, #ledger .ldg-panel, #calendar .ldg-panel, #seals .ldg-panel,
+  #renewals .ldg-panel, #threats .ldg-panel .ldg-panel,
   #stones .ldg-panel, #accounts .ldg-panel, #trust .ldg-panel, #settings .ldg-panel,
   #tribute .trb-panel, #reliquary .rel-panel, #path .pth-panel { transition: none; }
 }
@@ -521,7 +523,7 @@ body.world-open #first-survey { z-index: 930; }
 
 .ann-row.ann-consequence { border-left-color: var(--ink-soft); }
 .ann-row.ann-consequence .ann-what { color: var(--text-dim); }
-.ann-behind { font-style: italic; color: var(--ink-soft); }
+.ann-behind { font-style: italic; color: var(--text-dim); }
 
 .dsk-mapart { margin-top: 22px; border-top: 1px solid var(--ink-line); padding-top: 14px; }
 .dsk-mapart-head { display: flex; flex-direction: column; gap: 3px; margin-bottom: 10px; }

@@ -1,5 +1,5 @@
 
-import { A, esc } from '../config.js';
+import { STATIC, A, esc } from '../config.js';
 import Editor from './store.js';
 import { makeEl as el } from './form.js';
 import { desk, iconBtn, problemList } from './desk-kit.js';
@@ -22,7 +22,7 @@ export async function drawMapArt(form) {
     gallery.innerHTML = '';
     for (const img of images) {
       const chosen = img.name === current();
-      const src = img.bundled ? `static/map/${img.name}` : `map-art/${img.name}`;
+      const src = img.bundled ? `${STATIC}map/${img.name}` : `map-art/${img.name}`;
       const tile = el('button', `dsk-mapart-tile${chosen ? ' on' : ''}`,
         `<img src="${esc(src)}" alt="" loading="lazy">
          <span class="dsk-mapart-name">${esc(img.name)}</span>

@@ -6,6 +6,7 @@ import { PHONE_MEDIA } from './views-model.js';
 import { awayFrom, locationByKey, locationOfRack, placesFor, rackById } from './locations-model.js';
 import { drawLevelLine, drawPlacePicker, drawRackPicker, levelFor, markPlace, offerFor, placeName, whereLine, whereNow } from './scene-places.js';
 import { sceneShell, nodeDetail } from './scene-shell.js';
+import { focusDialog, restoreFocus } from './scene.js';
 
 const SVGNS = 'http://www.w3.org/2000/svg';
 let root, svg, nodesEl, legendEl;
@@ -254,6 +255,7 @@ function open(focusId, reachIds, serviceLabel) {
   tracedEdge = null;
   root.classList.add('open');
   root.setAttribute('aria-hidden', 'false');
+  focusDialog(root);
   root.classList.toggle('pth-focus-mode', !!focusId);
   if (focusId) root.dataset.svcFocus = focusId; else delete root.dataset.svcFocus;
   lastFocus = focusId ? { focusId, reachIds, serviceLabel } : null;
@@ -289,6 +291,7 @@ function close() {
   scenePlace = '';
   sceneRack = null;
   markPlace('path', '');
+  restoreFocus(root);
   root.classList.remove('open');
   root.setAttribute('aria-hidden', 'true');
   A.setSceneActive?.('atlas');

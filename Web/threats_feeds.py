@@ -172,14 +172,18 @@ def osv_ids(queries, post=_post, short=None):
             except Exception as e:
                 log.warning("OSV batch query failed: %s: %s", type(e).__name__, e)
                 raise FeedError("OSV could not be asked about the packages.") from e
-            results = (answer or {}).get("results") or []
-            if len(results) != len(part):
+            results = answer.get("results") if isinstance(answer, dict) else None
+            if not isinstance(results, list) or len(results) != len(part):
                 raise FeedError("OSV answered a different number of questions than it was asked.")
             for (q, _token), r in zip(part, results):
-                out.setdefault(q, []).extend(
-                    (str(v.get("id")), str(v.get("modified") or ""))
-                    for v in (r or {}).get("vulns") or [] if isinstance(v, dict) and v.get("id"))
-                token = (r or {}).get("next_page_token")
+                if not isinstance(r, dict) or not isinstance(r.get("vulns", []), list):
+                    raise FeedError("OSV returned an unreadable package answer.")
+                ids = out.setdefault(q, [])
+                for v in r.get("vulns", []):
+                    if not isinstance(v, dict) or not v.get("id"):
+                        raise FeedError("OSV returned an advisory without an id.")
+                    ids.append((str(v["id"]), str(v.get("modified") or "")))
+                token = r.get("next_page_token")
                 if token:
                     more.append((q, str(token)))
         pending = more
@@ -199,7 +203,10 @@ def osv_vuln(vid, get=_get):
     if not re.fullmatch(r"[A-Za-z0-9._:-]{3,80}", vid or ""):
         raise FeedError("That is not an advisory id.")
     try:
-        return compact(get(OSV_VULN_URL + urllib.parse.quote(vid, safe=":"), OSV_VULN_MAX_BYTES))
+        record = get(OSV_VULN_URL + urllib.parse.quote(vid, safe=":"), OSV_VULN_MAX_BYTES)
+        if not isinstance(record, dict) or record.get("id") != vid:
+            raise FeedError("OSV did not return the requested advisory.")
+        return compact(record)
     except FeedError:
         raise
     except Exception as e:

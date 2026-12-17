@@ -86,6 +86,9 @@ def client_ip():
     return peer
 
 
+IDLE_HEADER = "X-Atlas-Idle"
+
+
 def _session_account():
     if "_atlas_acct" in g:
         return g._atlas_acct
@@ -99,7 +102,8 @@ def _session_account():
             now = time.time()
             if (now - session.get("_seen", 0) <= settings.SESSION_IDLE_S
                     and now - session.get("_start", 0) <= settings.SESSION_ABS_S):
-                session["_seen"] = now
+                if request.headers.get(IDLE_HEADER) != "1":
+                    session["_seen"] = now
                 acct = acc
     g._atlas_acct = acct
     return acct
@@ -188,7 +192,7 @@ def require_atlas_auth(exempt_paths=None, exempt_prefixes=None):
             return None
         if session.get("user") and not session.get("_mfa_enroll"):
             session.clear()
-        if path.startswith("/api/"):
+        if path.startswith("/api/") or path == "/world-tiles":
             return jsonify({"error": "Unauthorized", "reason": "Sign in required"}), 401
         from urllib.parse import quote
         return redirect("/auth/login?next=" + quote(path))

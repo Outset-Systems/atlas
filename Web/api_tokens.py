@@ -120,11 +120,16 @@ def access():
     return {"on": on, "locked": False, "by": "deployment" if on else "default"}
 
 
-def set_access(on, actor):
-    on = bool(on)
-    if on and access()["locked"]:
+def check_access_on():
+    if access()["locked"]:
         raise ValueError(f"This deployment sets {ACCESS_ENV}=0, so agent access "
                          "cannot be turned on here. Change it there.")
+
+
+def set_access(on, actor):
+    on = bool(on)
+    if on:
+        check_access_on()
     with exclusive(_lock_path()):
         _save(_load(), enabled=on)
     log.warning("agent access turned %s by %s", "on" if on else "off", actor)
@@ -218,7 +223,7 @@ def listing():
     return [_public(t) for t in _load()]
 
 
-def issue(name, days, actor, profile=FULL, networks=None):
+def validate_issue(name, days, profile=FULL, networks=None, *, tokens=None):
     networks = parse_networks(networks)
     name = re.sub(r"\s+", " ", str(name or "")).strip()
     if not name:
@@ -233,12 +238,19 @@ def issue(name, days, actor, profile=FULL, networks=None):
         raise ValueError("That is not one of the offered lifetimes.")
     if profile not in SEND_ONLY and not access()["on"]:
         raise ValueError("Agent access is off. Turn it on first, then create the token.")
+    if tokens is None:
+        tokens = _load()
+    if len(tokens) >= MAX_TOKENS:
+        raise ValueError("That is the limit. Revoke one you no longer use.")
+    if any(t.get("name") == name for t in tokens):
+        raise ValueError("A token already has that name.")
+    return name, networks
+
+
+def issue(name, days, actor, profile=FULL, networks=None):
     with exclusive(_lock_path()):
         tokens = _load()
-        if len(tokens) >= MAX_TOKENS:
-            raise ValueError("That is the limit. Revoke one you no longer use.")
-        if any(t.get("name") == name for t in tokens):
-            raise ValueError("A token already has that name.")
+        name, networks = validate_issue(name, days, profile, networks, tokens=tokens)
         tid = secrets.token_hex(4)
         raw = f"{PREFIX}{tid}_{secrets.token_urlsafe(32)}"
         now = time.time()

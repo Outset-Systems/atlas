@@ -65,6 +65,7 @@ class SignalsHub:
         self._factory = factory
         self._stamp = None
         self._last_ok = {}
+        self._spoke = {}
         if factory is not None:
             self._refresh_adapters(force=True)
         else:
@@ -103,6 +104,17 @@ class SignalsHub:
     def enabled(self):
         return [a.name for a in self.adapters]
 
+    def _unheard(self, sources, nodes):
+        out = {}
+        for a in self.adapters:
+            if sources.get(a.name) != "silent":
+                continue
+            asked = getattr(a, "speaks_for", None)
+            for nid in sorted((asked() if asked else set()) | self._spoke.get(a.name, set())):
+                if not authority.gives_state(nodes.get(nid)):
+                    out.setdefault(nid, a.name)
+        return out
+
     def _build(self):
         feeds, sources, names = [], {}, []
         for a in self.adapters:
@@ -112,7 +124,10 @@ class SignalsHub:
             sources[a.name] = "ok" if partial else "silent"
             if partial:
                 self._last_ok[a.name] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+                self._spoke[a.name] = {nid for nid, info in (partial.get("nodes") or {}).items()
+                                       if authority.gives_state(info)}
         merged = _merge(feeds, names)
+        merged["unheard"] = self._unheard(sources, merged["nodes"])
         merged["sources"] = sources
         merged["sources_at"] = self._sources_at()
         merged["generated"] = time.time()
@@ -139,7 +154,7 @@ class SignalsHub:
             except Exception as e:
                 log.error("signals build failed, serving empty feed: %s", e)
                 built = {"nodes": {}, "services": {}, "stones": {}, "metrics": {},
-                         "confirmed_by": {},
+                         "confirmed_by": {}, "unheard": {},
                          "sources": {a.name: "silent" for a in self.adapters},
                          "sources_at": self._sources_at(),
                          "generated": time.time()}

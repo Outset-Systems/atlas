@@ -338,7 +338,8 @@ export function schematic(index, where, nodes, scope, stateOf = () => null) {
     const states = inside.map((n) => stateOf(n.id));
     const worst = ['down', 'degraded'].find((s) => states.includes(s)) || '';
     return { id: p.id, name: p.name || p.id, level: p.level || '', kind: p.kind || '',
-      count: inside.length, trouble: states.filter((s) => s === 'down' || s === 'degraded').length, worst };
+      count: inside.length, trouble: states.filter((s) => s === 'down' || s === 'degraded').length,
+      unheard: states.filter((s) => s === 'unheard').length, worst };
   });
   const here = list.filter((n) => where.get(n.id) === scope);
   return { kids, here };

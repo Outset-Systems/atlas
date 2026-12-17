@@ -20,6 +20,10 @@ class UniFiAdapter(_Adapter):
     def use_map(self, data):
         self.set_places(*unifi_places(data))
 
+    def speaks_for(self):
+        by_mac, by_ip, watched = self._places
+        return (set(by_mac.values()) | set(by_ip.values())) - watched
+
     def _fetch(self):
         by_mac, by_ip, watched = self._places
         if not (by_mac or by_ip):

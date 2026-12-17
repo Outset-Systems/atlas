@@ -4,6 +4,8 @@ export const canAdminWrite = () =>
 export const mayEditPage = () => canAdminWrite() && document.body.dataset.editable === '1';
 export const mayEditMap = () => canAdminWrite() && Boolean(A.editorReady?.());
 
+export const STATIC = document.documentElement?.dataset?.static || 'static/';
+
 export const CFG = {
   ZOOM_MAX: 4,
   ZOOM_WHEEL: 1.18,
@@ -104,6 +106,24 @@ export const A = {
 export const stateOf = (id) => A.signalsFeed?.nodes?.[id]?.state || null;
 
 export const $ = (id) => document.getElementById(id);
+
+export function visibleInterval(run, ms, immediate = false) {
+  let timer, due = Date.now() + (immediate ? 0 : ms);
+  function schedule() {
+    clearTimeout(timer);
+    if (document.hidden) return;
+    const wait = due - Date.now();
+    if (wait <= 0) due = Date.now() + ms;
+    timer = setTimeout(schedule, wait > 0 ? wait : ms);
+    if (wait <= 0) run();
+  }
+  document.addEventListener('visibilitychange', schedule);
+  schedule();
+  return () => {
+    clearTimeout(timer);
+    document.removeEventListener('visibilitychange', schedule);
+  };
+}
 
 export const zoneById = (id) => A.DATA.zones.find(z => z.id === id);
 export const nodeById = (id) => A.DATA.nodes.find(n => n.id === id);

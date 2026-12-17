@@ -2,6 +2,7 @@
 import './visit.js';
 import { A, REDUCED, $, esc } from './config.js';
 import './scheme.js';
+import './session.js';
 import { panFloor } from './camera-model.js';
 import { overviewLayered } from './views.js';
 import './table.js';

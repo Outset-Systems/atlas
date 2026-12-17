@@ -13,7 +13,7 @@ import schema
 import settings
 from context import atlas
 from overlays import slot_key
-from security import actor, is_admin
+from security import actor, fail, is_admin
 
 from . import _body, _count, bp
 from .auth import write_required
@@ -23,6 +23,16 @@ log = logging.getLogger("atlas.api.v2")
 admin_bp = Blueprint("admin", __name__, url_prefix="/admin")
 
 OVERLAID = {"nodes": ("positions", ("x", "y")), "rack": ("rack", ("u",))}
+
+
+def _access_proof(target, action):
+    import atlas_auth
+    if not atlas_auth.sessions_enabled():
+        return None
+    if not atlas_auth.current_account():
+        return fail(403, f"Sign in to the Atlas itself to {action}.")
+    from .accounts_admin import _admin_proof
+    return _admin_proof(target)
 
 
 _LDAP_ADMIN_PROOF = "_ldap_admin_proof"
@@ -466,13 +476,13 @@ def event_ack(event_id):
     return jsonify({"ok": True, "event": event})
 
 
-def _valid_url(value):
+def _valid_url(value, schemes=("http", "https")):
     from urllib.parse import urlparse
     try:
         u = urlparse(value)
     except ValueError:
         return False
-    return u.scheme in ("http", "https") and bool(u.netloc)
+    return u.scheme in schemes and bool(u.netloc)
 
 
 def _secret_stays_home():

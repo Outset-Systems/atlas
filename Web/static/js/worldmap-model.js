@@ -24,7 +24,7 @@ export function worldSites(index, where, nodes, stateOf = () => null) {
       id: p.id, name: p.name || p.id, address: typeof p.address === 'string' ? p.address : '',
       lat: at.lat, lon: at.lon, count: states.length,
       buildings: (index.children.get(p.id) || []).filter((c) => c.level === 'building').length,
-      trouble: states.filter((s) => s === 'down' || s === 'degraded').length,
+      trouble: states.filter((s) => s === 'down' || s === 'degraded').length, unheard: states.filter((s) => s === 'unheard').length,
       worst: ['down', 'degraded'].find((s) => states.includes(s)) || '',
     });
   }
@@ -78,7 +78,7 @@ export function impliedSite(data, zone = '', stateOf = () => null) {
   const states = nodes.map((n) => stateOf(n.id));
   return {
     id: HOME_SITE, implied: true, name, address: '', ...homeSpot(title, zone), count: nodes.length, buildings: 0,
-    trouble: states.filter((s) => s === 'down' || s === 'degraded').length,
+    trouble: states.filter((s) => s === 'down' || s === 'degraded').length, unheard: states.filter((s) => s === 'unheard').length,
     worst: ['down', 'degraded'].find((s) => states.includes(s)) || '',
   };
 }

@@ -1,5 +1,6 @@
 
 import { A, CFG, $, esc, host, isMixed } from './config.js';
+import { focusDialog, restoreFocus } from './scene.js';
 
 const MEM_KEY = 'atlas-glass-verdicts';
 let memo = {};
@@ -70,6 +71,7 @@ function show(entry) {
   current = entry;
   entry.loaded = false;
   root.hidden = false;
+  focusDialog(root);
   titleEl.textContent = entry.title || '';
   subEl.textContent = entry.sub || '';
   urlEl.textContent = host(entry.abs);
@@ -90,6 +92,7 @@ function close() {
   clearWatchdog();
   current = null;
   if (!root || root.hidden) return;
+  restoreFocus(root);
   root.hidden = true;
   frame.src = 'about:blank';
 }

@@ -1,5 +1,6 @@
 
 import { A, $, esc, canAdminWrite, stateOf } from './config.js';
+import { heardOf } from './unheard.js';
 import {
   boxesOn, crumbLabel, crumbs, descend, hashWithPremise, hiddenAt, leaveTo, lineage, ownHolders,
   planSpots, premiseFromHash, premiseIndex, premiseOfPlan, schematic, standsAt, under,
@@ -296,10 +297,10 @@ export function planRooms(regionId) {
 export function paintPremiseBoxes(container) {
   const { ix, where } = tree();
   if (!ix.size || !container) return;
-  const RANK = ['down', 'degraded', 'maintenance', 'healthy'];
+  const RANK = ['down', 'degraded', 'maintenance', 'unheard', 'healthy'];
   for (const el of container.querySelectorAll('.pm-box')) {
     const id = el.dataset.premise;
-    const states = (A.DATA?.nodes || []).filter((n) => n && under(ix, where.get(n.id), id)).map((n) => stateOf(n.id));
+    const states = (A.DATA?.nodes || []).filter((n) => n && under(ix, where.get(n.id), id)).map((n) => heardOf(n.id));
     const worst = RANK.find((st) => states.includes(st));
     if (worst) el.dataset.state = worst; else delete el.dataset.state;
     el.classList.toggle('pm-box-here', id === premiseScope());
@@ -563,15 +564,16 @@ function paintSheet() {
   sheet.hidden = !on;
   if (!on) return;
   const p = at ? ix.byId.get(at) : { level: '', name: 'Every site', id: '' };
-  const { kids } = schematic(ix, where, A.DATA?.nodes, at, stateOf);
+  const { kids } = schematic(ix, where, A.DATA?.nodes, at, heardOf);
   const cast = at ? castAt(ix, where, A.DATA?.nodes, at, via, stateOf) : [];
   const tiles = kids.map((k) => {
     const dot = k.worst ? `<span class="svc-health ${DOT[k.worst]}" aria-hidden="true"></span>` : '';
     const trouble = k.trouble ? ` · ${k.trouble} in trouble` : '';
+    const unheard = k.unheard ? ` · ${k.unheard} not heard` : '';
     return `<button type="button" class="pm-tile" data-premise="${esc(k.id)}">` +
       `<span class="pm-tile-level">${esc(LEVEL_WORD[k.level] || k.level)}${k.kind ? ` · ${esc(k.kind)}` : ''}</span>` +
       `<span class="pm-tile-name">${dot}${esc(k.name)}</span>` +
-      `<span class="pm-tile-n">${k.count} ${k.count === 1 ? 'host' : 'hosts'}${esc(trouble)}</span></button>`;
+      `<span class="pm-tile-n">${k.count} ${k.count === 1 ? 'host' : 'hosts'}${esc(trouble + unheard)}</span></button>`;
   }).join('');
   const places = cast.map((g) => `<h3 class="pm-sub">${esc(g.title)}</h3><ul class="pm-places">${g.items.map((n) => {
     const dot = n.state && DOT[n.state] ? `<span class="svc-health ${DOT[n.state]}" aria-hidden="true"></span>` : '<span class="pm-dot-none" aria-hidden="true"></span>';

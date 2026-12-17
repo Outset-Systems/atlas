@@ -1,6 +1,7 @@
 import ipaddress
 import logging
 import os
+import re
 
 import envnames
 import theme as _theme
@@ -12,7 +13,7 @@ APP_KEY = "atlas"
 
 APP_NAME = _theme.T["app_name"]
 APP_BRAND = os.environ.get("ATLAS_BRAND", "").strip() or "The Atlas"
-APP_VERSION = "0.2.0-dev.114"
+APP_VERSION = "0.2.0-dev.115"
 ACCENT_COLOR = "#C9A554"
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -70,6 +71,7 @@ def _parse_log_levels(raw):
 LOG_LEVELS, LOG_LEVELS_REJECTED = _parse_log_levels(
     os.environ.get("ATLAS_LOG_LEVELS", ""))
 DEBUG = env_flag("ATLAS_DEBUG", strict=True)
+GZIP = env_flag("ATLAS_GZIP", default=True)
 
 def data_dir():
     return os.path.dirname(os.environ.get("ATLAS_DATA", "/data/lab-data.json")) or "."
@@ -186,6 +188,26 @@ def windows_ca_file():
         if value:
             return name, value
     return None
+
+
+def directory_ca_file():
+    for name in ("ATLAS_DIRECTORY_CA_FILE", "ATLAS_LDAP_CA_FILE"):
+        value = (os.environ.get(name) or "").strip()
+        if value:
+            return name, value
+    return None
+
+
+def directory_extra_groups():
+    raw = (os.environ.get("ATLAS_LDAP_ADMIN_GROUPS") or "").strip()
+    parts = raw.split(";") if ";" in raw else raw.split(",")
+    out = []
+    for p in (x.strip() for x in parts):
+        m = re.match(r"CN=((?:\\.|[^,])+),", p, re.IGNORECASE)
+        name = (m.group(1) if m else p).strip()
+        if name and name not in out:
+            out.append(name)
+    return out
 
 
 def accounts_db_path():

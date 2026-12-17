@@ -1,5 +1,5 @@
 
-import { A, esc } from './config.js';
+import { STATIC, A, esc } from './config.js';
 import * as M from './topology-model.js';
 import * as Geo from './topology-geometry.js';
 import { T, t, stubWords, zones } from './topology-state.js';
@@ -58,7 +58,7 @@ function copyShapes(from, to, filled, rule) {
 function wantLogo(slug) {
   if (logos.has(slug) || !T.svg) return;
   logos.set(slug, 'loading');
-  fetch(`static/icons/${slug}.svg`).then((res) => (res.ok ? res.text() : Promise.reject(new Error(res.status))))
+  fetch(`${STATIC}icons/${slug}.svg`).then((res) => (res.ok ? res.text() : Promise.reject(new Error(res.status))))
     .then((text) => {
       const root = new DOMParser().parseFromString(text, 'image/svg+xml').documentElement;
       if (!root || root.localName !== 'svg') throw new Error('not an svg');

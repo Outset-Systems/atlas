@@ -1,5 +1,5 @@
 
-import { A, esc } from './config.js';
+import { STATIC, A, esc } from './config.js';
 import * as M from './topology-model.js';
 import * as X from './topology-export-model.js';
 import { T, t, addTool, shownGraph, positions, svgEl } from './topology-state.js';
@@ -90,7 +90,7 @@ const sheetFile = (name) => (sheet) => String(sheet.href || '').split('?')[0].en
 async function sheetText(name) {
   const found = sheetsWhere(sheetFile(name))[0];
   if (found) return [...found[1]].map((r) => r.cssText).join('\n');
-  const res = await fetch(`static/${name}`, { cache: 'force-cache' });
+  const res = await fetch(`${STATIC}${name}`, { cache: 'force-cache' });
   if (!res.ok) throw new Error(`${name}: ${res.status}`);
   return res.text();
 }
@@ -122,7 +122,7 @@ function paperValues(live) {
 const fontData = new Map();
 async function fontBase64(file) {
   if (!fontData.has(file)) {
-    const res = await fetch(`static/fonts/${encodeURIComponent(file)}`, { cache: 'force-cache' });
+    const res = await fetch(`${STATIC}fonts/${encodeURIComponent(file)}`, { cache: 'force-cache' });
     if (!res.ok) throw new Error(`${file}: ${res.status}`);
     fontData.set(file, base64(new Uint8Array(await res.arrayBuffer())));
   }

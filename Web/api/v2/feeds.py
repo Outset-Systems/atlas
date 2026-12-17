@@ -11,6 +11,7 @@ import signals
 import tripwires
 from context import atlas
 import redaction
+from engines.authority import gives_state
 from engines.base import NODE_STATES, monitor_map
 from engines.places import service_places, services_of, unmanaged_ids, unmanaged_service_keys
 from redaction import (redact_for_groups, cleared, hidden_node_ids, hidden_slugs, hidden_words,
@@ -105,6 +106,8 @@ def _redact_feed(ctx, feed, groups, data=None):
     if isinstance(feed.get("confirmed_by"), dict):
         out["confirmed_by"] = {k: v for k, v in feed["confirmed_by"].items()
                                if k not in hidden and v != "deception"}
+    out["unheard"] = {k: v for k, v in (feed.get("unheard") or {}).items()
+                      if k not in hidden and (not below or k in on_map) and v != "deception"}
 
     out["services"] = {name: info for name, info in (feed.get("services") or {}).items()
                        if name in monitors}
@@ -181,6 +184,10 @@ def compose(ctx, before_rites=None):
         for key in fixing:
             services[key] = {**(services.get(key) or {}), "state": "maintenance"}
         feed["services"] = services
+
+    feed["unheard"] = {k: v for k, v in (feed.get("unheard") or {}).items()
+                       if k not in unmanaged
+                       and not gives_state((feed.get("nodes") or {}).get(k))}
 
     try:
         data, _, _ = ctx.dataset()

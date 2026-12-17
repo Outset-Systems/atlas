@@ -1,11 +1,14 @@
 
 import { A, CFG, $, esc, themeText, HEALTH_DOT } from './config.js';
-import { tally, colophonText, colophonLook } from './signals-model.js';
+import { tally, colophonText, colophonLook, lastHeard, unheardNow, currentPoll } from './signals-model.js';
+import { session } from './session.js';
+import { beatDue } from './session-model.js';
+import { isUnheard, setUnheard, unheardTitle } from './unheard.js';
 
-const STATE_CLASS = { degraded: 's-degraded', down: 's-down', slumbering: 's-slumber', maintenance: 's-maint' };
+const STATE_CLASS = { degraded: 's-degraded', down: 's-down', slumbering: 's-slumber', maintenance: 's-maint', unheard: 's-unheard' };
 const CAUSED_CLASS = 's-caused';
 const ALL_STATE_CLASSES = Object.values(STATE_CLASS);
-const STATE_VAR = { down: '--sem-down', degraded: '--sem-warn', slumbering: '--sem-slumber', maintenance: '--sem-warn' };
+const STATE_VAR = { down: '--sem-down', degraded: '--sem-warn', slumbering: '--sem-slumber', maintenance: '--sem-warn', unheard: '--sem-slumber' };
 let _hueCache = null;
 function stateHue(state) {
   if (!_hueCache) {
@@ -19,11 +22,23 @@ A.stateHue = stateHue;
 const colophon = $('colophon');
 const COLOPHON_DEFAULT = colophon ? colophon.textContent : themeText('colophon', '— charted by Atlas —');
 
+let sequence = 0;
 let misses = 0;
 let live = false;
 A.signalsFeed = null;
 A.signalsSources = null;
 A.signalsAt = 0;
+
+let last = {};
+
+
+function wearUnheard(mk) {
+  if (mk.classList.contains('s-unmanaged') || !isUnheard(mk.dataset.id)) return;
+  mk.classList.add(STATE_CLASS.unheard);
+  mk.style.setProperty('--mk-hue', stateHue('unheard'));
+  mk.style.setProperty('--mk-glow', 'transparent');
+  mk.title = unheardTitle(mk.dataset.id);
+}
 
 const markersEl = () => $('markers');
 
@@ -41,6 +56,8 @@ A.paintServiceHealth = function paintServiceHealth(rootEl) {
 
 function apply(feed) {
   A.signalsFeed = feed;
+  setUnheard(unheardNow({ feed, last }));
+  last = lastHeard(feed, last);
   dispatchEvent(new CustomEvent('atlas:feed'));
   const nodes = feed?.nodes || {};
   const darkNames = [];
@@ -53,6 +70,7 @@ function apply(feed) {
     mk.title = '';
     if (!info || !info.state || info.state === 'healthy') {
       restoreBase(mk);
+      wearUnheard(mk);
       continue;
     }
     const cls = STATE_CLASS[info.state];
@@ -122,11 +140,13 @@ function restoreBase(mk) {
   mk.style.setProperty('--mk-glow', mk.dataset.hue + '55');
 }
 
-function goStatic(note) {
+function goStatic(note, feed = null) {
+  setUnheard(unheardNow({ feed: feed && { unheard: feed.unheard }, last, lost: true }));
   for (const mk of markersEl().children) {
     mk.classList.remove(...ALL_STATE_CLASSES, CAUSED_CLASS);
     mk.title = '';
     restoreBase(mk);
+    wearUnheard(mk);
   }
   A.signalsFeed = null;
   dispatchEvent(new CustomEvent('atlas:feed'));
@@ -146,27 +166,35 @@ function paintColophon(look) {
 }
 
 async function poll() {
+  const seq = ++sequence;
   try {
-    const res = await fetch('api/v2/signals', { cache: 'no-store' });
+    const res = await fetch('api/v2/signals', { cache: 'no-store', signal: AbortSignal.timeout(20000) });
     if (!res.ok) throw new Error(`signals ${res.status}`);
     const feed = await res.json();
+    if (!currentPoll(seq, sequence)) return;
     const sources = feed.sources || {};
     const anyLive = Object.values(sources).some((s) => s === 'ok');
     misses = 0;
     A.signalsSources = sources;
     A.signalsAt = Date.now();
     if (!anyLive) {
-      goStatic(live ? themeText('silent', '— the watch is silent —') : null);
+      const missed = live || Object.keys(feed.unheard || {}).length > 0;
+      goStatic(missed ? themeText('silent', '— the watch is silent —') : null, feed);
       return;
     }
     live = true;
     apply(feed);
   } catch (err) {
-    A.signalsSources = null;
-    if (++misses >= CFG.SIGNALS_MAX_MISSES && live) {
-      goStatic(themeText('silent', '— the watch is silent —'));
-      live = false;
-    }
+    if (!currentPoll(seq, sequence)) return;
+    missedPoll();
+  }
+}
+
+function missedPoll() {
+  A.signalsSources = null;
+  if ((session.signedOut || ++misses >= CFG.SIGNALS_MAX_MISSES) && live) {
+    goStatic(session.signedOut ? '— signed out —' : themeText('silent', '— the watch is silent —'));
+    live = false;
   }
 }
 
@@ -174,10 +202,18 @@ A.refreshSignals = function refreshSignals() { return poll(); };
 
 A.repaintSignals = function repaintSignals() {
   if (A.signalsFeed) apply(A.signalsFeed);
+  else for (const mk of markersEl().children) wearUnheard(mk);
 };
 
 A.startSignals = function startSignals() {
   if (!CFG.SIGNALS_POLL_MS) return;
   poll();
-  setInterval(poll, CFG.SIGNALS_POLL_MS);
+  let beat = 0;
+  setInterval(() => { if (beatDue(session.signedOut, ++beat)) poll(); }, CFG.SIGNALS_POLL_MS);
+  addEventListener('atlas:session', () => {
+    if (!session.signedOut) return;
+    missedPoll();
+    poll();
+  });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && session.signedOut) poll(); });
 };

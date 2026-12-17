@@ -1,22 +1,23 @@
 <!DOCTYPE html>
-<html lang="en" data-shell="{{ theme.shell }}">
+<html lang="en" data-shell="{{ theme.shell }}" data-static="static/{{ asset_dir }}">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>{{ realm_title }}</title>
-<link rel="icon" type="image/svg+xml" href="static/favicon.svg?v={{ v }}">
-<link rel="stylesheet" href="static/fonts.css?v={{ v }}">
-<link rel="stylesheet" href="static/outset-calendar.css?v={{ v }}">
-<link rel="stylesheet" href="static/atlas.css?v={{ v }}">
-<link rel="stylesheet" href="static/desk.css?v={{ v }}">
-<link rel="stylesheet" href="static/views.css?v={{ v }}">
-<link rel="stylesheet" href="static/rail.css?v={{ v }}">
-<link rel="stylesheet" href="static/scenes.css?v={{ v }}">
-<link rel="stylesheet" href="static/topology.css?v={{ v }}">
-<link rel="stylesheet" href="static/topology-canvas.css?v={{ v }}">
-{% if theme.stylesheet %}<link rel="stylesheet" href="static/themes/{{ theme.stylesheet }}?v={{ v }}">
+<link rel="icon" type="image/svg+xml" href="static/{{ asset_dir }}favicon.svg">
+<link rel="stylesheet" href="static/{{ asset_dir }}fonts.css">
+<link rel="stylesheet" href="static/{{ asset_dir }}outset-calendar.css">
+<link rel="stylesheet" href="static/{{ asset_dir }}atlas.css">
+<link rel="stylesheet" href="static/{{ asset_dir }}desk.css">
+<link rel="stylesheet" href="static/{{ asset_dir }}views.css">
+<link rel="stylesheet" href="static/{{ asset_dir }}rail.css">
+<link rel="stylesheet" href="static/{{ asset_dir }}scenes.css">
+<link rel="stylesheet" href="static/{{ asset_dir }}topology.css">
+<link rel="stylesheet" href="static/{{ asset_dir }}topology-canvas.css">
+{% if theme.stylesheet %}<link rel="stylesheet" href="static/{{ asset_dir }}themes/{{ theme.stylesheet }}">
 {% endif %}<link rel="preload" as="image" href="{{ map_image }}" fetchpriority="high">
-</head>
+{% for module in preload %}<link rel="modulepreload" href="static/{{ asset_dir }}js/{{ module }}">
+{% endfor %}</head>
 <body class="pre{{ ' world-first' if ground == 'world' else '' }}" data-editable="{{ '1' if editable else '0' }}" data-seeded="{{ '1' if seeded else '0' }}" data-demo="{{ '1' if demo else '0' }}" data-world-tiles="{{ '1' if world_tiles else '0' }}" data-world-tiles-v="{{ world_tiles_v }}" data-world-buildings="{{ world_buildings }}" data-streets-fetch="{{ '1' if streets_fetch else '0' }}">
 
 <div id="veil">
@@ -815,7 +816,7 @@
     </div>
   </div>
 </div>
-<script src="static/js/vendor/outset-calendar.js?v={{ v }}"></script>
+<script src="static/{{ asset_dir }}js/vendor/outset-calendar.js"></script>
 
 
 <div id="seals" aria-hidden="true">
@@ -939,7 +940,7 @@
       <span class="pal-glyph" aria-hidden="true">⌕</span>
       <input id="pal-input" type="text" autocomplete="off" spellcheck="false"
              placeholder="Find a host or service…" aria-label="Find a host or service"
-             role="combobox" aria-expanded="true" aria-controls="pal-list">
+             role="combobox" aria-expanded="false" aria-controls="pal-list">
       <span class="pal-hint" aria-hidden="true">↑↓ · ↵ · esc</span>
     </div>
     <div id="pal-list" role="listbox"></div>
@@ -978,6 +979,11 @@
   </div>
   <iframe id="embed-max-frame" title="Dashboard"></iframe>
   <div id="embed-max-native" hidden></div>
+</div>
+
+<div id="signed-out" role="alert" hidden>
+  <span>You are signed out. What you see is no longer being updated.</span>
+  <a href="./">Sign in</a>
 </div>
 
 <button id="drift-note" hidden aria-live="polite" title="Show what the watch sees that the map has not charted">
@@ -1111,6 +1117,6 @@
 <section id="premise-sheet" class="premise-sheet" aria-label="Premise" hidden></section>
 <div id="premise-announce" class="sr-only" aria-live="polite"></div>
 <script type="application/json" id="atlas-config">{{ (client_config or {})|tojson }}</script>
-<script type="module" src="static/js/atlas.js?v={{ v }}"></script>
+<script type="module" src="static/{{ asset_dir }}js/atlas.js"></script>
 </body>
 </html>

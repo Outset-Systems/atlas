@@ -355,7 +355,7 @@ function describeRow(row) {
       ['Open', h.days_open !== null && h.days_open !== undefined ? M.daysWord(h.days_open) : '']],
     html: ((h.patches || []).length || accepted.length
       ? (h.patches || []).map(upgradeHTML).join('') + accepted.map(patchHTML).join('')
-      : '<p class="scn-hint">Nothing missing.</p>') +
+      : h.missing ? '' : '<p class="scn-hint">Nothing missing.</p>') +
       (also ? `<p class="th-also">${esc(also)}</p>` : '') +
       (push ? `<p class="th-press-line">${esc(push)}</p>` : ''),
     lists: DEMO() ? [] : [{ title: 'Accepted', items: accepted.map((f) => ({

@@ -225,10 +225,12 @@ def integrations_save():
             return str(given or "").strip() or integrations._env(key)
         return integrations.get(key)
 
-    for key in integrations.URLS:
+    for key in integrations.URLS + integrations.LDAPS_URLS:
         value = in_force(key)
-        if value and not _valid_url(value):
-            return jsonify({"error": f"{key} must be an http(s) URL with a host."}), 422
+        ldaps = key in integrations.LDAPS_URLS
+        if value and not _valid_url(value, ("ldaps",) if ldaps else ("http", "https")):
+            said = "an ldaps:// address" if ldaps else "an http(s) URL"
+            return jsonify({"error": f"{key} must be {said} with a host."}), 422
         if integrations.moves_secret(key, proposed, saving=True):
             return jsonify({"error": _secret_stays_home()}), 422
     hosts = str(proposed.get("ATLAS_EMBED_HOSTS", "") or "")

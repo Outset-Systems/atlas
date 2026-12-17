@@ -10,7 +10,7 @@ from security import actor, write_refusal
 log = logging.getLogger("atlas.api.v2")
 from . import NAME_LIMIT, _body, _part, _text
 from .admin import (
-    _has_ldap_admin_proof, _local_admin_exists, _remember_ldap_admin_proof, admin_bp,
+    _access_proof, _has_ldap_admin_proof, _local_admin_exists, _remember_ldap_admin_proof, admin_bp,
 )
 
 
@@ -115,10 +115,21 @@ def auth_settings_save():
     if "local" in backends and not _local_admin_exists() and not _has_ldap_admin_proof():
         log.warning("v2: directory settings saved with no local admin present")
 
+    import atlas_auth
+    refusal = _access_proof("directory settings", "change these settings")
+    if refusal:
+        return refusal
+
+    was = auth_config.effective()
     try:
         effective = auth_config.save(proposed)
     except (ValueError, OSError) as e:
         return jsonify({"error": f"could not save: {e}"}), 500
+    if atlas_auth.sessions_enabled():
+        import accounts
+        changed = [k for k in auth_config.ALLOWED if was.get(k) != effective.get(k)]
+        accounts.audit("directory_settings", atlas_auth.current_account()["username"],
+                       atlas_auth.client_ip(), "changed " + (", ".join(changed) or "nothing"))
     log.info("v2: directory settings changed by %s", actor())
     return jsonify({"ok": True, "settings": effective,
                     "sources": auth_config.sources(),

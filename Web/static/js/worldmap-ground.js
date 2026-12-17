@@ -120,7 +120,7 @@ function styleFor(tilesUrl, overture = false) {
   return style;
 }
 
-const STATES = new Set(['healthy', 'degraded', 'down', 'maintenance']);
+const STATES = new Set(['healthy', 'degraded', 'down', 'maintenance', 'unheard']);
 
 const realFilter = (ids) => ['in', ['id'], ['literal', ids]];
 

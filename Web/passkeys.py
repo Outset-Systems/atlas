@@ -3,6 +3,7 @@ import hmac
 import ipaddress
 import json
 import logging
+import secrets
 import time
 from urllib.parse import urlparse
 
@@ -171,8 +172,16 @@ def verify_sign_in(credential, entry, key, acc, secret):
             given = base64url_to_bytes(str(handle))
         except Exception:
             raise Refused("unreadable user handle") from None
-        if not hmac.compare_digest(given, user_handle(acc["id"], secret)):
+        expected = acc["passkey_handle"]
+        if expected is None:
+            expected = user_handle(acc["id"], secret)
+        if not hmac.compare_digest(given, expected):
             raise Refused("user handle names another account")
+        if acc["passkey_handle"] is None and acc["active"] and for_account(acc):
+            import accounts
+            pinned = accounts.pin_passkey_handle(acc["id"], expected)
+            if pinned is None or not hmac.compare_digest(given, pinned):
+                raise Refused("user handle names another account")
     return checked
 
 
@@ -186,9 +195,13 @@ def registration_options(acc, store, secret, name=""):
                                           ResidentKeyRequirement,
                                           UserVerificationRequirement)
     held = accounts.list_passkeys(acc["id"])
+    handle = acc["passkey_handle"]
+    if handle is None:
+        handle = accounts.pin_passkey_handle(
+            acc["id"], user_handle(acc["id"], secret) if held else secrets.token_bytes(32))
     opts = generate_registration_options(
         rp_id=rp_id(), rp_name=settings.APP_BRAND,
-        user_id=user_handle(acc["id"], secret), user_name=acc["username"],
+        user_id=handle, user_name=acc["username"],
         user_display_name=acc.get("display_name") or acc["username"],
         authenticator_selection=AuthenticatorSelectionCriteria(
             resident_key=ResidentKeyRequirement.REQUIRED,

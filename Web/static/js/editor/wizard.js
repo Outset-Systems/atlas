@@ -1,5 +1,6 @@
 
 import { A, CFG, $, esc } from '../config.js';
+import { focusDialog, restoreFocus } from '../scene.js';
 import Editor from './store.js';
 import { buildForm, makeEl as el } from './form.js';
 import { openDesk } from './panel.js';
@@ -14,6 +15,7 @@ import * as Alerts from '../alert-store.js';
 import { tOr } from '../alert-forms.js';
 import { plural } from '../words-model.js';
 import { setups } from '../connections-model.js';
+import { askProof } from '../account.js';
 
 let root, bodyEl, stepEl, sideEl, countEl;
 let mem = remembered('');
@@ -940,6 +942,20 @@ STEP_DRAW.alerts = async function stepAlerts() {
 
 const SIGNIN = { local: 'local accounts', ldap: 'your directory (LDAP)', oidc: 'single sign-on (OIDC)' };
 
+function tokenButton(label, name, ask, out, run) {
+  return button(label, '', async (e) => {
+    if (!name.value.trim()) { name.focus(); return; }
+    if (CFG.AUTH.canSignOut) {
+      askProof(ask, { title: label, go: 'Create', run });
+      return;
+    }
+    e.target.disabled = true;
+    try { await run(); }
+    catch (err) { out.hidden = false; out.textContent = err.message; }
+    finally { e.target.disabled = false; }
+  });
+}
+
 STEP_DRAW.finish = async function stepFinish() {
   const mine = turn;
   const charted = Editor.entries('nodes').length;
@@ -996,20 +1012,16 @@ STEP_DRAW.finish = async function stepFinish() {
       name.setAttribute('aria-label', 'What the token is for');
       const out = el('div', 'wiz-token');
       out.hidden = true;
-      row.append(name, button('Make a token', '', async (e) => {
-        if (!name.value.trim()) { name.focus(); return; }
-        e.target.disabled = true;
-        try {
-          const made = await Editor.issueToken(name.value.trim(), tok.default_days ?? null);
-          out.hidden = false;
-          out.innerHTML = 'Copy this now. It will not be shown again. It is read-only and refused from outside the local network.' +
-            `<pre class="wiz-mono">${esc(made.secret)}</pre>`;
-          tokenState.textContent = `● ${plural(n + 1, 'token', 'tokens')}`;
-          name.value = '';
-        } catch (err) { out.hidden = false; out.textContent = err.message; }
-        e.target.disabled = false;
+      const ask = el('div', 'wiz-ask');
+      row.append(name, tokenButton('Make a token', name, ask, out, async (proof) => {
+        const made = await Editor.issueToken(name.value.trim(), tok.default_days ?? null, proof);
+        out.hidden = false;
+        out.innerHTML = 'Copy this now. It will not be shown again. It is read-only and refused from outside the local network.' +
+          `<pre class="wiz-mono">${esc(made.secret)}</pre>`;
+        tokenState.textContent = `● ${plural(n + 1, 'token', 'tokens')}`;
+        name.value = '';
       }));
-      tokenCard.append(row, out);
+      tokenCard.append(row, ask, out);
     } else {
       row.append(button('Open Settings', '', toSettings));
       tokenCard.append(row);
@@ -1065,28 +1077,24 @@ async function threatsCard(card, mine) {
   name.setAttribute('aria-label', 'Which machine the token is for');
   const out = el('div', 'wiz-token');
   out.hidden = true;
-  row.append(name, button('Make a packages token', '', async (e) => {
-    if (!name.value.trim()) { name.focus(); return; }
-    e.target.disabled = true;
-    try {
-      const fresh = await Editor.issuePackagesToken(`Threats · ${name.value.trim()}`, null);
-      const base = new URL('api/v2/mcp', document.baseURI).href;
-      const lines = setups('', 'packages', base, new URL('api/v2/signals', document.baseURI).href);
-      out.hidden = false;
-      out.innerHTML = 'Copy this now. It will not be shown again. It belongs to the first machine that reports with it.' +
-        `<pre class="wiz-mono">${esc(fresh.secret)}</pre>` +
-        (read.enabled ? '' : '<div class="wiz-needs">THREATS is off: the machine\u2019s reports are refused until ATLAS_THREATS=1 and a restart.</div>') +
-        Object.values(lines).map((l) => `<details class="wiz-setup"><summary class="wiz-side-h">${esc(l.name)} · ${esc(l.lang)}</summary>` +
-          `<div class="wiz-fin-l">${esc(l.note)}</div><pre class="wiz-mono">${esc(l.text)}</pre></details>`).join('');
-      made += 1;
-      const now = plural(made, 'packages token', 'packages tokens');
-      state.textContent = state.textContent.replace(tokens, now);
-      tokens = now;
-      name.value = '';
-    } catch (err) { out.hidden = false; out.textContent = err.message; }
-    e.target.disabled = false;
+  const ask = el('div', 'wiz-ask');
+  row.append(name, tokenButton('Make a packages token', name, ask, out, async (proof) => {
+    const fresh = await Editor.issuePackagesToken(`Threats · ${name.value.trim()}`, null, proof);
+    const base = new URL('api/v2/mcp', document.baseURI).href;
+    const lines = setups('', 'packages', base, new URL('api/v2/signals', document.baseURI).href);
+    out.hidden = false;
+    out.innerHTML = 'Copy this now. It will not be shown again. It belongs to the first machine that reports with it.' +
+      `<pre class="wiz-mono">${esc(fresh.secret)}</pre>` +
+      (read.enabled ? '' : '<div class="wiz-needs">THREATS is off: the machine\u2019s reports are refused until ATLAS_THREATS=1 and a restart.</div>') +
+      Object.values(lines).map((l) => `<details class="wiz-setup"><summary class="wiz-side-h">${esc(l.name)} · ${esc(l.lang)}</summary>` +
+        `<div class="wiz-fin-l">${esc(l.note)}</div><pre class="wiz-mono">${esc(l.text)}</pre></details>`).join('');
+    made += 1;
+    const now = plural(made, 'packages token', 'packages tokens');
+    state.textContent = state.textContent.replace(tokens, now);
+    tokens = now;
+    name.value = '';
   }));
-  box.append(row, out);
+  box.append(row, ask, out);
 }
 
 export const OPEN_EDITOR = 'atlas.setup.editor';
@@ -1125,13 +1133,14 @@ export async function openWizard({ ground = '' } = {}) {
   } catch {   }
   root.classList.add('open');
   root.setAttribute('aria-hidden', 'false');
-  go(firstGround ? 'name' : mem.step);
-  root.querySelector('.wiz-panel')?.focus();
+  focusDialog(root, () => go(firstGround ? 'name' : mem.step));
 }
 
 export function close() {
   if (!root) return;
+  for (const ask of root.querySelectorAll('.wiz-ask')) ask.textContent = '';
   for (const box of root.querySelectorAll('.wiz-token')) { box.hidden = true; box.textContent = ''; }
+  restoreFocus(root);
   root.classList.remove('open');
   root.setAttribute('aria-hidden', 'true');
 }

@@ -1,10 +1,10 @@
 import requests
 
 import integrations
-from importers import hyperv, komodo, kuma, netbox, portainer, proxmox, unifi, windows
+from importers import directory, hyperv, komodo, kuma, netbox, portainer, proxmox, unifi, windows
 from importers.wire import Refused as _Refused
 
-CONNECTORS = (proxmox, hyperv, windows, portainer, komodo, netbox, unifi, kuma)
+CONNECTORS = (proxmox, hyperv, windows, directory, portainer, komodo, netbox, unifi, kuma)
 
 SYSTEMS = tuple(m.SYSTEM for m in CONNECTORS)
 _BY_KEY = {s["key"]: s for s in SYSTEMS}
@@ -43,6 +43,10 @@ def relayed(key):
 
 def field(key, kind):
     return [f[0] for f in _BY_KEY[key]["fields"] if f[3] == kind]
+
+
+def schemes(key):
+    return tuple(_BY_KEY[key].get("schemes") or ("http", "https"))
 
 
 def credentials(key, value):

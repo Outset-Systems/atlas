@@ -1,6 +1,7 @@
 
 import { A, CFG, $, esc, host, zoneById, FALLBACK_HUE } from './config.js';
 import { rankWithin } from './palette-model.js';
+import { focusDialog, restoreFocus } from './scene.js';
 import { openPremise, siteOf, sitesAtTop } from './premises.js';
 import { levelFor } from './scene-places.js';
 
@@ -58,11 +59,10 @@ function buildIndex() {
 function render() {
   const q = input.value.trim().toLowerCase();
   shown = rankWithin(items, q, CFG.PALETTE_MAX);
-  active = 0;
 
   listEl.innerHTML = shown.length
     ? shown.map((it, i) => (
-        `<button class="pal-row${i === 0 ? ' active' : ''}" data-i="${i}" role="option">` +
+        `<button class="pal-row" data-i="${i}" id="pal-option-${i}" role="option" tabindex="-1">` +
         `<span class="pal-dot" style="background:${esc(it.hue)}"></span>` +
         `<span class="pal-kind">${it.kind === 'site' ? '▣' : it.kind === 'place' ? '◆' : '›'}</span>` +
         `<span class="pal-label">${esc(it.label)}</span>` +
@@ -70,18 +70,25 @@ function render() {
       )).join('')
     : `<div class="pal-empty">No host or service by that name.</div>`;
 
+  setActive(0);
   for (const row of listEl.children) {
-    if (!row.dataset) continue;
+    if (row.dataset.i === undefined) continue;
     row.addEventListener?.('mousemove', () => setActive(Number(row.dataset.i)));
     row.addEventListener?.('click', () => shown[Number(row.dataset.i)]?.run());
   }
 }
 
 function setActive(i) {
-  if (!shown.length) return;
+  if (!shown.length) {
+    input.removeAttribute('aria-activedescendant');
+    return;
+  }
   active = (i + shown.length) % shown.length;
   for (const row of listEl.children) {
-    if (row.dataset) row.classList.toggle('active', Number(row.dataset.i) === active);
+    const selected = Number(row.dataset.i) === active;
+    row.classList.toggle('active', selected);
+    row.setAttribute('aria-selected', String(selected));
+    if (selected) input.setAttribute('aria-activedescendant', row.id);
   }
   listEl.children[active]?.scrollIntoView({ block: 'nearest' });
 }
@@ -92,15 +99,18 @@ function open() {
   root.classList.add('open');
   root.setAttribute('aria-hidden', 'false');
   input.value = '';
+  input.setAttribute('aria-expanded', 'true');
   render();
-  input.focus();
+  focusDialog(root, () => input.focus());
 }
 
 function close() {
   if (!root) return;
+  input.setAttribute('aria-expanded', 'false');
+  input.removeAttribute('aria-activedescendant');
+  restoreFocus(root);
   root.classList.remove('open');
   root.setAttribute('aria-hidden', 'true');
-  input.blur();
 }
 A.openPalette = open;
 A.closePalette = close;

@@ -18,6 +18,9 @@ class KumaAdapter(_Adapter):
     def use_map(self, data):
         self.monitor_map = monitor_map(data)
 
+    def speaks_for(self):
+        return {nid for nid in self.monitor_map.values() if nid}
+
     def _fetch(self):
         resp = runtime.get(
             self.url + "/metrics",

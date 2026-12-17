@@ -182,6 +182,9 @@ does not answer is reported, and the rest of the feed is still sent.
 in this feed. A host under repair is not in it: its state comes from the
 window.
 
+`unheard` maps a host's id to the silent source that should be speaking for it.
+Such a host has no state here, and the map draws it as not heard.
+
 `sources_at` gives each source the time it last answered, or null if it has
 not since the server started. Each server process keeps its own, in memory.
 
@@ -479,9 +482,10 @@ Under `/api/v2` (every path in this table has that prefix):
 | `POST /admin/locate` | admin | Where an address or a zip code is: `{"query", "country"?}` → `{"lat", "lon", "found", "matches"}`: the best place, and `matches`, up to three places best first (`[{"lat", "lon", "found"}]`) for the editor's "Which one" list. A query that is two numbers, `lat, lon`, is that place, asked of no one. Asked on the press of the map editor's Build map or Find of the service `ATLAS_ADDRESS_LOOKUP` names, else OpenStreetMap's Nominatim. Only the lookup: the site is saved through `/admin/ops`. 422 with one sentence when nothing is found. |
 | `POST /admin/world-tiles` | admin | Fetch the streets round every placed site (the stored coordinates; the body is not read) into this Atlas's own tile file, from the Protomaps daily build of OpenStreetMap; tiles already held are kept and not fetched again. The buildings in its close-up tiles (zoom 13 to 15) are then swapped for the Overture Maps Foundation's outlines, read by byte ranges from Overture's public buildings file (the newest release), whenever tiles were fetched or a newer release is out; if Overture does not answer, the streets are kept without them. → `{"sites", "left_out", "tiles", "fetched", "bytes", "build", "v", "buildings", "houses", "houses_say"}`: `buildings` the Overture release in the file ('' for none), `houses` the outlines put in this time (null when none were), `houses_say` the sentence when they failed ('' otherwise). 409 when `ATLAS_WORLD_TILES` names the operator's own file or the data store is not files; 422 with one sentence when no site is placed or the source did not answer. |
 | `GET /admin/starters`; `POST /admin/starters/<id>` | admin | The starting maps, and beginning an empty Atlas from one. |
-| `GET` and `POST /admin/auth`; `POST /admin/auth/test` | admin | Directory sign-in settings, and a test of them. |
+| `GET` and `POST /admin/auth`; `POST /admin/auth/test` | admin | Directory sign-in settings and a test of them. Saving settings requires the same proof as creating a token. |
 | `GET` and `POST /admin/integrations`; `POST /admin/integrations/test`; `GET /admin/deployment` | admin | The live sources, a test of each, and the read-only list of every setting. |
-| `GET` and `POST /admin/tokens`; `DELETE /admin/tokens/<id>`; `POST /admin/tokens/access`; `GET /admin/tokens/reads` | admin | API tokens, turning agent access on or off, and what each token read. |
+| `POST /admin/tokens`; `POST /admin/tokens/access` with `{"on": true}` | admin | Create a token or enable agent access. In `accounts` and `hybrid`, sign in to Atlas itself and send the acting admin's own `current` password in the JSON body. Single sign-on admins must have signed in within five minutes instead. Include a fresh `code` if the admin has an authenticator. In `hub` and `standalone` no extra proof is needed. |
+| `GET /admin/tokens`; `GET /admin/tokens/reads`; `DELETE /admin/tokens/<id>`; `POST /admin/tokens/access` with `{"on": false}` | admin | List tokens, see what each read, revoke a token or turn agent access off. No password or code is required. |
 | `GET /admin/connections`; `POST /admin/connections/test`, `/review`, `/import` | admin | The systems an Atlas reads: test one, review what it knows, add what was ticked. |
 | `GET /admin/shadow` | admin | How often Atlas's own checks agreed with Kuma's monitors. |
 

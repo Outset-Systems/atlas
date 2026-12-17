@@ -23,10 +23,14 @@ _TRAEFIK_LINE = ('{job="traefik"} | pattern `<ip> - <_> [<_>] "<method> <path> <
 _NET_DEV = 'device!~"lo|veth.*|br.*|docker.*|virbr.*|tap.*"'
 
 SSH_STREAM = '{job="auth"}'
-SSH_REFUSED = (SSH_STREAM + ' |~ "Failed password|Invalid user|authentication failure|'
-               'Refusing certificate|Connection closed by authenticating user|'
-               'Disconnected from authenticating user|maximum authentication attempts"')
-SSH_ACCEPTED = SSH_STREAM + ' |= "Accepted"'
+_SSH_START = (r'^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d)|'
+              r'[A-Z][a-z]{2} +\d{1,2} \d\d:\d\d:\d\d) \S+ sshd(-session)?\[\d+\]: ')
+SSH_SIGN_IN = _SSH_START + r'Accepted \S+ for (?P<user>.+) from \S+ port \d+( |$)'
+SSH_ACCEPTED = SSH_STREAM + ' |= "Accepted" |~ `' + SSH_SIGN_IN + '`'
+SSH_REFUSED = (SSH_STREAM + ' |= "sshd" |~ `' + _SSH_START +
+               r'(error: |fatal: )?(Failed password|Invalid user|(pam_\w+\(sshd:auth\): )?authentication failure|'
+               r'Refusing certificate|Connection closed by authenticating user|'
+               r'Disconnected from authenticating user|maximum authentication attempts)\b`')
 
 CATALOGUE = {
     "containers.cpu": dict(

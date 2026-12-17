@@ -14,6 +14,7 @@ import { mountGround } from './worldmap-ground.js';
 import { HIDDEN_KEY, TILE_LAYERS, hiddenFrom } from './rail-model.js';
 import { overviewLayered } from './views.js';
 import { mayEditMap, stateOf } from './config.js';
+import { heardOf } from './unheard.js';
 import { looseToSite } from './location-set-model.js';
 
 const layer = $('world-map');
@@ -25,6 +26,7 @@ function siteWhat(s) {
   const what = [`${s.count} ${s.count === 1 ? 'host' : 'hosts'}`];
   if (s.buildings > 1) what.unshift(`${s.buildings} buildings`);
   if (s.trouble) what.push(`${s.trouble} in trouble`);
+  if (s.unheard) what.push(`${s.unheard} not heard`);
   return what;
 }
 
@@ -254,7 +256,7 @@ function coreSpec(sites) {
       const at = new Map(held.map((n, i) => [n.id, spots[i]]));
       return {
         items: held.map((n) => {
-          const st = stateOf(n.id);
+          const st = heardOf(n.id);
           return { key: `n:${n.id}`, kind: 'item', id: n.id, name: n.name, at: at.get(n.id), open: openItem === n.id, plain: true,
             state: st || '', watch: watchNow()?.get(n.id)?.voice || '', kev: kevNodes().has(n.id), dev: devOf(n.device || ''),
             what: String(n.device || nodes.get(n.id)?.role || '').replace(/-/g, ' '),
@@ -288,7 +290,7 @@ function coreSpec(sites) {
       if (n.kind === 'service') {
         return { key: n.key, kind: 'service', id: n.id, name: n.name, at: lay.at[n.key], what: svc.get(n.id)?.desc || 'service', dot: '' };
       }
-      const st = stateOf(n.id);
+      const st = heardOf(n.id);
       const it = core.items.find((x) => x.id === n.id);
       return { key: n.key, kind: 'item', id: n.id, name: n.name, at: lay.at[n.key], open: openItem === n.id,
         state: st || '', watch: watch?.get(n.id)?.voice || '', kev: kevNodes().has(n.id), dev: devOf(it?.device || ''),
@@ -451,8 +453,8 @@ async function putAtSite(btn) {
 function paint() {
   if (!layer) return;
   const { ix, where } = tree();
-  const real = ix.size ? worldSites(ix, where, A.DATA?.nodes, stateOf) : [];
-  const home = real.length ? null : impliedSite(A.DATA, zone, stateOf);
+  const real = ix.size ? worldSites(ix, where, A.DATA?.nodes, heardOf) : [];
+  const home = real.length ? null : impliedSite(A.DATA, zone, heardOf);
   if (!home) inHome = false;
   const sites = home ? [home] : real;
   const can = Boolean(A.DATA) && groundSeen(A.DATA) === 'world' && (A.VIEW === 'map' || overviewLayered()) && !A.PHONE;
@@ -810,7 +812,7 @@ let pickOff = null;
 const PICK_SAY = 'Pick the building, then press your building on the street map: the site stands on it, and that building is lit in its place, at its own size. Escape calls it off.';
 function pickSite() {
   const { ix, where } = tree();
-  const sites = ix.size ? worldSites(ix, where, A.DATA?.nodes, stateOf) : [];
+  const sites = ix.size ? worldSites(ix, where, A.DATA?.nodes, heardOf) : [];
   return sites.find((s) => s.id === atSite) || (sites.length === 1 ? sites[0] : null);
 }
 function paintPick() {

@@ -15,6 +15,7 @@ export function band(h) {
   if (row.state === 'stale') return { cls: 's-unknown', word: 'not heard' };
   if (row.state === 'accepted') return { cls: 's-unknown', word: 'accepted' };
   if (row.state === 'pending') return { cls: 's-unknown', word: 'matching' };
+  if (row.state === 'partial') return { cls: 's-unknown', word: 'partial' };
   if (row.state === 'unsupported') return { cls: 's-unknown', word: 'not matched' };
   return { cls: 's-calm', word: 'clear' };
 }
@@ -142,7 +143,7 @@ export function barWords(bar) {
 export function groups(hosts) {
   const order = [
     ['exposed', 'EXPOSED NOW'], ['accepted', 'ACCEPTED'], ['stale', 'NOT HEARD FROM'], ['pending', 'WAITING TO BE MATCHED'],
-    ['unsupported', 'NOT MATCHED'], ['clear', 'CLEAR'],
+    ['partial', 'PARTLY CHECKED'], ['unsupported', 'NOT MATCHED'], ['clear', 'CLEAR'],
   ];
   return order.map(([key, head]) => ({ key, head, members: list(hosts).filter((h) => h.state === key) }))
     .filter((g) => g.members.length);
@@ -154,6 +155,7 @@ export function systemWord(h) {
 
 export function alsoLine(h) {
   const bits = [];
+  if (h?.missing) bits.push(`${countWord(h.missing)} could not be read`);
   if (h?.unfixed) bits.push(`${h.unfixed} ${h.unfixed === 1 ? 'advisory touches' : 'advisories touch'} a package with no fix yet`);
   if (h?.routine) bits.push(`${h.routine} routine ${h.routine === 1 ? 'update' : 'updates'} with no CVE`);
   return bits.length ? `Also waiting: ${bits.join('; ')}.` : '';

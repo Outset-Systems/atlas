@@ -1,5 +1,5 @@
 
-import { A, CFG, REDUCED, $, esc, zoneById, nodeById, FALLBACK_HUE } from './config.js';
+import { STATIC, A, CFG, REDUCED, $, esc, zoneById, nodeById, FALLBACK_HUE } from './config.js';
 import { placeLabels } from './label-model.js';
 import { applyOverrides, onStyleArt, dragOnMap, keepSpot } from './places.js';
 import { buildRoutes, buildTerritories } from './roads.js';
@@ -272,7 +272,7 @@ function buildMarkers() {
     if (/^[a-z0-9][a-z0-9-]{0,39}$/.test(sigil)) {
       mk.classList.add('mk-sigil');
       const core = mk.querySelector('.mk-core');
-      core.style.webkitMaskImage = core.style.maskImage = `url("static/icons/${sigil}.svg")`;
+      core.style.webkitMaskImage = core.style.maskImage = `url("${STATIC}icons/${sigil}.svg")`;
     }
     mk.addEventListener('click', (e) => {
       if (mk.dataset.dragged) { delete mk.dataset.dragged; return; }

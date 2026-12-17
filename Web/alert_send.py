@@ -462,6 +462,7 @@ class _Response:
     def __init__(self, conn, resp, timer):
         self._conn, self._resp, self._timer = conn, resp, timer
         self.status = resp.status
+        self.headers = getattr(resp, "headers", None)
 
     def read(self, amount):
         return self._resp.read(amount, decode_content=False)
@@ -591,6 +592,7 @@ def _send(dest, message, resolver, transport):
         return _result("unreachable", why=why)
     try:
         status = int(resp.status)
+        after = (getattr(resp, "headers", None) or {}).get("Retry-After")
         try:
             resp.read(MAX_READ)
         except Exception:
@@ -607,7 +609,13 @@ def _send(dest, message, resolver, transport):
     else:
         outcome, why = "refused", f"HTTP {status}"
     log.info("alert to %s: %s (HTTP %s)", dest.get("id"), outcome, status)
-    return _result(outcome, status, why)
+    result = _result(outcome, status, why)
+    if status in (408, 425, 429) or 500 <= status < 600:
+        result["retry"] = True
+        if isinstance(after, str) and re.fullmatch(r"[0-9]+", after.strip()):
+            digits = after.strip().lstrip("0")
+            result["retry_after"] = min(3600, int(digits[:5] or "0"))
+    return result
 
 
 

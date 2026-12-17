@@ -85,7 +85,8 @@ def _unbundled_dirs():
 
 
 def url_of(name, bundled):
-    return f"static/map/{name}" if bundled else f"map-art/{name}"
+    import assets
+    return f"static/{assets.DIRECTORY}map/{name}" if bundled else f"map-art/{name}"
 
 
 def read_upload(name):

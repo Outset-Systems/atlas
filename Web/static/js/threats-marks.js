@@ -1,5 +1,5 @@
 
-import { $, getJSON, canAdminWrite, CFG } from './config.js';
+import { $, getJSON, canAdminWrite, CFG, visibleInterval } from './config.js';
 
 const API = () => (!canAdminWrite() && CFG.DEMO_THREATS ? 'api/v2/threats/marks' : 'api/v2/admin/threats/marks');
 const EVERY_MS = 10 * 60 * 1000;
@@ -44,7 +44,6 @@ async function read() {
 
 export function watchKev() {
   if (!(canAdminWrite() || CFG.DEMO_THREATS)) return;
-  read();
-  setInterval(read, EVERY_MS);
+  visibleInterval(read, EVERY_MS, true);
   addEventListener('atlas:feed', paintPicture);
 }

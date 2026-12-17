@@ -91,6 +91,29 @@ and the sites' coordinates are shown to admins only.
 
 ## Hardening log
 
+### 2026-12-17
+
+- **The idle sign-out works on an open tab.** The map asks for its live states
+  every 30 seconds, and each request counted as use, so a page left open stayed
+  signed in until the absolute limit. The page now marks what it asks by itself
+  once nobody has touched it for a minute, and the server does not renew the
+  session for it. The mark can only shorten a session.
+- **The directory settings ask for the admin's own password.** They decide which
+  directory groups are admins, and were saved on the session cookie alone.
+  Saving them is now in the sign-in history, with the settings that changed.
+- **Making an API token and turning agent access on ask for it too.** Both are in
+  the sign-in history. Turning access off and revoking a token still take no
+  password: they only take access away.
+- **A passkey survives a change of `ATLAS_SECRET_KEY`.** The id a passkey files an
+  account under was made from that key, so rotating it broke every passkey. Each
+  account now keeps its own id; existing passkeys keep theirs, pinned at start.
+  Start this release once with the old key before changing it. Changing a
+  password still removes the account's passkeys.
+- **A crafted SSH user name cannot pass for a sign-in.** ACCOUNTS and the SSH
+  charts read only lines whose message is sshd's own from its first character.
+- **A signed-out page says so and stops asking.** Its map no longer shows hosts
+  as fine when nothing is being read.
+
 ### 2026-12-03
 
 - The world map's tile file (`/world-tiles`) is served only to a viewer who is

@@ -34,8 +34,10 @@ def _kind_word(kind):
 MAX_RULES = 100
 TIMER_FAULTS = 3
 UNSEEN_KEEP_S = 3600
-SEND_TRIES = 3
-SEND_AGAIN_S = 60
+SEND_AGAIN_S = (60, 120, 300, 900, 1800) + (3600,) * 5
+SEND_TRIES = len(SEND_AGAIN_S) + 1
+RETRY_WINDOW_S = 6 * 3600
+RETRY_KINDS = ("tripwire", "renewal", "digest", "fold")
 MAX_DESTINATIONS = 20
 MAX_FOR_MINUTES = 1440
 MAX_TIMERS = 500
@@ -312,6 +314,29 @@ def for_reading(doc):
     return out
 
 
+def _valid_timer(t):
+    if not (isinstance(t, dict) and type(t.get("due")) in (int, float)
+            and type(t.get("started", 0)) in (int, float)
+            and _int_in(t.get("tries", 0), 0, SEND_TRIES - 1)):
+        return False
+    kind = t.get("kind")
+    if kind in RETRY_KINDS:
+        if not t.get("tries") or not isinstance(t.get("destination"), str):
+            return False
+        if kind == "renewal":
+            return isinstance(t.get("keys"), list) and all(isinstance(k, str) for k in t["keys"])
+        if kind == "tripwire":
+            return isinstance(t.get("trips"), list) and all(
+                isinstance(e, dict) and type(e.get("id")) is int for e in t["trips"])
+        if kind == "fold":
+            return (type(t.get("count")) is int and t["count"] > 0
+                    and isinstance(t.get("events"), list) and all(type(e) is int for e in t["events"]))
+        return True
+    return (kind in (None, "node", "service") and isinstance(t.get("rule"), str)
+            and isinstance(t.get("target"), str) and type(t.get("event")) is int
+            and isinstance(t.get("state"), str))
+
+
 def _state_shape(raw):
     raw = raw if isinstance(raw, dict) else {}
 
@@ -323,12 +348,7 @@ def _state_shape(raw):
     seq = raw.get("seq")
     return {
         "seq": seq if isinstance(seq, int) and not isinstance(seq, bool) else None,
-        "timers": [t for t in raw.get("timers") or []
-                   if isinstance(t, dict) and isinstance(t.get("rule"), str)
-                   and isinstance(t.get("target"), str)
-                   and isinstance(t.get("due"), (int, float)) and not isinstance(t.get("due"), bool)
-                   and isinstance(t.get("event"), int) and not isinstance(t.get("event"), bool)
-                   and isinstance(t.get("state"), str)]
+        "timers": [t for t in raw["timers"] if _valid_timer(t)]
         if isinstance(raw.get("timers"), list) else [],
         "sent": {k: times(v) for k, v in sent.items()},
         "all": times(raw.get("all")),
@@ -610,7 +630,7 @@ def _renewals_due(state, part, now):
     state["renewals_seen"] = sorted(due)
     if seen is None:
         return None
-    return len(set(due) - set(seen))
+    return sorted(set(due) - set(seen))
 
 
 def _texts(message):
@@ -661,7 +681,7 @@ class _Run:
         bucket["count"] += 1
         bucket["events"] = ((bucket.get("events") or []) + list(event_ids))[-100:]
 
-    def deliver(self, rule_id, dest, message, event_ids, folded=None):
+    def deliver(self, rule_id, dest, message, event_ids, folded=None, timers=()):
         if any((self.hidden and self.hidden.search(t))
                or (self.hidden_slugs and self.hidden_slugs.in_text(t))
                for t in _texts(message)):
@@ -669,6 +689,9 @@ class _Run:
                                          why="would name a hidden host", folded=folded))
             return "blocked"
         if not self.allowed(dest["id"]):
+            if any(t.get("tries") for t in timers):
+                self.state["timers"].extend(timers)
+                return "waiting"
             self.fold(dest, event_ids)
             return "folded"
         try:
@@ -684,9 +707,38 @@ class _Run:
             self.sent += 1
             if event_ids:
                 self.notes.append((list(event_ids), dest.get("name"), iso_utc(self.now)))
+        elif timers and (outcome == "unreachable" or result.get("retry")):
+            self._send_again(rule_id, dest["id"], timers, result.get("retry_after", 0))
         return outcome
 
+    def _send_again(self, rule_id, dest_id, timers, after):
+        tries = 1 + max(t.get("tries", 0) for t in timers)
+        started = min(t.get("started", self.now) for t in timers)
+        delay = max(SEND_AGAIN_S[tries - 1], after) if tries < SEND_TRIES else None
+        if delay is None or self.now + delay > started + RETRY_WINDOW_S:
+            log.warning("alerts: gave up sending %s to %s after %d tries", rule_id, dest_id, tries)
+            return
+        for t in timers:
+            retry = {**t, "destination": dest_id, "started": started, "tries": tries, "due": self.now + delay}
+            if "rule" not in t or retry not in self.state["timers"]:
+                self.state["timers"].append(retry)
+
+    def retries(self, kind, part=None, replace=False):
+        timers = self.state["timers"]
+        for t in list(timers):
+            if t.get("kind") != kind:
+                continue
+            dest_id = t["destination"]
+            if replace or dest_id not in self.dests or (part is not None and (
+                    part.get("enabled") is not True or part.get("destination") != dest_id)):
+                timers.remove(t)
+            elif t["due"] <= self.now and self.allowed(dest_id):
+                timers.remove(t)
+                yield t
+
     def send_folds(self):
+        for t in self.retries("fold"):
+            self._send_fold(t["destination"], t)
         for dest_id, bucket in list(self.state["folded"].items()):
             try:
                 self._send_fold(dest_id, bucket)
@@ -707,22 +759,19 @@ class _Run:
                    "body": f"and {n} more change{'s' if n != 1 else ''}, see Atlas",
                    "priority": "default", "link": _link(), "tags": ["folded"]}
         events_covered = [e for e in bucket.get("events") or [] if isinstance(e, int)]
-        self.state["folded"].pop(dest_id, None)
-        self.deliver("fold", dest, message, events_covered, folded=n)
+        if not bucket.get("tries"):
+            self.state["folded"].pop(dest_id, None)
+        timer = {**bucket, "kind": "fold", "events": events_covered}
+        self.deliver("fold", dest, message, events_covered, folded=n, timers=[timer])
 
 
-def _send_again(state, timers, outcome, now):
-    if outcome != "unreachable":
-        return
-
-    def key(t):
-        return (t.get("kind"), t.get("rule"), t.get("target"), t.get("event"))
-    held = {key(t) for t in state["timers"]}
-    for t in timers:
-        tries = (t.get("tries") if isinstance(t.get("tries"), int) else 0) + 1
-        if tries < SEND_TRIES and key(t) not in held:
-            held.add(key(t))
-            state["timers"].append({**t, "tries": tries, "due": now + SEND_AGAIN_S * tries})
+def _cap_timers(timers):
+    if len(timers) > MAX_TIMERS:
+        timers.sort(key=lambda t: (False, t.get("started", t["due"])) if t.get("tries") else (True, 0))
+        dropped = sum(bool(t.get("tries")) for t in timers[:-MAX_TIMERS])
+        if dropped:
+            log.warning("alerts: dropped the oldest retry timers (%d) at the limit", dropped)
+        del timers[:-MAX_TIMERS]
 
 
 def _idle():
@@ -757,6 +806,7 @@ def tick(feed, data, now=None, ctx=None):
                 _tick_locked(run, doc, feed, data, now, ctx)
                 state["last_tick"] = iso_utc(now)
             finally:
+                _cap_timers(state["timers"])
                 _STATE.save(state)
     except LockTimeout:
         return {"skipped": "busy"}
@@ -814,7 +864,12 @@ def _tick_locked(run, doc, feed, data, now, ctx):
                          0, MAX_FOR_MINUTES)]
     by_id = {r["id"]: r for r in rules}
 
-    timers = state["timers"]
+    timers = []
+    for t in state["timers"]:
+        if t.get("tries") and now - t.get("started", now) > RETRY_WINDOW_S:
+            log.warning("alerts: gave up sending %s after six hours", t.get("rule") or t.get("kind"))
+        else:
+            timers.append(t)
     is_node = lambda t: (t.get("kind") or "node") == "node"
     for ev in fresh:
         target = ev.get("target")
@@ -845,7 +900,7 @@ def _tick_locked(run, doc, feed, data, now, ctx):
             except Exception:
                 log.warning("alerts: skipped rule %s on annals event %s it could not read",
                             rule.get("id"), ev.get("id"), exc_info=True)
-    timers = timers[-MAX_TIMERS:]
+    _cap_timers(timers)
     state["seq"], state["timers"] = seq, timers
 
     run.send_folds()
@@ -861,6 +916,9 @@ def _tick_locked(run, doc, feed, data, now, ctx):
     pending, due, due_services = [], [], []
     for t in timers:
         try:
+            if t.get("kind") in RETRY_KINDS:
+                pending.append(t)
+                continue
             if not isinstance(t.get("due"), (int, float)) or t.get("rule") not in by_id:
                 continue
             if t["due"] > now:
@@ -946,6 +1004,8 @@ def _tick_locked(run, doc, feed, data, now, ctx):
                           if e.get("kind") == "node" and e.get("target") == root),
                          key=lambda e: e.get("id") or 0, default=None)
         for rule in root_rules:
+            if t.get("tries") and t.get("destination", rule["destination"]) != rule["destination"]:
+                continue
             key = (root, rule["destination"])
             m = messages.get(key)
             if m is None:
@@ -975,8 +1035,7 @@ def _tick_locked(run, doc, feed, data, now, ctx):
                 run.failed(m["rule"]["id"], dests[dest_id], m["events"],
                            "the message could not be put together")
                 continue
-            _send_again(state, m["timers"],
-                        run.deliver(m["rule"]["id"], dests[dest_id], message, m["events"]), now)
+            run.deliver(m["rule"]["id"], dests[dest_id], message, m["events"], timers=m["timers"])
     svc_messages = {}
     for rule, t in due_services:
         m = svc_messages.setdefault((t["target"], rule["destination"]), {
@@ -991,13 +1050,17 @@ def _tick_locked(run, doc, feed, data, now, ctx):
             log.warning("alerts: could not compose a message: %s", type(e).__name__, exc_info=True)
             run.failed(m["rule"]["id"], dests[dest_id], m["events"], "the message could not be put together")
             continue
-        _send_again(state, m["timers"],
-                    run.deliver(m["rule"]["id"], dests[dest_id], message, m["events"]), now)
+        run.deliver(m["rule"]["id"], dests[dest_id], message, m["events"], timers=m["timers"])
 
     trips = doc.get("tripwires") if isinstance(doc.get("tripwires"), dict) else {}
+    batches = list(run.retries("tripwire", trips))
     if trips.get("enabled") is True and isinstance(trips.get("destination"), str) \
             and trips["destination"] in dests:
-        touched = [e for e in fresh if e.get("kind") == "tripwire" and not e.get("ack")]
+        batches.append({"kind": "tripwire",
+                        "trips": [{"id": e["id"], "at": e.get("at")} for e in fresh
+                                  if e.get("kind") == "tripwire" and not e.get("ack")]})
+    for timer in batches:
+        touched = [e for e in timer["trips"] if not annals.get(e["id"], {}).get("ack")]
         if touched:
             dest = dests[trips["destination"]]
             ids = [e["id"] for e in touched]
@@ -1008,40 +1071,53 @@ def _tick_locked(run, doc, feed, data, now, ctx):
                 run.failed("tripwire", dest, ids, "the message could not be put together")
                 message = None
             if message:
-                run.deliver("tripwire", dest, message, ids)
+                timer["trips"] = touched
+                run.deliver("tripwire", dest, message, ids, timers=[timer])
 
     part = doc.get("renewals") if isinstance(doc.get("renewals"), dict) else {}
     if not (isinstance(part.get("destination"), str) and part["destination"] in dests):
         part = {**part, "enabled": False}
-    n = _renewals_due(state, part, now)
-    if n:
+    new = _renewals_due(state, part, now)
+    renewals = list(run.retries("renewal", part))
+    if new:
+        renewals.append({"kind": "renewal", "keys": new})
+    for timer in renewals:
+        if new is None:
+            state["timers"].append(timer)
+            continue
+        timer["keys"] = sorted(set(timer["keys"]).intersection(state["renewals_seen"]))
+        if not timer["keys"]:
+            continue
         dest = dests[part["destination"]]
         try:
-            message = compose_renewals(n)
+            message = compose_renewals(len(timer["keys"]))
         except Exception as e:
             log.warning("alerts: could not compose a renewals message: %s", type(e).__name__, exc_info=True)
             run.failed("renewal", dest, [], "the message could not be put together")
             message = None
         if message:
-            run.deliver("renewal", dest, message, [])
+            run.deliver("renewal", dest, message, [], timers=[timer])
 
     digest = doc["digest"]
-    if digest.get("enabled") and isinstance(digest.get("destination"), str) \
-            and digest["destination"] in dests:
-        local = time.localtime(now)
-        today = time.strftime("%Y-%m-%d", local)
-        hour = digest.get("hour") if _int_in(digest.get("hour"), 0, 23) else None
-        if hour is not None and local.tm_hour >= hour and state["digest_day"] != today:
+    local = time.localtime(now)
+    today = time.strftime("%Y-%m-%d", local)
+    due_today = (digest.get("enabled") and isinstance(digest.get("destination"), str)
+                 and digest["destination"] in dests and _int_in(digest.get("hour"), 0, local.tm_hour)
+                 and state["digest_day"] != today)
+    retry = next(run.retries("digest", digest, replace=due_today), None)
+    if due_today or retry:
+        if due_today:
             state["digest_day"] = today
-            dest = dests[digest["destination"]]
-            try:
-                message = compose_digest(digest, view, feed, run.hidden, now)
-            except Exception as e:
-                log.warning("alerts: could not compose the digest: %s", type(e).__name__, exc_info=True)
-                run.failed("digest", dest, [], "the digest could not be put together")
-                message = None
-            if message:
-                run.deliver("digest", dest, message, [])
+        dest = dests[digest["destination"]]
+        try:
+            message = compose_digest(digest, view, feed, run.hidden, now)
+        except Exception as e:
+            log.warning("alerts: could not compose the digest: %s", type(e).__name__, exc_info=True)
+            run.failed("digest", dest, [], "the digest could not be put together")
+            message = None
+        if message:
+            timer = retry or {"kind": "digest"}
+            run.deliver("digest", dest, message, [], timers=[timer])
 
 
 def instance_title(data):

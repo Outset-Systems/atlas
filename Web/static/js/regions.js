@@ -1,5 +1,5 @@
 
-import { A, REDUCED, $, esc, canAdminWrite, DRAG_END } from './config.js';
+import { STATIC, A, REDUCED, $, esc, canAdminWrite, DRAG_END } from './config.js';
 import { planFor, regionChanged, premiseBoxes, paintPremiseBoxes, useRegions, revealPlace, drawnPlansNow, planRooms, walkedByPremises, replaceHash, planInBuilding } from './premises.js';
 import * as M from './region-model.js';
 import { groundSeen } from './worldmap-model.js';
@@ -121,7 +121,7 @@ function planSheet() {
 const artUrl = (r) => (r.drawn ? planSheet() : mapUrl(r.map));
 const mapUrl = (name) => {
   const known = MAPS_BY_NAME?.[name];
-  return known ? known.url : `static/map/${encodeURIComponent(name)}`;
+  return known ? known.url : `${STATIC}map/${encodeURIComponent(name)}`;
 };
 
 let level = null;

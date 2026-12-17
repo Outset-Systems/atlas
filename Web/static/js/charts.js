@@ -1,5 +1,5 @@
 
-import { esc } from './config.js';
+import { STATIC, esc } from './config.js';
 import { say } from './words.js';
 
 let chartLib = null;
@@ -7,11 +7,9 @@ let chartLib = null;
 function loadChartJs() {
   if (window.Chart) return Promise.resolve(window.Chart);
   if (chartLib) return chartLib;
-  let v = '';
-  try { v = JSON.parse(document.getElementById('atlas-config')?.textContent || '{}').version || ''; } catch {   }
   chartLib = new Promise((ok, fail) => {
     const s = document.createElement('script');
-    s.src = 'static/js/vendor/chart.umd.min.js' + (v ? `?v=${encodeURIComponent(v)}` : '');
+    s.src = `${STATIC}js/vendor/chart.umd.min.js`;
     s.onload = () => (window.Chart ? ok(window.Chart) : fail(new Error('Chart.js loaded but defined nothing')));
     s.onerror = () => { chartLib = null; fail(new Error('Chart.js failed to load')); };
     document.head.appendChild(s);

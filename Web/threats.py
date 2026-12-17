@@ -293,7 +293,7 @@ def _keep(items, key, fields):
         items[key] = fields
 
 
-def _apply(conn, host_id, items, stamp):
+def _apply(conn, host_id, items, stamp, missing=()):
     rows = {(r["vuln_id"], r["package"]): r for r in
             conn.execute("SELECT * FROM findings WHERE host_id=?", (host_id,))}
     for key, f in items.items():
@@ -310,7 +310,7 @@ def _apply(conn, host_id, items, stamp):
                          (f["installed"], f["fixed"], f["severity"], f["cvss"], f["title"], f["advisory"],
                           stamp, stamp if reopen else was["first_seen"], was["id"]))
     for key, was in rows.items():
-        if key not in items and was["closed_at"] is None:
+        if key not in items and was["closed_at"] is None and was["advisory"] not in missing:
             conn.execute("UPDATE findings SET closed_at=? WHERE id=?", (stamp, was["id"]))
 
 
@@ -379,20 +379,15 @@ def read_first(pairs, kev, cap=None):
     return keep, len(pairs) - len(keep)
 
 
-def match_linux(conn, now, post=None, get=None, budget=None):
-    budget = DETAIL_BUDGET if budget is None else budget
-    stamp = iso_utc(now)
-    hosts = conn.execute("SELECT * FROM hosts WHERE platform='linux' AND ecosystem IS NOT NULL").fetchall()
-    ask = [h for h in hosts if h["queried_at"] is None or (h["reported_at"] or "") > (h["queried_at"] or "")
-           or _older_than(h["queried_at"], REQUERY_HOURS, now)]
-    if ask:
-        queries = []
-        for h in ask:
-            queries += [(h["ecosystem"], s, v) for s, v in json.loads(h["inventory"] or "[]")]
+def _query_linux(conn, hosts, stamp, post, errors):
+    unanswered = {h["id"] for h in hosts}
+    kev = {r["cve"] for r in conn.execute("SELECT cve FROM kev")}
+
+    def ask(group):
+        queries = [(h["ecosystem"], s, v) for h in group for s, v in json.loads(h["inventory"] or "[]")]
         short = set()
         answer = feeds.osv_ids(queries, **({"post": post} if post else {}), short=short)
-        kev = {r["cve"] for r in conn.execute("SELECT cve FROM kev")}
-        for h in ask:
+        for h in group:
             ids, unread = {}, {}
             for s, v in json.loads(h["inventory"] or "[]"):
                 q = (h["ecosystem"], s, v)
@@ -403,22 +398,59 @@ def match_linux(conn, now, post=None, get=None, budget=None):
                     unread[s] = {"count": more, "more": q in short}
             conn.execute("UPDATE hosts SET osv_ids=?, unread=?, queried_at=?, matched_at=NULL WHERE id=?",
                          (json.dumps(ids), json.dumps(unread) if unread else None, stamp, h["id"]))
+            unanswered.remove(h["id"])
         conn.commit()
+
+    try:
+        ask(hosts)
+    except feeds.FeedError as e:
+        errors.append(str(e))
+        previous = None
+        for h in hosts:
+            try:
+                ask([h])
+                previous = None
+            except feeds.FeedError as single:
+                failure = (str(single), type(single.__cause__), str(single.__cause__))
+                if failure == previous:
+                    break
+                previous = failure
+    return unanswered
+
+
+def match_linux(conn, now, post=None, get=None, budget=None, errors=None):
+    budget = DETAIL_BUDGET if budget is None else budget
+    errors = [] if errors is None else errors
+    stamp = iso_utc(now)
+    hosts = conn.execute("SELECT * FROM hosts WHERE platform='linux' AND ecosystem IS NOT NULL").fetchall()
+    ask = [h for h in hosts if h["queried_at"] is None or (h["reported_at"] or "") > (h["queried_at"] or "")
+           or _older_than(h["queried_at"], REQUERY_HOURS, now)]
+    unanswered = _query_linux(conn, ask, stamp, post, errors) if ask else set()
+    previous = json.loads(_meta(conn, "osv_failed", "{}"))
+    failed = {vid: when for vid, when in previous.items() if not _older_than(when, REQUERY_HOURS, now)}
     matched = 0
     left = budget
     for h in conn.execute("SELECT * FROM hosts WHERE platform='linux' AND ecosystem IS NOT NULL "
                           "AND osv_ids IS NOT NULL AND matched_at IS NULL").fetchall():
+        if h["id"] in unanswered:
+            continue
         osv = json.loads(h["osv_ids"] or "{}")
         want = {vid: mod for pairs in osv.values() for vid, mod in pairs}
         have = _cached(conn, want)
         stale = [vid for vid, mod in want.items()
-                 if vid not in have or (mod and not same_modified(have[vid][0], mod))]
+                 if vid not in failed and (vid not in have or (mod and not same_modified(have[vid][0], mod)))]
+        if previous:
+            stale.sort(key=lambda vid: vid in previous)
         take = stale[:max(left, 0)]
         for vid in take:
-            rec = feeds.osv_vuln(vid, **({"get": get} if get else {}))
+            left -= 1
+            try:
+                rec = feeds.osv_vuln(vid, **({"get": get} if get else {}))
+            except feeds.FeedError:
+                failed[vid] = stamp
+                continue
             conn.execute("INSERT OR REPLACE INTO vulns(id, modified, body, fetched_at) VALUES(?,?,?,?)",
                          (vid, rec["modified"] or want[vid], json.dumps(rec), stamp))
-            left -= 1
         conn.commit()
         if len(take) < len(stale):
             continue
@@ -426,10 +458,27 @@ def match_linux(conn, now, post=None, get=None, budget=None):
         vulns = {vid: json.loads(body) for vid, (_, body) in have.items()}
         items, unfixed = linux_findings(h["ecosystem"], [tuple(x) for x in json.loads(h["inventory"] or "[]")],
                                         osv, vulns)
-        _apply(conn, h["id"], items, stamp)
-        conn.execute("UPDATE hosts SET matched_at=?, unfixed=? WHERE id=?", (stamp, unfixed, h["id"]))
+        missing = want.keys() - vulns.keys()
+        unread = json.loads(h["unread"] or "{}")
+        if missing:
+            unread["_missing"] = len(missing)
+            for key, pairs in osv.items():
+                count = len(missing.intersection(vid for vid, _ in pairs))
+                if count:
+                    u = unread.setdefault(key.split("|")[0], {"count": 0, "more": False})
+                    u["count"] += count
+        _apply(conn, h["id"], items, stamp, missing)
+        conn.execute("UPDATE hosts SET matched_at=?, unfixed=?, unread=? WHERE id=?",
+                     (stamp, unfixed, json.dumps(unread) if unread else None, h["id"]))
         conn.commit()
         matched += 1
+    if failed != previous:
+        _set_meta(conn, "osv_failed", json.dumps(failed))
+    if failed:
+        errors.append("An OSV advisory could not be read.")
+    if not unanswered or matched:
+        _set_meta(conn, "osv_at", stamp)
+    conn.commit()
     return matched
 
 
@@ -448,11 +497,7 @@ def run_once(now=None, post=None, get=None):
                     done["kev"] = refresh_kev(conn, now, get=get)
                 except feeds.FeedError as e:
                     errors.append(str(e))
-                try:
-                    done["matched"] = match_linux(conn, now, post=post, get=get)
-                    _set_meta(conn, "osv_at", iso_utc(now))
-                except feeds.FeedError as e:
-                    errors.append(str(e))
+                done["matched"] = match_linux(conn, now, post=post, get=get, errors=errors)
                 _set_meta(conn, "feed_error", " ".join(errors))
                 _set_meta(conn, "worked_at", iso_utc(now))
                 conn.commit()
@@ -671,6 +716,8 @@ def shape(hosts, findings, accs, kev, feeds_, window=DEFAULT_WINDOW, index=None,
         open_.sort(key=lambda f: (not f["kev"], -RANK.get(f["severity"], 0), -(f["cvss"] or 0), f["vuln_id"]))
         live = [f for f in open_ if not f["accepted"]]
         worst = _worst(live)
+        unread = json.loads(h.get("unread") or "{}")
+        missing = unread.pop("_missing", 0) if h["platform"] == "linux" else 0
         stale = _older_than(h["reported_at"], STALE_DAYS * 24, now)
         if h["platform"] == "linux" and not h["ecosystem"]:
             state = "unsupported"
@@ -680,6 +727,8 @@ def shape(hosts, findings, accs, kev, feeds_, window=DEFAULT_WINDOW, index=None,
             state = "exposed"
         elif open_:
             state = "accepted"
+        elif missing:
+            state = "partial"
         else:
             state = "clear"
         was = state
@@ -694,7 +743,7 @@ def shape(hosts, findings, accs, kev, feeds_, window=DEFAULT_WINDOW, index=None,
             "routine": h["routine"], "stale": stale, "state": state, "was": was, "worst": worst,
             "kev": any(f["kev"] for f in live) and not stale, "last_kev": any(f["kev"] for f in live),
             "days_open": days_open,
-            "patches": patches_of(live, json.loads(h.get("unread") or "{}")),
+            "patches": patches_of(live, unread), "missing": missing,
             "findings": live[:FINDINGS_SHOWN] + [f for f in open_ if f["accepted"]],
             "live": len(live), "accepted": len(open_) - len(live)})
         summary["stale"] += int(stale)
@@ -710,7 +759,7 @@ def shape(hosts, findings, accs, kev, feeds_, window=DEFAULT_WINDOW, index=None,
             summary["kev"] += int(any(f["kev"] for f in live))
             if summary["oldest_days"] is None or days_open > summary["oldest_days"]:
                 summary["oldest_days"], summary["oldest_host"] = days_open, h["hostname"]
-    rank_state = {"exposed": 0, "accepted": 1, "stale": 2, "pending": 3, "unsupported": 4, "clear": 5}
+    rank_state = {"exposed": 0, "accepted": 1, "stale": 2, "pending": 3, "partial": 4, "unsupported": 5, "clear": 6}
     out_hosts.sort(key=lambda h: (rank_state[h["state"]], not h["kev"], -RANK.get(h["worst"], 0),
                                   -(h["days_open"] or 0), h["hostname"]))
     if places is not None:

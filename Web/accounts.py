@@ -74,6 +74,7 @@ def init_db():
                 session_epoch INTEGER NOT NULL DEFAULT 0,
                 emblem        TEXT NOT NULL DEFAULT '',
                 external_id   TEXT,
+                passkey_handle BLOB,
                 created       TEXT NOT NULL,
                 last_login    TEXT
             )
@@ -145,8 +146,6 @@ def _add_column(conn, column, ddl):
 
 def _migrate(conn):
     global _migrated
-    if _migrated:
-        return
     cols = {r[1] for r in conn.execute("PRAGMA table_info(users)")}
     if "emblem" not in cols:
         _add_column(conn, "emblem", "TEXT NOT NULL DEFAULT ''")
@@ -154,6 +153,8 @@ def _migrate(conn):
         _add_column(conn, "mfa_last_step", "INTEGER")
     if "external_id" not in cols:
         _add_column(conn, "external_id", "TEXT")
+    if "passkey_handle" not in cols:
+        _add_column(conn, "passkey_handle", "BLOB")
     _backfill_utc_stamps(conn)
     _migrated = True
 
@@ -626,6 +627,22 @@ def get_user_by_id(user_id):
     with _connect() as conn:
         row = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
         return dict(row) if row else None
+
+
+def missing_passkey_handles():
+    init_db()
+    with _connect() as conn:
+        return [r[0] for r in conn.execute(
+            "SELECT id FROM users WHERE passkey_handle IS NULL "
+            "AND id IN (SELECT user_id FROM passkeys)")]
+
+
+def pin_passkey_handle(user_id, handle):
+    with _connect() as conn:
+        conn.execute("UPDATE users SET passkey_handle = ? WHERE id = ? AND passkey_handle IS NULL",
+                     (handle, user_id))
+        row = conn.execute("SELECT passkey_handle FROM users WHERE id = ?", (user_id,)).fetchone()
+        return row[0] if row else None
 
 
 def list_passkeys(user_id):

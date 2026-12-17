@@ -111,7 +111,7 @@ function signInList(a) {
     `<div id="acct-ask"></div><div id="acct-enrol"></div></div>`;
 }
 
-function askProof(host, { title, fields = [], go, warn, code = CFG.AUTH.mfa, run }) {
+export function askProof(host, { title, fields = [], go, warn, code = CFG.AUTH.mfa, run }) {
   if (!host) return;
   const sso = CFG.AUTH.source === 'oidc';
   host.innerHTML =
@@ -147,7 +147,7 @@ function askProof(host, { title, fields = [], go, warn, code = CFG.AUTH.mfa, run
 
 addEventListener('atlas:settings', (e) => {
   if (e.detail?.open) return;
-  for (const host of document.querySelectorAll('#acct-ask, #sp-users .usr-ask')) host.innerHTML = '';
+  for (const host of document.querySelectorAll('#acct-ask, #dir-ask, #sp-users .usr-ask, #sp-connections .con-ask')) host.innerHTML = '';
 });
 
 function signInPress(e) {
@@ -465,7 +465,7 @@ function renderSettingsSections() {
   renderUsers();
   renderSignins();
   renderDirectory();
-  renderConnections();
+  renderConnections(askProof);
   const integrations = readIntegrations();
   renderSources(integrations);
   renderRealm(integrations);
@@ -710,10 +710,13 @@ async function renderDirectory() {
        <button class="sp-btn" id="dir-test">Test sign-in</button>
        <button class="sp-btn sp-btn-go" id="dir-save" disabled title="Test a real account first">Save</button>
      </div>
+     <div id="dir-ask"></div>
      <div class="dir-result" id="dir-result"></div>
      </div>`;
   $('dir-test')?.addEventListener('click', testDirectory);
-  $('dir-save')?.addEventListener('click', saveDirectory);
+  $('dir-save')?.addEventListener('click', () => {
+    askProof($('dir-ask'), { title: 'Save the directory sign-in', go: 'Save', run: saveDirectory });
+  });
   A.applySettingsFolds?.();
 }
 
@@ -756,21 +759,13 @@ async function testDirectory() {
   }
 }
 
-async function saveDirectory() {
+async function saveDirectory({ current, code }) {
   const box = $('dir-result');
-  try {
-    const r = await postJSON('api/v2/admin/auth', { settings: directoryValues() });
-    const j = await readJSON(r);
-    if (!r.ok) {
-      box.className = 'dir-result dir-bad';
-      box.textContent = j?.error || 'That configuration was refused.';
-      return;
-    }
-  } catch {
-    box.className = 'dir-result dir-bad';
-    box.textContent = 'The save did not reach the server.';
-    return;
-  }
+  let r;
+  try { r = await postJSON('api/v2/admin/auth', { settings: directoryValues(), current, code }); }
+  catch { throw new Error('The save did not reach the server.'); }
+  const j = await readJSON(r).catch(() => null);
+  if (!r.ok) throw new Error(j?.error || 'That configuration was refused.');
   try { await renderDirectory(); } catch {   }
   const fresh = $('dir-result') || box;
   fresh.className = 'dir-result dir-ok';

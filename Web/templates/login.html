@@ -4,11 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Sign In — {{ app_brand }}</title>
-<link rel="stylesheet" href="{{ url_for('static', filename='fonts.css') }}?v={{ v }}">
+<link rel="stylesheet" href="{{ url_for('static', filename=asset_dir ~ 'fonts.css') }}">
 <link rel="preload" as="font" type="font/woff2" crossorigin
-      href="{{ url_for('static', filename='fonts/Cinzel-600.woff2') }}">
+      href="{{ url_for('static', filename=asset_dir ~ 'fonts/Cinzel-600.woff2') }}">
 <link rel="preload" as="font" type="font/woff2" crossorigin
-      href="{{ url_for('static', filename='fonts/AlegreyaSans-400.woff2') }}">
+      href="{{ url_for('static', filename=asset_dir ~ 'fonts/AlegreyaSans-400.woff2') }}">
 <style>
   :root {
     --abyss:#0D0B07; --surface:#16120D; --surface-2:#1E1912;
@@ -179,7 +179,7 @@
 </div>
 
 <script type="application/json" id="login-config">{{ {"next": next, "step": step, "passkeys": passkeys, "passkey_host": passkey_host, "passkey_enroll": passkey_enroll} | tojson }}</script>
-{% if passkeys %}<script src="{{ url_for('static', filename='js/passkey.js') }}?v={{ v }}"></script>{% endif %}
-<script src="{{ url_for('static', filename='js/login.js') }}?v={{ v }}"></script>
+{% if passkeys %}<script src="{{ url_for('static', filename=asset_dir ~ 'js/passkey.js') }}"></script>{% endif %}
+<script src="{{ url_for('static', filename=asset_dir ~ 'js/login.js') }}"></script>
 </body>
 </html>

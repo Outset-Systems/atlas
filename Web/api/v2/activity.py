@@ -135,7 +135,7 @@ def joined(reading, index, heard=None):
     return {**reading, "places": places, "apt_silent": silent}
 
 
-_USER = r'| regexp "Accepted \\S+ for (?P<user>\\S+) from"'
+_USER = '| regexp `' + chart_catalogue.SSH_SIGN_IN + '`'
 
 
 def read_last_used(now=None, sources=None, ask_range=None, ask=None):
