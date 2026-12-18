@@ -1,4 +1,5 @@
 import logging
+import time
 
 from flask import jsonify, make_response, request
 
@@ -8,6 +9,7 @@ import heartbeats
 import maintenance
 import shadow
 import signals
+import source_state
 import tripwires
 from context import atlas
 import redaction
@@ -84,6 +86,7 @@ def _redact_feed(ctx, feed, groups, data=None):
     out.pop("stones", None)
     out["sources"] = sources
     out["sources_at"] = sources_at
+    out.pop("source_trouble", None)
     if isinstance(out.get("metrics"), dict):
         out["metrics"] = {k: v for k, v in out["metrics"].items()
                           if k not in ("unattributed_trips", "undelivered_alerts")}
@@ -202,6 +205,7 @@ def compose(ctx, before_rites=None):
 
 def record(ctx, feed, map_now):
     if not feed.get("cached"):
+        source_state.note(feed, time.time())
         try:
             events.record(feed, _label_for(ctx))
         except Exception as e:

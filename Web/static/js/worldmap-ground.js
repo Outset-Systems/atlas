@@ -1,6 +1,6 @@
 
 import { REDUCED, esc } from './config.js';
-import { BLOCK_MAX_M, SITE_VIEW, blockHead, findBuildings, inRing, reachRing, tilesNeeded } from './worldmap-model.js';
+import { BLOCK_MAX_M, SITE_VIEW, blockHead, blockUnsure, findBuildings, inRing, ownFilters, reachRing, tilesNeeded } from './worldmap-model.js';
 
 const BASE = new URL('./vendor/maplibre/', import.meta.url).href;
 const PICK_ZOOM = 18;
@@ -308,8 +308,9 @@ export async function mountGround(host, { tilesUrl = '', overture = false, on = 
   const deep = tilesUrl ? map.getSource('world')?.maxzoom ?? 15 : 0;
   if (tilesUrl) {
     for (const id of ['own-real', 'own-real-edge', 'own-real-cap']) map.setLayerZoomRange(id, deep, 24);
-    for (const id of ['own', 'own-edge']) map.setFilter(id, ['any', ['!', ['has', 'real']], ['<', ['zoom'], 13]]);
-    map.setFilter('own-cap', ['!', ['has', 'real']]);
+    const own = ownFilters();
+    for (const id of ['own', 'own-edge']) map.setFilter(id, own.box);
+    map.setFilter('own-cap', own.cap);
   }
   let picking = false;
   let tilted = null;
@@ -337,7 +338,8 @@ export async function mountGround(host, { tilesUrl = '', overture = false, on = 
       features: blocks.filter((f) => f.properties.real != null || !waiting(f)).map((f) => ({
         type: 'Feature', geometry: f.far || f.geometry,
         properties: { id: f.properties.id, site: f.properties.site, name: f.properties.name, height: f.properties.height,
-          ...(f.properties.real != null ? { real: true } : {}) } })) });
+          ...(f.properties.real != null ? { real: true } : {}),
+          ...(blockUnsure(f, { tiles: tilesUrl, sought, far }) ? { unsure: true } : {}) } })) });
     realOf = new Map(blocks.filter((f) => f.properties.real != null)
       .flatMap((f) => [f.properties.real, ...(f.shape?.kin || [])].map((id) => [id, f.properties])));
     const ids = [...realOf.keys()];
@@ -363,15 +365,16 @@ export async function mountGround(host, { tilesUrl = '', overture = false, on = 
     if (!settled && (top !== deep || !inHand.size)) return;
     const pieces = deepest.map((f) => ({ id: f.id, polys: outer(f.geometry), height: f.properties?.height }));
     const hits = [];
+    let seen = false;
     for (const s of due) {
       const mine = findBuildings(pieces, s.blocks);
       if (!settled && ![...tilesNeeded(s.blocks, mine, deep)].every((t) => inHand.has(t))) continue;
       hits.push(...mine);
       sought.set(s.id, picksOf(s));
+      seen = true;
     }
-    if (!hits.length) return;
-    on.real?.(hits);
-    paintOwn();
+    if (hits.length) on.real?.(hits);
+    if (seen) paintOwn();
   }
   let lookSoon = false;
   map.on('sourcedata', (e) => {
@@ -500,7 +503,7 @@ export async function mountGround(host, { tilesUrl = '', overture = false, on = 
         if (s.kev) el.dataset.kev = '1'; else delete el.dataset.kev;
         el.setAttribute('aria-label', s.say);
         el.innerHTML = '<span class="wm-mark" aria-hidden="true"></span>' +
-          `<span class="wm-text"><span class="wm-name">${s.dot || ''}${esc(s.name)}</span><span class="wm-n">${esc(s.what)}</span></span>`;
+          `<span class="wm-text"><span class="wm-name">${esc(s.name)}</span><span class="wm-n">${esc(s.what)}</span></span>`;
         mk.setLngLat([s.lon, s.lat]);
       }
       for (const [id, mk] of marks) if (!seen.has(id)) { mk.remove(); marks.delete(id); }

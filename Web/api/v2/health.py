@@ -1,4 +1,5 @@
 import logging
+import time
 
 from flask import jsonify
 
@@ -24,9 +25,17 @@ def _relay_metric(ctx):
              "value": int(age // 60)}]
 
 
+def _silent_sources(now):
+    import source_state
+    rows = source_state.silent(now)
+    return {"silent": len(rows), "refused": sum(r["why"] == source_state.REFUSED for r in rows),
+            "since": rows[0]["since"] if rows else None}
+
+
 def card():
     ctx = atlas()
     healthy, nodes, zones, services, mtime, problems = True, 0, 0, 0, 0, []
+    sources = _silent_sources(time.time())
     try:
         data, mtime, problems = ctx.dataset()
         places = [n for n in data.get("nodes") or [] if isinstance(n, dict)]
@@ -48,6 +57,7 @@ def card():
                 {"label": "Realms", "value": zones},
                 {"label": "Services", "value": services},
                 *_relay_metric(ctx),
+                *([{"label": "Sources Silent", "value": sources["silent"]}] if sources["silent"] else []),
                 *([{"label": "Data Problems", "value": len(problems)}] if problems else []),
             ],
             "latest_activity": iso_utc(mtime),
@@ -57,6 +67,9 @@ def card():
     )
     import annalist
     out["annalist"] = annalist.liveness()
+    out["sources"] = sources
+    import workers
+    out["workers"] = workers.report(time.time())
     return out
 
 

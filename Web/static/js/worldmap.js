@@ -518,13 +518,12 @@ function paint() {
   const marks = sites.map((s) => {
     const p = at.get(s.id);
     const what = siteWhat(s);
-    const dot = dotFor(s.worst);
     return `<button type="button" class="wm-site wm-${side.get(s.id)}${s.worst ? ` wm-${s.worst}` : ''}" data-site="${esc(s.id)}"` +
       ` style="left:${p.x.toFixed(1)}px;top:${p.y.toFixed(1)}px"` +
       ` title="${esc(s.address || s.name)}" aria-expanded="${fanned === s.id}"` +
       ` aria-label="${esc(`${s.name}: ${what.join(', ')}. ${fanned === s.id ? 'Press to open it.' : 'Press to see what it shows first.'}`)}">` +
       '<span class="wm-mark" aria-hidden="true"></span>' +
-      `<span class="wm-text"><span class="wm-name">${dot}${esc(s.name)}</span>` +
+      `<span class="wm-text"><span class="wm-name">${esc(s.name)}</span>` +
       `<span class="wm-n">${esc(what.join(' · '))}</span></span></button>`;
   }).join('');
   const missing = sitesWithout(ix);
@@ -568,7 +567,6 @@ function paint() {
       return { ...s, what: what.join(' · '), say: `${s.name}: ${what.join(', ')}. Press to go down to it.`,
         watch: s.implied ? '' : siteWatch(watch, ix, where, s.id),
         kev: !s.implied && siteKev(ix, where, s.id),
-        dot: dotFor(s.worst),
         direct: Boolean(s.implied), blocks: s.implied ? [] : blocksOf(ix, s), frame: siteFrame(s, sites) };
     }), siteBounds(sites));
     if (wantSite) {

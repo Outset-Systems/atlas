@@ -614,6 +614,8 @@
     "ov_sources_unset": "No live source is set up; the map is all there is.",
     "ov_source_ok": "answering",
     "ov_source_silent": "silent",
+    "ov_source_refused": "refused the key or password",
+    "ov_source_since": "since {when}",
     "ov_source_last": "last answered {when}",
     "ov_source_never": "has not answered",
     "ov_face_list": "Watch list",

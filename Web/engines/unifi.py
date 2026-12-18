@@ -14,6 +14,9 @@ class UniFiAdapter(_Adapter):
         self._places = ({}, {}, frozenset())
         self._site = None
 
+    def asks_with(self):
+        return (self.url, tuple(self.creds), self.verify, _saved_at())
+
     def set_places(self, by_mac, by_ip, watched):
         self._places = (dict(by_mac or {}), dict(by_ip or {}), frozenset(watched or ()))
 
@@ -68,6 +71,14 @@ class UniFiAdapter(_Adapter):
             if isinstance(c, dict):
                 seen(c.get("mac"), c.get("ip"), HEALTHY)
         return {"nodes": {nid: {"state": state} for nid, state in states.items()}}
+
+
+def _saved_at():
+    try:
+        import integrations
+        return integrations.stamp()
+    except Exception:
+        return None
 
 
 def unifi_places(data):

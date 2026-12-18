@@ -79,6 +79,8 @@ export const OVERVIEW_TEXT = {
   ov_sources_unset: 'No live source is set up; the map is all there is.',
   ov_source_ok: 'answering',
   ov_source_silent: 'silent',
+  ov_source_refused: 'refused the key or password',
+  ov_source_since: 'since {when}',
   ov_source_last: 'last answered {when}',
   ov_source_never: 'has not answered',
 
@@ -364,8 +366,9 @@ export function sourcesTile(sources, admin = false, t = plainT, now = Date.now()
     line,
     items: items.map((x) => ({
       name: x.name, ok: Boolean(x.ok),
-      state: x.ok ? t('ov_source_ok') : t('ov_source_silent'),
-      when: x.last_ok ? t('ov_source_last', { when: agoPhrase(x.last_ok, now) }) : t('ov_source_never'),
+      state: x.ok ? t('ov_source_ok') : t(x.why === 'refused' ? 'ov_source_refused' : 'ov_source_silent'),
+      when: !x.ok && x.since ? t('ov_source_since', { when: utcPhrase(x.since) })
+        : x.last_ok ? t('ov_source_last', { when: agoPhrase(x.last_ok, now) }) : t('ov_source_never'),
       url: webUrl(x.url), openIn: x.open_in || 'auto',
     })).sort((a, b) => (Number(a.ok) - Number(b.ok)) || a.name.localeCompare(b.name)),
   };

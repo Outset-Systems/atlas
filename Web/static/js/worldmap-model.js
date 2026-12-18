@@ -387,6 +387,19 @@ export function realBlocks(blocks, found) {
   });
 }
 
+export const OWN_FAR_ZOOM = 13;
+export function blockUnsure(f, { tiles = false, sought = null, far = null } = {}) {
+  const p = f?.properties || {};
+  return Boolean(tiles) && Boolean(p.pick) && p.real == null && !sought?.has(p.site) && !far?.has(p.site);
+}
+export function ownFilters(farZoom = OWN_FAR_ZOOM) {
+  const sure = ['all', ['!', ['has', 'real']], ['!', ['has', 'unsure']]];
+  return {
+    box: ['any', sure, ['<', ['zoom'], farZoom]],
+    cap: sure,
+  };
+}
+
 export const BLOCK_MAX_M = 600;
 
 export function findBuildings(pieces, blocks) {

@@ -129,6 +129,8 @@ class SignalsHub:
         merged = _merge(feeds, names)
         merged["unheard"] = self._unheard(sources, merged["nodes"])
         merged["sources"] = sources
+        merged["source_trouble"] = {a.name: a.trouble for a in self.adapters
+                                    if sources[a.name] == "silent" and getattr(a, "trouble", None)}
         merged["sources_at"] = self._sources_at()
         merged["generated"] = time.time()
         try:

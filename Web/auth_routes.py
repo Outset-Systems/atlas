@@ -100,6 +100,14 @@ def oidc_start():
     return resp
 
 
+def _stranger_failed(ip, detail):
+    bucket = "sso-return:" + (ip or "?")
+    if accounts.throttled(None, bucket):
+        return
+    accounts.record_failure(None, bucket)
+    accounts.audit("login_fail", "", ip, detail)
+
+
 @bp.route("/auth/oidc/callback")
 def oidc_callback():
     import oidc_backend
@@ -110,12 +118,12 @@ def oidc_callback():
                                             request.args.get("state", ""))
     session[_OIDC_PENDING] = rest
     if not entry:
-        accounts.audit("login_fail", "", ip, "oidc: unknown or expired state")
+        _stranger_failed(ip, "oidc: unknown or expired state")
         return _sso_failed("expired")
     nxt = _safe_next(entry.get("next"))
     if request.args.get("error"):
         detail = str(request.args.get("error"))[:60]
-        accounts.audit("login_fail", "", ip, f"oidc: provider said {detail}")
+        _stranger_failed(ip, f"oidc: provider said {detail}")
         return _sso_failed("denied", nxt)
     try:
         ident = oidc_backend.complete(request.args.get("code", ""), entry, _redirect_uri())
@@ -125,7 +133,7 @@ def oidc_callback():
         return _sso_failed("refused", nxt)
     except oidc_backend.ProviderError as exc:
         log.error("oidc: provider error: %s", exc)
-        accounts.audit("login_fail", "", ip, f"oidc: {exc}")
+        _stranger_failed(ip, f"oidc: {exc}")
         return _sso_failed("provider", nxt)
     try:
         acc = accounts.upsert_oidc_user(

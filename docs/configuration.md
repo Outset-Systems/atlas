@@ -666,7 +666,8 @@ Alerts ride the background poll (`ATLAS_ANNALS_POLL`), after each build of the
 live feed. They add no thread and make no request except the sends. So they
 fire only while that poll runs: not with `ATLAS_ANNALS_POLL=0`, and not under
 the development server. `GET /api/v2/health` says whether the poll runs
-(`annalist.running`, `annalist.last_tick`, for the worker that answered). How
+(`annalist.running`, `annalist.last_tick`, for the worker that answered), and
+whether it still finishes (`workers.annalist.stale`, for either worker). How
 long a state must last is measured in polls, so a rule's minutes are only as
 fine as the poll interval (60 seconds by default).
 
@@ -716,7 +717,7 @@ is switched on is not sent; the digest's count covers that.
 
 | Variable | Default | What it does | Secret | Settings screen |
 |---|---|---|---|---|
-| `ATLAS_METRICS_TOKEN` | (unset) | Turns on `GET /metrics` (Prometheus format: request counts and latency by route, chart fetches, source health, build info) for scrapers that send `Authorization: Bearer <token>`. Unset, `/metrics` answers 404. | yes, `ATLAS_METRICS_TOKEN_FILE` | no |
+| `ATLAS_METRICS_TOKEN` | (unset) | Turns on `GET /metrics` (Prometheus format: request counts and latency by route, chart fetches, source health, when each background worker last finished a turn, build info) for scrapers that send `Authorization: Bearer <token>`. Unset, `/metrics` answers 404. | yes, `ATLAS_METRICS_TOKEN_FILE` | no |
 | `PROMETHEUS_MULTIPROC_DIR` | `/tmp/atlas-metrics` (set in the image) | Directory for prometheus_client's multi-process mode, so `/metrics` sums both gunicorn workers. Leave the image's value alone. | no | no |
 
 ## Theme

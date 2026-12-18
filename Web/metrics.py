@@ -14,7 +14,7 @@ METRICS_PATH = "/metrics"
 _enabled = False
 _registry = None
 _REQUESTS = _LATENCY = _CHART_FETCHES = _CHART_SECONDS = _SOURCE_STATE = _BUILD = None
-_DRIFT = _DATASET_AGE = None
+_DRIFT = _DATASET_AGE = _WORKER_FINISHED = None
 
 
 def _token():
@@ -24,7 +24,7 @@ def _token():
 
 def _setup():
     global _enabled, _registry, _REQUESTS, _LATENCY, _CHART_FETCHES, _CHART_SECONDS, _SOURCE_STATE, _BUILD
-    global _DRIFT, _DATASET_AGE
+    global _DRIFT, _DATASET_AGE, _WORKER_FINISHED
     if _enabled:
         return True
     try:
@@ -56,6 +56,9 @@ def _setup():
                    multiprocess_mode="livemostrecent")
     _DATASET_AGE = Gauge("atlas_dataset_age_seconds", "Seconds since the live dataset was last written",
                          multiprocess_mode="livemostrecent")
+    _WORKER_FINISHED = Gauge("atlas_worker_last_finished_seconds",
+                             "Unix time a background worker last finished a turn",
+                             ["worker"], multiprocess_mode="livemostrecent")
     import settings
     _BUILD.labels(version=settings.APP_VERSION).set(1)
     _enabled = True
@@ -87,6 +90,12 @@ def _observe_dataset():
     _DRIFT.set(drift)
     _DATASET_AGE.set(age)
     _drift_cache.update(at=now, value=drift)
+
+
+def _observe_workers():
+    import workers
+    for name, when in workers.last_finished().items():
+        _WORKER_FINISHED.labels(worker=name).set(when)
 
 
 def record_chart(source, outcome, seconds):
@@ -122,6 +131,10 @@ def scrape():
         _observe_dataset()
     except Exception as e:
         log.warning("metrics: dataset drift check failed: %s", e)
+    try:
+        _observe_workers()
+    except Exception as e:
+        log.warning("metrics: the workers' times could not be read: %s", e)
     return Response(generate_latest(_registry), mimetype=CONTENT_TYPE_LATEST,
                     headers={"Cache-Control": "no-store"})
 

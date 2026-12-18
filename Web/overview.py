@@ -1,3 +1,4 @@
+import time
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlsplit
 
@@ -7,6 +8,7 @@ import events
 import heartbeats
 import maintenance
 import provenance
+import source_state
 import tripwires
 from engines.base import NODE_STATES, monitor_map
 from engines.places import service_key
@@ -313,10 +315,13 @@ def sources(feed, admin, doors=None):
     told = feed.get("sources") or {}
     at = feed.get("sources_at") or {}
     silent = sum(1 for v in told.values() if v != "ok")
+    stopped = {r["name"]: r for r in source_state.silent(time.time())} if admin else {}
     items = []
     for name, said in (told.items() if admin else ()):
         item = {"name": name, "ok": said == "ok", "last_ok": at.get(name)}
         item.update((doors or {}).get(name) or {})
+        if said != "ok" and name in stopped:
+            item.update({k: stopped[name][k] for k in ("why", "since")})
         items.append(item)
     return {"all_ok": silent == 0, "silent": silent, "items": items}
 

@@ -591,6 +591,11 @@ def compose_digest(digest, view, feed, hidden, now):
     if due:
         sections.append(f"Renewals inside their notice window: {due} (see Atlas)")
 
+    import source_state
+    gone = [source_state.sentence(r) for r in source_state.silent(now)]
+    if gone:
+        sections.insert(0, "Sources that stopped: " + _listed(gone))
+
     if not sections:
         return None
     return {"title": "Atlas daily digest", "body": "\n".join(sections),

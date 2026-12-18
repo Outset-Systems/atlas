@@ -13,7 +13,7 @@ APP_KEY = "atlas"
 
 APP_NAME = _theme.T["app_name"]
 APP_BRAND = os.environ.get("ATLAS_BRAND", "").strip() or "The Atlas"
-APP_VERSION = "0.2.0-dev.115"
+APP_VERSION = "0.2.0-dev.116"
 ACCENT_COLOR = "#C9A554"
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -100,6 +100,8 @@ TOPOLOGY_LAYOUT_PATH = os.environ.get("ATLAS_TOPOLOGY_LAYOUT",
 REVISIONS_DIR = os.environ.get("ATLAS_REVISIONS", os.path.join(DATA_DIR, "revisions"))
 OBSERVED_PATH = os.environ.get("ATLAS_OBSERVED", os.path.join(DATA_DIR, "observed.json"))
 EVENTS_PATH = os.environ.get("ATLAS_EVENTS", os.path.join(DATA_DIR, "events.json"))
+SOURCE_STATE_PATH = os.path.join(DATA_DIR, "source-state.json")
+WORKERS_PATH = os.path.join(DATA_DIR, "workers.json")
 REPORTS_DIR = os.environ.get("ATLAS_REPORTS", os.path.join(DATA_DIR, "reports"))
 MAINTENANCE_PATH = os.environ.get("ATLAS_MAINTENANCE", os.path.join(DATA_DIR, "maintenance.json"))
 RENEWALS_PATH = os.environ.get("ATLAS_RENEWALS_FILE", os.path.join(DATA_DIR, "renewals.json"))

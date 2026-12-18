@@ -2,6 +2,8 @@ import logging
 import threading
 import time
 
+import workers
+
 log = logging.getLogger("atlas.live.annalist")
 
 _started = False
@@ -25,6 +27,7 @@ def poll_once(app):
             feed = build_feed(ctx)
             _alerts_tick(ctx, feed)
         _last_tick = time.time()
+        workers.finished("annalist", _last_tick)
         return True
     except Exception as e:
         log.warning("annalist poll failed: %s", e)
@@ -64,5 +67,6 @@ def start(app, stop=None):
         t = threading.Thread(target=loop, name="atlas-annalist", daemon=True)
         t.start()
         _started, _thread = True, t
+        workers.started("annalist")
     log.info("annalist: polling the feed every %ss", every)
     return t

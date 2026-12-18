@@ -879,7 +879,9 @@ def _round(app):
         with app.app_context():
             from context import atlas
             data, _, _ = atlas().dataset()
-        tick(data)
+        if tick(data) is not None:
+            import workers
+            workers.finished("watch")
     except Exception as e:
         log.warning("watch: a round failed: %s: %s", type(e).__name__, e)
 
@@ -902,5 +904,7 @@ def start(app, stop=None):
         t = threading.Thread(target=loop, name="atlas-watch", daemon=True)
         t.start()
         _started = True
+        import workers
+        workers.started("watch")
     log.info("watch: asking what is due every %ss", every)
     return t

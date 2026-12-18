@@ -784,6 +784,20 @@ def clear_failures(username):
 
 AUDIT_KEEP = 20000
 
+AUDIT_ANON_EVENTS = ("login_fail", "login_locked")
+AUDIT_KEEP_ANON = 10000
+AUDIT_PRUNE_EVERY = 100
+
+
+def _prune_audit(conn):
+    marks = ",".join("?" * len(AUDIT_ANON_EVENTS))
+    for side, keep in ((f"event IN ({marks})", AUDIT_KEEP_ANON),
+                       (f"event NOT IN ({marks})", AUDIT_KEEP)):
+        conn.execute(
+            f"DELETE FROM auth_audit WHERE {side} AND id <= (SELECT id FROM auth_audit "
+            f"WHERE {side} ORDER BY id DESC LIMIT 1 OFFSET ?)",
+            (*AUDIT_ANON_EVENTS, *AUDIT_ANON_EVENTS, max(int(keep), 0)))
+
 
 def audit(event, username="", ip="", detail=""):
     init_db()
@@ -792,7 +806,8 @@ def audit(event, username="", ip="", detail=""):
             "INSERT INTO auth_audit (ts, event, username, ip, detail) "
             "VALUES (?, ?, ?, ?, ?)",
             (_now(), event, _norm(username), ip or "", (detail or "")[:500]))
-        conn.execute("DELETE FROM auth_audit WHERE id <= ?", (cur.lastrowid - AUDIT_KEEP,))
+        if cur.lastrowid % max(int(AUDIT_PRUNE_EVERY), 1) == 0:
+            _prune_audit(conn)
         conn.commit()
 
 

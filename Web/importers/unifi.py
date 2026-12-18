@@ -6,7 +6,7 @@ import requests
 import suggest
 
 from . import review
-from .wire import TIMEOUT, Refused, ok, plural
+from .wire import TIMEOUT, CredentialRefused, Refused, ok, plural
 from .netbox import _hue_of
 
 SITE_OK = re.compile(r"\A[A-Za-z0-9_-]{1,64}\Z")
@@ -469,8 +469,8 @@ class Controller:
             if r.status_code == 404:
                 continue
             if r.status_code in (400, 401, 403):
-                raise Refused("UniFi refused the user name and password. A cloud account "
-                              "with MFA cannot sign in here: use a local account.")
+                raise CredentialRefused("UniFi refused the user name and password. A cloud account "
+                                        "with MFA cannot sign in here: use a local account.")
             ok(r, "UniFi")
             jar = getattr(r, "cookies", None)
             self.cookies = jar.get_dict() if hasattr(jar, "get_dict") else dict(jar or {})

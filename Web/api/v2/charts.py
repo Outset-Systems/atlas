@@ -35,14 +35,23 @@ def _base_for(source: str) -> str:
     return _prom_url() if source == "prom" else _loki_url()
 
 
+def _kept_from_viewer(spec):
+    import security
+    return bool(spec.get("admin")) and not security.is_admin()
+
+
 def _index_entry(key, spec, demo=None):
     uid, panel = spec["grafana"]
+    if demo is not None:
+        available = key in demo
+    else:
+        available = bool(_base_for(spec["source"])) and not _kept_from_viewer(spec)
     return {
         "key": key, "title": spec["title"], "kind": spec["kind"],
         "unit": spec["unit"], "source": spec["source"], "window": spec["window"],
         "grafana": {"uid": uid, "panel": panel},
         "max_window": _cap_for(spec),
-        "available": key in demo if demo is not None else bool(_base_for(spec["source"])),
+        "available": available,
     }
 
 
@@ -264,6 +273,9 @@ def chart(key):
     import demofigures
     if demofigures.enabled():
         return _demo_chart(key, spec)
+    if _kept_from_viewer(spec):
+        import security
+        return security.admins_only()
     base = _base_for(spec["source"])
     if not base:
         var = "ATLAS_PROM_URL" if spec["source"] == "prom" else "ATLAS_LOKI_URL"

@@ -518,6 +518,17 @@ def interval():
     return settings.env_int("ATLAS_THREATS_POLL", 600, 60, zero_off=True)
 
 
+NOT_DONE = ("another worker is at it", "failed")
+
+
+def _turn():
+    did = run_once()
+    if did.get("why") not in NOT_DONE:
+        import workers
+        workers.finished("threats")
+    return did
+
+
 def start(app, stop=None):
     global _thread, _started
     every = interval()
@@ -532,11 +543,13 @@ def start(app, stop=None):
             first = True
             while not stop.wait(30 if first else every):
                 first = False
-                run_once()
+                _turn()
 
         t = threading.Thread(target=loop, name="atlas-threats", daemon=True)
         t.start()
         _started, _thread = True, t
+        import workers
+        workers.started("threats")
     log.info("threats: matching every %ss", every)
     return t
 

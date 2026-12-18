@@ -398,6 +398,14 @@ def _run(k, now, read):
         return {"ran": False, "why": "failed"}
 
 
+def _turn():
+    did = [run_once(), run_directory_once()]
+    if not any(d.get("why") in ("another worker is at it", "failed") for d in did):
+        import workers
+        workers.finished("accounts_seen")
+    return did
+
+
 _thread = None
 _started = False
 _lock = threading.Lock()
@@ -416,12 +424,13 @@ def start(app, stop=None):
             first = True
             while not stop.wait(60 if first else LOOK_EVERY):
                 first = False
-                run_once()
-                run_directory_once()
+                _turn()
 
         t = threading.Thread(target=loop, name="atlas-accounts-seen", daemon=True)
         t.start()
         _started, _thread = True, t
+        import workers
+        workers.started("accounts_seen")
     reads = [f"Windows hosts every {interval()}s" for _ in [0] if enabled() and interval()]
     reads += [f"the directory every {directory_interval()}s" for _ in [0]
               if directory_enabled() and directory_interval()]

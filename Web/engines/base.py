@@ -32,9 +32,38 @@ def _read_secret(name):
     return envnames.secret(name) or None
 
 
+def trouble_of(e):
+    status = getattr(getattr(e, "response", None), "status_code", None)
+    if getattr(e, "credential", False) or status in (401, 403):
+        return "refused"
+    kinds = {c.__name__ for c in type(e).__mro__}
+    if kinds & {"Timeout", "TimeoutError", "ConnectionError"}:
+        return "unreachable"
+    return "error"
+
+
+def _refusals():
+    try:
+        import source_state
+        return source_state
+    except Exception:
+        return None
+
+
 class _Adapter:
 
     name = "adapter"
+    trouble = None
+    _marked = None
+
+    def asks_with(self):
+        return None
+
+    def _mark(self):
+        if self._marked is None:
+            parts, kept = self.asks_with(), _refusals()
+            self._marked = (kept.mark(self.name, *parts) if parts and kept else None) or ""
+        return self._marked
 
     def use_map(self, data):
         pass
@@ -44,11 +73,25 @@ class _Adapter:
 
     def fetch(self):
         start = time.monotonic()
+        mark, kept = self._mark(), _refusals()
+        if mark and kept.held(self.name, mark, time.time()):
+            self.trouble = "refused"
+            return {}
         try:
             out = self._fetch() or {}
+            self.trouble = None
+            if mark:
+                kept.answered(self.name)
             log.debug("%s: ok in %.0fms", self.name, (time.monotonic() - start) * 1000)
             return out
         except Exception as e:
+            self.trouble = trouble_of(e)
+            if mark and self.trouble == "refused":
+                if kept.refused(self.name, mark, time.time()):
+                    log.warning("%s: its system refused the credential (%s). Not asking with it "
+                                "again until its settings are saved, but for one try an hour.",
+                                self.name, type(e).__name__)
+                return {}
             log.warning("%s: silent (%s: %s)", self.name, type(e).__name__, e)
             return {}
 

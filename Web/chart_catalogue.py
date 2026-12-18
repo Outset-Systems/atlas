@@ -59,10 +59,12 @@ CATALOGUE = {
         window=DEFAULT_WINDOW, grafana=("example", 4),
         queries=[("apt_upgrades_pending", "{{host}}")]),
     "edge.bans": dict(
+        admin=True,
         title="Active decisions, by origin", kind="series", unit="count", source="prom",
         window=DEFAULT_WINDOW, grafana=("example", 6),
         queries=[("sum by (origin) (cs_active_decisions)", "{{origin}}")]),
     "edge.detections": dict(
+        admin=True,
         title="Scenario overflows (detections)", kind="bars", unit="count", source="prom",
         window=DEFAULT_WINDOW, limit=12, grafana=("example", 5),
         queries=[("sum by (name) (increase(cs_bucket_overflowed_total[$__step]))",
@@ -88,32 +90,39 @@ CATALOGUE = {
         queries=[('sum by (router) (count_over_time(' + _TRAEFIK_LINE +
                   ' [$__step]))', "{{router}}")]),
     "edge.top_clients": dict(
+        admin=True,
         title="Top client IPs", kind="table", unit="count", source="loki",
         window=DEFAULT_WINDOW, limit=10, grafana=("example", 9),
         queries=[('topk(10, sum by (ip) (count_over_time({job="traefik"} '
                   '| pattern `<ip> - <rest>` [$__range])))', "{{ip}}")]),
     "edge.top_probes": dict(
+        admin=True,
         title="Top 403/404 paths (probes)", kind="table", unit="count", source="loki",
         window="24h", max_window="24h", limit=10, grafana=("example", 10),
         queries=[('topk(10, sum by (path, status) (count_over_time(' + _TRAEFIK_LINE +
                   ' | status=~"40[34]" [$__range])))', "{{status}} {{path}}")]),
     "edge.ssh_denied": dict(
+        admin=True,
         title="Failed SSH auth by host", kind="bars", unit="count", source="loki",
         window=DEFAULT_WINDOW, grafana=("example", 11),
         queries=[('sum by (host) (count_over_time(' + SSH_REFUSED + ' [$__step]))', "{{host}}")]),
     "edge.ssh_granted": dict(
+        admin=True,
         title="Accepted SSH logins by host", kind="bars", unit="count", source="loki",
         window=DEFAULT_WINDOW, grafana=("example", 12),
         queries=[('sum by (host) (count_over_time(' + SSH_ACCEPTED + ' [$__step]))', "{{host}}")]),
     "edge.scenarios": dict(
+        admin=True,
         title="Decisions by scenario", kind="series", unit="count", source="prom",
         window=DEFAULT_WINDOW, limit=10, grafana=("example", 32),
         queries=[("sum by (reason) (cs_active_decisions)", "{{reason}}")]),
     "edge.active_bans": dict(
+        admin=True,
         title="Active bans", kind="stat", unit="count", source="prom",
         window=DEFAULT_WINDOW, grafana=("example", 1),
         queries=[("sum(cs_active_decisions) or vector(0)", "bans")]),
     "edge.alerts": dict(
+        admin=True,
         title="Alerts by LAPI host", kind="stat", unit="count", source="prom",
         window=DEFAULT_WINDOW, grafana=("example", 2),
         queries=[("sum by (host) (cs_alerts)", "{{host}}")]),
