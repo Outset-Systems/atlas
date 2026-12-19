@@ -28,6 +28,8 @@ export const ALERTS_TEXT = {
   alerts_t_digest: 'The daily digest',
   alerts_t_tripwires: 'Tripwires',
   alerts_t_renewals: 'Renewals',
+  alerts_t_certificates: 'Certificates',
+  alerts_t_rites: 'Scheduled jobs',
   alerts_t_deliveries: 'Deliveries',
   alerts_add_destination: 'Add a destination',
   alerts_add_rule: 'Add a rule',
@@ -50,6 +52,16 @@ export const ALERTS_TEXT = {
   alerts_kind_discord: 'Discord',
   alerts_discord_url_hint: 'The webhook\'s address up to its id. The operator lists discord.com:443 in ATLAS_ALERT_HOSTS first.',
   alerts_discord_secret_hint: 'The token, the part of the webhook\'s address after the id: the server reads it from ATLAS_ALERT_SECRET_<NAME> or its _FILE; Atlas never stores it.',
+  alerts_kind_slack: 'Slack',
+  alerts_slack_url_hint: 'The webhook\'s address up to /services. The operator lists hooks.slack.com:443 in ATLAS_ALERT_HOSTS first.',
+  alerts_slack_secret_hint: 'The three path parts after /services (T…/B…/token): the server reads them from ATLAS_ALERT_SECRET_<NAME> or its _FILE; Atlas never stores them.',
+  alerts_kind_email: 'Email',
+  alerts_email_url_hint: 'smtps://host:465 (implicit TLS) or smtp+starttls://host:587 (STARTTLS). The operator lists host:port in ATLAS_ALERT_HOSTS first.',
+  alerts_email_user_hint: 'Optional SMTP login name. Pair with a named secret for the password, or leave both blank for an unauthenticated TLS relay.',
+  alerts_email_secret_hint: 'The SMTP password: the server reads ATLAS_ALERT_SECRET_<NAME> or its _FILE; Atlas never stores it.',
+  alerts_f_from: 'From',
+  alerts_f_to: 'To',
+  alerts_f_username: 'User name',
   alerts_f_name: 'Name',
   alerts_f_kind: 'Kind',
   alerts_f_url: 'Address',
@@ -86,6 +98,11 @@ export const ALERTS_TEXT = {
   alerts_t_gone_network: 'a network no longer on the map ({id})',
   alerts_t_service: 'the service {name}',
   alerts_t_gone_service: 'a service no longer on the map ({id})',
+  alerts_t_rite: 'the job {name}',
+  alerts_t_gone_rite: 'a job no longer on the map ({id})',
+  alerts_f_rite: 'Job',
+  alerts_rites_none: 'No rule on a scheduled job yet.',
+  alerts_rites_uncharted: 'No scheduled jobs are charted on the map yet.',
   alerts_t_nothing: 'nothing yet',
   alerts_nowhere: 'nowhere yet',
   alerts_or: 'or',
@@ -115,6 +132,10 @@ export const ALERTS_TEXT = {
   alerts_need_kind: 'Pick {kinds}.',
   alerts_need_secret: 'Name the secret this kind sends; it cannot send without one.',
   alerts_bad_url: 'The address must start with https:// or http://.',
+  alerts_bad_email_url: 'The address must start with smtps:// or smtp+starttls://.',
+  alerts_bad_email_addr: 'Give a single plain email address (no display name, comma or line break).',
+  alerts_need_email_user: 'An email secret needs a user name to log in with.',
+  alerts_need_email_secret: 'A user name needs a named secret for its password.',
   alerts_bad_userinfo: 'The address may not carry a user name or password. Name a secret instead.',
   alerts_bad_query: 'The address may not carry a query (?…). Name a secret instead.',
   alerts_bad_host: '{host} is not in ATLAS_ALERT_HOSTS, so Atlas will not send there.',
@@ -140,6 +161,10 @@ export const ALERTS_TEXT = {
   alerts_f_renewals_on: 'Send when a renewal comes inside its notice window',
   alerts_renewals_off: 'Nothing is sent when a renewal comes due. RENEWALS and the digest still say so.',
   alerts_renewals_line: 'When a renewal comes inside its notice window, or past its date, send to {dest}. The message gives how many, never which or what they cost. What was already due when this is switched on is not sent.',
+  alerts_f_certificates_on: 'Send when a certificate comes near lapsing',
+  alerts_f_certificates_days: 'Notice window (days)',
+  alerts_certificates_off: 'Nothing is sent when a certificate comes near lapsing. The overview and the digest still say so.',
+  alerts_certificates_line: 'When a certificate is within {days} days of lapsing, or has lapsed, send to {dest}. The message gives how many, never which host. What was already due when this is switched on is not sent.',
   alerts_digest_line: 'Every day at {hour}, send to {dest}: {what}.',
   alerts_d_certs: 'certificates lapsing within {n} days',
   alerts_d_review: 'hosts not checked in {n} days',
@@ -159,6 +184,7 @@ export const ALERTS_TEXT = {
   alerts_l_digest: 'The daily digest',
   alerts_l_tripwire: 'A touched tripwire',
   alerts_l_renewal: 'Renewals come due',
+  alerts_l_certificate: 'Certificates near lapsing',
   alerts_l_fold: 'The changes held back by the rate limit',
   alerts_l_one: '1 change',
   alerts_l_many: '{n} changes',
@@ -193,7 +219,7 @@ export const plainT = (key, vars) => fill(ALERTS_TEXT[key] ?? key, vars);
 export const STATES = ['down', 'degraded', 'maintenance', 'slumbering', 'healthy'];
 export const KINDS = ['ntfy', 'gotify', 'webhook'];
 const PLACEHOLDERS = { ntfy: 'https://ntfy.example/lab-alerts', gotify: 'https://gotify.example', webhook: 'https://hooks.example/atlas' };
-const FIELD_TYPES = ['url', 'secret-name', 'text', 'select'];
+const FIELD_TYPES = ['url', 'secret-name', 'text', 'select', 'email'];
 
 export function kindList(given) {
   const field = (f) => f && typeof f === 'object' && typeof f.name === 'string' && f.name
@@ -223,7 +249,7 @@ export function destinationValues(fields, read) {
 }
 export const ruleOn = (rule) => ((rule && rule.enabled) ?? true) === true;
 
-export const TARGETS = ['place', 'collection', 'network', 'service'];
+export const TARGETS = ['place', 'collection', 'network', 'service', 'rite'];
 
 const list = (v) => (Array.isArray(v) ? v : []);
 const blank = (v) => v === null || v === undefined || String(v).trim() === '';
@@ -251,8 +277,29 @@ const goes = (s, t) => (ALERTS_TEXT[`alerts_go_${s}`] ? t(`alerts_go_${s}`) : St
 export function lookup(data, kind, id) {
   const d = data || {};
   if (kind === 'service') return services(d).find((s) => s.id === id) || null;
+  if (kind === 'rite') return rites(d).find((r) => r.id === id) || null;
   const where = kind === 'place' ? d.nodes : kind === 'collection' ? d.collections : kind === 'network' ? d.zones : null;
   return list(where).find((x) => x && x.id === id) || null;
+}
+
+export function riteKey(rite) {
+  const raw = (typeof rite?.key === 'string' && rite.key.trim()) || (typeof rite?.name === 'string' ? rite.name : '');
+  return raw.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64);
+}
+
+export function rites(data) {
+  const out = [];
+  const seen = new Set();
+  for (const r of list(data?.rites)) {
+    if (!r || typeof r !== 'object') continue;
+    const id = riteKey(r);
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    const name = typeof r.name === 'string' && r.name ? r.name : id;
+    const host = typeof r.host === 'string' ? r.host.trim() : '';
+    out.push({ id, name: host ? `${name} (${host})` : name, label: name, host });
+  }
+  return out;
 }
 
 export function serviceKey(placeId, link) {
@@ -314,7 +361,8 @@ export function ruleSentence(rule, { data, destinations } = {}, t = plainT) {
 }
 
 
-const portOf = (u) => u.port || (u.protocol === 'https:' ? '443' : u.protocol === 'http:' ? '80' : '');
+const DEFAULT_PORTS = { 'https:': '443', 'http:': '80', 'smtps:': '465', 'smtp+starttls:': '587' };
+const portOf = (u) => u.port || DEFAULT_PORTS[u.protocol] || '';
 
 export function hostAllowed(url, hosts) {
   let u;
@@ -340,18 +388,23 @@ export function kindWords(kinds, t = plainT) {
     .filter((k) => k && typeof k.kind === 'string' && k.kind).map(word), t);
 }
 
+const EMAIL_RE = /^[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
+const validEmailAddr = (v) => typeof v === 'string' && v.length > 0 && v.length <= 254 && EMAIL_RE.test(v);
+
 export function checkDestination(dest, { hosts, kinds } = {}, t = plainT) {
   const d = dest || {};
   const out = [];
   const offered = list(kinds).length ? list(kinds) : kindList();
   const known = offered.map((k) => (typeof k === 'string' ? k : k?.kind));
+  const isEmail = d.kind === 'email';
+  const schemes = isEmail ? ['smtps:', 'smtp+starttls:'] : ['https:', 'http:'];
   if (blank(d.name)) out.push({ field: 'name', text: t('alerts_need_name') });
   if (!known.includes(d.kind)) out.push({ field: 'kind', text: t('alerts_need_kind', { kinds: kindWords(offered, t) }) });
   if (blank(d.url)) out.push({ field: 'url', text: t('alerts_need_url') });
   else {
     let u = null;
     try { u = new URL(String(d.url).trim()); } catch {   }
-    if (!u || !['https:', 'http:'].includes(u.protocol)) out.push({ field: 'url', text: t('alerts_bad_url') });
+    if (!u || !schemes.includes(u.protocol)) out.push({ field: 'url', text: t(isEmail ? 'alerts_bad_email_url' : 'alerts_bad_url') });
     else if (u.username || u.password) out.push({ field: 'url', text: t('alerts_bad_userinfo') });
     else if (u.search || String(d.url).includes('?')) out.push({ field: 'url', text: t('alerts_bad_query') });
     else if (u.hash || String(d.url).includes('#')) out.push({ field: 'url', text: t('alerts_bad_fragment') });
@@ -367,6 +420,13 @@ export function checkDestination(dest, { hosts, kinds } = {}, t = plainT) {
   const declared = offered.find((k) => k && typeof k === 'object' && k.kind === d.kind);
   if (!secret && list(declared?.fields).some((f) => f && f.name === 'secret' && f.required === true)) {
     out.push({ field: 'secret', text: t('alerts_need_secret') });
+  }
+  if (isEmail) {
+    if (!validEmailAddr(String(d.from_addr ?? '').trim())) out.push({ field: 'from_addr', text: t('alerts_bad_email_addr') });
+    if (!validEmailAddr(String(d.to_addr ?? '').trim())) out.push({ field: 'to_addr', text: t('alerts_bad_email_addr') });
+    const hasUser = !blank(d.username);
+    if (hasUser && !secret) out.push({ field: 'secret', text: t('alerts_need_email_secret') });
+    else if (secret && !hasUser) out.push({ field: 'username', text: t('alerts_need_email_user') });
   }
   return out;
 }
@@ -396,9 +456,10 @@ export function checkDigest(digest, { destinations } = {}, t = plainT) {
   return out;
 }
 
-export function checkSwitch(part, { destinations } = {}, t = plainT) {
+export function checkSwitch(part, { destinations, hasDays } = {}, t = plainT) {
   const g = part || {};
   const out = [];
+  if (hasDays && !wholeIn(g.days, 1, 365)) out.push({ field: 'days', text: t('alerts_need_cert_days') });
   if (g.enabled) {
     if (!list(destinations).length) out.push({ field: 'destination', text: t('alerts_need_dest_first') });
     else if (blank(g.destination)) out.push({ field: 'destination', text: t('alerts_need_dest') });
@@ -416,7 +477,10 @@ export function slugFor(name, taken = [], fallback = 'alert') {
 
 const FIELD_WORDS = [
   [/sends to a destination|destination that does not exist/i, 'destination'],
+  [/sender address/i, 'from_addr'],
+  [/recipient address/i, 'to_addr'],
   [/address|url\b|ATLAS_ALERT_HOSTS|\bport\b|\bhost\b|topic|loopback/i, 'url'],
+  [/user name/i, 'username'],
   [/secret/i, 'secret'],
   [/\bnote\b/i, 'note'],
   [/\bname\b/i, 'name'],
@@ -426,6 +490,7 @@ const FIELD_WORDS = [
   [/\bkind\b/i, 'kind'],
   [/\bhour\b/i, 'hour'],
   [/certificate days/i, 'cert_days'],
+  [/notice days/i, 'days'],
   [/review days/i, 'review_days'],
   [/\bdrift\b/i, 'drift'],
   [/uncharted/i, 'uncharted'],
@@ -547,6 +612,15 @@ export function renewalSentence(part, { destinations } = {}, t = plainT) {
   return t('alerts_renewals_line', { dest: destName(g.destination, destinations) || t('alerts_nowhere') });
 }
 
+export function certificateSentence(part, { destinations } = {}, t = plainT) {
+  const g = part || {};
+  if (!g.enabled) return t('alerts_certificates_off');
+  return t('alerts_certificates_line', {
+    days: Number(g.days) || 30,
+    dest: destName(g.destination, destinations) || t('alerts_nowhere'),
+  });
+}
+
 
 export function outcomeWord(outcome, status, t = plainT) {
   if (outcome === 'refused') {
@@ -577,6 +651,7 @@ export function deliveryLine(row, { rules, destinations } = {}, t = plainT) {
   else if (r.rule === 'digest') what = t('alerts_l_digest');
   else if (r.rule === 'tripwire') what = t('alerts_l_tripwire');
   else if (r.rule === 'renewal') what = t('alerts_l_renewal');
+  else if (r.rule === 'certificate') what = t('alerts_l_certificate');
   else if (r.rule === 'fold') what = t('alerts_l_fold');
   else {
     const rule = list(rules).find((x) => x && x.id === r.rule);
@@ -663,12 +738,14 @@ export function unreachableRules(rules, data) {
   const zones = new Set(list(data.zones).filter((z) => z && typeof z.id === 'string').map((z) => z.id));
   const peopled = new Set(nodes.map((n) => n.zone).filter((z) => typeof z === 'string' && zones.has(z)));
   const keys = new Set(services(data).map((s) => s.id));
+  const riteKeys = new Set(rites(data).map((r) => r.id));
   return list(rules).filter((r) => r && typeof r === 'object').filter((r) => {
     const tg = targetOf(r);
     if (!tg) return true;
     if (tg.kind === 'place') return !places.has(tg.id);
     if (tg.kind === 'collection') return !collections.has(tg.id);
     if (tg.kind === 'service') return !keys.has(tg.id);
+    if (tg.kind === 'rite') return !riteKeys.has(tg.id);
     return !peopled.has(tg.id);
   });
 }

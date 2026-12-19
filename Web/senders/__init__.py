@@ -1,6 +1,7 @@
-from . import common, discord, gotify, ntfy, webhook
+from . import common, discord, email as mail, gotify, ntfy, slack, webhook
 
 NEEDS = ("kind", "label", "fields", "secret_use", "build")
+PROTOCOLS = ("http", "smtp")
 
 REGISTRY = {}
 
@@ -10,6 +11,8 @@ def can_send(entry):
         return False
     if not (isinstance(entry.kind, str) and entry.kind and isinstance(entry.label, str)
             and entry.label and callable(entry.build)):
+        return False
+    if getattr(entry, "protocol", "http") not in PROTOCOLS:
         return False
     use = entry.secret_use
     if not isinstance(use, dict) or use.get("in") not in common.SECRET_IN:
@@ -36,7 +39,7 @@ def register(entry):
     return entry
 
 
-for _entry in (ntfy, gotify, webhook, discord):
+for _entry in (ntfy, gotify, webhook, discord, slack, mail):
     register(_entry)
 
 
@@ -75,6 +78,23 @@ def secret_path(kind, path, secret):
     if not secret:
         return None
     return find(kind).secret_path(path, secret)
+
+
+def protocol(kind):
+    entry = find(kind)
+    return getattr(entry, "protocol", "http") if entry is not None else "http"
+
+
+def check_fields(kind, dest):
+    rule = getattr(find(kind), "check_fields", None)
+    return list(rule(dest)) if callable(rule) else []
+
+
+def extra_fields(kind):
+    entry = find(kind)
+    if entry is None:
+        return ()
+    return tuple(f["name"] for f in entry.fields if f.get("name") not in ("url", "secret"))
 
 
 def rewrites_url(kind):

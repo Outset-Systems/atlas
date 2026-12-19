@@ -97,3 +97,49 @@ def vitals(node_id, end):
     return {part: [[t, round(x, 1)] for t, x in
                    _along(v.get(part) or [], step, end - 7 * _DAY, end, step, False)]
             for part in ("cpu", "ram")}
+
+
+def check_history(ckey, days, end):
+    import hashlib
+    import watch_history
+
+    seed = int.from_bytes(hashlib.sha256(str(ckey).encode("utf-8")).digest()[:4], "big")
+    base_ms = 6 + (seed % 38)
+    end_h = int(end) - (int(end) % 3600)
+    total_hours = 90 * 24
+    start_90 = end_h - (total_hours - 1) * 3600
+    dip_a = 17 + (seed % 11)
+    dip_b = 43 + ((seed >> 4) % 19)
+    rows = []
+    for i in range(total_hours):
+        at = start_90 + i * 3600
+        day_age = (end_h - at) // 86400
+        hour_of_day = (at // 3600) % 24
+        asks = 60
+        down = 0
+        degraded = 0
+        if day_age == dip_a and hour_of_day == (seed % 24):
+            down = 12
+        elif day_age == dip_b and hour_of_day == ((seed >> 3) % 24):
+            degraded = 8
+        healthy = asks - down - degraded
+        wave = ((i + seed) % 7) - 3
+        mean_ms = round(max(1.0, base_ms + wave * 1.2 + (45.0 if down else 12.0 if degraded else 0.0)), 1)
+        rows.append({
+            "at": at,
+            "asks": asks,
+            "asked": asks,
+            "healthy": healthy,
+            "degraded": degraded,
+            "down": down,
+            "unasked": 0,
+            "ms_min": max(1, int(mean_ms - 4)),
+            "ms_mean": mean_ms,
+            "ms_max": int(mean_ms + 18 + (seed % 15)),
+        })
+    uptime = {
+        label: watch_history._uptime_pct(rows, end_h - (span * 24 - 1) * 3600)
+        for label, span in watch_history.WINDOWS
+    }
+    win_start = end_h - (int(days) * 24 - 1) * 3600
+    return {"uptime": uptime, "hours": [r for r in rows if r["at"] >= win_start], "demo": True}

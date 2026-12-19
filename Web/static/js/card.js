@@ -10,6 +10,7 @@ import * as M from './card-model.js';
 import { serviceWeb } from './world-model.js';
 import { checkWhere } from './watch-model.js';
 import { favouriteOf, favouriteOps, tileFor } from './favourite-model.js';
+import { dailyMarks, hasRecordedCheck, historyPath, latencySeries, plainT as histPlainT } from './history-model.js';
 
 const card = $('card');
 
@@ -42,6 +43,29 @@ function sparkHTML(label, series, nowVal) {
   return `<div class="cv-spark" title="${esc(label)} over the last week">` +
     `<span class="cv-spark-label">${esc(label)}</span>` +
     `<span class="cv-spark-now">${num}</span>${svg}</div>`;
+}
+
+function netSparkHTML(netIn, netOut, nowIn, nowOut) {
+  const w = 160, h = 40;
+  const vals = [...(netIn || []), ...(netOut || [])].map((p) => p?.[1]).filter((x) => Number.isFinite(x) && x >= 0);
+  const peak = vals.length ? Math.max(1, ...vals) : 1;
+  const inLine = M.sparkPointsAuto(netIn, w, h, peak);
+  const outLine = M.sparkPointsAuto(netOut, w, h, peak);
+  let svg = '';
+  if (inLine || outLine) {
+    svg = `<svg class="cv-spark-svg" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">` +
+      (outLine ? `<polyline class="cv-spark-line-out" points="${outLine}"></polyline>` : '') +
+      (inLine ? `<polygon class="cv-spark-fill" points="0,${h} ${inLine} ${w},${h}"></polygon>` +
+        `<polyline class="cv-spark-line" points="${inLine}"></polyline>` : '') +
+      `</svg>`;
+  }
+  const inTxt = M.formatRate(nowIn);
+  const outTxt = M.formatRate(nowOut);
+  const tip = `Network over the last week · in ${inTxt} · out ${outTxt}`;
+  return `<div class="cv-spark" title="${esc(tip)}">` +
+    `<span class="cv-spark-label">Network</span>` +
+    `<span class="cv-spark-net"><span class="cv-net-in">↓ ${esc(inTxt)}</span>` +
+    `<span class="cv-net-out">↑ ${esc(outTxt)}</span></span>${svg}</div>`;
 }
 
 async function copyText(text) {
@@ -403,22 +427,86 @@ function fillSchedule(n) {
   }
 }
 
+const histT = (key, vars) => {
+  const fromTheme = themeText(key);
+  if (fromTheme) return histPlainT(fromTheme, vars);
+  return histPlainT(key, vars);
+};
+
+function historyHTML(payload) {
+  const { marks, hasAny } = dailyMarks(payload?.hours, Math.floor(Date.now() / 1000), 30, histT);
+  if (!hasAny) return `<p class="ch-empty">${esc(histT('hist_none'))}</p>`;
+  const u = payload?.uptime || {};
+  const pct30 = typeof u['30d'] === 'number' ? `${u['30d'].toFixed(2)}%` : '—';
+  const wins = [['24h', u['24h']], ['7d', u['7d']], ['30d', u['30d']], ['90d', u['90d']]]
+    .filter(([, v]) => typeof v === 'number')
+    .map(([k, v]) => `${k} ${v.toFixed(2)}%`)
+    .join(' · ');
+  const bar = `<div class="ch-tile">` +
+    `<div class="ch-head"><span class="cv-spark-label">${esc(histT('hist_30d'))}</span>` +
+    `<span class="ch-pct">${esc(pct30)}</span></div>` +
+    `<div class="ch-bar" role="img" aria-label="${esc(`${pct30} over 30 days`)}">` +
+    marks.map((m) => `<span class="ch-mark" data-state="${m.state}" title="${esc(m.title)}"></span>`).join('') +
+    `</div>${wins ? `<p class="ch-windows">${esc(wins)}</p>` : ''}</div>`;
+  const lat = latencySeries(payload?.hours, 160, 26);
+  let msTile = '';
+  if (lat.meanMs !== null) {
+    const svg = lat.segments.length
+      ? `<svg class="cv-spark-svg" viewBox="0 0 160 26" preserveAspectRatio="none" aria-hidden="true">` +
+        lat.segments.map((pts) => `<polyline class="cv-spark-line" points="${pts}"></polyline>`).join('') +
+        `</svg>`
+      : '';
+    const tip = `Answer time: min ${lat.minMs} ms · mean ${lat.meanMs} ms · max ${lat.maxMs} ms`;
+    msTile = `<div class="cv-spark" title="${esc(tip)}">` +
+      `<span class="cv-spark-label">${esc(histT('hist_answer_time'))}</span>` +
+      `<span class="cv-spark-now">${lat.meanMs}<em>ms</em></span>${svg}</div>`;
+  }
+  return `<div class="ch-box">${bar}${msTile}</div>`;
+}
+
 function loadPulse(n, info) {
   const vitals = $('card-vitals');
   vitals.innerHTML = '';
   vitals.dataset.node = n.id;
+  const hasCheck = hasRecordedCheck('place', A.DATA, n.id, { unmanaged: n.unmanaged === true });
+  const state = { vitals: null, history: null };
+  const paint = () => {
+    if (vitals.dataset.node !== n.id || !A.cardOpen()) return;
+    const v = state.vitals;
+    const hasProm = Boolean(v && (v.now?.cpu != null || v.now?.ram != null));
+    if (!hasProm && !state.history) return;
+    let html = '';
+    if (hasProm) {
+      const hasDisk = v.now?.disk != null;
+      const hasNet = v.now?.net_in != null || v.now?.net_out != null;
+      const row2 = hasDisk || hasNet
+        ? `<div class="cv-row cv-row-2">` +
+          (hasDisk ? sparkHTML('Disk', v.disk, v.now?.disk) : '') +
+          (hasNet ? netSparkHTML(v.net_in, v.net_out, v.now?.net_in, v.now?.net_out) : '') +
+          `</div>`
+        : '';
+      html += `<p class="cp-head">Pulse · this week</p>` +
+        `<div class="cv-row">${sparkHTML('CPU', v.cpu, v.now?.cpu)}${sparkHTML('Memory', v.ram, v.now?.ram)}</div>` +
+        row2 +
+        (typeof info?.uptime_30d === 'number'
+          ? `<p class="cv-note">Answered for <span class="mono">${info.uptime_30d.toFixed(2)}%</span> of the last 30 days.</p>` : '');
+    }
+    if (state.history) {
+      if (!hasProm) html += `<p class="cp-head">Check history</p>`;
+      html += historyHTML(state.history);
+    }
+    vitals.innerHTML = html;
+    addTab('pulse');
+    layoutCard();
+  };
   if (n.spark) {
     getJSON(`api/v2/vitals/${encodeURIComponent(n.id)}`)
-      .then((v) => {
-        if (!v || vitals.dataset.node !== n.id || !A.cardOpen()) return;
-        if (v.now?.cpu == null && v.now?.ram == null) return;
-        vitals.innerHTML = `<p class="cp-head">Pulse · this week</p>` +
-          `<div class="cv-row">${sparkHTML('CPU', v.cpu, v.now?.cpu)}${sparkHTML('Memory', v.ram, v.now?.ram)}</div>` +
-          (typeof info?.uptime_30d === 'number'
-            ? `<p class="cv-note">Answered for <span class="mono">${info.uptime_30d.toFixed(2)}%</span> of the last 30 days.</p>` : '');
-        addTab('pulse');
-        layoutCard();
-      })
+      .then((v) => { state.vitals = v; paint(); })
+      .catch(() => {});
+  }
+  if (hasCheck) {
+    getJSON(historyPath(n.id, 30))
+      .then((h) => { state.history = h; paint(); })
       .catch(() => {});
   }
 }
@@ -549,6 +637,7 @@ function showServiceDetail(node, link) {
       ? `<div class="csv-route"><h4>Its route · ${stops.length} ${stops.length === 1 ? 'stop' : 'stops'}</h4>` +
         `<ol>${stops.map((s) => `<li>${esc(String(s).toUpperCase())}</li>`).join('')}</ol></div>`
       : '') +
+    `<div class="csv-history" id="csv-history"></div>` +
     `<dl class="csv-facts">${facts.join('')}</dl>` +
     `<div class="csv-actions">` +
       (link.url
@@ -584,6 +673,17 @@ function showServiceDetail(node, link) {
     e.stopPropagation();
     A.highlightService?.(node, link);
   });
+  const key = svcKey(link, node.id);
+  svc.dataset.svcKey = key;
+  if (hasRecordedCheck('service', A.DATA, key, { unmanaged: node.unmanaged === true || link.unmanaged === true })) {
+    getJSON(historyPath(key, 30))
+      .then((h) => {
+        if (!h || svc.hidden || svc.dataset.svcKey !== key || !A.cardOpen()) return;
+        const box = svc.querySelector('#csv-history');
+        if (box) box.innerHTML = historyHTML(h);
+      })
+      .catch(() => {});
+  }
   svc.hidden = false;
   card.classList.add('svc-open');
   card.querySelector('.card-inner').scrollTop = 0;

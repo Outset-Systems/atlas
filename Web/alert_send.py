@@ -1,9 +1,13 @@
 import calendar
+import email.message
+import email.policy
+import email.utils
 import http.client
 import ipaddress
 import logging
 import os
 import re
+import smtplib
 import socket
 import ssl
 import threading
@@ -35,10 +39,13 @@ SECRET_NAME = re.compile(r"^[A-Z0-9_]{1,40}$")
 NAME_MAX = 60
 URL_MAX = 2048
 DEFAULT_PORTS = {"http": 80, "https": 443}
+SMTP_PORTS = {"smtps": 465, "smtp+starttls": 587}
+_ALL_PORTS = {**DEFAULT_PORTS, **SMTP_PORTS}
 
 MAX_READ = 1024
 CONNECT_S = 3.0
 TOTAL_S = 5.0
+SMTP_TOTAL_S = 15.0
 
 RESOLVE_S = 3.0
 MACHINE_TTL_S = 300.0
@@ -159,17 +166,21 @@ def _bracket(host):
     return f"[{host}]" if ":" in host else host
 
 
-def _target(url):
+def _ports_for(kind):
+    return SMTP_PORTS if senders.protocol(kind) == "smtp" else DEFAULT_PORTS
+
+
+def _target(url, ports=_ALL_PORTS):
     if not isinstance(url, str):
         return None
     try:
         parts = urllib.parse.urlsplit(url.strip())
-        port = parts.port or DEFAULT_PORTS.get(parts.scheme.lower())
+        port = parts.port or ports.get(parts.scheme.lower())
     except ValueError:
         return None
     scheme = parts.scheme.lower()
     host = _norm_host(parts.hostname)
-    if scheme not in DEFAULT_PORTS or host is None or port is None:
+    if scheme not in ports or host is None or port is None:
         return None
     return scheme, host, port, parts.path or "/"
 
@@ -217,6 +228,7 @@ def check_destination(dest):
         problems.append("This kind of destination needs a secret: name it, and the "
                         "server reads ATLAS_ALERT_SECRET_<name>.")
     problems.extend(_check_url(dest.get("url"), kind))
+    problems.extend(senders.check_fields(kind, dest))
     return problems
 
 
@@ -228,8 +240,11 @@ def _check_url(url, kind):
         return [f"The address is longer than {URL_MAX} characters."]
     if not _URL_CHARS.match(url) or "\\" in url:
         return ["The address has spaces or characters a URL cannot carry."]
+    ports = _ports_for(kind)
     scheme = url.split(":", 1)[0].lower() if ":" in url else ""
-    if scheme not in DEFAULT_PORTS:
+    if scheme not in ports:
+        if ports is SMTP_PORTS:
+            return ["The address must start with smtps:// or smtp+starttls://."]
         return ["The address must start with http:// or https://."]
     problems = []
     authority = url.split("://", 1)[-1].split("/", 1)[0].split("?", 1)[0].split("#", 1)[0]
@@ -251,7 +266,7 @@ def _check_url(url, kind):
         parts.port
     except ValueError:
         return ["The address's port is not a number from 1 to 65535."]
-    target = _target(url)
+    target = _target(url, ports)
     if target is None:
         return ["The address's host is not a host name or an address."]
     scheme, host, port, path = target
@@ -534,9 +549,221 @@ def _why(exc, late):
         return "the certificate did not verify"
     if isinstance(exc, ConnectionRefusedError):
         return "the connection was refused"
-    if isinstance(exc, (OSError, http.client.HTTPException)):
+    if isinstance(exc, (OSError, http.client.HTTPException, smtplib.SMTPException)):
         return "could not connect"
     return "the request could not be made"
+
+
+
+class _StarttlsUnsupported(smtplib.SMTPNotSupportedError):
+    pass
+
+
+class _PinnedSMTP(smtplib.SMTP):
+
+    def __init__(self, pinned_address, socks, *args, **kwargs):
+        self._pinned_address = str(pinned_address)
+        self._socks = socks
+        super().__init__(*args, **kwargs)
+
+    def _get_socket(self, host, port, timeout):
+        af = socket.AF_INET6 if ":" in self._pinned_address else socket.AF_INET
+        sock = socket.socket(af, socket.SOCK_STREAM)
+        self._socks.append(sock)
+        try:
+            sock.settimeout(timeout)
+            sock.connect((self._pinned_address, port))
+        except BaseException:
+            sock.close()
+            raise
+        return sock
+
+
+class _PinnedSMTPSSL(_PinnedSMTP):
+
+    def __init__(self, pinned_address, socks, context, *args, **kwargs):
+        self._tls_context = context
+        super().__init__(pinned_address, socks, *args, **kwargs)
+
+    def _get_socket(self, host, port, timeout):
+        raw = super()._get_socket(host, port, timeout)
+        try:
+            tls = self._tls_context.wrap_socket(raw, server_hostname=self._host)
+            self._socks.append(tls)
+            return tls
+        except BaseException:
+            raw.close()
+            raise
+
+
+def _build_mail(from_addr, to_addr, subject, body):
+    if not (senders.mail.valid_address(from_addr) and senders.mail.valid_address(to_addr)):
+        raise ShapeError("the mail address cannot be sent")
+    if not (isinstance(subject, str) and subject and len(subject) <= TITLE_MAX
+            and not _CONTROL.search(subject)):
+        raise ShapeError("the mail subject cannot be sent")
+    if not isinstance(body, bytes) or len(body) > MAX_BODY:
+        raise ShapeError(f"the message is not a body of at most {MAX_BODY} bytes")
+    msg = email.message.EmailMessage(policy=email.policy.SMTP)
+    try:
+        msg["From"] = from_addr
+        msg["To"] = to_addr
+        msg["Subject"] = subject
+        msg["Date"] = email.utils.formatdate(usegmt=True)
+        msg["Message-ID"] = email.utils.make_msgid(domain=from_addr.split("@", 1)[1])
+        msg["Auto-Submitted"] = "auto-generated"
+        msg.set_content(body.decode("utf-8"), subtype="plain", charset="utf-8")
+        return msg.as_bytes(policy=email.policy.SMTP)
+    except ValueError as e:
+        raise ShapeError("the mail message cannot be sent") from e
+
+
+def smtp_transport(*, address, port, scheme, host, from_addr, to_addr, raw_message,
+                   username=None, password=None, connect_timeout=CONNECT_S,
+                   total_timeout=SMTP_TOTAL_S, ca_certs=None):
+    if scheme not in SMTP_PORTS:
+        raise ValueError("alerts only send mail over TLS")
+    ctx = ssl.create_default_context(cafile=ca_certs or _ca_bundle())
+    ctx.check_hostname = True
+    ctx.verify_mode = ssl.CERT_REQUIRED
+
+    started = time.monotonic()
+    socks = []
+    holder = {"smtp": None, "killed": False}
+
+    def kill():
+        holder["killed"] = True
+        seen = list(socks)
+        cur = getattr(holder["smtp"], "sock", None)
+        if cur is not None:
+            seen.append(cur)
+        for sock in seen:
+            try:
+                sock.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+
+    def remaining():
+        left = max(0.05, total_timeout - (time.monotonic() - started))
+        cur = getattr(holder["smtp"], "sock", None)
+        if cur is not None:
+            cur.settimeout(left)
+
+    timer = threading.Timer(total_timeout, kill)
+    timer.daemon = True
+    timer.start()
+    smtp = None
+    try:
+        if scheme == "smtps":
+            smtp = _PinnedSMTPSSL(address, socks, ctx, host=host, port=port,
+                                  local_hostname="localhost", timeout=connect_timeout)
+        else:
+            smtp = _PinnedSMTP(address, socks, host=host, port=port,
+                               local_hostname="localhost", timeout=connect_timeout)
+        holder["smtp"] = smtp
+        remaining()
+        code, _ = smtp.ehlo()
+        if not (200 <= code < 300):
+            raise smtplib.SMTPHeloError(code, b"")
+        if scheme == "smtp+starttls":
+            remaining()
+            try:
+                smtp.starttls(context=ctx)
+            except smtplib.SMTPNotSupportedError as e:
+                raise _StarttlsUnsupported("STARTTLS not supported") from e
+            remaining()
+            code, _ = smtp.ehlo()
+            if not (200 <= code < 300):
+                raise smtplib.SMTPHeloError(code, b"")
+        if username and password:
+            remaining()
+            smtp.login(username, password)
+        remaining()
+        smtp.sendmail(from_addr, [to_addr], raw_message)
+        try:
+            smtp.quit()
+        except Exception:
+            pass
+    except BaseException:
+        if holder["killed"]:
+            raise TimeoutError("timed out") from None
+        raise
+    finally:
+        timer.cancel()
+        if smtp is not None:
+            try:
+                smtp.close()
+            except Exception:
+                pass
+        for sock in socks:
+            try:
+                sock.close()
+            except OSError:
+                pass
+
+
+def _smtp_code(exc):
+    if isinstance(exc, smtplib.SMTPRecipientsRefused):
+        for pair in (exc.recipients or {}).values():
+            if isinstance(pair, (tuple, list)) and pair and isinstance(pair[0], int):
+                return pair[0]
+        return None
+    code = getattr(exc, "smtp_code", None)
+    return code if isinstance(code, int) and not isinstance(code, bool) else None
+
+
+def _send_smtp(dest, message, resolver, transport):
+    kind = dest["kind"]
+    scheme, host, port, _ = _target(dest["url"], SMTP_PORTS)
+    secret = None
+    if dest.get("secret"):
+        secret, why = _secret_state(dest)
+        if secret is None:
+            return _result("blocked", why=why)
+    username = dest.get("username")
+    username = username.strip() if isinstance(username, str) and username.strip() else None
+    if bool(username) != bool(secret):
+        return _result("blocked", why="SMTP authentication needs both a user name and a bound secret")
+    address, refused = _vet(host, port, resolver)
+    if address is None:
+        return _result(refused[0], why=refused[1])
+    from_addr = dest.get("from_addr")
+    to_addr = dest.get("to_addr")
+    try:
+        headers, body = build_request(kind, message, None)
+        subject = headers.get("Subject") if isinstance(headers, dict) else None
+        raw_message = _build_mail(from_addr, to_addr, subject, body)
+    except ShapeError as e:
+        log.warning("alert to %s: blocked (%s)", dest.get("id"), e)
+        return _result("blocked", why=str(e))
+    deadline = time.monotonic() + SMTP_TOTAL_S
+    try:
+        transport(address=str(address), port=port, scheme=scheme, host=host,
+                  from_addr=from_addr, to_addr=to_addr, raw_message=raw_message,
+                  username=username, password=secret,
+                  connect_timeout=CONNECT_S, total_timeout=SMTP_TOTAL_S)
+    except _StarttlsUnsupported:
+        why = "STARTTLS is not supported by the server"
+        log.info("alert to %s: refused (%s)", dest.get("id"), why)
+        return _result("refused", None, why)
+    except smtplib.SMTPNotSupportedError:
+        why = "SMTP authentication is not supported"
+        log.info("alert to %s: refused (%s)", dest.get("id"), why)
+        return _result("refused", None, why)
+    except (smtplib.SMTPRecipientsRefused, smtplib.SMTPResponseException) as e:
+        code = _smtp_code(e)
+        why = f"SMTP {code}" if code is not None else "SMTP refused"
+        log.info("alert to %s: refused (%s)", dest.get("id"), why)
+        result = _result("refused", None, why)
+        if code is not None and 400 <= code < 500:
+            result["retry"] = True
+        return result
+    except Exception as e:
+        why = _why(e, time.monotonic() >= deadline)
+        log.info("alert to %s: unreachable (%s)", dest.get("id"), why)
+        return _result("unreachable", None, why)
+    log.info("alert to %s: delivered (SMTP)", dest.get("id"))
+    return _result("delivered", None, None)
 
 
 
@@ -551,6 +778,9 @@ def send(dest, message, *, resolver=None, transport=None):
         problems = check_destination(dest)
         if problems:
             return _result("blocked", why=problems[0])
+        if senders.protocol(dest.get("kind")) == "smtp":
+            return _send_smtp(dest, message, resolver or socket.getaddrinfo,
+                              transport or smtp_transport)
         return _send(dest, message, resolver or socket.getaddrinfo,
                      transport or default_transport)
     except Exception as e:

@@ -251,4 +251,8 @@ def api_audit():
         limit = min(max(int(request.args.get("limit", 200)), 1), 500)
     except ValueError:
         limit = 200
-    return jsonify({"ok": True, "events": accounts.audit_tail(limit)})
+    kind = request.args.get("kind") or "all"
+    if kind not in accounts.AUDIT_KINDS:
+        return jsonify({"ok": False, "error":
+                        f"kind must be one of {', '.join(accounts.AUDIT_KINDS)}"}), 400
+    return jsonify({"ok": True, "events": accounts.audit_tail(limit, kind)})

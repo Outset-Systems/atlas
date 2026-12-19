@@ -43,10 +43,12 @@ docker compose -f compose.public.yaml up -d
 ```
 
 Open <http://localhost:5006> and sign in as `admin` with the password in
-`.env`. A new Atlas is uncharted and offers the guided setup. To look around
-the demo lab first, add `ATLAS_FALLBACK=bundled` to `.env` and run the last
-command again. TLS behind Caddy or nginx, backups and upgrades are in
-[docs/install.md](docs/install.md).
+`.env`. `compose.public.yaml` pulls the published image (`ATLAS_TAG` chooses a
+tag); use `compose.dev.yaml` (`docker compose -f compose.dev.yaml up -d --build`)
+to build from a checkout instead. A new Atlas is uncharted and offers the
+guided setup. To look around the demo lab first, add `ATLAS_FALLBACK=bundled`
+to `.env` and run the last command again. TLS behind Caddy or nginx, backups
+and upgrades are in [docs/install.md](docs/install.md).
 
 ## Why a map
 
@@ -73,12 +75,13 @@ Uptime Kuma, Prometheus and Loki, Connections for the rest.
 | NetBox | Devices, virtual machines and VLANs | API token with writes turned off |
 | Portainer | Docker environments and stacks | Access token from a read-only user |
 | Komodo | Servers and stacks | API key for a read-only user |
+| SNMP | Identity, physical ports and LLDP links on explicitly listed switches, routers, NAS and UPS devices | Read-only SNMPv3 user (SHA-256 / AES-128) or opt-in SNMPv2c community; never scans |
 | Prometheus and Loki | Vitals and charts on each card | URL ([turn on charts](docs/install.md#turn-on-charts)) |
 | Uptime Kuma | Which monitor watches which host | API key, which opens `/metrics` only |
 | Files you bring | An nmap sweep you ran, DHCP leases (ISC, dnsmasq, Kea, Windows Server), a CSV | Guided setup or the map editor |
 
 With no monitoring at all, **Atlas checks what you charted itself**: HTTP,
-TCP, DNS, a keyword, a JSON value and certificate expiry, each on its own
+TCP, DNS, ICMP, a keyword, a JSON value and certificate expiry, each on its own
 interval, asking only what is on the map.
 
 **Sign-in:** local accounts with TOTP, LDAPS, OpenID Connect single sign-on

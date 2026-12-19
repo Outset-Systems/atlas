@@ -12,6 +12,13 @@ export function familyOf(t) {
   return String(t?.kind || '').startsWith('honeypot') ? 'honeypot' : 'token';
 }
 
+export const TURNED_AWAY_SHOWN_MS = 7 * 86400 * 1000;
+export function turnedAway(sources, now = Date.now()) {
+  const at = sources?.webhook?.last_refused;
+  const t = at ? Date.parse(at) : NaN;
+  return Number.isFinite(t) && now - t < TURNED_AWAY_SHOWN_MS ? String(at) : '';
+}
+
 export function listening(sources) {
   const d = sources?.decoys || {};
   const w = sources?.webhook || {};
@@ -19,9 +26,11 @@ export function listening(sources) {
   const lost = [];
   if (d.contact && d.contact !== 'off') (d.contact === 'ok' ? on : lost).push('decoys');
   if (w.contact === 'ok') on.push('webhook');
+  else if (w.contact === 'lost') lost.push('webhook');
   const waiting = w.contact === 'waiting';
-  if (!on.length && !lost.length) return { verdict: waiting ? 'waiting' : 'unset', on, lost, waiting };
-  return { verdict: lost.length ? 'lost' : 'ok', on, lost, waiting };
+  const silent = Array.isArray(w.lost) ? w.lost.map(String) : [];
+  if (!on.length && !lost.length) return { verdict: waiting ? 'waiting' : 'unset', on, lost, waiting, silent };
+  return { verdict: lost.length ? 'lost' : 'ok', on, lost, waiting, silent };
 }
 
 export function litCount(overview, feedStones) {

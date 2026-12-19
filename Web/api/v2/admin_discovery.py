@@ -17,14 +17,20 @@ _MAX_FILE_CHARS = 4_000_000
 
 @admin_bp.route("/discovery")
 def discovery_list():
+    import scheduled_looks
     ctx = atlas()
     data, _, refusal = _read(ctx)
     if refusal:
         return refusal
     rows = discovery.listing(data, ctx.backend, ctx.site)
+    drift = scheduled_looks.summary(data, ctx.backend, ctx.site, observed_rows=rows)
     return jsonify({
         "observed": rows,
         "undocumented": sum(1 for r in rows if r["undocumented"] and not r["ignored"]),
+        "summary": drift["summary"],
+        "survey_new": drift["survey_new"],
+        "missing": drift["missing"],
+        "moved": drift["moved"],
     })
 
 

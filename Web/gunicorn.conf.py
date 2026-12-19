@@ -44,6 +44,15 @@ def post_worker_init(worker):
             "accounts seen: could not start in worker %s; no Windows host will be read",
             getattr(worker, "pid", "?"))
 
+    try:
+        import scheduled_looks
+        scheduled_looks.start(worker.wsgi)
+    except Exception:
+        import logging
+        logging.getLogger("atlas.live.looks").exception(
+            "scheduled looks: could not start in worker %s; no scheduled look will run",
+            getattr(worker, "pid", "?"))
+
 
 def child_exit(server, worker):
     if not os.environ.get("PROMETHEUS_MULTIPROC_DIR"):

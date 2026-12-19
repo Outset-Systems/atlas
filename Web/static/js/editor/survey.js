@@ -1,9 +1,51 @@
 
 import { A, $, esc } from '../config.js';
 import { say } from '../words.js';
+import {
+  MISSING_CAVEAT, MOVED_CAVEAT, badgeCount, badgeTitle,
+} from '../survey-model.js';
 import Editor from './store.js';
 import { buildForm, makeEl as el } from './form.js';
 import { VIRTUAL, desk, iconBtn, notice, problemList, run } from './desk-kit.js';
+
+export function updateSurveyBadges(payload) {
+  const n = badgeCount(payload);
+  const text = n > 0 ? String(n) : '';
+  const tip = badgeTitle(payload?.summary);
+
+  const side = $('dsk-n-survey');
+  if (side) {
+    side.textContent = text;
+    if (tip) side.title = tip;
+    else side.removeAttribute('title');
+  }
+
+  for (const [hostId, badgeId] of [['view-records', 'view-records-badge'], ['view-more', 'view-more-badge']]) {
+    const host = document.getElementById(hostId);
+    if (!host) continue;
+    let b = document.getElementById(badgeId);
+    if (!b) {
+      b = document.createElement('span');
+      b.id = badgeId;
+      b.className = 'survey-badge';
+      host.append(b);
+    }
+    b.textContent = text;
+    b.hidden = n === 0;
+    if (tip) b.title = tip;
+    else b.removeAttribute('title');
+  }
+}
+
+export async function refreshSurveyBadge() {
+  try {
+    const payload = await Editor.discovery();
+    updateSurveyBadges(payload);
+    return payload;
+  } catch {
+    return null;
+  }
+}
 
 
 export const LEASE_HELP =
@@ -18,10 +60,15 @@ export async function drawSurvey(still = () => true) {
   desk.setHead(VIRTUAL.survey.label, VIRTUAL.survey.lore);
   desk.body.innerHTML = '';
 
-  const { observed, undocumented } = await Editor.discovery();
+  const payload = await Editor.discovery();
   if (!still()) return;
-  const badge = $('dsk-n-survey');
-  if (badge) badge.textContent = undocumented ? String(undocumented) : '';
+  const {
+    observed = [],
+    survey_new: surveyNew = [],
+    missing = [],
+    moved = [],
+  } = payload;
+  updateSurveyBadges(payload);
 
   desk.body.append(el('div', 'dsk-bar',
     `<span class="dsk-bar-sub">The Atlas never probes the network itself. Run a sweep ` +
@@ -77,11 +124,13 @@ export async function drawSurvey(still = () => true) {
   paste.append(area, go);
   desk.body.append(paste);
 
-  if (!observed.length) {
+  desk.body.append(el('h3', 'dsk-sec-h', 'New devices'));
+
+  if (!observed.length && !surveyNew.length) {
     desk.body.append(notice('Nothing surveyed yet.'));
-    return;
   }
 
+  if (observed.length) {
   const chosen = new Set();
   const boxes = [];
   const table = el('table', 'dsk-table');
@@ -157,6 +206,89 @@ export async function drawSurvey(still = () => true) {
   bar.append(chart);
   desk.body.append(bar);
   sync();
+  }
+
+  if (surveyNew.length) {
+    desk.body.append(el('p', 'dsk-sec-note',
+      'Also seen by scheduled connector looks (open Settings › Connections › Review on that system to add them):'));
+    const st = el('table', 'dsk-table');
+    st.innerHTML = '<thead><tr><th>Name</th><th>Address</th><th>System</th><th>Detail</th></tr></thead>';
+    const sb = el('tbody');
+    for (const row of surveyNew) {
+      const tr = el('tr');
+      tr.append(
+        el('td', '', esc(row.name || '—')),
+        el('td', '', `<span class="dsk-mono">${esc(row.ip || '—')}</span>`),
+        el('td', '', esc(row.connector_label || row.connector || '—')),
+        el('td', '', esc(row.detail || '—')),
+      );
+      sb.append(tr);
+    }
+    st.append(sb);
+    desk.body.append(st);
+  }
+
+  desk.body.append(el('h3', 'dsk-sec-h', `No longer reported${missing.length ? ` (${missing.length})` : ''}`));
+  if (missing.length) {
+    const mt = el('table', 'dsk-table');
+    mt.innerHTML = '<thead><tr><th>Host</th><th>Address</th><th>System</th><th class="dsk-th-act"></th></tr></thead>';
+    const mb = el('tbody');
+    for (const row of missing) {
+      const tr = el('tr', 'dsk-row-link');
+      tr.title = 'Open this host in the editor';
+      const sysLabel = esc(row.connector_label || row.connector || '—');
+      const why = row.reason ? ` <span class="dsk-dim">· ${esc(row.reason)}</span>` : '';
+      tr.append(
+        el('td', '', esc(row.name || row.id)),
+        el('td', '', `<span class="dsk-mono">${esc(row.ip || '—')}</span>`),
+        el('td', '', `${sysLabel}${why}`),
+      );
+      const act = el('td', 'dsk-td-act');
+      const openBtn = el('button', 'dsk-btn dsk-btn-sm', 'Open');
+      openBtn.type = 'button';
+      openBtn.addEventListener('click', (e) => { e.stopPropagation(); A.editPlace?.(row.id); });
+      act.append(openBtn);
+      tr.append(act);
+      tr.addEventListener('click', () => A.editPlace?.(row.id));
+      mb.append(tr);
+    }
+    mt.append(mb);
+    desk.body.append(mt);
+  } else {
+    desk.body.append(el('p', 'dsk-sec-note', 'None.'));
+  }
+  desk.body.append(el('p', 'dsk-help dsk-caveat', esc(MISSING_CAVEAT)));
+
+  desk.body.append(el('h3', 'dsk-sec-h', `Moved${moved.length ? ` (${moved.length})` : ''}`));
+  if (moved.length) {
+    const vt = el('table', 'dsk-table');
+    vt.innerHTML = '<thead><tr><th>Host / cable</th><th>Change</th><th>System</th><th class="dsk-th-act"></th></tr></thead>';
+    const vb = el('tbody');
+    for (const row of moved) {
+      const tr = el('tr', row.id ? 'dsk-row-link' : '');
+      if (row.id) tr.title = 'Open this host in the editor';
+      tr.append(
+        el('td', '', esc(row.name || row.id || '—')),
+        el('td', '', esc(row.detail || '—')),
+        el('td', '', esc(row.connector_label || row.connector || '—')),
+      );
+      const act = el('td', 'dsk-td-act');
+      if (row.id) {
+        const openBtn = el('button', 'dsk-btn dsk-btn-sm', 'Open');
+        openBtn.type = 'button';
+        openBtn.addEventListener('click', (e) => { e.stopPropagation(); A.editPlace?.(row.id); });
+        act.append(openBtn);
+        tr.addEventListener('click', () => A.editPlace?.(row.id));
+      }
+      tr.append(act);
+      vb.append(tr);
+    }
+    vt.append(vb);
+    desk.body.append(vt);
+  } else {
+    desk.body.append(el('p', 'dsk-sec-note', 'None.'));
+  }
+  desk.body.append(el('p', 'dsk-help dsk-caveat', esc(MOVED_CAVEAT)));
 }
 
 async function draftReview(keys) {

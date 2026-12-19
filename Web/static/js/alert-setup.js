@@ -13,6 +13,7 @@ const S = {
   deliveries: null,
   delError: '',
   form: null,
+  riteForm: null,
   digestEl: null,
   digestDirty: false,
   digestWas: null,
@@ -53,6 +54,7 @@ function frame() {
     main: sec.querySelector('.al-main'),
   };
   el.main.addEventListener('click', onClick);
+  el.main.addEventListener('change', onChange);
   A.applySettingsFolds?.();
   return true;
 }
@@ -81,6 +83,7 @@ function drawStrip() {
 const SWITCHES = [
   { key: 'tripwires', cls: 'al-form-trip', title: 'alerts_t_tripwires', on: 'alerts_f_tripwires_on', sentence: M.tripwireSentence },
   { key: 'renewals', cls: 'al-form-renew', title: 'alerts_t_renewals', on: 'alerts_f_renewals_on', sentence: M.renewalSentence },
+  { key: 'certificates', cls: 'al-form-certs', title: 'alerts_t_certificates', on: 'alerts_f_certificates_on', sentence: M.certificateSentence, days: true },
 ];
 const partEls = () => Object.values(S.parts).map((p) => p.el).filter(Boolean);
 const partsDirty = () => Object.values(S.parts).some((p) => p.dirty);
@@ -100,15 +103,17 @@ function draw() {
     return;
   }
   const state = M.onOff(b.status, t);
-  if (state.off) { S.form = null; el.main.innerHTML = offHTML(state); return; }
+  if (state.off) { S.form = null; S.riteForm = null; el.main.innerHTML = offHTML(state); return; }
   const stale = Store.ALERTS.error ? `<div class="dsk-notice dsk-notice-warn">${esc(t('alerts_failed', { why: Store.ALERTS.error }))}</div>` : '';
   el.main.innerHTML = `${stale}
     ${section('destinations', 'alerts_t_destinations', 'add-dest', 'alerts_add_destination', destinationsHTML())}
+    ${section('rites', 'alerts_t_rites', 'add-rite', 'alerts_add_rule', ritesHTML())}
     ${orphansHTML()}
     ${section('digest', 'alerts_t_digest', '', '', '')}
     ${SWITCHES.map((sw) => section(sw.key, sw.title, '', '', '')).join('')}
     ${section('deliveries', 'alerts_t_deliveries', '', '', '<div class="al-log-slot"></div>')}`;
   if (S.form?.el) el.main.querySelector('[data-sec="destinations"] .al-slot')?.append(S.form.el);
+  if (S.riteForm?.el) el.main.querySelector('[data-sec="rites"] .al-slot')?.append(S.riteForm.el);
   if (!S.digestEl) S.digestEl = digestForm();
   el.main.querySelector('[data-sec="digest"] .al-slot')?.append(S.digestEl);
   for (const sw of SWITCHES) {
@@ -116,6 +121,8 @@ function draw() {
     el.main.querySelector(`[data-sec="${sw.key}"] .al-slot`)?.append(S.parts[sw.key].el);
   }
   for (const x of el.main.querySelectorAll('[data-act="add-dest"]')) x.disabled = S.busy || Boolean(S.form);
+  const canAddRite = body().doc.destinations.length > 0 && M.rites(A.DATA).length > 0;
+  for (const x of el.main.querySelectorAll('[data-act="add-rite"]')) x.disabled = S.busy || Boolean(S.riteForm) || !canAddRite;
   drawDeliveries();
 }
 
@@ -156,6 +163,154 @@ function destinationsHTML() {
         ${test && !test.pending ? `<span class="al-test al-tone-${test.tone}" role="status">${esc(test.text)}</span>` : ''}
       </li>`;
   }).join('')}</ul>`;
+}
+
+function ritesHTML() {
+  const b = body();
+  const known = new Set(M.rites(A.DATA).map((r) => r.id));
+  const rules = list(b.doc.rules).filter((r) => {
+    const tg = M.targetOf(r);
+    return tg && tg.kind === 'rite' && (!A.DATA || known.has(tg.id));
+  });
+  if (!rules.length) {
+    return `<p class="al-empty">${esc(t(known.size || !A.DATA ? 'alerts_rites_none' : 'alerts_rites_uncharted'))}</p>`;
+  }
+  const ctx = { data: A.DATA, destinations: b.doc.destinations };
+  const held = M.suspendedIds(b);
+  return `<ul class="al-list">${rules.map((r) => {
+    const on = M.ruleOn(r);
+    const armed = S.armedRule === r.id;
+    const editing = S.riteForm?.id === r.id;
+    return `<li class="al-row${on ? '' : ' al-paused'}${editing ? ' al-editing' : ''}" data-rule="${esc(r.id)}">
+        <div class="al-row-head">
+          <input type="checkbox" class="dsk-check" data-act="toggle-rite" data-id="${esc(r.id)}"${on ? ' checked' : ''}${S.busy ? ' disabled' : ''}
+            aria-label="${esc(`${t('alerts_rule_on')}: ${r.name || r.id}`)}" title="${esc(t('alerts_rule_on'))}">
+          <span class="al-name">${esc(r.name || r.id)}</span>
+          ${on ? '' : `<span class="al-tag">${esc(t('alerts_rule_paused'))}</span>`}
+          <span class="al-acts">
+            <button type="button" class="dsk-btn dsk-btn-sm" data-act="edit-rite" data-id="${esc(r.id)}">${esc(t('alerts_edit'))}</button>
+            <button type="button" class="dsk-btn dsk-btn-sm${armed ? ' dsk-btn-warn' : ''}" data-act="remove-rule" data-id="${esc(r.id)}">${esc(armed ? t('alerts_remove_sure') : t('alerts_remove'))}</button>
+          </span>
+        </div>
+        <p class="al-sentence">${esc(M.ruleSentence(r, ctx, t))}</p>
+        ${r.note ? `<p class="al-quiet al-note">${esc(r.note)}</p>` : ''}
+        ${held.has(String(r.id)) ? `<p class="al-warn al-note">${esc(t('alerts_suspended'))}</p>` : ''}
+      </li>`;
+  }).join('')}</ul>`;
+}
+
+function riteRuleForm(was) {
+  const b = body();
+  const doc = b.doc;
+  const jobs = M.rites(A.DATA);
+  const name = input('text', was.name);
+  name.maxLength = 80;
+  const riteSel = select([['', t('alerts_pick')], ...jobs.map((r) => [r.id, r.name])], was.target?.id || '');
+  const note = input('text', was.note || '', 'dsk-input al-wide');
+  note.maxLength = 300;
+  const states = document.createElement('div');
+  states.className = 'al-states';
+  const chosen = new Set(list(was.to));
+  for (const s of b.states) {
+    const box = check(chosen.has(s));
+    box.value = s;
+    const lab = document.createElement('label');
+    lab.className = 'nv-toggle';
+    lab.append(box, document.createTextNode(` ${M.stateLabel(s, t)}`));
+    states.append(lab);
+  }
+  const statesField = document.createElement('fieldset');
+  statesField.className = 'nv-field al-field al-fieldset';
+  statesField.dataset.field = 'to';
+  const legend = document.createElement('legend');
+  legend.className = 'nv-label';
+  legend.textContent = t('alerts_f_states');
+  const statesProblem = document.createElement('span');
+  statesProblem.className = 'al-problem';
+  statesProblem.dataset.for = 'to';
+  statesField.append(legend, states, statesProblem);
+  const minutes = input('number', String(was.for_minutes ?? 0), 'dsk-input dsk-mono al-num');
+  minutes.min = '0';
+  minutes.max = '1440';
+  minutes.step = '1';
+  const dest = select([['', t('alerts_pick')], ...doc.destinations.map((d) => [d.id, d.name || d.id])], was.destination || '');
+  const enabled = check(M.ruleOn(was));
+  const sentence = document.createElement('p');
+  sentence.className = 'al-sentence al-preview';
+  sentence.setAttribute('aria-live', 'polite');
+  const read = () => ({
+    ...was,
+    name: name.value.trim(),
+    note: note.value.trim(),
+    enabled: enabled.checked,
+    target: { kind: 'rite', id: riteSel.value },
+    to: [...states.querySelectorAll('input:checked')].map((x) => x.value),
+    for_minutes: minutes.value === '' ? '' : Number(minutes.value),
+    destination: dest.value,
+  });
+  const preview = () => { sentence.textContent = M.ruleSentence(read(), { data: A.DATA, destinations: doc.destinations }, t); };
+  preview();
+  const box = formBox('al-form-rite', [
+    field('name', t('alerts_f_rule_name'), name),
+    field('target', t('alerts_f_rite'), riteSel),
+    field('note', t('alerts_f_note'), note),
+    statesField,
+    field('for_minutes', t('alerts_f_minutes'), minutes),
+    field('destination', t('alerts_f_dest'), dest),
+    toggle('enabled', t('alerts_f_enabled'), enabled),
+  ], t('alerts_save'), () => saveRiteRule(was.id || '', read()), closeRiteForm, [sentence], () => S.busy);
+  box.addEventListener('input', preview);
+  box.addEventListener('change', preview);
+  return box;
+}
+
+function openRiteForm(id) {
+  S.armedRule = '';
+  S.msg = null;
+  const was = id ? body().doc.rules.find((r) => r.id === id)
+    : { enabled: true, to: ['down'], for_minutes: 0, target: { kind: 'rite', id: '' } };
+  if (!was) return;
+  S.riteForm = { id, was: Store.clone(was), el: riteRuleForm(was) };
+  draw();
+  S.riteForm.el.querySelector('input, select')?.focus();
+}
+
+function closeRiteForm() {
+  S.riteForm = null;
+  S.msg = null;
+  draw();
+  el.main.querySelector('[data-act="add-rite"]')?.focus({ preventScroll: true });
+}
+
+async function saveRiteRule(id, entry) {
+  const form = S.riteForm?.el;
+  const checks = M.checkRule(entry, { destinations: body().doc.destinations }, t);
+  if (checks.length) { showProblems(form, byFieldOf(checks)); tell(t('alerts_fix'), 'warn'); return; }
+  const rules = body().doc.rules;
+  const at = id ? rules.findIndex((r) => r.id === id) : rules.length;
+  const label = id || M.slugFor(entry.name, rules.map((r) => r.id), 'rule');
+  const was = S.riteForm?.was;
+  await saveChange((doc) => {
+    const i = id ? doc.rules.findIndex((r) => r.id === id) : -1;
+    if (id && (i < 0 || !sameEntry(doc.rules[i], was))) return Store.CONFLICT;
+    const built = { ...entry, for_minutes: Number(entry.for_minutes) || 0 };
+    if (i >= 0) doc.rules[i] = { ...doc.rules[i], ...built };
+    else doc.rules.push({ ...built, id: M.slugFor(entry.name, doc.rules.map((r) => r.id), 'rule') });
+    return true;
+  }, { form, prefix: `rules[${Math.max(at, 0)}]`, label: `rule ${label}` },
+  (ok) => { if (ok) S.riteForm = null; }, ['[data-act="add-rite"]']);
+}
+
+async function toggleRiteRule(id, on) {
+  const had = body().doc.rules.find((r) => r.id === id);
+  if (!had) return;
+  const was = Store.clone(had);
+  await saveChange((doc) => {
+    const i = doc.rules.findIndex((r) => r.id === id);
+    if (i < 0 || !sameEntry(doc.rules[i], was)) return Store.CONFLICT;
+    doc.rules[i] = { ...doc.rules[i], enabled: Boolean(on) };
+    return true;
+  }, {}, () => {}, [`[data-act="toggle-rite"][data-id="${CSS.escape(id)}"]`]);
 }
 
 function orphansHTML() {
@@ -220,6 +375,12 @@ function control(f, value) {
   }
   if (f.type === 'url') {
     const box = input('url', value, 'dsk-input dsk-mono al-wide');
+    box.placeholder = f.placeholder || '';
+    box.spellcheck = false;
+    return box;
+  }
+  if (f.type === 'email') {
+    const box = input('email', value || '', 'dsk-input dsk-mono');
     box.placeholder = f.placeholder || '';
     box.spellcheck = false;
     return box;
@@ -345,19 +506,28 @@ function digestForm() {
 function switchForm(sw) {
   const doc = body().doc;
   const part = { el: null, dirty: false, was: Store.clone(doc[sw.key]) };
-  const g = { enabled: false, destination: null, ...doc[sw.key] };
+  const g = { enabled: false, destination: null, ...(sw.days ? { days: 30 } : {}), ...doc[sw.key] };
   const enabled = check(g.enabled);
   const dest = select([['', t('alerts_pick')], ...doc.destinations.map((d) => [d.id, d.name || d.id])], g.destination || '');
+  const days = sw.days ? input('number', String(g.days ?? 30), 'dsk-input dsk-mono al-num') : null;
+  if (days) { days.min = '1'; days.max = '365'; days.step = '1'; }
   const sentence = document.createElement('p');
   sentence.className = 'al-sentence al-preview';
   sentence.setAttribute('aria-live', 'polite');
-  const read = () => ({ ...doc[sw.key], enabled: enabled.checked, destination: dest.value });
+  const read = () => ({
+    ...doc[sw.key],
+    enabled: enabled.checked,
+    destination: dest.value,
+    ...(days ? { days: days.value === '' ? '' : Number(days.value) } : {}),
+  });
   const preview = () => { sentence.textContent = sw.sentence(read(), { destinations: doc.destinations }, t); };
   preview();
-  part.el = formBox(sw.cls, [
+  const rows = [
     toggle('enabled', t(sw.on), enabled),
     field('destination', t('alerts_f_dest'), dest),
-  ], t('alerts_save'), () => saveSwitch(sw, read()), null, [sentence], () => S.busy);
+  ];
+  if (days) rows.push(field('days', t('alerts_f_certificates_days'), days));
+  part.el = formBox(sw.cls, rows, t('alerts_save'), () => saveSwitch(sw, read()), null, [sentence], () => S.busy);
   part.el.addEventListener('input', () => { part.dirty = true; preview(); });
   part.el.addEventListener('change', () => { part.dirty = true; preview(); });
   return part;
@@ -389,7 +559,7 @@ async function busy(fn, fallbacks = []) {
     S.busy = false;
     for (const b of el.main.querySelectorAll('button')) b.disabled = false;
     draw();
-    const bad = [S.form?.el, S.digestEl, ...partEls()].map((f) => f?.querySelector('.al-problem:not(:empty)')
+    const bad = [S.form?.el, S.riteForm?.el, S.digestEl, ...partEls()].map((f) => f?.querySelector('.al-problem:not(:empty)')
       ?.closest('label, fieldset')?.querySelector('input, select')).find(Boolean);
     if (key !== null && bad) bad.focus();
     else refocus(el.main, key, ...fallbacks);
@@ -402,7 +572,7 @@ async function saveChange(change, where = {}, after = () => {}, fallbacks = []) 
     const r = await Store.save(change);
     if (r.unchanged) { tell(''); after(true); return true; }
     const m = answerNotice(r, where);
-    if (r.status === 409 || r.status === 403) { S.form = null; S.digestEl = null; S.digestDirty = false; dropParts(true); }
+    if (r.status === 409 || r.status === 403) { S.form = null; S.riteForm = null; S.digestEl = null; S.digestDirty = false; dropParts(true); }
     else if (r.ok) { if (!S.digestDirty) S.digestEl = null; dropParts(); }
     after(r.ok);
     S.msg = { kind: m.kind, text: m.text, problems: m.problems || [] };
@@ -444,12 +614,16 @@ async function saveDigest(digest) {
 async function saveSwitch(sw, value) {
   const part = S.parts[sw.key];
   const form = part?.el;
-  const checks = M.checkSwitch(value, { destinations: body().doc.destinations }, t);
+  const checks = M.checkSwitch(value, { destinations: body().doc.destinations, hasDays: Boolean(sw.days) }, t);
   if (checks.length) { showProblems(form, byFieldOf(checks)); tell(t('alerts_fix'), 'warn'); return; }
   const was = part?.was;
   await saveChange((doc) => {
     if (!sameEntry(doc[sw.key], was)) return Store.CONFLICT;
-    doc[sw.key] = { enabled: Boolean(value.enabled), destination: value.destination || null };
+    doc[sw.key] = {
+      enabled: Boolean(value.enabled),
+      destination: value.destination || null,
+      ...(sw.days ? { days: Number(value.days) } : {}),
+    };
     return true;
   }, { form, prefix: sw.key, label: sw.key },
   (ok) => { if (ok) delete S.parts[sw.key]; }, [`.${sw.cls} .dsk-btn-go`]);
@@ -491,9 +665,17 @@ function onClick(e) {
   if (act !== 'remove-rule' && S.armedRule) S.armedRule = '';
   if (act === 'add-dest') openForm('');
   else if (act === 'edit') openForm(id);
+  else if (act === 'add-rite') openRiteForm('');
+  else if (act === 'edit-rite') openRiteForm(id);
   else if (act === 'remove') removeDestination(id);
   else if (act === 'remove-rule') removeOrphan(id);
   else if (act === 'test') sendTest(id);
+}
+
+function onChange(e) {
+  const b = e.target.closest('[data-act="toggle-rite"]');
+  if (!b || b.disabled || S.busy) return;
+  toggleRiteRule(b.dataset.id, b.checked);
 }
 
 
@@ -503,7 +685,7 @@ async function loadDeliveries() {
 
 Store.listen((changed) => {
   if (!el.main || !unfolded()) return;
-  if (changed && !S.form && !S.digestDirty && !partsDirty() && !S.busy) { S.digestEl = null; dropParts(true); keepFocus(el.main, draw); } else drawStrip();
+  if (changed && !S.form && !S.riteForm && !S.digestDirty && !partsDirty() && !S.busy) { S.digestEl = null; dropParts(true); keepFocus(el.main, draw); } else drawStrip();
 });
 
 async function start() {

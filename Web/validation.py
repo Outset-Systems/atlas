@@ -271,8 +271,8 @@ def _check_watch(problems, data):
             spec = watch.spec_of(link)
             url = link.get("url")
             if url in (None, ""):
-                if spec["type"] not in ("tcp", "dns"):
-                    problems.append(f"{label}: service {name!r} needs a url, or a tcp or dns check")
+                if spec["type"] not in ("tcp", "dns", "icmp"):
+                    problems.append(f"{label}: service {name!r} needs a url, or a tcp, dns or icmp check")
                     continue
             if spec["type"] in watch.TYPES and not link.get("kuma"):
                 why = _check_problem(spec, url if isinstance(url, str) else "", ip)
@@ -300,7 +300,7 @@ def _check_problem(spec, url, ip):
     if host.lower().startswith(("http://", "https://")):
         host = watch._parts(host)[0]
     url_host, url_port = watch._parts(asked) if asked else ("", 0)
-    host = host or url_host or (ip if kind == "tcp" else "")
+    host = host or url_host or (ip if kind in ("tcp", "icmp") else "")
     if not host:
         return "needs an address or a name to ask"
     if watch.refused_host(host):

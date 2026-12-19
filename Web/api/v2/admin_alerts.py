@@ -69,7 +69,7 @@ def alerts_read():
     data = _data()
     return jsonify({"doc": alerts.for_reading(doc), "stamp": stamp,
                     "status": _status(doc, data), "states": sorted(NODE_STATES),
-                    "kinds": senders.declarations()})
+                    "kinds": senders.declarations(), "supports": {"uncharted": True}})
 
 
 def _bind(incoming, stored_by_id):
@@ -104,7 +104,7 @@ def alerts_save():
                                  "the alerts were read with"}), 400
     raw_dests = body["doc"].get("destinations")
     posted = body["doc"]
-    missing = [k for k in alerts.SWITCHES if k not in posted]
+    missing = [k for k in alerts.PARTS if k not in posted]
     if missing:
         stored = alerts.read()[0]
         posted = {**posted, **{k: stored[k] for k in missing}}

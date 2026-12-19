@@ -75,10 +75,11 @@ change only needs a browser reload (a hard reload if the old file sticks).
 ### With Docker
 
 ```sh
-docker compose -f compose.public.yaml up -d --build
+docker compose -f compose.dev.yaml up -d --build
 ```
 
-See [install.md](install.md). Rebuild after each change.
+See [install.md](install.md) (`compose.public.yaml` pulls the published image;
+`compose.dev.yaml` builds from your checkout). Rebuild after each change.
 
 ## Running the checks
 

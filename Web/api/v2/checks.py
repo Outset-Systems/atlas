@@ -1,10 +1,13 @@
 import logging
+import time
 
 from flask import jsonify, make_response, request
 
+import demofigures
 import engines.authority as authority
 import integrations
 import watch
+import watch_history
 from context import atlas
 from engines.places import service_key
 from redaction import (cleared, hidden_node_ids, link_cleared, no_store, sees_everything, viewer_groups,
@@ -63,6 +66,44 @@ def _for_viewer(answer, groups):
 
 def _checks_on():
     return "checks" in integrations.enabled_sources()
+
+
+BAD_DAYS = {"error": "days must be 1, 7, 30 or 90"}
+
+
+@bp.route("/checks/history/<path:key>")
+def check_history_read(key):
+    raw_days = request.args.get("days", "30")
+    try:
+        days = int(raw_days)
+    except (TypeError, ValueError):
+        return no_store(make_response(jsonify(BAD_DAYS), 400))
+    if days not in watch_history.ALLOWED_DAYS:
+        return no_store(make_response(jsonify(BAD_DAYS), 400))
+    try:
+        data, _, _ = atlas().dataset()
+    except (OSError, ValueError) as e:
+        log.error("v2 checks history: lab data unreadable: %s", type(e).__name__)
+        return no_store(make_response(jsonify(UNREADABLE), 500))
+    groups = viewer_groups()
+    hidden = hidden_node_ids(data, groups)
+    monitors = visible_monitors(data, groups)
+    ts = watch.targets(data)
+    t = watch.find(data, key, ts) if len(key) <= KEY_MAX else None
+    if not _visible(data, t, groups, hidden, monitors) or t.kind in watch.SHADOW_KINDS:
+        return _not_found()
+    now = time.time()
+    if demofigures.enabled():
+        summary = demofigures.check_history(t.ckey, days, int(now))
+    else:
+        summary = watch_history.summarize(t.ckey, days=days, now=now)
+    payload = {
+        "key": t.key,
+        "thing": "place" if t.kind in (authority.PLACE, authority.SHADOW_PLACE) else "service",
+        "days": days,
+        **summary,
+    }
+    return no_store(make_response(jsonify(payload)))
 
 
 @bp.route("/checks/<path:key>")

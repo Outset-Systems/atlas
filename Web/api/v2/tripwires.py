@@ -44,9 +44,25 @@ def trip():
         return jsonify({"error": "not an OpenCanary, Canarytokens or "
                                  "{tripwire_id, at, kind} payload"}), 422
 
+    claim, refused = tripwires.admit(reading, raw, tripwires.signed_stamp(credential))
+    if refused == "repeat":
+        return jsonify({"ok": True, "trip": False, "duplicate": True, "source": reading["source"]})
+    if refused:
+        message, status = tripwires.REFUSALS[refused][1]
+        return jsonify({"error": message}), status
+    try:
+        return _accept(reading)
+    except Exception:
+        tripwires.forget(claim)
+        raise
+
+
+def _accept(reading):
     if reading["contact_only"]:
-        tripwires.touch(reading["source"], tripped=False)
-        return jsonify({"ok": True, "trip": False, "source": reading["source"]})
+        beat = reading.get("beat")
+        promised = tripwires.touch(reading["source"], tripped=False, beat=beat)
+        said = {"heartbeat": beat["sender"], "promised": promised} if beat else {}
+        return jsonify({"ok": True, "trip": False, "source": reading["source"], **said})
 
     try:
         data, _, _ = atlas().dataset()

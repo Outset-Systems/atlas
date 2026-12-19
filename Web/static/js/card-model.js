@@ -8,6 +8,24 @@ export function sparkPoints(series, w = 160, h = 40) {
   return pts.map((p) => `${xs(p[0]).toFixed(1)},${ys(p[1]).toFixed(1)}`).join(' ');
 }
 
+export function sparkPointsAuto(series, w = 160, h = 40, peak = null) {
+  const pts = (series || []).filter((p) => Number.isFinite(p?.[1]) && p[1] >= 0);
+  if (!(pts.length > 1)) return '';
+  const t0 = pts[0][0], t1 = pts[pts.length - 1][0];
+  const top = peak != null && peak > 0 ? peak : Math.max(1, ...pts.map((p) => p[1]));
+  const xs = (t) => ((t - t0) / Math.max(1, t1 - t0)) * w;
+  const ys = (v) => h - (Math.min(top, Math.max(0, v)) / top) * h;
+  return pts.map((p) => `${xs(p[0]).toFixed(1)},${ys(p[1]).toFixed(1)}`).join(' ');
+}
+
+export function formatRate(bps) {
+  if (!Number.isFinite(bps) || bps < 0) return '—';
+  if (bps < 1000) return `${Math.round(bps)} B/s`;
+  if (bps < 1e6) return `${(bps / 1000).toFixed(bps < 1e4 ? 1 : 0)} KB/s`;
+  if (bps < 1e9) return `${(bps / 1e6).toFixed(bps < 1e7 ? 1 : 0)} MB/s`;
+  return `${(bps / 1e9).toFixed(2)} GB/s`;
+}
+
 export function scrollTail(scroll, root) {
   return root && scroll.toLowerCase().startsWith(root.toLowerCase()) ? scroll.slice(root.length) : null;
 }

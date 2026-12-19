@@ -13,7 +13,7 @@ APP_KEY = "atlas"
 
 APP_NAME = _theme.T["app_name"]
 APP_BRAND = os.environ.get("ATLAS_BRAND", "").strip() or "The Atlas"
-APP_VERSION = "0.2.0-dev.116"
+APP_VERSION = "0.2.0-dev.117"
 ACCENT_COLOR = "#C9A554"
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -102,9 +102,26 @@ OBSERVED_PATH = os.environ.get("ATLAS_OBSERVED", os.path.join(DATA_DIR, "observe
 EVENTS_PATH = os.environ.get("ATLAS_EVENTS", os.path.join(DATA_DIR, "events.json"))
 SOURCE_STATE_PATH = os.path.join(DATA_DIR, "source-state.json")
 WORKERS_PATH = os.path.join(DATA_DIR, "workers.json")
+LOOKS_STATE_PATH = os.path.join(DATA_DIR, "scheduled-looks.json")
 REPORTS_DIR = os.environ.get("ATLAS_REPORTS", os.path.join(DATA_DIR, "reports"))
 MAINTENANCE_PATH = os.environ.get("ATLAS_MAINTENANCE", os.path.join(DATA_DIR, "maintenance.json"))
 RENEWALS_PATH = os.environ.get("ATLAS_RENEWALS_FILE", os.path.join(DATA_DIR, "renewals.json"))
+CHECKS_HISTORY_PATH = os.environ.get("ATLAS_CHECKS_HISTORY_FILE",
+                                     os.path.join(DATA_DIR, "checks-history.db"))
+
+
+def checks_history_path():
+    return os.environ.get("ATLAS_CHECKS_HISTORY_FILE") or CHECKS_HISTORY_PATH
+
+
+def scheduled_looks_locked():
+    return (os.environ.get("ATLAS_SCHEDULED_LOOKS") or "").strip().lower() in ("0", "false", "no", "off")
+
+
+def snmp_locked():
+    return (os.environ.get("ATLAS_SNMP") or "").strip().lower() in ("0", "false", "no", "off")
+
+
 BEATS_PATH = os.environ.get("ATLAS_BEATS", os.path.join(DATA_DIR, "heartbeats.json"))
 
 BEATS_DIR = os.environ.get("ATLAS_BEATS_DIR", os.path.join(DATA_DIR, "beats"))

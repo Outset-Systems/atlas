@@ -30,6 +30,12 @@ UNMATCHED_SHOWN = 20
 SECRET_MIN = 16
 SOURCES = ("opencanary", "canarytokens", "generic")
 KEY_PLACEHOLDER = "YOUR-WEBHOOK-KEY"
+REPLAY_WINDOW = 24 * 3600
+SIGNED_SKEW = 300
+SEEN_CAP = 4096
+SENDERS_CAP = 32
+SENDER_NAME_CAP = 64
+BEAT_MIN, BEAT_MAX = 60, 7 * 86400
 _KEY_LABEL = b"atlas-tripwires-key/v1"
 
 limiter = _RateLimiter(limit=RATE_LIMIT, window=60.0)
@@ -61,10 +67,20 @@ def state_path():
         os.path.dirname(settings.EVENTS_PATH) or ".", "tripwires.json")
 
 
+def require_time():
+    return (envnames.env("ATLAS_TRIPWIRES_REQUIRE_TIME") or "").strip() == "1"
+
+
 def _shape_state(raw):
-    sources = raw.get("sources") if isinstance(raw, dict) else None
-    return {"sources": {k: v for k, v in (sources or {}).items()
-                        if k in SOURCES and isinstance(v, dict)}}
+    raw = raw if isinstance(raw, dict) else {}
+    part = lambda key: raw.get(key) if isinstance(raw.get(key), dict) else {}
+    return {"sources": {k: v for k, v in part("sources").items()
+                        if k in SOURCES and isinstance(v, dict)},
+            "seen": {k: int(v) for k, v in part("seen").items()
+                     if isinstance(k, str) and isinstance(v, (int, float))
+                     and not isinstance(v, bool)},
+            "senders": {k: v for k, v in part("senders").items()
+                        if isinstance(k, str) and isinstance(v, dict)}}
 
 
 _STATE = JsonStore(state_path, _shape_state)
@@ -83,7 +99,13 @@ def authenticate(raw):
     if signature is not None:
         if not s:
             return None, _refuse("signatures are not configured (no ATLAS_TRIPWIRES_SECRET)", 401)
-        want = "sha256=" + hmac.new(s.encode("utf-8"), raw, hashlib.sha256).hexdigest()
+        signed = raw
+        stamp = request.headers.get("X-Atlas-Timestamp")
+        if stamp is not None:
+            if _stamp(stamp) is None:
+                return None, _refuse("bad X-Atlas-Timestamp (Unix seconds expected)", 401)
+            signed = stamp.strip().encode("ascii") + b"." + raw
+        want = "sha256=" + hmac.new(s.encode("utf-8"), signed, hashlib.sha256).hexdigest()
         if not hmac.compare_digest(want.encode(), signature.strip().lower().encode()):
             log.warning("tripwires: bad signature from %s", request.remote_addr)
             return None, _refuse("bad signature", 401)
@@ -114,6 +136,18 @@ def authenticate(raw):
                 return f"token:{row.id}", None
     log.warning("tripwires: unknown credential from %s", request.remote_addr)
     return None, _refuse("unknown credential", 401)
+
+
+def _stamp(value):
+    text = str(value or "").strip()
+    return int(text) if text.isascii() and text.isdigit() and len(text) <= 12 else None
+
+
+def signed_stamp(credential):
+    from flask import request
+    if credential != "hmac":
+        return None
+    return _stamp(request.headers.get("X-Atlas-Timestamp"))
 
 
 _SPACE = re.compile(r"[\t\n\r]")
@@ -266,9 +300,21 @@ def _canarytokens(p):
                     label=token)
 
 
+def _heartbeat(p):
+    name, every = clean(p.get("heartbeat"), SENDER_NAME_CAP), p.get("interval")
+    if not isinstance(p.get("heartbeat"), str) or not name:
+        return None
+    if isinstance(every, bool) or not isinstance(every, int) or every < 0:
+        return None
+    out = _reading("generic", [], signal="heartbeat", sent_at=parse_time(p.get("at")),
+                   contact_only=True, label=name)
+    out["beat"] = {"sender": name, "interval": every and min(max(every, BEAT_MIN), BEAT_MAX)}
+    return out
+
+
 def _generic(p):
     if "tripwire_id" not in p:
-        return None
+        return _heartbeat(p) if "heartbeat" in p else None
     tid = clean(p.get("tripwire_id"))
     return _reading("generic", [("id", tid), ("sensor", tid)],
                     signal=p.get("kind") or "trip", src=clean_ip(p.get("src")),
@@ -315,8 +361,65 @@ def _epoch(iso):
         return 0.0
 
 
-def touch(source, tripped):
+REFUSALS = {
+    "repeat": ("repeats", None),
+    "stale": ("stale", ("the message's own time is too old (or its signed timestamp too far "
+                        "from this clock) to tell from a replay; refused and counted", 409)),
+    "untimed": ("untimed", ("this message must carry a time: sign it with "
+                            "X-Atlas-Timestamp, or give the body its own time", 422)),
+}
+
+
+def admit(reading, raw, stamp=None):
+    now = time.time()
+    sent = _epoch(reading["sent_at"]) if reading.get("sent_at") else None
+    if stamp is None and sent is None and not (reading.get("beat") or require_time()):
+        return None, None
+    with _STATE.locked():
+        state = _STATE.load()
+        seen = {k: v for k, v in state["seen"].items() if v > now}
+        digest = reason = None
+        if stamp is None and sent is None:
+            reason = "untimed"
+        elif abs(now - stamp) > SIGNED_SKEW if stamp is not None else sent < now - REPLAY_WINDOW:
+            reason = "stale"
+        else:
+            prefix = b"" if stamp is None else str(stamp).encode() + b"."
+            digest = hashlib.sha256(prefix + raw).hexdigest()[:32]
+            if digest in seen:
+                digest, reason = None, "repeat"
+            else:
+                seen[digest] = int(stamp + SIGNED_SKEW if stamp is not None
+                                   else max(now, sent) + REPLAY_WINDOW) + 1
+                long_lived = now + 2 * SIGNED_SKEW
+                others = sorted((k for k in seen if k != digest),
+                                key=lambda k: (seen[k] <= long_lived, seen[k]))
+                for old in others[:max(0, len(seen) - SEEN_CAP)]:
+                    del seen[old]
+        if reason:
+            row = state["sources"].setdefault(reading["source"], {})
+            counter = REFUSALS[reason][0]
+            row[counter] = int(row.get(counter) or 0) + 1
+            if reason != "repeat":
+                row["last_refused"] = iso_utc(now)
+            log.warning("tripwires: refused a %s message from %s", reason, reading["source"])
+        state["seen"] = seen
+        _STATE.save(state)
+    return digest, reason
+
+
+def forget(digest):
+    if not digest:
+        return
+    with _STATE.locked():
+        state = _STATE.load()
+        if state["seen"].pop(digest, None) is not None:
+            _STATE.save(state)
+
+
+def touch(source, tripped, beat=None):
     now = iso_utc()
+    promised = False
     with _STATE.locked():
         state = _STATE.load()
         row = state["sources"].setdefault(source, {})
@@ -325,7 +428,18 @@ def touch(source, tripped):
         if tripped:
             row["last_trip"] = now
             row["trips"] = int(row.get("trips") or 0) + 1
+        if beat:
+            senders, name = state["senders"], beat["sender"]
+            if not beat["interval"]:
+                senders.pop(name, None)
+            elif name in senders or len(senders) < SENDERS_CAP:
+                senders[name] = {"last_beat": now, "interval": beat["interval"]}
+                promised = True
+            else:
+                log.warning("tripwires: %d senders already promised; a new one is heard, "
+                            "not remembered", SENDERS_CAP)
         _STATE.save(state)
+    return promised
 
 
 def record(reading, stone):
@@ -438,20 +552,43 @@ def _decoy_source(feed, stones_live):
     return out
 
 
-def _webhook_source():
-    state = _STATE.load()["sources"]
+def lost_after(interval):
+    return max(3 * interval, interval + 300)
+
+
+def _webhook_source(now=None):
+    now = time.time() if now is None else now
+    whole = _STATE.load()
+    state = whole["sources"]
+    senders = {}
+    for name, row in whole["senders"].items():
+        try:
+            every = int(row.get("interval"))
+        except (TypeError, ValueError):
+            continue
+        senders[name] = {"last_beat": row.get("last_beat"), "interval": every,
+                         "lost": now - _epoch(row.get("last_beat")) > lost_after(every)}
+    lost = sorted(n for n, s in senders.items() if s["lost"])
     by = {name: {"last_heard": row.get("last_heard"), "last_trip": row.get("last_trip"),
-                 "heard": int(row.get("heard") or 0), "trips": int(row.get("trips") or 0)}
+                 "heard": int(row.get("heard") or 0), "trips": int(row.get("trips") or 0),
+                 "repeats": int(row.get("repeats") or 0), "stale": int(row.get("stale") or 0),
+                 "untimed": int(row.get("untimed") or 0),
+                 "last_refused": row.get("last_refused"),
+                 "lost": name == "generic" and bool(senders) and len(lost) == len(senders)}
           for name, row in state.items()}
     on = enabled()
     has_secret = bool(secret())
     last_heard = _latest(*[r["last_heard"] for r in by.values()])
-    contact = "off" if not on else "ok" if last_heard else "waiting"
+    fresh = any(r["last_heard"] and not r["lost"] for r in by.values())
+    contact = "off" if not on else "waiting" if not last_heard else "ok" if fresh else "lost"
     return {"configured": on, "contact": contact,
             "auth": {"signature": on and has_secret, "key": on and has_secret,
                      "token": on and settings.DATA_BACKEND == "db"},
             "last_heard": last_heard,
             "last_trip": _latest(*[r["last_trip"] for r in by.values()]),
+            "refused": {k: sum(r[k] for r in by.values()) for k in ("repeats", "stale", "untimed")},
+            "last_refused": _latest(*[r["last_refused"] for r in by.values()]),
+            "senders": senders, "lost": lost,
             "by": by}
 
 
@@ -461,7 +598,8 @@ _SPEAKS_FOR = {"honeypot": ("opencanary", "generic"), "token": ("canarytokens", 
 def _hearing(sources):
     w = sources["webhook"]
     by = w["by"] if w["contact"] == "ok" else {}
-    out = {fam: any((by.get(n) or {}).get("last_heard") for n in names)
+    out = {fam: any((by.get(n) or {}).get("last_heard") and not (by.get(n) or {}).get("lost")
+                    for n in names)
            for fam, names in _SPEAKS_FOR.items()}
     out["decoys"] = sources["decoys"]["contact"] == "ok"
     return out
@@ -484,7 +622,7 @@ def overview(data, feed, now=None):
             unmatched.append(ev)
 
     sources = {"decoys": _decoy_source(feed, {k: v for k, v in live.items() if v}),
-               "webhook": _webhook_source()}
+               "webhook": _webhook_source(now)}
     heard_by = _hearing(sources)
     out_stones, counts = [], {"charted": len(stones), "lit": 0, "stirred": 0, "unheard": 0,
                               "unacked": 0, "unmatched": len(unmatched), "expired": 0}
@@ -577,8 +715,20 @@ def report_section(ov, now=None, trips=None):
     unheard = [s.get("name") or s.get("id") for s in stones if s.get("state") == "unheard"]
     if unheard:
         lines.append(f"- nothing listens for: {', '.join(unheard)}: touched, they would show nothing")
-    if hook.get("contact") == "ok":
+    senders = hook.get("senders") or {}
+    if senders:
+        lines.append("- heartbeats: " + "; ".join(
+            f"{name} every {s.get('interval')} s, " + ("LOST" if s.get("lost")
+                                                       else f"last beat {_day(s.get('last_beat'))}")
+            for name, s in sorted(senders.items())))
+    elif hook.get("contact") == "ok":
         lines.append("- a webhook sender has no heartbeat: \"last heard\" is its last word, not proof it still listens")
+    refused = hook.get("refused") or {}
+    said = [f"{refused[k]} {word}" for k, word in (
+        ("stale", "too old to tell from a replay"), ("repeats", "sent twice"),
+        ("untimed", "with no time")) if refused.get(k)]
+    if said:
+        lines.append("- refused: " + ", ".join(said) + f" (last {_day(hook.get('last_refused'))})")
     return "\n".join(lines) + "\n"
 
 
@@ -619,7 +769,7 @@ def setup(base_url):
         "headers": {"Authorization": f"Bearer {KEY_PLACEHOLDER}",
                     "Content-Type": "application/json"},
     }
-    example = {"tripwire_id": "finance-doc", "at": "2026-10-18T12:00:00Z", "kind": "opened"}
+    example = {"tripwire_id": "finance-doc", "at": iso_utc(), "kind": "opened"}
     return {
         "enabled": enabled(),
         "url": url,

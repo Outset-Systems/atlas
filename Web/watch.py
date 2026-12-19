@@ -1,9 +1,11 @@
 import ipaddress
+import itertools
 import json
 import logging
 import os
 import re
 import socket
+import struct
 import threading
 import time
 from dataclasses import dataclass
@@ -17,7 +19,7 @@ from engines.places import service_key, services_of, unmanaged_ids, unmanaged_se
 
 log = logging.getLogger("atlas.live.watch")
 
-TYPES = ("http", "tcp", "dns", "keyword", "json")
+TYPES = ("http", "tcp", "dns", "keyword", "json", "icmp")
 SHADOW_KINDS = ("shadow", "shadow-place")
 EVERY, EVERY_MIN, EVERY_MAX = 60, 20, 3600
 RETRIES, RETRIES_MAX = 1, 5
@@ -42,6 +44,7 @@ WHY = {
     "keyword": "the keyword was not in the answer",
     "json": "the value in the JSON answer was not the one expected",
     "address": "the name resolved, but not to the address expected",
+    "no-echo": "no echo reply inside the timeout",
 }
 NO_ANSWER = "no answer: the check could not be asked, or did not finish in time"
 NOT_HEALTHY = "the answer was not a healthy one"
@@ -152,10 +155,10 @@ def _resolve(kind, spec, url, fallback_host):
     if named.lower().startswith(("http://", "https://")):
         named = _parts(named)[0]
     url_host, url_port = _parts(url) if url else ("", 0)
-    host = named or url_host or (fallback_host if kind == "tcp" else "")
+    host = named or url_host or (fallback_host if kind in ("tcp", "icmp") else "")
     if not host or refused_host(host):
         return None
-    if kind == "dns":
+    if kind in ("dns", "icmp"):
         return ("", host, 0)
     port = spec["port"] or url_port
     return ("", host, port) if port else None
@@ -389,11 +392,112 @@ def _dns(t):
     return DOWN, _ms(start), {"why": "address"}
 
 
+_icmp_unusable_logged = [False]
+_icmp_seq = itertools.count(1)
+_ICMP_PAYLOAD = b"atlas-icmp"
+
+
+def _icmp_checksum(data):
+    if len(data) % 2:
+        data += b"\x00"
+    total = sum(struct.unpack(f"!{len(data) // 2}H", data))
+    total = (total >> 16) + (total & 0xFFFF)
+    total += total >> 16
+    return ~total & 0xFFFF
+
+
+def _icmp_echo_packet(family, seq):
+    req_type = 128 if family == socket.AF_INET6 else 8
+    header = struct.pack("!BBHHH", req_type, 0, 0, 0, seq)
+    if family == socket.AF_INET:
+        cksum = _icmp_checksum(header + _ICMP_PAYLOAD)
+        header = struct.pack("!BBHHH", req_type, 0, cksum, 0, seq)
+    return header + _ICMP_PAYLOAD
+
+
+def _icmp_strip_ip(family, reply):
+    if family == socket.AF_INET and len(reply) >= 28 and (reply[0] >> 4) == 4:
+        ihl = (reply[0] & 0x0F) * 4
+        if ihl >= 20 and len(reply) >= ihl + 8:
+            return reply[ihl:]
+    return reply
+
+
+def _icmp(t):
+    start = time.monotonic()
+    if refused_host(t.host) or _resolves_refused(t.host, 0):
+        log.debug("watch: %s resolves to an address no check asks", t.host)
+        return None, _ms(start), {}
+    try:
+        infos = socket.getaddrinfo(t.host, None)
+    except socket.gaierror:
+        return DOWN, _ms(start), {"why": "no-name"}
+    except OSError:
+        return None, _ms(start), {}
+    chosen = None
+    for info in infos:
+        fam = info[0]
+        if fam not in (socket.AF_INET, socket.AF_INET6):
+            continue
+        addr = str(info[4][0]).split("%", 1)[0]
+        try:
+            if _refused_ip(ipaddress.ip_address(addr)):
+                log.debug("watch: %s resolves to an address no check asks", t.host)
+                return None, _ms(start), {}
+        except ValueError:
+            continue
+        chosen = (fam, info[4])
+        break
+    if chosen is None:
+        return None, _ms(start), {}
+    family, sockaddr = chosen
+    proto = getattr(socket, "IPPROTO_ICMPV6", 58) if family == socket.AF_INET6 else socket.IPPROTO_ICMP
+    reply_type = 129 if family == socket.AF_INET6 else 0
+    unreach_type = 1 if family == socket.AF_INET6 else 3
+    try:
+        sock = socket.socket(family, socket.SOCK_DGRAM, proto)
+    except OSError as e:
+        if not _icmp_unusable_logged[0]:
+            _icmp_unusable_logged[0] = True
+            log.warning("watch: icmp check could not open a datagram socket (%s); "
+                        "net.ipv4.ping_group_range may not cover this process",
+                        type(e).__name__)
+        return None, _ms(start), {}
+    seq = (next(_icmp_seq) & 0xFFFF) or 1
+    packet = _icmp_echo_packet(family, seq)
+    dest = (sockaddr[0], 0) if family == socket.AF_INET else sockaddr
+    deadline = start + t.timeout
+    try:
+        with sock:
+            sock.settimeout(t.timeout)
+            sock.sendto(packet, dest)
+            while True:
+                left = deadline - time.monotonic()
+                if left <= 0:
+                    return DOWN, _ms(start), {"why": "no-echo"}
+                sock.settimeout(left)
+                reply, _ = sock.recvfrom(1024)
+                icmp = _icmp_strip_ip(family, reply)
+                if len(icmp) < 8:
+                    continue
+                r_type, r_code, _, _, r_seq = struct.unpack("!BBHHH", icmp[:8])
+                if r_type == reply_type and r_code == 0 and r_seq == seq:
+                    return HEALTHY, _ms(start), {}
+                if r_type == unreach_type:
+                    return DOWN, _ms(start), {"why": "unreachable"}
+    except socket.timeout:
+        return DOWN, _ms(start), {"why": "no-echo"}
+    except OSError:
+        return DOWN, _ms(start), {"why": "unreachable"}
+
+
 def probe(t):
     if t.type == "tcp":
         return _tcp(t)
     if t.type == "dns":
         return _dns(t)
+    if t.type == "icmp":
+        return _icmp(t)
     return _http(t)
 
 
@@ -531,7 +635,7 @@ def _cert_due(entry, t, now):
             or now - read_at >= TLS_EVERY)
 
 
-def _advance(store, ts, now, budget, fixed):
+def _advance(store, ts, now, budget, fixed, samples=None):
     factor = stretch(ts)
     checks = store["checks"]
     due = sorted((t for t in ts if due_at(checks.get(t.ckey), t, factor) <= now),
@@ -550,6 +654,13 @@ def _advance(store, ts, now, budget, fixed):
             entry = {**(entry or {}), "asked": after}
         if entry:
             out[t.ckey] = entry
+        if samples is not None and t.ckey in asked and t.kind not in SHADOW_KINDS:
+            if t.ckey in heard:
+                raw_state, raw_ms, _ = heard[t.ckey]
+                samples.append((t.ckey, raw_state if raw_state in (HEALTHY, DEGRADED, DOWN) else None,
+                                raw_ms if raw_state in (HEALTHY, DEGRADED, DOWN) else None))
+            else:
+                samples.append((t.ckey, None, None))
     return {"v": VERSION, "at": after, "checks": out}
 
 
@@ -559,16 +670,20 @@ _memory_lock = threading.Lock()
 
 def tick(data, path=None, now=None, budget=TICK_BUDGET, ts=None):
     import filelock
+    import watch_history
     ts = targets(data) if ts is None else ts
     where = path_of(path)
     fixed = now is not None
     try:
         with filelock.writing_now(where) as save:
-            store = _advance(load(where), ts, now if fixed else time.time(), budget, fixed)
+            samples = []
+            store = _advance(load(where), ts, now if fixed else time.time(), budget, fixed, samples=samples)
             try:
                 save(store)
             except OSError as e:
                 log.warning("watch: the round could not be stored (%s)", type(e).__name__)
+            if samples:
+                watch_history.record(samples, now=store["at"])
             return store
     except filelock.LockTimeout:
         return None
@@ -712,6 +827,8 @@ def asks(t):
         return f"{t.host} port {t.port}"
     if t.type == "dns":
         return f"the name {t.host}"
+    if t.type == "icmp":
+        return f"ICMP echo to {t.host}"
     return t.url
 
 

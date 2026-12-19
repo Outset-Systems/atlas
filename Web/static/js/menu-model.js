@@ -166,7 +166,7 @@ const AGO_KEYS = ['nodes_ago_now', 'nodes_ago_min', 'nodes_ago_mins', 'nodes_ago
   'nodes_ago_day', 'nodes_ago_days'];
 
 
-export const CHECK_TYPES = ['http', 'tcp', 'dns', 'keyword', 'json'];
+export const CHECK_TYPES = ['http', 'tcp', 'dns', 'keyword', 'json', 'icmp'];
 
 export const CHECK_FIELDS = ['check', 'check_host', 'check_port', 'check_expect', 'check_every'];
 

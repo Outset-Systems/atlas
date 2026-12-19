@@ -8,7 +8,7 @@ import {
   REVIEW_BATCH, armedLabel, inBatches, markedLine, reviewOps, sentence, standing, twoPress, waiting,
 } from '../roster-model.js';
 import { VIRTUAL, desk, iconBtn, notice, problemList, run } from './desk-kit.js';
-import { drawSurvey } from './survey.js';
+import { drawSurvey, refreshSurveyBadge } from './survey.js';
 import { drawChanges } from './changes.js';
 import { drawMapArt, seatRegionView } from './form-extras.js';
 
@@ -413,6 +413,7 @@ export async function openDesk(sectionKey) {
     await Editor.loadRepairs();
   } catch {   }
   await show(sectionKey || desk.active);
+  if ((sectionKey || desk.active) !== 'survey') refreshSurveyBadge();
 }
 
 export async function editPlace(id) {

@@ -99,3 +99,45 @@ def nearest_by_place(certs, today=None):
         if isinstance(cert, dict) and isinstance(cert.get("place"), str) and cert["place"]:
             groups.setdefault(cert["place"], []).append(cert)
     return {place: nearest_for_place(group, place, today) for place, group in groups.items()}
+
+
+def key_of(cert):
+    import hashlib
+    name = str(cert.get("name") or "").strip().lower()
+    where = str(cert.get("place") or cert.get("host") or "").strip().lower()
+    expires = str(cert.get("expires") or "").strip()
+    ident = hashlib.sha256(f"{name}\x00{where}".encode("utf-8")).hexdigest()[:16]
+    return f"{ident}@{expires}"
+
+
+def wire_key_of(service_key, expires):
+    import hashlib
+    key = str(service_key or "").strip()
+    exp = str(expires or "").strip()
+    ident = hashlib.sha256(key.encode("utf-8")).hexdigest()[:16]
+    return f"wire:{ident}@{exp}"
+
+
+def due_keys(certs, notice_days, today=None, services=None):
+    out = []
+    for cert in certs or []:
+        if not isinstance(cert, dict):
+            continue
+        days = days_left(cert, today)
+        if days is not None and days <= notice_days:
+            k = key_of(cert)
+            if k not in out:
+                out.append(k)
+    if isinstance(services, dict):
+        for svc_key, info in services.items():
+            if not (isinstance(svc_key, str) and svc_key and isinstance(info, dict)):
+                continue
+            tls = info.get("tls")
+            if not isinstance(tls, dict):
+                continue
+            days = days_left(tls, today)
+            if days is not None and days <= notice_days:
+                k = wire_key_of(svc_key, tls.get("expires"))
+                if k not in out:
+                    out.append(k)
+    return out

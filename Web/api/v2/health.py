@@ -36,6 +36,8 @@ def card():
     ctx = atlas()
     healthy, nodes, zones, services, mtime, problems = True, 0, 0, 0, 0, []
     sources = _silent_sources(time.time())
+    import scheduled_looks
+    looks = scheduled_looks.health_summary()
     try:
         data, mtime, problems = ctx.dataset()
         places = [n for n in data.get("nodes") or [] if isinstance(n, dict)]
@@ -58,6 +60,7 @@ def card():
                 {"label": "Services", "value": services},
                 *_relay_metric(ctx),
                 *([{"label": "Sources Silent", "value": sources["silent"]}] if sources["silent"] else []),
+                *([{"label": "Looks Hung", "value": looks["hung"]}] if looks["hung"] else []),
                 *([{"label": "Data Problems", "value": len(problems)}] if problems else []),
             ],
             "latest_activity": iso_utc(mtime),
@@ -70,6 +73,7 @@ def card():
     out["sources"] = sources
     import workers
     out["workers"] = workers.report(time.time())
+    out["looks"] = looks
     return out
 
 

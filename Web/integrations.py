@@ -40,12 +40,30 @@ GROUPS = {
         "ATLAS_UNIFI_PASSWORD", "ATLAS_UNIFI_INSECURE", "ATLAS_KUMA_INSECURE",
         "ATLAS_WINDOWS_URL", "ATLAS_WINDOWS_USERNAME", "ATLAS_WINDOWS_PASSWORD",
         "ATLAS_DIRECTORY_URL", "ATLAS_DIRECTORY_USERNAME", "ATLAS_DIRECTORY_PASSWORD",
+        "ATLAS_SNMP_TARGETS", "ATLAS_SNMP_VERSION", "ATLAS_SNMP_USER",
+        "ATLAS_SNMP_AUTH_PROTO", "ATLAS_SNMP_AUTH_PASS",
+        "ATLAS_SNMP_PRIV_PROTO", "ATLAS_SNMP_PRIV_PASS", "ATLAS_SNMP_COMMUNITY",
+        "ATLAS_PROXMOX_LOOK_MINUTES", "ATLAS_PORTAINER_LOOK_MINUTES",
+        "ATLAS_KOMODO_LOOK_MINUTES", "ATLAS_NETBOX_LOOK_MINUTES",
+        "ATLAS_UNIFI_LOOK_MINUTES", "ATLAS_KUMA_LOOK_MINUTES",
+        "ATLAS_SNMP_LOOK_MINUTES",
     ),
 }
 ALLOWED = GROUPS["sources"] + GROUPS["realm"] + GROUPS["glass"] + GROUPS["connections"]
 BOOLS = ("ATLAS_EMBED_SERVICES", "ATLAS_EMBED_PROBE", "ATLAS_WHOIS", "ATLAS_PROXMOX_INSECURE",
          "ATLAS_PORTAINER_INSECURE", "ATLAS_KOMODO_INSECURE", "ATLAS_NETBOX_INSECURE",
          "ATLAS_UNIFI_INSECURE", "ATLAS_KUMA_INSECURE")
+LOOK_MINUTES = ("ATLAS_PROXMOX_LOOK_MINUTES", "ATLAS_PORTAINER_LOOK_MINUTES",
+                "ATLAS_KOMODO_LOOK_MINUTES", "ATLAS_NETBOX_LOOK_MINUTES",
+                "ATLAS_UNIFI_LOOK_MINUTES", "ATLAS_KUMA_LOOK_MINUTES",
+                "ATLAS_SNMP_LOOK_MINUTES")
+LOOK_MIN_MINUTES = 15
+LOOK_MAX_MINUTES = 10080
+SNMP_MAX_TARGETS = 32
+SNMP_VERSIONS = ("", "v3", "v2c")
+SNMP_AUTH_PROTOS = ("", "sha256", "sha1")
+SNMP_PRIV_PROTOS = ("", "aes128", "none")
+TARGET_LISTS = ("ATLAS_SNMP_TARGETS",)
 
 
 def flag(name, default=True):
@@ -59,7 +77,8 @@ SECRETS = ("ATLAS_KUMA_API_KEY", "ATLAS_DECOYS_KEY", "ATLAS_BEAT_TOKEN", "ATLAS_
            "ATLAS_PORTAINER_KEY", "ATLAS_KOMODO_KEY", "ATLAS_KOMODO_SECRET", "ATLAS_NETBOX_API_TOKEN",
            "ATLAS_UNIFI_API_KEY", "ATLAS_UNIFI_USERNAME", "ATLAS_UNIFI_PASSWORD",
            "ATLAS_WINDOWS_USERNAME", "ATLAS_WINDOWS_PASSWORD",
-           "ATLAS_DIRECTORY_USERNAME", "ATLAS_DIRECTORY_PASSWORD")
+           "ATLAS_DIRECTORY_USERNAME", "ATLAS_DIRECTORY_PASSWORD",
+           "ATLAS_SNMP_AUTH_PASS", "ATLAS_SNMP_PRIV_PASS", "ATLAS_SNMP_COMMUNITY")
 SECRET_HOMES = {"ATLAS_KUMA_URL": ("ATLAS_KUMA_API_KEY",),
                 "ATLAS_DECOYS_URL": ("ATLAS_DECOYS_KEY",),
                 "ATLAS_PROXMOX_URL": ("ATLAS_PROXMOX_TOKEN",),
@@ -68,7 +87,8 @@ SECRET_HOMES = {"ATLAS_KUMA_URL": ("ATLAS_KUMA_API_KEY",),
                 "ATLAS_NETBOX_URL": ("ATLAS_NETBOX_API_TOKEN",),
                 "ATLAS_UNIFI_URL": ("ATLAS_UNIFI_API_KEY", "ATLAS_UNIFI_USERNAME", "ATLAS_UNIFI_PASSWORD"),
                 "ATLAS_WINDOWS_URL": ("ATLAS_WINDOWS_USERNAME", "ATLAS_WINDOWS_PASSWORD"),
-                "ATLAS_DIRECTORY_URL": ("ATLAS_DIRECTORY_USERNAME", "ATLAS_DIRECTORY_PASSWORD")}
+                "ATLAS_DIRECTORY_URL": ("ATLAS_DIRECTORY_USERNAME", "ATLAS_DIRECTORY_PASSWORD"),
+                "ATLAS_SNMP_TARGETS": ("ATLAS_SNMP_AUTH_PASS", "ATLAS_SNMP_PRIV_PASS", "ATLAS_SNMP_COMMUNITY")}
 URLS = ("ATLAS_PROM_URL", "ATLAS_LOKI_URL", "ATLAS_KUMA_URL", "ATLAS_DECOYS_URL", "HUB_URL",
         "ATLAS_PROXMOX_URL", "ATLAS_PORTAINER_URL", "ATLAS_KOMODO_URL", "ATLAS_NETBOX_URL",
         "ATLAS_UNIFI_URL", "ATLAS_WINDOWS_URL")
@@ -91,6 +111,80 @@ def valid_decoys_path(value):
 def valid_unifi_site(value):
     from importers.unifi import SITE_OK
     return bool(SITE_OK.match(str(value or "")))
+
+
+def valid_look_minutes(value):
+    text = str(value or "").strip()
+    if text in ("", "0"):
+        return True
+    if not text.isdigit():
+        return False
+    n = int(text)
+    return LOOK_MIN_MINUTES <= n <= LOOK_MAX_MINUTES
+
+
+def parse_snmp_targets(raw):
+    import ipaddress
+    import re
+    import watch
+
+    text = str(raw or "").strip()
+    if not text:
+        return []
+    tokens = [t.strip() for t in re.split(r"[\s,;]+", text) if t.strip()]
+    if len(tokens) > SNMP_MAX_TARGETS:
+        raise ValueError(f"List at most {SNMP_MAX_TARGETS} SNMP devices.")
+    out, seen = [], set()
+    _ip_range = re.compile(r"^\d+\.\d+\.\d+\.\d+-\d")
+    _host_ok = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$")
+    for tok in tokens:
+        if "/" in tok or "*" in tok or "://" in tok or _ip_range.match(tok):
+            raise ValueError("List explicit device addresses only, not subnets, ranges or wildcards.")
+        host, port = tok, 161
+        if tok.startswith("["):
+            if "]" not in tok:
+                raise ValueError(f"Invalid SNMP target {tok!r}.")
+            inner, rest = tok[1:].split("]", 1)
+            host = inner
+            if rest:
+                if not rest.startswith(":") or not rest[1:].isdigit():
+                    raise ValueError(f"Invalid port on SNMP target {tok!r}.")
+                port = int(rest[1:])
+        elif tok.count(":") == 1:
+            h_part, p_part = tok.rsplit(":", 1)
+            if not p_part.isdigit():
+                raise ValueError(f"Invalid port on SNMP target {tok!r}.")
+            host, port = h_part, int(p_part)
+        elif tok.count(":") > 1:
+            host = tok
+        if not (1 <= port <= 65535):
+            raise ValueError("An SNMP port must be between 1 and 65535.")
+        if watch.refused_host(host):
+            raise ValueError("That address is not one Atlas will ask.")
+        try:
+            ip = ipaddress.ip_address(host.split("%", 1)[0])
+            if watch._refused_ip(ip) or ip == ipaddress.IPv4Address("255.255.255.255"):
+                raise ValueError("That address is not one Atlas will ask.")
+            norm_host = str(ip).lower()
+        except ValueError as e:
+            if "not one Atlas will ask" in str(e):
+                raise
+            if not _host_ok.match(host):
+                raise ValueError(f"Invalid SNMP host {host!r}.") from None
+            norm_host = host.lower()
+        pair = (norm_host, port)
+        if pair not in seen:
+            seen.add(pair)
+            out.append(pair)
+    return out
+
+
+def validate_snmp_targets(raw):
+    try:
+        parse_snmp_targets(raw)
+        return None
+    except ValueError as e:
+        return str(e)
 
 
 def decoys_path():
@@ -170,9 +264,28 @@ def get(name, default=""):
 
 
 def moves_secret(url_key, proposed, saving=False):
-    url = str(proposed.get(url_key) or "").strip().rstrip("/")
-    if not url or url in (get(url_key).rstrip("/"), _env(url_key).rstrip("/")):
-        return False
+    if url_key in TARGET_LISTS:
+        raw = str(proposed.get(url_key) or "").strip()
+        if not raw:
+            return False
+        try:
+            want = set(parse_snmp_targets(raw))
+        except ValueError:
+            return False
+        if not want:
+            return False
+        allowed = set()
+        for existing in (get(url_key), _env(url_key)):
+            try:
+                allowed |= set(parse_snmp_targets(existing))
+            except ValueError:
+                pass
+        if want <= allowed:
+            return False
+    else:
+        url = str(proposed.get(url_key) or "").strip().rstrip("/")
+        if not url or url in (get(url_key).rstrip("/"), _env(url_key).rstrip("/")):
+            return False
     for name in SECRET_HOMES.get(url_key, ()):
         typed = str(proposed.get(name) or "").strip()
         cleared = saving and name in proposed and proposed[name] is None and not _env(name)

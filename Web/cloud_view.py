@@ -15,7 +15,7 @@ EVENT = ("id", "at", "kind", "from", "to", "gravity")
 SEALED = frozenset({
     "address", "ip", "mac", "url", "about", "desc", "host", "kuma", "hw", "lore", "origin",
     "monitors", "os", "scroll", "container", "embed", "subnet", "vlan", "cidr", "location",
-    "peer", "accounts", "source_ip"})
+    "peer", "accounts", "source_ip", "prom_instance"})
 
 INSTRUCTIONS = (" This token has the reduced view for a cloud tool. It lists only hosts a "
                 "person has checked and nothing has changed since, and it withholds every "

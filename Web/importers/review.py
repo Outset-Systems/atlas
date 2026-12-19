@@ -242,6 +242,24 @@ class _Map:
                    or link.get("url") == row["url"] for link in node.get("links") or [])
 
 
+def _resolve_end(key, peer_ref, by_key, chart):
+    found = by_key.get(key)
+    if found is not None:
+        return found
+    if not isinstance(peer_ref, dict):
+        return None
+    mac = schema.mac_key(peer_ref.get("mac")) if peer_ref.get("mac") else ""
+    node = chart.by_mac.get(mac) if mac else None
+    if node is None:
+        ip = _real_ip(peer_ref.get("ip"))
+        if ip and ip in chart.at_ip:
+            node = chart._the_one_at(ip, {"name": ""})
+    if node is None:
+        return None
+    return {"status": CHARTED, "matched": node.get("id") or "",
+            "name": clean(node.get("name")) or node.get("id") or ""}
+
+
 def annotate(candidates, data, ignored=()):
     chart = _Map(data)
     ignored = set(ignored)
@@ -269,7 +287,12 @@ def annotate(candidates, data, ignored=()):
         elif row["type"] == "port":
             _annotate_port(row, by_key.get(row["parent"]), chart)
         elif row["type"] == "route":
-            _annotate_route(row, by_key.get(row["parent"]), by_key.get(row["peer"]), chart)
+            b = _resolve_end(row["peer"], row.get("peer_ref"), by_key, chart)
+            if row.get("peer_ref") is not None and b is None:
+                continue
+            if row.get("peer_ref") is not None and b is not None and row["peer"] not in by_key:
+                row["peer_matched"] = b["matched"]
+            _annotate_route(row, by_key.get(row["parent"]), b, chart)
         elif row["type"] == "fact":
             if not _annotate_fact(row, by_key.get(row["parent"]), chart):
                 continue
@@ -475,7 +498,8 @@ def _cable_id(a, a_port, b, b_port, ids):
 def _annotate_cables(rows, by_key, chart):
     live = []
     for row in rows:
-        a, b = by_key.get(row["parent"]), by_key.get(row["peer"])
+        a = by_key.get(row["parent"])
+        b = _resolve_end(row["peer"], row.get("peer_ref"), by_key, chart)
         if a is None or b is None or a["status"] != CHARTED or b["status"] != CHARTED \
                 or a["matched"] == b["matched"]:
             continue
@@ -680,7 +704,9 @@ def plan(rows, picks, data, *, label, fallback=""):
         ops.append({"op": "insert", "section": "interfaces", "body": body})
     for row in routes:
         ops.append({"op": "insert", "section": "routes",
-                    "body": {"from": at(row["parent"]), "to": at(row["peer"]), "kind": "vlan"}})
+                    "body": {"from": at(row["parent"]),
+                             "to": row.get("peer_matched") or at(row["peer"]),
+                             "kind": "vlan"}})
     for row in (r for r in chosen if r["type"] == "cable"):
         ops.append(_cable_op(row))
     if not ops:

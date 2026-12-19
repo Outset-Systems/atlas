@@ -113,7 +113,7 @@ def _known_env_names():
               "ATLAS_DECOYS_URL", "ATLAS_DECOYS_KEY", "ATLAS_DECOYS_KEY_FILE",
               "ATLAS_DECOYS_KEY_HEADER", "ATLAS_DECOYS_PATH",
               "ATLAS_TRIPWIRES_WEBHOOK", "ATLAS_TRIPWIRES_SECRET", "ATLAS_TRIPWIRES_SECRET_FILE",
-              "ATLAS_TRIPWIRES_STATE",
+              "ATLAS_TRIPWIRES_STATE", "ATLAS_TRIPWIRES_REQUIRE_TIME",
               "ATLAS_LOKI_URL", "ATLAS_INTEGRATIONS", "PROMETHEUS_MULTIPROC_DIR"}
     return sorted(names)
 
@@ -233,6 +233,19 @@ def integrations_save():
             return jsonify({"error": f"{key} must be {said} with a host."}), 422
         if integrations.moves_secret(key, proposed, saving=True):
             return jsonify({"error": _secret_stays_home()}), 422
+    for key in integrations.TARGET_LISTS:
+        value = in_force(key)
+        if value:
+            err = integrations.validate_snmp_targets(value)
+            if err:
+                return jsonify({"error": err}), 422
+        if integrations.moves_secret(key, proposed, saving=True):
+            return jsonify({"error": _secret_stays_home()}), 422
+    for key, allowed in (("ATLAS_SNMP_VERSION", integrations.SNMP_VERSIONS),
+                         ("ATLAS_SNMP_AUTH_PROTO", integrations.SNMP_AUTH_PROTOS),
+                         ("ATLAS_SNMP_PRIV_PROTO", integrations.SNMP_PRIV_PROTOS)):
+        if key in proposed and str(proposed.get(key) or "").strip().lower() not in allowed:
+            return jsonify({"error": f"Invalid value for {key}."}), 422
     hosts = str(proposed.get("ATLAS_EMBED_HOSTS", "") or "")
     if ";" in hosts or "\n" in hosts or "\r" in hosts:
         return jsonify({"error": "ATLAS_EMBED_HOSTS is a space-separated list of origins — no ';' or newlines."}), 422
@@ -247,6 +260,10 @@ def integrations_save():
     for key in integrations.BOOLS:
         if key in proposed and str(proposed.get(key) or "").strip() not in ("", "0", "1"):
             return jsonify({"error": f"{key} must be 1, 0, or blank (the deployment's value)."}), 422
+    for key in integrations.LOOK_MINUTES:
+        if key in proposed and not integrations.valid_look_minutes(proposed.get(key)):
+            return jsonify({"error": f"{key} must be off (0 or blank) or between "
+                                     f"{integrations.LOOK_MIN_MINUTES} and {integrations.LOOK_MAX_MINUTES} minutes."}), 422
     wanted = [s.strip().lower() for s in in_force("ATLAS_SIGNALS_SOURCES").split(",") if s.strip()]
     bad = [s for s in wanted if s not in integrations.SOURCES]
     if bad:

@@ -298,14 +298,22 @@ The `checks` source is Atlas's own monitoring, for whatever nothing else
 watches. It asks only what the map charts: each service URL (not a link that
 names a Kuma monitor), and any check set on a service or a host in the map
 editor: `http` (judged by its status), `tcp` (a port answers), `dns` (a name
-resolves), `keyword` (the page holds some text) or `json` (a JSON answer holds
-a value). Each check has its own interval, retries and timeout (60 s, 1 and
-3 s unless set), and a failing answer changes the state only after its
-retries. It needs no URL or key of its own. It verifies no certificates and
-follows no redirects, so a self-signed service or a sign-in page counts as up,
-and it sends no credentials; an https check keeps the certificate's end date
-so SEALS can show it beside the charted one. A link-local or cloud metadata
-address is never asked.
+resolves), `keyword` (the page holds some text), `json` (a JSON answer holds
+a value) or `icmp` (an echo replies). Each check has its own interval, retries
+and timeout (60 s, 1 and 3 s unless set), and a failing answer changes the
+state only after its retries. It needs no URL or key of its own. It verifies
+no certificates and follows no redirects, so a self-signed service or a sign-in
+page counts as up, and it sends no credentials; an https check keeps the
+certificate's end date so SEALS can show it beside the charted one. A
+link-local or cloud metadata address is never asked.
+
+An `icmp` check uses an unprivileged datagram ICMP socket (`SOCK_DGRAM` with
+`IPPROTO_ICMP` / `IPPROTO_ICMPV6`) — no raw socket, no `ping` binary and no
+extra Linux capability. The container's `net.ipv4.ping_group_range` sysctl
+must cover the process's group (Docker's default `0 2147483647` already does).
+When the kernel or platform does not allow that socket, the check is logged
+once and stays unknown ("no answer: the check could not be asked, or did not
+finish in time"), never down.
 
 | Variable | Default | What it does | Secret | Settings screen |
 |---|---|---|---|---|
@@ -323,6 +331,8 @@ address is never asked.
 | `ATLAS_LLM_LOG_TAG` | `llm` | The prefix of the `<tag> ok` / `<tag> FALLBACK` log lines those charts count. | no | no |
 | `ATLAS_CHECKS_POLL` | `5` | Seconds between the background rounds of the `checks` source, which ask only the checks that are due. `0` turns the background rounds off; reading the live feed then asks a round when none has run for 30 seconds. Values under 2 fall back to 5. | no | no |
 | `ATLAS_CHECKS_PER_MINUTE` | `600` | The most checks the `checks` source asks in a minute across the whole map. Past it, every check's interval is stretched evenly and the log says so. Values under 10 fall back to 600. | no | no |
+| `ATLAS_CHECKS_HISTORY_FILE` | `<data dir>/checks-history.db` | Hourly uptime and response-time rollups for the built-in checks (`watch_history.py`). One SQLite file at the top of the data directory (no WAL, used whatever `ATLAS_DATA_BACKEND` is; never part of the map, an export or a revision). Shadow checks are never recorded. | no | no |
+| `ATLAS_CHECKS_HISTORY_DAYS` | `90` | How many days of hourly check rollups are kept in `checks-history.db` before being pruned (`1` to `3650`). | no | no |
 | `ATLAS_DIAGNOSE_OUTSIDE` | (unset) | The one address outside the map that "Where does it break?" (`POST /api/v2/admin/diagnose`) may ask, as `host:port` (`[2001:db8::1]:443` for an IPv6 address), for its last step: a tcp connection that says whether the internet answers. Unset, the step is absent and Atlas reaches nothing outside the map on its own. A value that is not `host:port`, or names an address no check may ask (link-local, cloud metadata), leaves the step off and the log says so. | no | no |
 | `ATLAS_ANNALS_POLL` | `60` | Seconds between background polls that keep the event history and the scheduled-job checks current while nobody has the map open. `0` disables; values under 15 fall back to 60. | no | no |
 | `NETBOX_TOKEN` | (unset) | NetBox API token, for `python cli.py import-netbox` only. The web app never reads it. | yes, `NETBOX_TOKEN_FILE` | no |
@@ -358,6 +368,23 @@ address is never asked.
 | `ATLAS_DIRECTORY_CA_FILE` | (unset) | The CA certificate the DC's certificate is checked against. Unset, `ATLAS_LDAP_CA_FILE`, then the system's trust. There is no setting to skip the check. | no | no |
 | `ATLAS_DIRECTORY_READ` | (unset) | `1` reads the directory on a schedule into `ATLAS_ACCOUNTS_SEEN_FILE`: the members of the privileged groups (Domain, Enterprise and Schema Admins, Administrators, the Account, Server, Backup and Print Operators, DnsAdmins, Group Policy Creator Owners, and the groups `ATLAS_LDAP_ADMIN_GROUPS` names), nested and primary-group members included, and each person account's risky flags (reversible encryption, no Kerberos pre-authentication, delegation, a service principal name, `adminCount` left behind, enabled but not signed in for 90 days). No descriptions or other attributes. Unset, the connection's test still reads it once when pressed. | no | no |
 | `ATLAS_DIRECTORY_READ_EVERY` | `86400` | Seconds between reads of the directory (at least 3600; `0` stops them). After a failure it tries again an hour later; after the directory refuses the account, not until the connection is saved again (or a day, for settings from the environment), so the schedule cannot lock the account out with a wrong password. | no | no |
+| `ATLAS_SCHEDULED_LOOKS` | (unset) | Deployment lock for scheduled connector looks. Set `0` (or `false`/`no`/`off`) to disable every scheduled look regardless of saved intervals. Default allows scheduled looks when an interval is set; demo mode never looks regardless. | no | no |
+| `ATLAS_PROXMOX_LOOK_MINUTES` | (unset) | Scheduled read-only look interval for Proxmox VE in minutes (`0`/blank = off; `15`–`10080` when on). Never modifies the map. | no | yes (Connections) |
+| `ATLAS_PORTAINER_LOOK_MINUTES` | (unset) | Scheduled read-only look interval for Portainer in minutes (`0`/blank = off; `15`–`10080` when on). Never modifies the map. | no | yes (Connections) |
+| `ATLAS_KOMODO_LOOK_MINUTES` | (unset) | Scheduled read-only look interval for Komodo in minutes (`0`/blank = off; `15`–`10080` when on). Never modifies the map. | no | yes (Connections) |
+| `ATLAS_NETBOX_LOOK_MINUTES` | (unset) | Scheduled read-only look interval for NetBox in minutes (`0`/blank = off; `15`–`10080` when on). Never modifies the map. | no | yes (Connections) |
+| `ATLAS_UNIFI_LOOK_MINUTES` | (unset) | Scheduled read-only look interval for UniFi Network in minutes (`0`/blank = off; `15`–`10080` when on). Shares the hourly credential-refusal hold with UniFi's live poll. Never modifies the map. | no | yes (Connections) |
+| `ATLAS_KUMA_LOOK_MINUTES` | (unset) | Scheduled read-only look interval for Uptime Kuma in minutes (`0`/blank = off; `15`–`10080` when on). Never modifies the map. | no | yes (Connections) |
+| `ATLAS_SNMP` | (unset) | Deployment lock for the SNMP connection. Set `0` (or `false`/`no`/`off`) to lock SNMP off for Test, Review, import and scheduled looks regardless of saved settings. Default allows SNMP when devices are listed; demo mode never sends SNMP packets regardless. | no | no |
+| `ATLAS_SNMP_TARGETS` | (unset) | Explicit comma- or newline-separated list of devices to ask over SNMP (`host` or `host:port`, default port `161`, at most 32). Subnets, ranges, wildcards, broadcast (`255.255.255.255`), link-local and cloud metadata addresses are refused. Adding a new host or port requires typing the SNMP secrets again. | no | yes (Connections) |
+| `ATLAS_SNMP_VERSION` | `v3` | SNMP protocol version: `v3` (recommended, USM) or `v2c` (clear-text community string). | no | yes (Connections) |
+| `ATLAS_SNMP_USER` | (unset) | Read-only SNMPv3 security name (user name). Stored as plain text so an admin can see it. | no | yes (Connections) |
+| `ATLAS_SNMP_AUTH_PROTO` | `sha256` | SNMPv3 authentication hash: `sha256` (recommended) or `sha1`. | no | yes (Connections) |
+| `ATLAS_SNMP_AUTH_PASS` | (unset) | SNMPv3 authentication passphrase. Write-only. Or `ATLAS_SNMP_AUTH_PASS_FILE`. | yes | yes (Connections, stored encrypted) |
+| `ATLAS_SNMP_PRIV_PROTO` | `aes128` | SNMPv3 privacy cipher: `aes128` (recommended) or `none` (`authNoPriv`, readings cross the network in clear). | no | yes (Connections) |
+| `ATLAS_SNMP_PRIV_PASS` | (unset) | SNMPv3 privacy passphrase (required when `ATLAS_SNMP_PRIV_PROTO=aes128`). Write-only. Or `ATLAS_SNMP_PRIV_PASS_FILE`. | yes | yes (Connections, stored encrypted) |
+| `ATLAS_SNMP_COMMUNITY` | (unset) | Read-only SNMPv2c community string (sent in clear text on the wire; used only when `ATLAS_SNMP_VERSION=v2c`). Write-only. Or `ATLAS_SNMP_COMMUNITY_FILE`. | yes | yes (Connections, stored encrypted) |
+| `ATLAS_SNMP_LOOK_MINUTES` | (unset) | Scheduled read-only look interval for SNMP in minutes (`0`/blank = off; `15`–`10080` when on). Uses per-device credential holds and a 45-second round budget with rotation. Never modifies the map. | no | yes (Connections) |
 
 A stored credential goes only to the address it was saved with. To point a system at a new
 address, in Settings → Connections or Sources, type its credential again: a blank secret box
@@ -397,6 +424,7 @@ can stop returning data until Atlas catches up. Nothing it does changes your dev
 | Komodo | servers | stacks, as services on their server |
 | NetBox | devices, virtual machines | VLANs, as realms, with the subnet of their first prefix |
 | UniFi Network | the gateway, switches, access points and power strips; every client connected now | networks, as realms; each device's ports, with what is on the other end; a power strip's outlets; links between them; cables, port to port, between hosts already on the map |
+| SNMP | explicitly listed switches, routers, NAS and UPS devices | physical ports (names, aliases, speeds, admin/oper state, peer text) and LLDP links and cables to other listed devices or hosts already on the map (matched by chassis MAC or management IPv4 only) |
 
 - **Already on the map** means the same record was imported before, or the address matches,
   or the name matches. Those rows cannot be ticked. A tick only adds: an import never
@@ -442,6 +470,88 @@ can stop returning data until Atlas catches up. Nothing it does changes your dev
   that may read it. A guest that does not say lands with no address.
 - A host whose address falls in no realm's subnet lands in the realm you choose, or in
   Uncharted, which is created if the map has not got it.
+
+### Scheduled looks
+
+Every inventory connection (**Proxmox VE**, **Portainer**, **Komodo**, **NetBox**,
+**UniFi Network**, **Uptime Kuma**, and **SNMP**) can optionally take a read-only look on a
+schedule (`ATLAS_<SYSTEM>_LOOK_MINUTES`, blank/`0` = off by default, or `15` to `10080`
+minutes when on). Windows hosts and Active Directory are excluded because `accounts_seen.py`
+already reads them daily, and Hyper-V is pushed by the relay.
+
+**What a scheduled look does:**
+- Runs in a background worker (`looks`), one connector at a time under a single-process file
+  lock, bounded to 60 seconds per look.
+- Reads the system with its saved read-only credential (for UniFi, also filing observed
+  clients into THE SURVEY) and stores the latest snapshot in `scheduled-looks.json`
+  (`0600`, admin-only, never part of an export or revision).
+- Shares the hourly credential-refusal hold in `source-refused.json` with live sources
+  (a refused UniFi credential is tried at most once an hour across both its live poll and
+  its scheduled look, or sooner if its settings are saved again).
+- Tracks any look that outlives its 60-second budget so that connector is not started again
+  while the thread is still alive, records `running_since` in `scheduled-looks.json`, and
+  surfaces an anonymous hung count in `/api/v2/health`.
+- Feeds the live unresolved count on the admin badge, the three subsections of **THE SURVEY**
+  (*New devices*, *No longer reported* for charted non-planned `origin` hosts absent from a
+  connector's latest successful non-empty look, and *Moved* for hypervisor guest moves and
+  differing UniFi cables), and the counts-only daily digest line when `digest.uncharted` is
+  ticked.
+
+**What a scheduled look never does:**
+- Never modifies the map (`lab-data.json` or the database dataset).
+- Never auto-charts a device, never accepts a review row, and never deletes a charted host.
+- Never sends a stored credential to a changed URL.
+- Never runs when `ATLAS_SCHEDULED_LOOKS=0` is set in the deployment, and never runs in
+  demo mode regardless of what intervals are configured.
+
+### Reading a device over SNMP
+
+The SNMP connection reads switches, routers, NAS boxes and UPS devices that have no
+controller API. It speaks read-only SNMPv3 (USM with SHA-256 or SHA-1 authentication and
+AES-128 privacy, or `authNoPriv` when the device lacks encryption) and optional SNMPv2c over
+UDP. Use SNMPv3 with SHA-256 and AES-128 wherever the device supports it: SNMPv2c sends its
+community string in clear text on the wire, and `authNoPriv` sends readings in clear text.
+
+**What it reads:**
+- Device identity (`SNMPv2-MIB`: `sysName`, `sysDescr`, `sysObjectID`, `sysUpTime`)
+  and chassis MAC (`BRIDGE-MIB` / `LLDP-MIB` / lowest physical port MAC).
+- Physical ports only (`IF-MIB`: `ifName`/`ifDescr`, `ifAlias`, `ifHighSpeed`/`ifSpeed`,
+  `ifAdminStatus`, `ifOperStatus`, `ifPhysAddress`, filtered to Ethernet and optical
+  physical types; loopbacks, VLAN SVIs, tunnels and LAG aggregates are left out).
+- LLDP neighbours (`LLDP-MIB`: local port, remote chassis MAC, management IPv4, remote
+  port and `sysName`). A neighbour wires a link or cable only when its chassis MAC or
+  management IPv4 matches another listed SNMP device or a host already on the map; a
+  matching `sysName` alone stays text in the port's `peer` field, and an uncharted
+  neighbour is never offered as a place.
+
+**What it leaves out:**
+- Forwarding tables (FDB/MAC tables), ARP tables, routing tables, interface traffic/error
+  counters, CPU/temperature/sensor MIBs, and CDP. For live counters and metrics, pair
+  Prometheus with `snmp_exporter`.
+
+**What it never does:**
+- Never scans a subnet, range or wildcard, never broadcasts, and never asks a link-local or
+  cloud metadata address (`ATLAS_SNMP_TARGETS` takes at most 32 explicit addresses).
+- Never sends SNMP `SET` or mutates a device; the wire codec constructs only read PDUs.
+- Never auto-charts a device, never modifies the map during a scheduled look, and never
+  sends packets in demo mode or when `ATLAS_SNMP=0` is set in the deployment.
+- Bounds every device to 15 seconds and 6,000 varbinds, and every scheduled round to 45
+  seconds with rotation so skipped devices are asked first on the next look. A reading
+  stopped by a safety limit is kept as partial and never flags a port or cable as moved or
+  gone. In THE SURVEY, a charted SNMP host appears under *No longer reported* ("did not
+  answer") only when its target is still in `ATLAS_SNMP_TARGETS`, was asked in the latest
+  look and timed out; held, refused, skipped, partial or removed targets are left out.
+
+**Before your first real reading (operator checklist):**
+1. Create a dedicated read-only SNMPv3 user on each switch, router, NAS or UPS (SHA-256
+   authentication and AES-128 privacy where supported), restricted to your Atlas host's
+   management IP and a read-only view covering `SNMPv2-MIB`, `IF-MIB` and `LLDP-MIB`.
+2. Verify LLDP transmit and receive are enabled on the ports you want cables drafted for.
+3. Confirm UDP port 161 (or your chosen port) is reachable from the Atlas container to the
+   listed management addresses.
+4. List one or two devices first in Settings → Connections → SNMP, press **Test**, then
+   press **Review** and confirm the ports and LLDP peers look right before ticking rows or
+   turning on a scheduled look.
 
 An import is one entry in the change log, with the note `imported from <system>`, and can be
 undone there or with the **Undo** beside the result. The Undo refuses if the map has changed
@@ -593,7 +703,8 @@ Tripwires are honeypots and canary tokens charted in the dataset's `stones`
 section. Trips reach the map from the decoy feed above, or from any tool
 through a webhook, `POST /api/v2/ingest/tripwires`, which understands
 OpenCanary's `WebhookHandler`, Canarytokens' webhook, and a generic
-`{"tripwire_id", "at", "kind"}`. Each trip becomes an event in the event
+`{"tripwire_id", "at", "kind"}` (`at` is the time of the touch, ISO 8601;
+`kind` is a word of your own, and `ping` is contact, not a trip). Each trip becomes an event in the event
 history (`ATLAS_EVENTS`), on either data backend. Tripwires and their trips are
 shown to admins only. The webhook sits under the ingest prefix, so it bypasses
 the sign-in gate and its credential is the whole boundary:
@@ -616,11 +727,112 @@ Canarytokens webhook URL, the generic shape) is under SET UP in the Tripwires
 scene, read from the admin-only `GET /api/v2/tripwires/setup`; secrets are never
 in it.
 
+### A message sent twice
+
+A message that was captured on its way could be sent again: a second alarm
+that never happened, or an old ping that makes a dead sensor look alive. After
+the credential is checked, the webhook applies three rules, whichever
+credential was used:
+
+- **The same body again is refused.** The Atlas remembers a digest of each
+  body it accepted (at most 4096, each for a day past the body's own time).
+  The answer is `200` with `"duplicate": true`, so a sender that retries after
+  a lost answer stops; nothing is recorded and "last heard" does not move.
+- **A body whose own time is more than 24 hours old is refused** with `409`,
+  because by then its digest may be forgotten and it cannot be told from a
+  replay. OpenCanary (`utc_time`), Canarytokens (`time`) and the generic `at`
+  all carry a time. A sender whose clock is a day wrong is refused the same
+  way, so check its clock when the count below grows.
+- **A refusal is counted, never silent.** `GET /api/v2/tripwires` gives
+  `repeats`, `stale`, `untimed` and `last_refused` for each sender under
+  `sources.webhook.by`, and their totals under `sources.webhook.refused`; the
+  security report has a line for them. `last_refused` is the last message
+  turned away (too old, or with no time), not a repeat; for a week after one
+  the TRIPWIRES scene says so, because it may have been a real alarm from a
+  sender whose clock is wrong.
+
+A script can do better and sign the time as well as the body. Send the time
+as Unix seconds in `X-Atlas-Timestamp`, and compute the signature over the
+timestamp, a full stop, and the raw body. The Atlas refuses a timestamp more
+than 5 minutes from its own clock, and a signature made without the timestamp
+does not verify once the header is there:
+
+```sh
+URL=https://atlas.example/api/v2/ingest/tripwires
+BODY='{"tripwire_id":"finance-doc","kind":"opened"}'
+TS=$(date +%s)
+SIG=$(printf '%s.%s' "$TS" "$BODY" | openssl dgst -sha256 -hmac "$ATLAS_TRIPWIRES_SECRET" | sed 's/^.* //')
+curl -fsS -X POST "$URL" -H 'Content-Type: application/json' \
+  -H "X-Atlas-Timestamp: $TS" -H "X-Atlas-Signature: sha256=$SIG" -d "$BODY"
+```
+
+What stays open:
+
+- A generic body with no `at` and no signed timestamp is accepted as it
+  always was, any number of times, because a script that posts the same body
+  on every touch is raising real alarms. Such a message can be replayed.
+  `ATLAS_TRIPWIRES_REQUIRE_TIME=1` refuses them (`422`) once your scripts send
+  a time.
+- The bearer key and the `?key=` URL travel inside the request. Whoever can
+  read one request has the key and can write any message, so these rules stop
+  a repeat of an old message and not a forged new one. Keep those senders on
+  HTTPS; only the signature keeps the secret off the wire.
+- Two Canarytokens alerts for one token in the same second, identical in
+  every field, count as one.
+- The memory holds 4096 digests. A storm of more than that many dated bodies
+  in a day pushes the oldest out, and those can be replayed until their own
+  time is 24 hours old.
+
+### A heartbeat from a script
+
+OpenCanary and Canarytokens speak only when touched, so the Atlas cannot tell
+a quiet one from a dead one and says when each was last heard. A script can
+promise more: a heartbeat that names the script and how often it will send
+one, in seconds (60 to 604800).
+
+```json
+{"heartbeat": "shed-pi", "interval": 300}
+```
+
+A heartbeat is contact, never a trip. It must carry a time, either the signed
+timestamp above or an `at` of its own, or it is refused (`422`) whatever
+`ATLAS_TRIPWIRES_REQUIRE_TIME` says. Saved as `/usr/local/bin/atlas-heartbeat`,
+this runs from cron every five minutes
+(`*/5 * * * * ATLAS_TRIPWIRES_SECRET=... /usr/local/bin/atlas-heartbeat`):
+
+```sh
+#!/bin/sh
+URL=https://atlas.example/api/v2/ingest/tripwires
+BODY='{"heartbeat":"shed-pi","interval":300}'
+TS=$(date +%s)
+SIG=$(printf '%s.%s' "$TS" "$BODY" | openssl dgst -sha256 -hmac "$ATLAS_TRIPWIRES_SECRET" | sed 's/^.* //')
+curl -fsS -X POST "$URL" -H 'Content-Type: application/json' \
+  -H "X-Atlas-Timestamp: $TS" -H "X-Atlas-Signature: sha256=$SIG" -d "$BODY"
+```
+
+- A script that has been silent for three intervals (and at least the
+  interval plus five minutes) is **lost**. `sources.webhook.senders` lists
+  each one with `last_beat`, `interval` and `lost`, and `sources.webhook.lost`
+  names the lost ones.
+- From the first heartbeat on, scripts count as in contact only while one
+  that promised is still beating. A trip or a ping does not mend a broken
+  promise, because nothing in one says which script sent it. So if one script
+  sends a heartbeat, have every script send one.
+- A tripwire reads `unheard` when no sender that could speak for it is in
+  contact: honeypots are spoken for by OpenCanary or a script, tokens by
+  Canarytokens or a script. When no sender at all is left in contact the
+  scene says CONTACT LOST for the webhook.
+- To retire a script, send its heartbeat once more with `"interval": 0`. It is
+  forgotten; otherwise it stays lost, which is the point.
+- At most 32 scripts are remembered, each name at most 64 characters. A 33rd
+  is heard but not remembered, and its answer says `"promised": false`.
+
 | Variable | Default | What it does | Secret | Settings screen |
 |---|---|---|---|---|
 | `ATLAS_TRIPWIRES_WEBHOOK` | (unset) | `1` turns the webhook on. It stays off (404) until a credential could be valid: a secret, or the `db` backend for site tokens. | no | no |
 | `ATLAS_TRIPWIRES_SECRET` | (unset) | The webhook secret, at least 16 characters (`python cli.py tripwires-key --new-secret` prints a random one). Signs `X-Atlas-Signature` and derives the webhook key. | yes, `ATLAS_TRIPWIRES_SECRET_FILE` | no |
-| `ATLAS_TRIPWIRES_STATE` | `<events dir>/tripwires.json` | When each sender (OpenCanary, Canarytokens, generic) was last heard and last tripped. Small; one row per sender. | no | no |
+| `ATLAS_TRIPWIRES_STATE` | `<events dir>/tripwires.json` | When each sender (OpenCanary, Canarytokens, generic) was last heard and last tripped, what was refused, the scripts that promised a heartbeat, and the digests of bodies accepted in the last day. | no | no |
+| `ATLAS_TRIPWIRES_REQUIRE_TIME` | (unset) | `1` refuses a webhook body that carries no time of its own and no signed timestamp ([a message sent twice](#a-message-sent-twice)). Leave it unset until every script sends one. | no | no |
 
 ### Turning tripwires off, and removing them
 
@@ -662,6 +874,27 @@ first. Mentions are off (an `@everyone` or a role in a message pings nobody), so
 is the link preview, and a message is cut to Discord's 2000 characters. Discord's
 `?thread_id=` is not taken: an address may carry no query.
 
+A Slack destination is an incoming webhook. Its address stops at
+`https://hooks.slack.com/services`, and the three path parts after `/services`
+(`T…/B…/token`) are its secret: put them in `ATLAS_ALERT_SECRET_<NAME>` and
+name `<NAME>` in the form. Atlas adds them to the path only when it sends, so
+they are never in the alerts file, on the page or in the log. List
+`hooks.slack.com:443` in `ATLAS_ALERT_HOSTS` first. `&`, `<` and `>` are
+escaped so `<!channel>`, `<!here>` and `<@…>` ping nobody, and link previews
+are switched off.
+
+An email destination sends over SMTP with verified TLS only: `smtps://host:465`
+(implicit TLS) or `smtp+starttls://host:587` (STARTTLS that must succeed; plain
+SMTP is never allowed). List the relay's `host:port` in `ATLAS_ALERT_HOSTS`
+first; Atlas resolves it once, vets and pins the address, and verifies the
+certificate against the host name. Each destination names one plain sender
+(`from_addr`) and one plain recipient (`to_addr`), with no display name, comma
+or line break. When the relay requires login, set `username` and name the
+password's secret (`ATLAS_ALERT_SECRET_<NAME>` or its `_FILE`, bound to the
+relay's origin); authentication is only ever sent after TLS is up, and both may
+be left blank for an unauthenticated TLS relay. SMTP deliveries have a 15 s
+wall-clock budget (3 s connect) and never record server reply text in the log.
+
 Alerts ride the background poll (`ATLAS_ANNALS_POLL`), after each build of the
 live feed. They add no thread and make no request except the sends. So they
 fire only while that poll runs: not with `ATLAS_ANNALS_POLL=0`, and not under
@@ -672,7 +905,8 @@ long a state must last is measured in polls, so a rule's minutes are only as
 fine as the poll interval (60 seconds by default).
 
 What a message may say is what a viewer with no access groups may see. A rule
-on a host, collection or network that viewer cannot see is refused when it is saved.
+on a host, service, scheduled job, collection or network that viewer cannot see
+is refused when it is saved.
 A host they cannot see is never named, listed or counted in a message, and a
 rule's own name and note are never sent. A message about a host behind
 another host that is down names that root once and lists what went with it,
@@ -701,6 +935,15 @@ A renewal coming due can send too: Settings › Alerts › Renewals, off until
 an admin picks a destination. When a renewal comes inside its notice window
 (or past its date, still costing money) since the last poll, one message gives
 how many, never which, from whom or what it costs. What is already due when it
+is switched on is learned and not sent.
+
+Certificates coming near lapsing follow the same rule: Settings › Alerts ›
+Certificates, off until an admin picks a destination and notice window (1 to
+365 days, default 30). The tick reads only the charted certificates and opens
+no connection; when one enters the notice window or lapses since the last poll,
+one message gives how many, never which host. Rules on scheduled jobs (`rite`)
+live in Settings › Alerts › Scheduled jobs and fire on missed, late or failed
+job transitions with the same wait, rate caps and hidden-host rules as hosts.
 is switched on is not sent; the digest's count covers that.
 
 | Variable | Default | What it does | Secret | Settings screen |

@@ -77,6 +77,7 @@ export const Editor = {
     try {
       await reread();
       await refresh();
+      if (typeof dispatchEvent === 'function') dispatchEvent(new CustomEvent('atlas:survey-refresh'));
       return result;
     } catch {
       A.showToast?.('Saved, but the map could not be read again. Reload to see the change.');

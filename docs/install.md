@@ -12,18 +12,24 @@
 > been run on an existing Docker host but not yet on a clean one. If a step does not work as written, please open an
 > issue.
 
-The Atlas runs as one container with one volume. The compose file in the
-repository root, `compose.public.yaml`, starts it in **accounts** mode (real
-sign-in), bound to `127.0.0.1` only, with its data in a named Docker volume.
+The Atlas runs as one container with one volume. The repository ships two
+public compose files, both starting Atlas in **accounts** mode (real sign-in),
+bound to `127.0.0.1` only, with its data in a named Docker volume:
+
+- `compose.public.yaml` pulls the published image from
+  `ghcr.io/outset-systems/atlas`.
+- `compose.dev.yaml` builds the `public` stage from a local checkout as
+  `atlas:local`.
 
 ## Requirements
 
 - Docker Engine with Compose 2.24 or newer (`docker compose version` shows
   it). Docker Desktop should work too, though it is untested; see the status
   note above.
-- `git`, to clone the repository.
-- About 1 GB of free disk for the image build, and a few hundred MB of RAM.
-  The image is based on `python:3.12-slim` and builds on `amd64` and `arm64`.
+- `git`, to clone the repository (or fetch `compose.public.yaml` on its own).
+- A few hundred MB of RAM, and about 1 GB of free disk if building locally
+  with `compose.dev.yaml`. The image is based on `python:3.12-slim` and runs
+  on `amd64` and `arm64`.
 - A browser. Sign-in uses a `Secure` cookie, so over plain http only
   `http://localhost` works (in Chrome and Firefox). Anything else needs TLS in
   front, see [Put it behind a reverse proxy](#put-it-behind-a-reverse-proxy).
@@ -65,8 +71,10 @@ in `ATLAS_ADMIN_PASSWORD`; the file explains each line. Port 5006 already in
 use on this machine? Set `ATLAS_PUBLISH=127.0.0.1:5007` (any free port) in
 `.env` and use that port in the commands below.
 
-The first `up` builds the image, which takes a few minutes. Check it is
-running:
+The first `up` pulls the published image (`ghcr.io/outset-systems/atlas`). To
+build from your checkout instead, use `compose.dev.yaml` (`docker compose -f
+compose.dev.yaml up -d --build`), which takes a few minutes on the first build.
+Check it is running:
 
 ```sh
 docker compose -f compose.public.yaml ps        # STATUS says "healthy" within a minute
@@ -82,6 +90,7 @@ does not.
 
 | Variable | Default | Meaning |
 |---|---|---|
+| `ATLAS_TAG` | `0.2.0-dev.117` | Image tag `compose.public.yaml` pulls from `ghcr.io/outset-systems/atlas`. |
 | `ATLAS_ADMIN_USER` | `admin` | User name of the first admin. |
 | `ATLAS_ADMIN_PASSWORD` | (empty) | That admin's password, 12+ characters. Used only while no admin exists. |
 | `ATLAS_PUBLISH` | `127.0.0.1:5006` | Host address and port to publish. `5006` alone listens on every interface. |
@@ -436,9 +445,11 @@ this keeps 35. Past 10 GB, older data is dropped sooner.
 
 Three label rules decide whether the numbers find their place:
 
-- **Scrape node-exporter at the host's charted address, port 9100.** A card
-  asks for `instance="<address>:9100"`. A different name, another port or a
-  relabelled `instance` leaves its CPU and memory empty.
+- **Scrape node-exporter at the host's charted address, port 9100 — or set
+  Prometheus instance (`prom_instance`) on the host.** A card asks for
+  `instance="<prom_instance>"` when set, else `instance="<address>:9100"`. A
+  different name, another port or a relabelled `instance` without
+  `prom_instance` leaves its CPU and memory empty.
 - **Give every target a `host` label.** The upgrades chart names its lines by it.
 - **Keep cAdvisor's `name` label.** The container charts group by it. They add
   together containers with the same name on different machines.
@@ -478,8 +489,8 @@ For the cards:
 
 | On the card | Metrics | Labels |
 |---|---|---|
-| CPU | `node_cpu_seconds_total` | `instance="<address>:9100"`, `mode` |
-| Memory | `node_memory_MemAvailable_bytes`, `node_memory_MemTotal_bytes` | `instance="<address>:9100"` |
+| CPU | `node_cpu_seconds_total` | `instance="<prom_instance>"` or `instance="<address>:9100"`, `mode` |
+| Memory | `node_memory_MemAvailable_bytes`, `node_memory_MemTotal_bytes` | `instance="<prom_instance>"` or `instance="<address>:9100"` |
 | Patch line | `apt_upgrades_pending`, `apt_upgrades_security_pending`, `node_reboot_required`, `patch_checked_timestamp_seconds` | `instance` whose part before the colon is exactly the host's address |
 
 For the charts this guide sets up:
@@ -623,12 +634,12 @@ whole volume. The files that matter:
 | `positions.json`, `rack.json` | Hand-placed marker positions and rack layout. |
 | `revisions/` | Snapshots of the dataset after every change. |
 | `saved-map-<id>.json` | The maps saved by name in the map editor, one file each, beside the dataset. Back them up with it. |
-| `events.json`, `heartbeats.json`, `maintenance.json`, `observed.json`, `relayed.json` | Event history, job heartbeats, maintenance windows, discovery results, the last Hyper-V snapshot a relay sent. |
+| `events.json`, `heartbeats.json`, `maintenance.json`, `observed.json`, `relayed.json`, `scheduled-looks.json` | Event history, job heartbeats, maintenance windows, discovery results, the last Hyper-V snapshot a relay sent, and the latest read-only scheduled connector looks (`0600`, admin-only, rebuilt on the next look). |
 | `tripwires.json`, `api-tokens.json`, `token-reads.jsonl`, `beats/` | When each tripwire sender was last heard, API tokens and what each one read, job drop files. |
 | `alerts.json`, `alerts-state.json`, `alert-deliveries.jsonl` | Alert rules and destinations (secrets by name only), the alerts' own bookkeeping, and the log of sends. |
 | `renewals.json` | What is paid for and when it renews. |
 | `topology-layout.json`, `favourite-opens.json` | Where cards were put on the wiring canvas, and how often each favourite was opened. |
-| `checks.json`, `shadow.json` | The last answers of the Atlas's own checks, and their comparison with Kuma. Rebuilt as the checks run. |
+| `checks.json`, `shadow.json`, `checks-history.db` | The last answers of the Atlas's own checks, their comparison with Kuma, and hourly check uptime/latency rollups (one SQLite file, no WAL; rebuilt as checks run). |
 | `maps/`, `reports/` | Uploaded map images and generated reports. |
 | `accounts.db` | Users, password hashes, encrypted TOTP secrets, sign-in audit. |
 | `auth-config.json`, `integrations.json` | Settings saved from the Settings screen (secrets encrypted). |
@@ -673,11 +684,19 @@ The app runs as user id 1000, hence the `chown`.
 3. Check `docker compose version` says 2.24 or newer. If you edited
    `compose.public.yaml`, move those settings to `.env` first: `git pull`
    stops at a file you changed.
-4. Pull and rebuild:
+4. Pull and recreate (set the new `ATLAS_TAG` in `.env` if pinning by tag):
 
    ```sh
    git pull
-   docker compose -f compose.public.yaml up -d --build
+   docker compose -f compose.public.yaml pull
+   docker compose -f compose.public.yaml up -d
+   ```
+
+   If you build from a checkout with `compose.dev.yaml`, rebuild instead:
+
+   ```sh
+   git pull
+   docker compose -f compose.dev.yaml up -d --build
    ```
 
 The file backend needs no migration step. If you use the `db` backend, apply
@@ -695,7 +714,7 @@ took in step 1.
 ```sh
 docker compose -f compose.public.yaml down        # stop and remove the container, keep the data
 docker compose -f compose.public.yaml down -v     # also delete the data volume (cannot be undone)
-docker image rm atlas:local                       # remove the built image
+docker image rm ghcr.io/outset-systems/atlas:0.2.0-dev.116  # or atlas:local if built with compose.dev.yaml
 docker builder prune                              # optional: remove the build cache
 ```
 

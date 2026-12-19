@@ -436,20 +436,45 @@ function stampLocal(iso) {
          `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
 }
 
+const AUD_KINDS = [
+  ['all', 'aud_all', 'All'],
+  ['changes', 'aud_changes', 'Sign-ins and changes'],
+  ['failed', 'aud_failed', 'Failed sign-ins'],
+];
+let audKind = 'all';
+
 async function loadSignins() {
   const body = sectionBody('sp-signins');
   if (!body) return;
+  const asked = audKind;
+  const tabs = `<div class="con-tabs" role="tablist" aria-label="${esc(themeText('aud_kinds', 'Which rows to show'))}">` +
+    AUD_KINDS.map(([k, key, word]) =>
+      `<button class="con-tab${k === audKind ? ' on' : ''}" type="button" role="tab" aria-selected="${k === audKind}" data-aud="${k}">${esc(themeText(key, word))}</button>`).join('') +
+    `</div>`;
+  const draw = (html) => {
+    const held = body.contains(document.activeElement) && document.activeElement.matches('.con-tab');
+    body.innerHTML = html;
+    if (held) body.querySelector('.con-tab.on')?.focus();
+    for (const b of body.querySelectorAll('[data-aud]')) {
+      b.addEventListener('click', () => { audKind = b.dataset.aud; loadSignins(); });
+    }
+  };
   let events = [];
-  try { events = (await authApi('api/v2/auth/audit?limit=60')).events || []; }
-  catch { body.innerHTML = `<div class="sp-hint">Sign-in history could not be loaded.</div>`; return; }
+  const side = asked === 'all' ? '' : `&kind=${asked}`;
+  try { events = (await authApi('api/v2/auth/audit?limit=60' + side)).events || []; }
+  catch {
+    if (asked === audKind) draw(tabs + `<div class="sp-hint">Sign-in history could not be loaded.</div>`);
+    return;
+  }
+  if (asked !== audKind) return;
   const rows = events.map((e) =>
     `<div class="aud-row${/fail|locked|denied|refused/.test(e.event) ? ' aud-bad' : ''}">` +
     `<span class="aud-ts" title="${esc(e.ts || '')}">${esc(stampLocal(e.ts))}</span>` +
     `<span class="aud-ev">${esc(e.event)}</span>` +
     `<span class="aud-who">${esc(e.username || '')}</span>` +
     `<span class="aud-ip">${esc(e.ip || '')}</span></div>`).join('');
-  body.innerHTML = `<div class="aud-list">` +
-    (rows || `<div class="sp-hint">Nothing recorded yet.</div>`) + `</div>`;
+  draw(tabs + `<div class="aud-list">` +
+    (rows || `<div class="sp-hint">Nothing recorded yet.</div>`) + `</div>`);
 }
 
 function refreshSigninsIfOpen() {

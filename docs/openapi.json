@@ -976,6 +976,10 @@
                   "type": "boolean",
                   "description": "Draw a CPU + RAM gauge on its card (needs node-exporter and LAN HTTP)."
                 },
+                "prom_instance": {
+                  "type": "string",
+                  "description": "The exact `instance` label Prometheus scrapes this host under, e.g. `app-host:9100`. Blank asks `<ip>:9100`."
+                },
                 "planned": {
                   "type": "boolean",
                   "description": "Charted but not yet built — drawn faint."
@@ -1000,13 +1004,14 @@
                     "dns",
                     "keyword",
                     "json",
+                    "icmp",
                     "off"
                   ],
-                  "description": "How Atlas asks this host itself. Blank: no check of its own; it takes the worst of its services. http = a GET judged by its status · tcp = a port answers · dns = a name resolves · keyword = the page holds some text · json = a JSON answer holds a value · off = never asked. Kuma's own monitor, where one is named, wins."
+                  "description": "How Atlas asks this host itself. Blank: no check of its own; it takes the worst of its services. http = a GET judged by its status · tcp = a port answers · dns = a name resolves · keyword = the page holds some text · json = a JSON answer holds a value · icmp = an echo replies · off = never asked. Kuma's own monitor, where one is named, wins."
                 },
                 "check_host": {
                   "type": "string",
-                  "description": "What it asks: an address or a name (tcp, dns), or a full http(s) address (http, keyword, json). Blank: this host's IP."
+                  "description": "What it asks: an address or a name (tcp, dns, icmp), or a full http(s) address (http, keyword, json). Blank: this host's IP."
                 },
                 "check_port": {
                   "type": "integer",
@@ -1040,7 +1045,7 @@
                       },
                       "url": {
                         "type": "string",
-                        "description": "Where the service answers. http:// or https://. A service with nothing to open (a database's port, a name server) may leave it blank when its check is tcp or dns."
+                        "description": "Where the service answers. http:// or https://. A service with nothing to open (a database's port, a name server) may leave it blank when its check is tcp, dns or icmp."
                       },
                       "desc": {
                         "type": "string",
@@ -1074,13 +1079,14 @@
                           "dns",
                           "keyword",
                           "json",
+                          "icmp",
                           "off"
                         ],
-                        "description": "How Atlas asks this service itself. Blank: a GET of its address (below 500 is up). http = a GET judged by its status · tcp = a port answers · dns = a name resolves · keyword = the page holds some text · json = a JSON answer holds a value · off = never asked. Kuma's own monitor, where one is named, wins."
+                        "description": "How Atlas asks this service itself. Blank: a GET of its address (below 500 is up). http = a GET judged by its status · tcp = a port answers · dns = a name resolves · keyword = the page holds some text · json = a JSON answer holds a value · icmp = an echo replies · off = never asked. Kuma's own monitor, where one is named, wins."
                       },
                       "check_host": {
                         "type": "string",
-                        "description": "What it asks: an address or a name (tcp, dns), or a full http(s) address (http, keyword, json). Blank: the service's own address, else its host's IP."
+                        "description": "What it asks: an address or a name (tcp, dns, icmp), or a full http(s) address (http, keyword, json). Blank: the service's own address, else its host's IP."
                       },
                       "check_port": {
                         "type": "integer",

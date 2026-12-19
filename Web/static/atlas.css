@@ -1097,6 +1097,7 @@ a.sp-btn { text-decoration: none; text-align: center; display: block; }
 .usr-ask { flex-basis: 100%; }
 .usr-ask:empty { display: none; }
 .aud-list { max-height: 260px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+.con-tabs + .aud-list { margin-top: 8px; }
 .aud-row {
   display: flex; gap: 8px; font-family: 'JetBrains Mono', monospace;
   font-size: 0.72rem; color: var(--text-dim); white-space: nowrap;
@@ -1987,7 +1988,29 @@ body.constellation .card-split .cs-on { display: inline; }
 .cv-spark-now em { font-style: normal; font-size: 0.65em; color: var(--card-ink-soft); }
 .cv-spark-svg { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 26px; display: block; }
 .cv-spark-line { fill: none; stroke: var(--brass); stroke-width: 1.4; }
+.cv-spark-line-out { fill: none; stroke: var(--card-ink-soft); stroke-width: 1.2; opacity: 0.75; }
 .cv-spark-fill { fill: color-mix(in srgb, var(--brass) 14%, transparent); }
+.card-vitals .cv-row-2 { margin-top: 8px; }
+.cv-spark-net { display: flex; flex-direction: column; font-family: var(--f-data); font-variant-numeric: tabular-nums; font-size: 0.76rem; line-height: 1.25; }
+.cv-net-in { color: var(--card-ink); font-weight: 500; }
+.cv-net-out { color: var(--card-ink-soft); }
+.ch-box { margin: 10px 18px 0; display: flex; flex-direction: column; gap: 8px; }
+.csv-history .ch-box { margin: 0; }
+.ch-box .cv-spark { flex: none; }
+.ch-tile {
+  border: 1px solid var(--c-hair); border-radius: 3px;
+  background: var(--paper); padding: 8px 10px;
+}
+.ch-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.ch-pct { font-family: var(--f-data); font-variant-numeric: tabular-nums; font-size: 0.92rem; font-weight: 500; color: var(--card-ink); }
+.ch-bar { display: flex; gap: 2px; height: 14px; align-items: stretch; }
+.ch-mark { flex: 1 1 0; min-width: 0; border-radius: 1px; background: var(--c-hair); }
+.ch-mark[data-state="up"]     { background: var(--sem-up); }
+.ch-mark[data-state="partly"] { background: var(--sem-warn); }
+.ch-mark[data-state="down"]   { background: var(--sem-down); }
+.ch-windows { margin: 6px 0 0; font-size: 0.72rem; color: var(--card-ink-soft); font-family: var(--f-data); font-variant-numeric: tabular-nums; }
+.ch-empty { margin: 8px 18px 0; font-size: 0.78rem; font-style: italic; color: var(--card-ink-soft); }
+.csv-history .ch-empty { margin: 0; }
 
 .cd-zone {
   margin: 0 18px 10px; display: flex; align-items: center; gap: 8px;
@@ -4770,3 +4793,13 @@ body.show-wifi #markers .mk[data-device="ap"]::after {
   border-radius: 50%; pointer-events: none;
   background: color-mix(in srgb, var(--tone-info) 14%, transparent); border: 1.5px dashed color-mix(in srgb, var(--tone-info) 80%, transparent);
 }
+
+.survey-badge {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 16px; height: 16px; padding: 0 4px; margin-left: 5px;
+  border-radius: 999px; border: 1px solid var(--sem-warn);
+  background: var(--surface); color: var(--sem-warn);
+  font-family: 'JetBrains Mono', monospace; font-size: 0.66rem;
+  line-height: 1; font-variant-numeric: tabular-nums;
+}
+.survey-badge[hidden] { display: none; }

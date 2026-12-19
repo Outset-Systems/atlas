@@ -133,13 +133,24 @@ def connections_test():
     def value(name):
         return str(typed.get(name) or "").strip() or integrations.get(name)
 
-    url = value(connections.field(key, "url")[0])
-    schemes = connections.schemes(key)
-    if url and not _valid_url(url, schemes):
-        said = "an ldaps:// address" if schemes == ("ldaps",) else "an http(s) URL"
-        return jsonify({"ok": False, "error": f"That is not {said} with a host."}), 400
-    if integrations.moves_secret(connections.field(key, "url")[0], typed):
-        return jsonify({"ok": False, "error": _secret_stays_home()}), 400
+    target_fields = connections.field(key, "targets")
+    if target_fields:
+        tkey = target_fields[0]
+        url = value(tkey)
+        if url:
+            err = integrations.validate_snmp_targets(url)
+            if err:
+                return jsonify({"ok": False, "error": err}), 400
+        if integrations.moves_secret(tkey, typed):
+            return jsonify({"ok": False, "error": _secret_stays_home()}), 400
+    else:
+        url = value(connections.field(key, "url")[0])
+        schemes = connections.schemes(key)
+        if url and not _valid_url(url, schemes):
+            said = "an ldaps:// address" if schemes == ("ldaps",) else "an http(s) URL"
+            return jsonify({"ok": False, "error": f"That is not {said} with a host."}), 400
+        if integrations.moves_secret(connections.field(key, "url")[0], typed):
+            return jsonify({"ok": False, "error": _secret_stays_home()}), 400
     creds = connections.credentials(key, value)
     insecure = connections.insecure(
         key, lambda name: typed[name] if name in typed else integrations.get(name))

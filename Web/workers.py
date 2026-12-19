@@ -32,8 +32,13 @@ def _accounts_seen():
     return seen.LOOK_EVERY if on else 0
 
 
+def _looks():
+    import scheduled_looks
+    return scheduled_looks.WAKE_EVERY_S if (scheduled_looks.allowed() and scheduled_looks.enabled_connectors()) else 0
+
+
 WORKERS = {"annalist": _annalist, "watch": _watch, "threats": _threats,
-           "accounts_seen": _accounts_seen}
+           "accounts_seen": _accounts_seen, "looks": _looks}
 
 
 def stale_after(every):

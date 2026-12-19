@@ -19,10 +19,17 @@ Every picture is in [the README](../README.md); every setting is in
   A machine two sources know is one row, and you review every row before
   anything is written.
 - **Connections.** Under Settings, Connections, Atlas reads Proxmox VE,
-  Hyper-V (through the relay), NetBox, Portainer, Komodo and UniFi, each with
-  a read-only credential. Review lists what each system knows beside what the
-  map already has, and you tick what to add
+  Hyper-V (through the relay), NetBox, Portainer, Komodo, UniFi and
+  explicitly listed SNMP devices (read-only SNMPv3 or v2c for identity,
+  physical ports and LLDP neighbours), each with a read-only credential.
+  Review lists what each system knows beside what the map already has, and
+  you tick what to add
   ([how a review reads](configuration.md#reviewing-what-a-system-knows)).
+  Optional [scheduled looks](configuration.md#scheduled-looks) (off by
+  default) read inventory connections on an interval without touching the map,
+  surfacing new devices, charted origin hosts no longer reported, and moved
+  guests or differing UniFi/SNMP cables in THE SURVEY, on the live admin
+  badge, and as counts in the daily digest.
   Uptime Kuma, Prometheus and Loki are set under Settings, Sources.
 - **Suggestions, not guesses.** A device from a sweep or a lease file arrives
   with a suggested type from its maker or its name, marked for you to check.
@@ -107,15 +114,18 @@ Every picture is in [the README](../README.md); every setting is in
 ## Know what is happening
 
 - **Live health.** With no monitoring at all, Atlas checks the hosts and
-  services you charted itself (HTTP, TCP, DNS, a keyword or a JSON value, and
-  when a certificate runs out), each on its own interval: it asks only what
-  is on the map, so it still never scans. Prometheus and Loki fill the cards'
-  vitals and charts, a UniFi controller can say what is connected right now,
-  and Uptime Kuma can still drive the markers if you run it. A source that
-  goes down only removes its markers; the map keeps working.
-- **Alerts.** Per host, network or collection, to Discord, ntfy, Gotify or a
-  webhook, with an optional daily digest. A touched tripwire and a renewal
-  coming due can send too. Off until an operator turns them on.
+  services you charted itself (HTTP, TCP, DNS, ICMP, a keyword or a JSON value,
+  and when a certificate runs out), each on its own interval, keeping hourly
+  rollups (`checks-history.db`) to draw a 30-day uptime bar and answer-time
+  line on host cards and service panes: it asks only what is on the map, so it
+  still never scans. Prometheus and Loki fill the cards' vitals (CPU, memory,
+  disk and network) and charts, a UniFi controller can say what is connected
+  right now, and Uptime Kuma can still drive the markers if you run it. A
+  source that goes down only removes its markers; the map keeps working.
+- **Alerts.** Per host, service, scheduled job, network or collection, to
+  Discord, Slack, email, ntfy, Gotify or a webhook, with an optional daily digest. A
+  touched tripwire, a certificate coming near lapsing and a renewal coming due
+  can send too. Off until an operator turns them on.
 - **Know what a person checked.** Every host records when it was charted,
   where it came from and whether a person has reviewed it. An import is a
   guess until someone checks it.

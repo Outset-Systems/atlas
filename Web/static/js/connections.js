@@ -103,26 +103,73 @@ function systemCard(sys) {
       return `<label class="con-check"><input type="checkbox" data-key="${esc(f.key)}"${f.value === '1' ? ' checked' : ''}>
         ${esc(f.label)} <span class="con-meta">(skip the certificate check)</span></label>`;
     }
+    if (f.kind === 'select') {
+      const chip = SOURCE[f.source] || '';
+      const opts = (f.options || []).map((o) =>
+        `<option value="${esc(o.value)}"${(f.value || (f.options[0] && f.options[0].value)) === o.value ? ' selected' : ''}>${esc(o.label)}</option>`).join('');
+      return `<label class="dir-row" data-field-key="${esc(f.key)}">
+        <span class="dir-label">${esc(f.label)}<span class="dir-src">${esc(chip)}</span></span>
+        <select class="dir-input" data-key="${esc(f.key)}">${opts}</select>
+      </label>`;
+    }
+    if (f.kind === 'targets') {
+      const chip = SOURCE[f.source] || '';
+      return `<label class="dir-row" data-field-key="${esc(f.key)}">
+        <span class="dir-label">${esc(f.label)}<span class="dir-src">${esc(chip)}</span></span>
+        <textarea class="dir-input dsk-mono" rows="2" data-key="${esc(f.key)}" placeholder="${esc(f.hint)}" autocomplete="off" spellcheck="false">${esc(f.value)}</textarea>
+      </label>`;
+    }
     const secret = f.kind === 'secret';
     const hint = secret ? (f.set ? 'leave blank to keep the stored one' : 'not set') : f.hint;
     const chip = secret ? (f.set ? 'kept' : 'unset') : (SOURCE[f.source] || '');
-    return `<label class="dir-row">
+    return `<label class="dir-row" data-field-key="${esc(f.key)}">
         <span class="dir-label">${esc(f.label)}<span class="dir-src">${esc(chip)}</span></span>
         <input class="dir-input" data-key="${esc(f.key)}"${secret ? ' type="password" data-secret="1" autocomplete="new-password"' : ' autocomplete="off"'}
                value="${secret ? '' : esc(f.value)}" placeholder="${esc(hint)}" spellcheck="false">
       </label>`;
   }).join('');
+  const snmpNote = sys.key === 'snmp'
+    ? '<div class="acct-note" data-snmp-warn hidden></div>' : '';
+  const lockNote = sys.locked
+    ? `<div class="acct-note">${esc(sys.lock_reason || 'Locked off by the deployment.')}</div>` : '';
+  let lookHTML = '';
+  if (sys.look) {
+    const lk = sys.look;
+    const chip = lk.locked ? 'locked' : (SOURCE[lk.source] || '');
+    let note = '';
+    if (lk.locked) {
+      note = '<div class="acct-note">Scheduled looks are locked off by <code>ATLAS_SCHEDULED_LOOKS=0</code> in the deployment.</div>';
+    } else if (lk.last) {
+      if (lk.last.running_since) {
+        note = `<div class="acct-note">Still running since ${esc(lk.last.running_since)}.</div>`;
+      } else if (lk.last.ok && lk.last.at) {
+        note = `<div class="acct-note">Last scheduled look: ${esc(lk.last.at)} · ok.</div>`;
+      } else if (lk.last.error) {
+        note = `<div class="acct-note">Last scheduled look failed: ${esc(lk.last.error)}</div>`;
+      }
+    }
+    lookHTML = `<label class="dir-row">
+        <span class="dir-label">Scheduled look (minutes)<span class="dir-src">${esc(chip)}</span></span>
+        <input class="dir-input" data-key="${esc(lk.key)}" autocomplete="off" spellcheck="false"
+               value="${lk.minutes ? esc(String(lk.minutes)) : ''}" placeholder="off (15–10080)"${lk.locked ? ' disabled' : ''}>
+      </label>${note}`;
+  }
   const state = sys.relay ? (sys.configured ? 'reported by a relay' : 'no relay has reported')
     : (sys.configured ? 'set up' : 'not set up');
-  const idle = sys.relay ? 'A relay has to report first' : 'Save a URL and credential first';
+  const idle = sys.locked ? (sys.lock_reason || 'Locked off by the deployment')
+    : sys.relay ? 'A relay has to report first'
+      : (sys.key === 'snmp' ? 'Save at least one device and credential first' : 'Save a URL and credential first');
   return `<details class="con-system" data-system="${esc(sys.key)}"${sys.configured ? ' open' : ''}>
       <summary><span class="ldg-fold" aria-hidden="true">▾</span><span class="con-name">${esc(sys.name)}</span>
         <span class="con-meta">${state} · ${esc(sys.about)}</span></summary>
       <div class="acct-note">${esc(sys.credential)}</div>
+      ${lockNote}
       ${rows}
+      ${snmpNote}
+      ${lookHTML}
       <div class="sp-actions">
-        <button class="sp-btn" type="button" data-sys-test="${esc(sys.key)}">${sys.relay ? 'Check' : 'Test'}</button>
-        <button class="sp-btn" type="button" data-sys-review="${esc(sys.key)}"${sys.configured ? '' : ` disabled title="${idle}"`}>Review</button>
+        <button class="sp-btn" type="button" data-sys-test="${esc(sys.key)}"${sys.locked ? ' disabled' : ''}>${sys.relay ? 'Check' : 'Test'}</button>
+        <button class="sp-btn" type="button" data-sys-review="${esc(sys.key)}"${sys.configured && !sys.locked ? '' : ` disabled title="${esc(idle)}"`}>Review</button>
         ${sys.relay ? '' : `<button class="sp-btn sp-btn-go" type="button" data-sys-save="${esc(sys.key)}">Save</button>`}
       </div>
       <div class="dir-result" data-sys-result="${esc(sys.key)}"></div>
@@ -238,8 +285,9 @@ export async function renderConnections(askProof) {
      ${making}
      <div class="sp-sub-h">Let this Atlas read a system</div>
      <div class="acct-note">Test makes one or two read-only calls and reports what it found. Review lists
-       what the system knows, using what is saved here, and you tick what to add to the map. It never runs
-       on its own. Use each system's read-only credential.</div>
+       what the system knows, using what is saved here, and you tick what to add to the map. A scheduled
+       look, if you give an inventory system an interval, only reads and never changes the map. Use each
+       system's read-only credential.</div>
      ${con.systems.map(systemCard).join('')}
      </div>`;
 
@@ -329,6 +377,37 @@ export async function renderConnections(askProof) {
     card.querySelector('[data-sys-test]').addEventListener('click', (e) => testSystem(key, card, box, e.target));
     card.querySelector('[data-sys-save]')?.addEventListener('click', (e) => saveSystem(card, box, e.target, redraw));
     card.querySelector('[data-sys-review]').addEventListener('click', (e) => reviewSystem(key, card, box, e.target));
+    if (key === 'snmp') {
+      const syncSnmp = () => {
+        const ver = card.querySelector('[data-key="ATLAS_SNMP_VERSION"]')?.value || 'v3';
+        const priv = card.querySelector('[data-key="ATLAS_SNMP_PRIV_PROTO"]')?.value || 'aes128';
+        const v2c = ver === 'v2c';
+        for (const k of ['ATLAS_SNMP_USER', 'ATLAS_SNMP_AUTH_PROTO', 'ATLAS_SNMP_AUTH_PASS', 'ATLAS_SNMP_PRIV_PROTO']) {
+          const row = card.querySelector(`[data-field-key="${k}"]`);
+          if (row) row.hidden = v2c;
+        }
+        const privRow = card.querySelector('[data-field-key="ATLAS_SNMP_PRIV_PASS"]');
+        if (privRow) privRow.hidden = v2c || priv === 'none';
+        const commRow = card.querySelector('[data-field-key="ATLAS_SNMP_COMMUNITY"]');
+        if (commRow) commRow.hidden = !v2c;
+        const warn = card.querySelector('[data-snmp-warn]');
+        if (warn) {
+          if (v2c) {
+            warn.textContent = 'SNMPv2c sends its community string in clear text on the wire. Use SNMPv3 whenever the device supports it.';
+            warn.hidden = false;
+          } else if (priv === 'none') {
+            warn.textContent = 'Without privacy, SNMPv3 readings cross the network in clear.';
+            warn.hidden = false;
+          } else {
+            warn.textContent = '';
+            warn.hidden = true;
+          }
+        }
+      };
+      syncSnmp();
+      card.querySelector('[data-key="ATLAS_SNMP_VERSION"]')?.addEventListener('change', syncSnmp);
+      card.querySelector('[data-key="ATLAS_SNMP_PRIV_PROTO"]')?.addEventListener('change', syncSnmp);
+    }
   }
   A.applySettingsFolds?.();
 }

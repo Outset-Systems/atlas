@@ -4,9 +4,10 @@ import { serviceKey } from './alerts-model.js';
 const DAY = 86400000;
 
 export function checkWhere(link, node) {
-  if (!link || (link.check !== 'tcp' && link.check !== 'dns')) return '';
+  if (!link || (link.check !== 'tcp' && link.check !== 'dns' && link.check !== 'icmp')) return '';
   const raw = typeof link.check_host === 'string' ? link.check_host.trim() : '';
-  const host = raw || (link.check === 'tcp' && node && typeof node.ip === 'string' && node.ip !== '—' ? node.ip : '');
+  const host = raw || ((link.check === 'tcp' || link.check === 'icmp')
+    && node && typeof node.ip === 'string' && node.ip !== '—' ? node.ip : '');
   if (!host) return '';
   return link.check === 'tcp' && Number.isInteger(link.check_port) ? `${host}:${link.check_port}` : host;
 }

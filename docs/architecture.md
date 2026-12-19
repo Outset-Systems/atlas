@@ -374,7 +374,9 @@ exemption but not its db requirement: a trip is matched to a stone, rebuilt
 from an allow-list of short, cleaned fields (nothing the sender wrote is kept
 verbatim), and appended to the event history as a `kind: tripwire` event,
 coalesced while a storm lasts. `tripwires.json` beside it keeps when each
-sender was last heard. `GET /api/v2/tripwires` merges those events with the
+sender was last heard, the digests of bodies accepted in the last day (a
+repeat is refused, as is a body too old to tell from one) and the scripts that
+promised a heartbeat (one that goes silent is lost). `GET /api/v2/tripwires` merges those events with the
 decoy feed's live `stones` into one admin-only read model, where a trip
 nobody has acknowledged stays lit at any age and a stone no sender that could
 speak for it is in contact with reads `unheard`, never quiet (the decoy feed

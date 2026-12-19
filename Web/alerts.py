@@ -16,7 +16,7 @@ from engines.base import NODE_STATES
 
 log = logging.getLogger("atlas.live.alerts")
 
-TARGET_KINDS = ("place", "collection", "network", "service")
+TARGET_KINDS = ("place", "collection", "network", "service", "rite")
 OLD_TARGET_KINDS = {"set": "collection"}
 
 
@@ -37,7 +37,7 @@ UNSEEN_KEEP_S = 3600
 SEND_AGAIN_S = (60, 120, 300, 900, 1800) + (3600,) * 5
 SEND_TRIES = len(SEND_AGAIN_S) + 1
 RETRY_WINDOW_S = 6 * 3600
-RETRY_KINDS = ("tripwire", "renewal", "digest", "fold")
+RETRY_KINDS = ("tripwire", "renewal", "certificate", "digest", "fold")
 MAX_DESTINATIONS = 20
 MAX_FOR_MINUTES = 1440
 MAX_TIMERS = 500
@@ -56,9 +56,9 @@ DIGEST_DEFAULTS = {"enabled": False, "hour": 8, "destination": None, "cert_days"
 
 TRIPWIRE_DEFAULTS = {"enabled": False, "destination": None}
 SWITCHES = ("tripwires", "renewals")
-
-UNCHARTED_REFUSED = ("the digest cannot list uncharted devices yet: no feed the poll "
-                     "already builds carries them")
+CERTIFICATES_DEFAULTS = {"enabled": False, "destination": None, "days": 30}
+CERT_DAYS_MIN, CERT_DAYS_MAX = 1, 365
+PARTS = (*SWITCHES, "certificates")
 
 
 def _sender():
@@ -71,6 +71,7 @@ def _shape(raw):
     rules = raw.get("rules")
     dests = raw.get("destinations")
     digest = raw.get("digest") if isinstance(raw.get("digest"), dict) else {}
+    cert_part = raw.get("certificates") if isinstance(raw.get("certificates"), dict) else {}
     rules = [r for r in rules if isinstance(r, dict)] if isinstance(rules, list) else []
     rules = [{**r, "target": {**r["target"], "kind": target_kind(r["target"].get("kind"))}}
              if isinstance(r.get("target"), dict) and target_kind(r["target"].get("kind"))
@@ -80,6 +81,8 @@ def _shape(raw):
         "digest": {**DIGEST_DEFAULTS, **{k: v for k, v in digest.items() if k in DIGEST_DEFAULTS}},
         **{key: {**TRIPWIRE_DEFAULTS, **{k: v for k, v in raw[key].items() if k in TRIPWIRE_DEFAULTS}}
            if isinstance(raw.get(key), dict) else dict(TRIPWIRE_DEFAULTS) for key in SWITCHES},
+        "certificates": {**CERTIFICATES_DEFAULTS,
+                         **{k: v for k, v in cert_part.items() if k in CERTIFICATES_DEFAULTS}},
         "destinations": [d for d in dests if isinstance(d, dict)] if isinstance(dests, list) else [],
     }
 
@@ -121,9 +124,17 @@ def normalize(doc):
         r["for_minutes"] = 0 if r["for_minutes"] is None else r["for_minutes"]
         if isinstance(r["target"], dict):
             r["target"] = {"kind": target_kind(r["target"].get("kind")), "id": r["target"].get("id")}
-    out["destinations"] = [{k: d.get(k) for k in ("id", "name", "kind", "url", "secret",
-                                                  "secret_origin")}
-                           for d in out["destinations"]]
+    import senders
+    dests = []
+    for d in out["destinations"]:
+        kept = {k: d.get(k) for k in ("id", "name", "kind", "url", "secret", "secret_origin")}
+        for extra in senders.extra_fields(d.get("kind")):
+            val = d.get(extra)
+            if extra == "username" and isinstance(val, str) and not val.strip() and "\n" not in val and "\r" not in val:
+                val = None
+            kept[extra] = val
+        dests.append(kept)
+    out["destinations"] = dests
     for d in out["destinations"]:
         if isinstance(d["secret"], str) and not d["secret"].strip():
             d["secret"] = None
@@ -176,8 +187,20 @@ def _visible_services(view):
     return service_places(view)
 
 
+def _visible_rites(view):
+    import heartbeats
+    out = {}
+    for rite in view.get("rites") if isinstance(view.get("rites"), list) else []:
+        if not isinstance(rite, dict):
+            continue
+        key = heartbeats.key_for(rite)
+        if key and key not in out:
+            out[key] = rite
+    return out
+
+
 def _visible_all(view):
-    return (*_visible_targets(view), _visible_services(view))
+    return (*_visible_targets(view), _visible_services(view), _visible_rites(view))
 
 
 def _target_in(target, visible):
@@ -185,11 +208,13 @@ def _target_in(target, visible):
         return False
     places, collections, networks = visible[:3]
     services = visible[3] if len(visible) > 3 else {}
+    rites = visible[4] if len(visible) > 4 else {}
     kind, tid = target_kind(target.get("kind")), target.get("id")
     if not isinstance(tid, str):
         return False
     return ((kind == "place" and tid in places) or (kind == "collection" and tid in collections)
-            or (kind == "network" and tid in networks) or (kind == "service" and tid in services))
+            or (kind == "network" and tid in networks) or (kind == "service" and tid in services)
+            or (kind == "rite" and tid in rites))
 
 
 def suspended(doc, data):
@@ -261,7 +286,7 @@ def validate(doc, data):
         target = r.get("target")
         if not (isinstance(target, dict) and target_kind(target.get("kind")) in TARGET_KINDS
                 and isinstance(target.get("id"), str) and target["id"]):
-            problems.append(f"rule {label}: its target must be a host, a collection, a network or a service")
+            problems.append(f"rule {label}: its target must be a host, a collection, a network, a service or a rite")
         elif not _target_in(target, visible) and (
                 not isinstance(rid, str)
                 or stored.get(rid) != (target_kind(target.get("kind")), target.get("id"))):
@@ -291,8 +316,8 @@ def validate(doc, data):
         problems.append("digest: review days are a whole number from 1 to 3650")
     if not isinstance(digest.get("drift"), bool):
         problems.append("digest: drift must be true or false")
-    if digest.get("uncharted") is not False:
-        problems.append("digest: " + UNCHARTED_REFUSED)
+    if not isinstance(digest.get("uncharted"), bool):
+        problems.append("digest: uncharted must be true or false")
     for key in SWITCHES:
         part = doc.get(key, TRIPWIRE_DEFAULTS)
         if not isinstance(part, dict) or not isinstance(part.get("enabled"), bool):
@@ -302,6 +327,18 @@ def validate(doc, data):
             problems.append(f"{key}: it sends to a destination that does not exist")
         elif part.get("destination") is not None and not isinstance(part.get("destination"), str):
             problems.append(f"{key}: the destination is a destination's id, or nothing")
+    cert_part = doc.get("certificates", CERTIFICATES_DEFAULTS)
+    if not isinstance(cert_part, dict) or not isinstance(cert_part.get("enabled"), bool):
+        problems.append("certificates: enabled must be true or false")
+    else:
+        if not _int_in(cert_part.get("days"), CERT_DAYS_MIN, CERT_DAYS_MAX):
+            problems.append(f"certificates: notice days are a whole number from "
+                            f"{CERT_DAYS_MIN} to {CERT_DAYS_MAX}")
+        if cert_part["enabled"] and not (isinstance(cert_part.get("destination"), str)
+                                         and cert_part["destination"] in dest_ids):
+            problems.append("certificates: it sends to a destination that does not exist")
+        elif cert_part.get("destination") is not None and not isinstance(cert_part.get("destination"), str):
+            problems.append("certificates: the destination is a destination's id, or nothing")
     return problems
 
 
@@ -323,7 +360,7 @@ def _valid_timer(t):
     if kind in RETRY_KINDS:
         if not t.get("tries") or not isinstance(t.get("destination"), str):
             return False
-        if kind == "renewal":
+        if kind in ("renewal", "certificate"):
             return isinstance(t.get("keys"), list) and all(isinstance(k, str) for k in t["keys"])
         if kind == "tripwire":
             return isinstance(t.get("trips"), list) and all(
@@ -332,7 +369,7 @@ def _valid_timer(t):
             return (type(t.get("count")) is int and t["count"] > 0
                     and isinstance(t.get("events"), list) and all(type(e) is int for e in t["events"]))
         return True
-    return (kind in (None, "node", "service") and isinstance(t.get("rule"), str)
+    return (kind in (None, "node", "service", "rite") and isinstance(t.get("rule"), str)
             and isinstance(t.get("target"), str) and type(t.get("event")) is int
             and isinstance(t.get("state"), str))
 
@@ -362,6 +399,8 @@ def _state_shape(raw):
         "last_tick": raw.get("last_tick") if isinstance(raw.get("last_tick"), str) else None,
         "renewals_seen": [k for k in raw["renewals_seen"] if isinstance(k, str)]
         if isinstance(raw.get("renewals_seen"), list) else None,
+        "certs_seen": [k for k in raw["certs_seen"] if isinstance(k, str)]
+        if isinstance(raw.get("certs_seen"), list) else None,
     }
 
 
@@ -401,6 +440,14 @@ def _matches_service(rule, key, services, collections):
     if kind == "collection":
         return key in schema.as_list((collections.get(tid) or {}).get("services"))
     return False
+
+
+def _matches_rite(rule, key, rites):
+    target = rule.get("target")
+    if not isinstance(target, dict):
+        return False
+    kind, tid = target_kind(target.get("kind")), target.get("id")
+    return kind == "rite" and isinstance(tid, str) and tid == key and key in rites
 
 
 def _rules_for(place_id, state, rules, places, collections):
@@ -491,6 +538,22 @@ def compose_service(key, state, event, view, services):
             "link": link, "tags": [state, "service"]}
 
 
+def compose_rite(key, state, event, view, rites):
+    rite = rites.get(key) or {}
+    name = str(rite.get("name") or key)
+    host = str(rite.get("host") or "").strip()
+    event = event or {}
+    lines = [f"Job: {name}" + (f" on {host}" if host else "")]
+    if event.get("from"):
+        lines.append(f"What changed: {state} at {_when(event.get('at'))}, was {event['from']}")
+    else:
+        lines.append(f"What changed: {state}")
+    return {"title": f"{name}{' on ' + host if host else ''} {STATE_WORDS.get(state, 'changed to ' + state)}",
+            "body": "\n".join(lines),
+            "priority": "high" if state == "down" else "default",
+            "link": _link(), "tags": [state, "rite"]}
+
+
 MODE_DAYS = 7
 
 
@@ -535,7 +598,7 @@ def _mode_left_on(view, places, now):
     return [f"{label} (since {day})" for label, (_, day) in sorted(found.items(), key=lambda kv: kv[1][0])]
 
 
-def compose_digest(digest, view, feed, hidden, now):
+def compose_digest(digest, view, feed, hidden, now, data=None, backend=None, site=None):
     import certs
     places, _, _ = _visible_targets(view)
     sections = []
@@ -591,6 +654,17 @@ def compose_digest(digest, view, feed, hidden, now):
     if due:
         sections.append(f"Renewals inside their notice window: {due} (see Atlas)")
 
+    if digest.get("uncharted"):
+        try:
+            import scheduled_looks
+            line = scheduled_looks.digest_line(data if data is not None else view,
+                                               backend=backend, site=site)
+        except Exception:
+            log.warning("alerts: could not summarize scheduled looks", exc_info=True)
+            line = None
+        if line:
+            sections.append(line)
+
     import source_state
     gone = [source_state.sentence(r) for r in source_state.silent(now)]
     if gone:
@@ -638,6 +712,51 @@ def _renewals_due(state, part, now):
     return sorted(set(due) - set(seen))
 
 
+def _rite_place(rite, places):
+    if not isinstance(rite, dict):
+        return None
+    for field in ("place", "host"):
+        raw = rite.get(field)
+        if not isinstance(raw, str) or not raw.strip():
+            continue
+        want = raw.strip()
+        if want in places:
+            return want
+        low = want.lower()
+        for pid, node in places.items():
+            if pid.lower() == low or str(node.get("name") or "").strip().lower() == low:
+                return pid
+    return None
+
+
+def compose_certificates(n):
+    what = "A certificate needs a look" if n == 1 else f"{n} certificates need a look"
+    lines = [(("It is" if n == 1 else "They are") + " near lapsing, or lapsed, "
+              "since Atlas last looked."),
+             "Sign in to Atlas to see which."]
+    return {"title": what, "body": "\n".join(lines), "priority": "default",
+            "link": _link(), "tags": ["certificate"]}
+
+
+def _certs_due(state, part, data, feed, now):
+    if part.get("enabled") is not True or not _int_in(part.get("days"), CERT_DAYS_MIN, CERT_DAYS_MAX):
+        state["certs_seen"] = None
+        return None
+    try:
+        import certs
+        today = datetime.datetime.fromtimestamp(now, datetime.timezone.utc)
+        services = feed.get("services") if isinstance(feed, dict) else None
+        due = certs.due_keys(clean_data(data).get("certs"), part["days"], today, services=services)
+    except Exception:
+        log.warning("alerts: could not read the certificates", exc_info=True)
+        return None
+    seen = state.get("certs_seen")
+    state["certs_seen"] = sorted(due)
+    if seen is None:
+        return None
+    return sorted(set(due) - set(seen))
+
+
 def _texts(message):
     link = str(message.get("link") or "")
     base = settings.PUBLIC_URL or ""
@@ -650,7 +769,11 @@ def _texts(message):
 def public_feed(feed, data, ctx=None):
     from api.v2.feeds import _redact_feed
     bare = {k: v for k, v in (feed or {}).items() if k != "rites"}
-    return _redact_feed(ctx, bare, frozenset(), data=clean_data(data))
+    out = _redact_feed(ctx, bare, frozenset(), data=clean_data(data))
+    if isinstance((feed or {}).get("rites"), dict):
+        seen = _visible_rites(public_view(data))
+        out["rites"] = {k: v for k, v in feed["rites"].items() if k in seen}
+    return out
 
 
 class _Run:
@@ -860,6 +983,7 @@ def _tick_locked(run, doc, feed, data, now, ctx):
     pfeed = public_feed(feed, data, ctx)
     places, collections, _ = _visible_targets(view)
     services = _visible_services(view)
+    rites = _visible_rites(view)
     rules = [r for r in doc["rules"]
              if rule_on(r) and isinstance(r.get("destination"), str)
              and r["destination"] in dests and isinstance(r.get("id"), str)
@@ -892,6 +1016,20 @@ def _tick_locked(run, doc, feed, data, now, ctx):
                     log.warning("alerts: skipped rule %s on annals event %s it could not read",
                                 rule.get("id"), ev.get("id"), exc_info=True)
             continue
+        if ev.get("kind") == "rite" and isinstance(target, str) and target in rites:
+            for rule in rules:
+                try:
+                    if not _matches_rite(rule, target, rites):
+                        continue
+                    timers = [t for t in timers if not (t.get("kind") == "rite"
+                                                        and t.get("rule") == rule["id"] and t.get("target") == target)]
+                    if isinstance(ev.get("to"), str) and ev["to"] in rule["to"]:
+                        timers.append({"rule": rule["id"], "event": ev["id"], "target": target, "kind": "rite",
+                                       "state": ev["to"], "due": now + 60 * int(rule.get("for_minutes") or 0)})
+                except Exception:
+                    log.warning("alerts: skipped rule %s on annals event %s it could not read",
+                                rule.get("id"), ev.get("id"), exc_info=True)
+            continue
         if ev.get("kind") != "node" or not isinstance(target, str) or target not in places:
             continue
         for rule in rules:
@@ -918,7 +1056,8 @@ def _tick_locked(run, doc, feed, data, now, ctx):
     svc_states = pfeed.get("services") if isinstance(pfeed.get("services"), dict) else {}
     svc_under = {k for k in pfeed.get("maintenance_services") or [] if isinstance(k, str)} \
         if isinstance(pfeed.get("maintenance_services"), list) else set()
-    pending, due, due_services = [], [], []
+    rite_states = pfeed.get("rites") if isinstance(pfeed.get("rites"), dict) else {}
+    pending, due, due_services, due_rites = [], [], [], []
     for t in timers:
         try:
             if t.get("kind") in RETRY_KINDS:
@@ -953,6 +1092,31 @@ def _tick_locked(run, doc, feed, data, now, ctx):
                 if t.get("state") not in by_id[t["rule"]]["to"]:
                     continue
                 due_services.append((by_id[t["rule"]], t))
+                continue
+            if t.get("kind") == "rite":
+                key = t.get("target")
+                rinfo = rite_states.get(key) if isinstance(rite_states.get(key), dict) else {}
+                event = annals.get(t.get("event")) or {}
+                if key not in rites:
+                    continue
+                if "state" not in rinfo:
+                    if now - t["due"] < UNSEEN_KEEP_S:
+                        pending.append(t)
+                    continue
+                if rinfo.get("state") != t.get("state"):
+                    continue
+                if event.get("ack"):
+                    continue
+                pid = _rite_place(rites.get(key), places)
+                pinfo = nodes.get(pid) if pid and isinstance(nodes.get(pid), dict) else {}
+                if pid and (pid in under or pinfo.get("state") == "maintenance" or pinfo.get("planned")):
+                    pending.append(t)
+                    continue
+                if not _matches_rite(by_id[t["rule"]], key, rites):
+                    continue
+                if t.get("state") not in by_id[t["rule"]]["to"]:
+                    continue
+                due_rites.append((by_id[t["rule"]], t))
                 continue
             info = nodes.get(t.get("target")) or {}
             info = info if isinstance(info, dict) else {}
@@ -1056,6 +1220,21 @@ def _tick_locked(run, doc, feed, data, now, ctx):
             run.failed(m["rule"]["id"], dests[dest_id], m["events"], "the message could not be put together")
             continue
         run.deliver(m["rule"]["id"], dests[dest_id], message, m["events"], timers=m["timers"])
+    rite_messages = {}
+    for rule, t in due_rites:
+        m = rite_messages.setdefault((t["target"], rule["destination"]), {
+            "rule": rule, "state": t["state"], "event": annals.get(t.get("event")), "events": [],
+            "timers": []})
+        m["events"].append(t.get("event"))
+        m["timers"].append(t)
+    for (key, dest_id), m in sorted(rite_messages.items()):
+        try:
+            message = compose_rite(key, m["state"], m["event"], view, rites)
+        except Exception as e:
+            log.warning("alerts: could not compose a message: %s", type(e).__name__, exc_info=True)
+            run.failed(m["rule"]["id"], dests[dest_id], m["events"], "the message could not be put together")
+            continue
+        run.deliver(m["rule"]["id"], dests[dest_id], message, m["events"], timers=m["timers"])
 
     trips = doc.get("tripwires") if isinstance(doc.get("tripwires"), dict) else {}
     batches = list(run.retries("tripwire", trips))
@@ -1103,6 +1282,30 @@ def _tick_locked(run, doc, feed, data, now, ctx):
         if message:
             run.deliver("renewal", dest, message, [], timers=[timer])
 
+    cpart = doc.get("certificates") if isinstance(doc.get("certificates"), dict) else {}
+    if not (isinstance(cpart.get("destination"), str) and cpart["destination"] in dests):
+        cpart = {**cpart, "enabled": False}
+    cnew = _certs_due(state, cpart, data, feed, now)
+    certs_list = list(run.retries("certificate", cpart))
+    if cnew:
+        certs_list.append({"kind": "certificate", "keys": cnew})
+    for timer in certs_list:
+        if cnew is None:
+            state["timers"].append(timer)
+            continue
+        timer["keys"] = sorted(set(timer["keys"]).intersection(state["certs_seen"]))
+        if not timer["keys"]:
+            continue
+        dest = dests[cpart["destination"]]
+        try:
+            message = compose_certificates(len(timer["keys"]))
+        except Exception as e:
+            log.warning("alerts: could not compose a certificates message: %s", type(e).__name__, exc_info=True)
+            run.failed("certificate", dest, [], "the message could not be put together")
+            message = None
+        if message:
+            run.deliver("certificate", dest, message, [], timers=[timer])
+
     digest = doc["digest"]
     local = time.localtime(now)
     today = time.strftime("%Y-%m-%d", local)
@@ -1115,7 +1318,9 @@ def _tick_locked(run, doc, feed, data, now, ctx):
             state["digest_day"] = today
         dest = dests[digest["destination"]]
         try:
-            message = compose_digest(digest, view, feed, run.hidden, now)
+            message = compose_digest(digest, view, feed, run.hidden, now, data=data,
+                                     backend=getattr(ctx, "backend", None),
+                                     site=getattr(ctx, "site", None))
         except Exception as e:
             log.warning("alerts: could not compose the digest: %s", type(e).__name__, exc_info=True)
             run.failed("digest", dest, [], "the digest could not be put together")

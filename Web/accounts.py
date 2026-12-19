@@ -811,10 +811,20 @@ def audit(event, username="", ip="", detail=""):
         conn.commit()
 
 
-def audit_tail(limit=200):
+AUDIT_KINDS = ("all", "failed", "changes")
+
+
+def audit_tail(limit=200, kind="all"):
+    if kind not in AUDIT_KINDS:
+        raise ValueError(f"kind must be one of {', '.join(AUDIT_KINDS)}")
     init_db()
+    where, args = "", ()
+    if kind != "all":
+        marks = ",".join("?" * len(AUDIT_ANON_EVENTS))
+        where = f"WHERE event {'IN' if kind == 'failed' else 'NOT IN'} ({marks}) "
+        args = AUDIT_ANON_EVENTS
     with _connect() as conn:
         rows = conn.execute(
             "SELECT ts, event, username, ip, detail FROM auth_audit "
-            "ORDER BY id DESC LIMIT ?", (int(limit),)).fetchall()
+            f"{where}ORDER BY id DESC LIMIT ?", (*args, int(limit))).fetchall()
         return [dict(r) for r in rows]

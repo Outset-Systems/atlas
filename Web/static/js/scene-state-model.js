@@ -41,11 +41,19 @@ export function tripwiresState(ov, now = Date.now()) {
   if (!ov) return null;
   const decoys = ov.sources?.decoys || {};
   const hook = ov.sources?.webhook || {};
-  const hookFact = hook.contact === 'ok' ? `webhook last heard ${age(hook.last_heard, now)}`
-    : hook.contact === 'waiting' ? 'webhook on, nothing heard yet' : '';
-  if (decoys.contact === 'ok') return line('●', 'LIVE', ['decoy feed answering', hookFact]);
-  if (decoys.contact === 'lost') return line('◐', 'STALE', ['decoy feed not answering', hookFact]);
-  if (hook.contact === 'ok') return line('●', 'ON', [hookFact]);
+  const silent = Array.isArray(hook.lost) ? hook.lost.length : 0;
+  const hookFacts = hook.contact === 'ok'
+    ? [`webhook last heard ${age(hook.last_heard, now)}`,
+       silent ? `${silent} ${silent === 1 ? 'heartbeat' : 'heartbeats'} lost` : '']
+    : hook.contact === 'lost' ? ['webhook heartbeat lost', `last heard ${age(hook.last_heard, now)}`]
+    : hook.contact === 'waiting' ? ['webhook on, nothing heard yet'] : [];
+  if (hook.contact === 'lost') {
+    return line('◐', 'STALE', [decoys.contact === 'ok' ? 'decoy feed answering'
+      : decoys.contact === 'lost' ? 'decoy feed not answering' : '', ...hookFacts]);
+  }
+  if (decoys.contact === 'ok') return line('●', 'LIVE', ['decoy feed answering', ...hookFacts]);
+  if (decoys.contact === 'lost') return line('◐', 'STALE', ['decoy feed not answering', ...hookFacts]);
+  if (hook.contact === 'ok') return line('●', 'ON', hookFacts);
   if (hook.contact === 'waiting') return line('○', 'WAITING', ['on, nothing heard yet']);
   return line('○', 'OFF', ['no decoy feed, no webhook'], 'on: Settings, Sources or ATLAS_TRIPWIRES_WEBHOOK');
 }

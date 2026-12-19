@@ -2,6 +2,7 @@
 import { A } from '../config.js';
 import Editor from './store.js';
 import { buildDesk, closeDesk, deskOpen, editPlace, newPlace, openDesk, removePlace } from './panel.js';
+import { refreshSurveyBadge } from './survey.js';
 import { OPEN_EDITOR, buildWizard, close as closeWizard, openWizard } from './wizard.js';
 import { openMapEditorAt } from '../map-editor.js';
 
@@ -162,6 +163,8 @@ function init() {
   offerFirstSurvey();
   wireKeys();
   openEditorAfterSetup();
+  refreshSurveyBadge();
+  addEventListener('atlas:survey-refresh', () => refreshSurveyBadge());
 }
 
 if (document.readyState === 'loading') {

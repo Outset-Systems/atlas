@@ -1,6 +1,6 @@
-STORED = ("url", "secret")
-TYPES = ("url", "secret-name", "text", "select")
-SECRET_IN = ("header", "path", "none")
+STORED = ("url", "secret", "from_addr", "to_addr", "username")
+TYPES = ("url", "secret-name", "text", "select", "email")
+SECRET_IN = ("header", "path", "auth", "none")
 
 
 def url_field(placeholder):

@@ -280,6 +280,7 @@ export async function mountGround(host, { tilesUrl = '', overture = false, on = 
     for (const [sid, mk] of marks) mk.getElement().classList.toggle('wm-here', sid === id);
     frameKey = s.frame ? JSON.stringify(s.frame) : '';
     stopZoom = s.frame?.zoom || SITE_ZOOM;
+    if (!host.clientWidth || !host.clientHeight) blind = true;
     room();
     const to = { center: s.frame?.center || [s.lon, s.lat], zoom: stopZoom, pitch: SITE_PITCH, bearing: SITE_BEARING };
     faced = SITE_BEARING;
@@ -709,6 +710,7 @@ export async function mountGround(host, { tilesUrl = '', overture = false, on = 
       framing = true;
       try { map.resize(); } finally { framing = false; }
       if (!at && !fresh) toAll(stale);
+      else if (at && stale) toSite(at);
     },
     destroy() { hideCore(); for (const l of labels) l.remove(); for (const mk of marks.values()) mk.remove(); map.remove(); },
   };

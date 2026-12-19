@@ -1,10 +1,11 @@
 import requests
 
 import integrations
-from importers import directory, hyperv, komodo, kuma, netbox, portainer, proxmox, unifi, windows
+import settings
+from importers import directory, hyperv, komodo, kuma, netbox, portainer, proxmox, snmp, unifi, windows
 from importers.wire import Refused as _Refused
 
-CONNECTORS = (proxmox, hyperv, windows, directory, portainer, komodo, netbox, unifi, kuma)
+CONNECTORS = (proxmox, hyperv, windows, directory, portainer, komodo, netbox, unifi, kuma, snmp)
 
 SYSTEMS = tuple(m.SYSTEM for m in CONNECTORS)
 _BY_KEY = {s["key"]: s for s in SYSTEMS}
@@ -15,21 +16,33 @@ _RELAYED = {m.SYSTEM["key"]: m for m in CONNECTORS if m.SYSTEM.get("relay")}
 
 
 def describe():
+    import scheduled_looks
     settings_now = integrations.describe()
+    look_meta = scheduled_looks.describe_all()
     out = []
     for system in SYSTEMS:
         fields = []
-        for key, label, hint, kind in system["fields"]:
+        for spec in system["fields"]:
+            key, label, hint, kind = spec[:4]
             f = settings_now.get(key) or {}
-            fields.append({"key": key, "label": label, "hint": hint, "kind": kind,
-                           "value": f.get("value") or "", "set": bool(f.get("set")),
-                           "source": f.get("source") or ""})
-        out.append({"key": system["key"], "name": system["name"], "about": system["about"],
-                    "credential": system["credential"], "fields": fields,
-                    "observes": system["key"] in _OBSERVERS,
-                    "relay": system["key"] in _RELAYED,
-                    "configured": (_RELAYED[system["key"]].reported() if system["key"] in _RELAYED
-                                   else any(f["kind"] == "url" and f["value"] for f in fields))})
+            item = {"key": key, "label": label, "hint": hint, "kind": kind,
+                    "value": f.get("value") or "", "set": bool(f.get("set")),
+                    "source": f.get("source") or ""}
+            if len(spec) > 4:
+                item["options"] = [{"value": v, "label": lbl} for v, lbl in spec[4]]
+            fields.append(item)
+        row = {"key": system["key"], "name": system["name"], "about": system["about"],
+               "credential": system["credential"], "fields": fields,
+               "observes": system["key"] in _OBSERVERS,
+               "relay": system["key"] in _RELAYED,
+               "configured": (_RELAYED[system["key"]].reported() if system["key"] in _RELAYED
+                              else any(f["kind"] in ("url", "targets") and f["value"] for f in fields))}
+        if system["key"] == "snmp" and settings.snmp_locked():
+            row["locked"] = True
+            row["lock_reason"] = "SNMP is locked off by ATLAS_SNMP=0 in the deployment."
+        if system["key"] in look_meta:
+            row["look"] = look_meta[system["key"]]
+        out.append(row)
     return out
 
 
@@ -50,7 +63,7 @@ def schemes(key):
 
 
 def credentials(key, value):
-    return [value(f[0]) for f in _BY_KEY[key]["fields"] if f[3] in ("secret", "text")]
+    return [value(f[0]) for f in _BY_KEY[key]["fields"] if f[3] in ("secret", "text", "select")]
 
 
 def insecure(key, value):
@@ -64,8 +77,8 @@ def ready(key, creds):
 
 
 def saved(key):
-    urls = field(key, "url")
-    return (integrations.get(urls[0]) if urls else "", credentials(key, integrations.get),
+    bases = field(key, "url") or field(key, "targets")
+    return (integrations.get(bases[0]) if bases else "", credentials(key, integrations.get),
             insecure(key, integrations.get))
 
 
@@ -88,26 +101,33 @@ def _with_monitors(rows, notes):
     return rows, notes
 
 
-def _asking(key, url, creds, ask):
+def _asking_detail(key, url, creds, ask):
+    from engines.base import trouble_of
     base = (url or "").rstrip("/")
     relayed_here = key in _RELAYED
     if not relayed_here:
         if not base:
-            return False, "No URL to ask."
+            empty_msg = "No devices listed to ask." if field(key, "targets") else "No URL to ask."
+            return False, empty_msg, "error"
         if not ready(key, creds):
-            return False, "No credential to ask with."
+            return False, "No credential to ask with.", "error"
     try:
-        return True, ask(base)
+        return True, ask(base), None
     except _Refused as e:
-        return False, str(e)
-    except requests.exceptions.SSLError:
-        return False, "The certificate was not trusted. If it is self-signed, tick the box."
+        return False, str(e), trouble_of(e)
+    except requests.exceptions.SSLError as e:
+        return False, "The certificate was not trusted. If it is self-signed, tick the box.", trouble_of(e)
     except requests.exceptions.RequestException as e:
-        return False, f"Did not answer: {e.__class__.__name__}."
-    except (ValueError, AttributeError, TypeError, KeyError):
+        return False, f"Did not answer: {e.__class__.__name__}.", trouble_of(e)
+    except (ValueError, AttributeError, TypeError, KeyError) as e:
         if relayed_here:
-            return False, "The relay's last report could not be read. Wait for its next one."
-        return False, "It answered, but not in a way this Atlas understands. Is that the right URL?"
+            return False, "The relay's last report could not be read. Wait for its next one.", trouble_of(e)
+        return False, "It answered, but not in a way this Atlas understands. Is that the right URL?", trouble_of(e)
+
+
+def _asking(key, url, creds, ask):
+    ok, answer, _ = _asking_detail(key, url, creds, ask)
+    return ok, answer
 
 
 def probe(key, url, creds, insecure=False):
@@ -121,12 +141,20 @@ def survey(key, url, creds, insecure=False):
     return _asking(key, url, creds, ask)
 
 
+def survey_raw_detail(key, url, creds, insecure=False):
+    return _asking_detail(key, url, creds, lambda base: _SURVEYS[key](base, creds, not insecure))
+
+
 def observes(key):
     return key in _OBSERVERS
 
 
 def observe(key, url, creds, insecure=False):
     return _asking(key, url, creds, lambda base: _OBSERVERS[key](base, creds, not insecure))
+
+
+def observe_detail(key, url, creds, insecure=False):
+    return _asking_detail(key, url, creds, lambda base: _OBSERVERS[key](base, creds, not insecure))
 
 
 def label(key):

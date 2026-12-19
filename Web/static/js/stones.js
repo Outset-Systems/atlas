@@ -10,7 +10,7 @@ import { sceneShell, nodeDetail } from './scene-shell.js';
 import { folds, keepFocus } from './fold.js';
 import { opensAtFirst, tripsLoud } from './fold-model.js';
 import {
-  byFamily, expiryNote, legacySources, listening, roster, tripLine, ago,
+  byFamily, expiryNote, legacySources, listening, roster, tripLine, ago, turnedAway,
 } from './tripwire-model.js';
 
 let root, listEl, headEl;
@@ -95,7 +95,7 @@ function sourceLine(name, s) {
 }
 
 function headHTML(rows, sources, counts) {
-  const { verdict, lost, waiting } = listening(sources);
+  const { verdict, lost, waiting, silent } = listening(sources);
   const lit = rows.filter((r) => r.voice === 'speaking').length;
   const srcs = `<span class="gs-sources">${sourceLine('decoys', sources.decoys)}${sourceLine('webhook', sources.webhook)}</span>`;
   if (verdict === 'unset') {
@@ -122,6 +122,15 @@ function headHTML(rows, sources, counts) {
     extras.push(`<span class="gs-warn">CONTACT LOST with ${lost.map((n) => n === 'decoys'
       ? esc(themeText('decoy_source', 'the decoy feed')) : 'the webhook').join(' and ')}: silence
       from it means nothing — a tripwire could be touched right now and this map would not know.</span>`);
+  }
+  if (silent.length && !lost.includes('webhook')) {
+    extras.push(`<span class="gs-warn">no heartbeat from ${silent.map(esc).join(', ')}:
+      ${silent.length === 1 ? 'it' : 'they'} promised one and went silent</span>`);
+  }
+  const turned = turnedAway(sources);
+  if (turned) {
+    extras.push(`<span class="gs-warn">a message was turned away ${esc(ago(turned) || '')}:
+      its own time was too old, or missing, to tell from a replay. If a tripwire sent it, check that sender's clock.</span>`);
   }
   const unheard = rows.filter((r) => r.voice === 'unheard' && !r.retired).length;
   if (unheard) {

@@ -64,7 +64,7 @@ ENDPOINT_DEVICES = ("laptop", "desktop", "phone")
 NAME_EXPOSURES = ["", "public", "internal", "vpn"]
 OPEN_IN = ["auto", "here", "tab"]
 LINK_KINDS = ["", "service", "container"]
-CHECK_TYPES = ["", "http", "tcp", "dns", "keyword", "json", "off"]
+CHECK_TYPES = ["", "http", "tcp", "dns", "keyword", "json", "icmp", "off"]
 MAINTENANCE_REPEATS = ("none", "daily", "weekly", "monthly")
 PERCENT_MIN, PERCENT_MAX = -40, 140
 
@@ -95,10 +95,10 @@ def _check_fields(on_place):
                    if on_place else "a GET of its address (below 500 is up).")
                 + " http = a GET judged by its status · tcp = a port answers · "
                   "dns = a name resolves · keyword = the page holds some text · "
-                  "json = a JSON answer holds a value · off = never asked. "
-                  "Kuma's own monitor, where one is named, wins.")),
+                  "json = a JSON answer holds a value · icmp = an echo replies · "
+                  "off = never asked. Kuma's own monitor, where one is named, wins.")),
         f("check_host", "text", label="Check address",
-          help=("What it asks: an address or a name (tcp, dns), or a full http(s) "
+          help=("What it asks: an address or a name (tcp, dns, icmp), or a full http(s) "
                 "address (http, keyword, json). Blank: "
                 + ("this host's IP." if on_place else "the service's own address, else its host's IP."))),
         f("check_port", "int", label="Check port", min=1, max=65535,
@@ -123,7 +123,7 @@ LINK_FIELDS = [
     f("label", "text", required=True, help="The service name, as shown on the card."),
     f("url", "url", help="Where the service answers. http:// or https://. A service with "
                          "nothing to open (a database's port, a name server) may leave it "
-                         "blank when its check is tcp or dns."),
+                         "blank when its check is tcp, dns or icmp."),
     f("desc", "longtext", label="Description",
       help="What this service is *for*, in a sentence or two. Shown on its own "
            "pane when you open it from a host's card. Leave it blank and the "
@@ -386,6 +386,9 @@ SECTIONS = {
             f("scroll", "path", help="Path to its documentation. Click-to-copy on the card."),
             f("spark", "bool", label="Show live vitals",
               help="Draw a CPU + RAM gauge on its card (needs node-exporter and LAN HTTP)."),
+            f("prom_instance", "text", label="Prometheus instance",
+              help="The exact `instance` label Prometheus scrapes this host under, e.g. "
+                   "`app-host:9100`. Blank asks `<ip>:9100`."),
             f("planned", "bool", help="Charted but not yet built — drawn faint."),
             f("off_map", "bool", label="Off the map",
               help="Charted, but not drawn. Its services still list in THE INDEX; its marker and its routes are skipped. For a host that is decided but not yet laid."),
@@ -912,6 +915,7 @@ HIDING = {
         "hw": "words", "location": "words", "mac": "safe", "scroll": "safe",
         "premise": "safe", "serial": "safe",
         "require_group": "safe",
+        "prom_instance": "words",
         "check_host": "words", "check_expect": "safe", "monitors": "words",
         "origin": "words", "accounts": "admin",
         "links": {"label": "words", "url": "url", "desc": "words", "kuma": "words",
