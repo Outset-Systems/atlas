@@ -113,8 +113,8 @@ def discovery_decide():
     elif action == "unignore":
         discovery.set_ignored(keys, False)
     elif action == "forget":
-        if atlas().backend == "db":
-            return jsonify({"error": "forget is not available on the db backend "
+        if discovery.uses_db(atlas().backend):
+            return jsonify({"error": "forget is not available in multi-site mode "
                                      "— ignore the device instead"}), 400
         discovery.forget(keys)
     else:

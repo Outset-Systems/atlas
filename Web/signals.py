@@ -191,10 +191,11 @@ def make_adapters():
     import integrations
     adapters = []
     names = integrations.enabled_sources()
-    if not names and settings.FALLBACK == "bundled" and settings.DATA_BACKEND == "file":
+    if not names and settings.FALLBACK == "bundled" and settings.DATA_BACKEND in ("file", "db"):
         demo = demo_feed_path()
         if demo:
-            adapters.append(DemoFeedAdapter(demo, settings.DATA_PATH))
+            adapters.append(DemoFeedAdapter(demo, settings.DATA_PATH,
+                                            seeded=lambda: not settings.bundled_shown()))
     for name in names:
         source = _registered(name)
         if source is None or not source.listed:

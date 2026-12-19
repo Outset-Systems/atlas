@@ -14,7 +14,7 @@ NODE_STATUSES = ("documented", "retired", "all")
 
 
 def _db_only():
-    if atlas().backend != "db":
+    if atlas().backend != "db" or not settings.MULTI_SITE:
         abort(404)
 
 

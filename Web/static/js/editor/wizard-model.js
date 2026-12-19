@@ -54,7 +54,7 @@ export const GROUPS = [
 
 export const CATALOGUE = [
   { id: 'hyperv', group: 'machines', name: 'Hyper-V', how: 'relay', key: 'hyperv',
-    about: 'Hosts and VMs, read by your relay.', pick: 'via the relay', needs: 'db backend + restart' },
+    about: 'Hosts and VMs, read by your relay.', pick: 'via the relay', needs: 'relay + restart' },
   { id: 'proxmox', group: 'machines', name: 'Proxmox VE', how: 'connector', key: 'proxmox',
     about: 'Nodes, VMs and containers.', pick: 'API token' },
   { id: 'portainer', group: 'machines', name: 'Portainer', how: 'connector', key: 'portainer',

@@ -432,8 +432,8 @@ function drawSource(c, again, away) {
       'Start the relay. Its first report shows here as connected.']) list.append(el('li', '', esc(step)));
     box.insertBefore(list, box.lastChild);
     box.insertBefore(el('div', 'wiz-needs',
-      'Relay reports need ATLAS_DATA_BACKEND=db and ATLAS_INGEST_ENABLED=1, then a restart. ' +
-      'On the file backend: run the relay with --dump and load it with cli.py hyperv-load.'), box.lastChild);
+      'Relay pushes need ATLAS_INGEST_ENABLED=1 (and ATLAS_MULTI_SITE=1 for multi-site row ingest), then a restart. ' +
+      'Or run the relay with --dump and load it with cli.py hyperv-load.'), box.lastChild);
     acts.append(button('Check for a report', 'go', async (e) => {
       e.target.disabled = true;
       say('Asking…');
@@ -989,8 +989,8 @@ STEP_DRAW.finish = async function stepFinish() {
   const relay = facts.systems.find((s) => s.relay);
   card('The relay',
     'Reads what sits inside your network (Hyper-V, NetBox, scans, health) and sends it out. Nothing listens. ' +
-    'Its token is issued with cli.py token-issue, and reports need the database backend.',
-    relay?.configured ? '● a relay has reported' : '○ no relay has reported · db backend + restart');
+    'Create a relay token under Settings, Connections (or cli.py token-issue with ATLAS_MULTI_SITE=1).',
+    relay?.configured ? '● a relay has reported' : '○ no relay has reported · relay + restart');
 
   const tokenCard = card('Let tools read Atlas',
     'A read-only API token, for a script or the MCP server of an AI assistant on your network.',

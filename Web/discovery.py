@@ -69,9 +69,12 @@ def _shape(saved):
 _STORE = JsonStore(lambda: settings.OBSERVED_PATH, _shape)
 
 
+def uses_db(backend=None):
+    return (backend or settings.DATA_BACKEND) == "db" and bool(settings.MULTI_SITE)
+
+
 def record(hosts, backend=None, site=None):
-    backend = backend or settings.DATA_BACKEND
-    if backend == "db":
+    if uses_db(backend):
         return _record_db(hosts, site or settings.SITE_SLUG)
     with _STORE.locked():
         state = _STORE.load()
@@ -119,14 +122,17 @@ def _record_db(hosts, site_slug):
 
     from store import session_scope
     from store.labdata import get_site
-    from store.models import ObservedNode
+    from store.models import ObservedNode, Site
 
     now = datetime.now(timezone.utc)
     new = 0
     with session_scope() as session:
         site = get_site(session, site_slug)
         if site is None:
-            return 0
+            site = Site(slug=site_slug, name=site_slug, data_version=0,
+                        settings_json={"_unseeded": True})
+            session.add(site)
+            session.flush()
         for host in hosts:
             if not key_of(host):
                 continue
@@ -168,7 +174,7 @@ def listing(data, backend=None, site=None):
         if isinstance(ip, str) and ip not in ("—", ""):
             charted[ip] = node.get("id")
 
-    if backend == "db":
+    if uses_db(backend):
         rows = _listing_db(site or settings.SITE_SLUG)
         ignored = set(_STORE.load()["ignored"])
     else:

@@ -132,6 +132,17 @@ def _install_proxy_and_limits(app):
 
 
 def _build_context():
+    log.info("map store: %s (%s)", settings.DATA_BACKEND, settings.DATA_BACKEND_WHY)
+    settings.DATA_BACKEND_WARNING = ""
+    if settings.DATA_BACKEND == "db":
+        import store
+        store.ensure_schema()
+    elif settings.DATA_BACKEND_WHY == "json map found":
+        import store
+        if store.sqlite_has_seeded_site():
+            msg = "A SQLite map is also present and is not being served."
+            settings.DATA_BACKEND_WARNING = msg
+            log.warning(msg)
     reader = labdata.build(settings.DATA_BACKEND,
                            data_path=settings.DATA_PATH,
                            default_path=settings.DEFAULT_DATA_PATH,

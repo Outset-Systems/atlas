@@ -43,8 +43,8 @@ def refusal(config, backend):
     if config.WORLD_TILES:
         return ("This Atlas draws its streets from the operator's own tile file "
                 "(ATLAS_WORLD_TILES), which Atlas never writes over.")
-    if backend != "file":
-        return "Fetching streets needs the file data store; set ATLAS_WORLD_TILES instead."
+    if backend != "file" and getattr(config, "MULTI_SITE", False):
+        return "Fetching streets is not available in multi-site mode; set ATLAS_WORLD_TILES instead."
     return ""
 
 

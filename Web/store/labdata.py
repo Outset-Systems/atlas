@@ -156,12 +156,16 @@ def _typed(value):
     return json.dumps(value, sort_keys=True, default=str)
 
 
+def _is_unseeded_shell(site):
+    return (site.data_version or 0) == 0 and isinstance(site.settings_json, dict) and bool(site.settings_json.get("_unseeded"))
+
+
 def _load_changed(session, data, site_slug, site_name, source):
     import schema
     data = schema.upgrade(dict(data))
     now = datetime.now(timezone.utc)
     site = get_site(session, site_slug)
-    if site is None:
+    if site is None or _is_unseeded_shell(site):
         return load_labdata(session, data, site_slug, site_name, source)
     if site_name and site.name != site_name:
         site.name = site_name
@@ -287,7 +291,7 @@ def _emit_nodes(session, site):
 
 def dump_labdata(session, site_slug="default"):
     site = get_site(session, site_slug)
-    if site is None:
+    if site is None or _is_unseeded_shell(site):
         return None
     session.flush()
     settings = dict(site.settings_json or {})
@@ -346,7 +350,7 @@ def restamp(session, site_slug, before, actor, origin):
 
 def site_stamp(session, site_slug="default"):
     site = get_site(session, site_slug)
-    if site is None:
+    if site is None or _is_unseeded_shell(site):
         return None
     ts = site.updated_at.timestamp() if site.updated_at else 0
     return site.data_version or 0, ts

@@ -13,7 +13,7 @@ APP_KEY = "atlas"
 
 APP_NAME = _theme.T["app_name"]
 APP_BRAND = os.environ.get("ATLAS_BRAND", "").strip() or "The Atlas"
-APP_VERSION = "0.2.0-dev.117"
+APP_VERSION = "0.2.0-dev.118"
 ACCENT_COLOR = "#C9A554"
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -81,8 +81,8 @@ DATA_PATH = os.environ.get("ATLAS_DATA", "/data/lab-data.json")
 DEFAULT_DATA_PATH = os.path.join(HERE, "default-lab-data.json")
 DATA_DIR = data_dir()
 
-DATA_BACKEND = os.environ.get("ATLAS_DATA_BACKEND", "file")
 SITE_SLUG = os.environ.get("ATLAS_SITE", "default")
+MULTI_SITE = env_flag("ATLAS_MULTI_SITE")
 
 FALLBACK = os.environ.get("ATLAS_FALLBACK", "empty").lower().strip()
 
@@ -91,7 +91,12 @@ STARTER = os.environ.get("ATLAS_STARTER", "").strip().lower()
 
 
 def bundled_shown():
-    return FALLBACK == "bundled" and DATA_BACKEND == "file" and not os.path.exists(DATA_PATH)
+    if FALLBACK != "bundled":
+        return False
+    if DATA_BACKEND == "file":
+        return not os.path.exists(DATA_PATH)
+    import labdata
+    return not labdata.db_seeded(SITE_SLUG)
 
 POSITIONS_PATH = os.environ.get("ATLAS_POSITIONS", os.path.join(DATA_DIR, "positions.json"))
 RACK_PATH = os.environ.get("ATLAS_RACK", os.path.join(DATA_DIR, "rack.json"))
@@ -139,7 +144,7 @@ def world_tiles_path():
     if bundled_shown():
         import starters
         return starters.tiles_path()
-    if DATA_BACKEND == "file" and os.path.isfile(LOADED_WORLD_TILES):
+    if (DATA_BACKEND == "file" or not MULTI_SITE) and os.path.isfile(LOADED_WORLD_TILES):
         return LOADED_WORLD_TILES
     return ""
 
@@ -244,6 +249,29 @@ def _read_only():
 
 
 READ_ONLY = _read_only()
+
+
+def _choose_backend():
+    raw = os.environ.get("ATLAS_DATA_BACKEND", "").strip().lower()
+    if raw:
+        if raw in ("file", "db"):
+            return raw, "explicit"
+        raise ValueError(f"ATLAS_DATA_BACKEND must be 'file' or 'db', not {raw!r}.")
+    if os.path.exists(DATA_PATH):
+        return "file", "json map found"
+    if READ_ONLY:
+        try:
+            import store
+            if store.sqlite_has_seeded_site():
+                return "db", "sqlite map found"
+        except Exception:
+            pass
+        return "file", "read-only"
+    return "db", "new install"
+
+
+DATA_BACKEND, DATA_BACKEND_WHY = _choose_backend()
+DATA_BACKEND_WARNING = ""
 
 DEFAULT_STYLE = os.environ.get("ATLAS_DEFAULT_STYLE", "").strip()
 DEMO_TRUST = os.environ.get("ATLAS_DEMO_TRUST", "").strip()

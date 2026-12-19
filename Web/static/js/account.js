@@ -561,6 +561,13 @@ async function renderDeployment() {
     d = await getJSON('api/v2/admin/deployment');
   } catch { el.hidden = true; return; }
   const SRC = { settings: 'set here', environment: 'from the deployment', default: 'default' };
+  const backendKnob = (d.knobs || []).find((k) => k.name === 'ATLAS_DATA_BACKEND');
+  const rawBackend = String(backendKnob?.value || '');
+  const storeWord = rawBackend.startsWith('db') ? 'SQLite' : 'JSON file';
+  const whyMatch = rawBackend.match(/\(([^)]+)\)/);
+  const storeDetail = whyMatch ? `${storeWord} (${whyMatch[1]})` : storeWord;
+  const warnIdx = rawBackend.indexOf(' · ');
+  const storeWarn = warnIdx >= 0 ? ` ${rawBackend.slice(warnIdx + 3)}` : '';
   const rows = (d.knobs || []).map((k) =>
     `<div class="dep-row${k.source === 'default' ? ' dep-default' : ''}">` +
       `<span class="dep-name">${esc(k.name)}</span>` +
@@ -569,12 +576,12 @@ async function renderDeployment() {
   el.innerHTML =
     `<button class="sp-sub" type="button">DEPLOYMENT <span class="sp-sub-plain">· every setting, read-only</span></button>
      <div class="sp-sec-body">
-     <div class="acct-note">v${esc(d.version)} · ${esc(d.mode)} mode · self-report ${d.metrics ? 'on' : 'off'}.
+     <div class="acct-note">v${esc(d.version)} · ${esc(d.mode)} mode · ${esc(storeDetail)} · self-report ${d.metrics ? 'on' : 'off'}.${esc(storeWarn)}
        Every setting the Atlas knows and where its value came from. To change one, use
        Data sources or Lab settings; the rest are set in the deployment.</div>
      <div class="dep-list">${rows}</div>
      </div>`;
-  A.setSettingsRowState?.('sp-deployment', `v${d.version} · ${d.mode} mode`, '');
+  A.setSettingsRowState?.('sp-deployment', `v${d.version} · ${d.mode} mode · ${storeWord}`, '');
   A.applySettingsFolds?.();
 }
 

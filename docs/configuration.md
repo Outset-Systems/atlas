@@ -52,9 +52,10 @@ beside `ATLAS_DATA` and rarely need changing.
 | Variable | Default | What it does | Secret | Settings screen |
 |---|---|---|---|---|
 | `ATLAS_DATA` | `/data/lab-data.json` | The dataset file (file backend). Its directory is the data directory every other default below is relative to, including the accounts store and the key files. | no | no |
-| `ATLAS_DATA_BACKEND` | `file` | `file` keeps the dataset as one JSON file. `db` keeps the same dataset in a SQL database through SQLAlchemy (needed for multiple sites and the relay ingest). `db` is experimental: no deployment runs on it yet. | no | no |
-| `ATLAS_DB_URL` | `sqlite:////data/atlas.db` | SQLAlchemy URL for the `db` backend and for `cli.py`'s dataset and importer commands, which work on this database only. A URL that carries a password is shown masked on the Settings screen. | treat as secret if it holds a password (no `_FILE` variant) | no |
-| `ATLAS_SITE` | `default` | Which site the `db` backend serves, and which site the `relay` signals source reads. | no | no |
+| `ATLAS_DATA_BACKEND` | depends on data dir | Where the map is kept (`file` = one JSON file; `db` = SQLite or SQLAlchemy database). Explicit `file` or `db` always wins; any other value is refused at start. When unset or empty: (1) if `ATLAS_DATA` exists, `file`; (2) if no JSON map exists and the instance is read-only, `file`, unless a SQLite map is already there, which is served; (3) otherwise, `db`. If rule 1 picks `file` while a seeded SQLite database is also present beside it, Atlas logs one warning and shows it in Settings → Deployment. | no | no |
+| `ATLAS_DB_URL` | `sqlite:///<data dir>/atlas.db` | SQLAlchemy URL for the `db` backend and for `cli.py`'s dataset, backup and importer commands (resolves to `sqlite:////data/atlas.db` when `ATLAS_DATA` is default). SQLite runs with `DELETE` journal mode (no WAL), `busy_timeout = 5000`, `0600` permissions and automatic locked Alembic migrations on start. A URL that carries a password is shown masked on the Settings screen. | treat as secret if it holds a password (no `_FILE` variant) | no |
+| `ATLAS_MULTI_SITE` | (unset) | `1` turns on multi-site and DB-row relay features on the `db` backend: `/api/v2/sites*`, row-writing relay ingest (`/api/v2/ingest/signals`, `/inventory`, `/observed` with `SiteToken` auth), site-token auth on the tripwires webhook, and storing discovery sightings in `observed_nodes` (where `forget` is refused; ignore instead). Off by default so a single-site SQLite install opens no extra routes. Meaningful only on `db`; on `file` it changes nothing and Settings → Deployment says so. | no | no |
+| `ATLAS_SITE` | `default` | Which site the `db` backend serves, and which site the `relay` signals source reads. Single-site installs leave it at `default`. | no | no |
 | `ATLAS_FALLBACK` | `empty` | What an instance with no dataset shows. `empty`: an empty map that invites you to start charting. `bundled`: the dataset baked into the image (the public image bundles an invented demo lab, plus a demo status feed that colours it while no source is configured and the instance is unseeded). The first save writes your own copy to `ATLAS_DATA` and silences the demo feed. | no | no |
 | `ATLAS_STARTERS` | (unset) | A folder of starting maps, read and never written: whole maps an **empty** Atlas can begin from, offered in guided setup. One folder per map, holding `starter.json` (`id`, `name`, `line`, `size`, `ground`), `lab-data*.json`, a `maps/` folder of its pictures, and optionally `world-tiles*.pmtiles`. The demo lab the public image bundles is always offered. A map that has anything charted is never offered one. | no | no |
 | `ATLAS_STARTER` | (unset) | With `ATLAS_FALLBACK=bundled`, the id of the starting map an instance with no dataset shows instead of the image's own. Nothing is written. An id that names no starting map shows the empty map and logs an error, never another map. | no | no |
@@ -70,12 +71,54 @@ beside `ATLAS_DATA` and rarely need changing.
 | `ATLAS_THREATS_FILE` | `<data dir>/threats.db` | THREATS: each reporting machine's package list, the findings matched against it, the advisories and KEV catalogue read for them, and the acceptances an admin recorded. SQLite. Not map data: never in an export, a revision or a token's read. | no | no |
 | `ATLAS_ACCOUNTS_SEEN_FILE` | `<data dir>/accounts-seen.db` | What Atlas last read of a Windows host's local accounts and admin-group members (Settings → Connections, Windows hosts), and of the directory's privileged groups and risky account flags (Directory), with when each was first and last seen and when it went. SQLite. Not the sign-in store (`ATLAS_ACCOUNTS_DB`), and not map data: never in an export, a revision or a token's read. | no | no |
 | `ATLAS_MAPS` | `<data dir>/maps` | Uploaded map images. Images bundled in the image win over uploads with the same name. A `<image>.style.json` beside an image can name that map style and give it zoom regions, see below. | no | no |
-| `ATLAS_WORLD_TILES` | (unset) | Path to one PMTiles file, cut round your sites, that the world map draws streets and buildings from. The world map is the ground a map stands on unless it is set to a picture (map editor, Map style). Atlas serves the file itself, so no outside map service is asked, and only to viewers who are given the sites' coordinates (admins, or everyone on an Atlas with no sign-in). Unset, the map editor's Build map and Fetch streets fetch a file round your placed sites into the data folder (`world-tiles.pmtiles`, file data store only); with neither, the world map stands on plain ground with only your own buildings. Set, Atlas never writes over it. | no | no |
+| `ATLAS_WORLD_TILES` | (unset) | Path to one PMTiles file, cut round your sites, that the world map draws streets and buildings from. The world map is the ground a map stands on unless it is set to a picture (map editor, Map style). Atlas serves the file itself, so no outside map service is asked, and only to viewers who are given the sites' coordinates (admins, or everyone on an Atlas with no sign-in). Unset, the map editor's Build map and Fetch streets fetch a file round your placed sites into the data folder (`world-tiles.pmtiles`, single-site file or SQLite store); with neither, the world map stands on plain ground with only your own buildings. Set, Atlas never writes over it. | no | no |
 | `ATLAS_ADDRESS_LOOKUP` | (unset) | URL of a Nominatim-style search service, for example your own Nominatim's `/search`. When set, an admin who saves a site with an address and no coordinates has them filled in. **The address is sent to that service**, so choose one whose terms you accept (the public OpenStreetMap Nominatim allows one request a second and asks for attribution). Unset, nothing is sent on save and coordinates are typed by hand. Typed coordinates are never overwritten; clear both to look a site up again. The map editor's **Build map** (under the 3D map) and a site's **Find** ask this service when it is set, and the public OpenStreetMap Nominatim when it is not, only when an admin presses them. | no | no |
 | `ATLAS_ACCOUNTS_DB` | `<data dir>/accounts.db` | The SQLite accounts store (`accounts` and `hybrid` modes): users, password hashes, encrypted TOTP secrets, the sign-in audit log. | no | no |
 | `ATLAS_AUTH_CONFIG` | `<data dir>/auth-config.json` | Where Directory settings saved on the Settings screen are stored. | no | no |
 | `ATLAS_INTEGRATIONS` | `<data dir>/integrations.json` | Where Sources and Realm settings saved on the Settings screen are stored. Secrets in it are encrypted with the master key. | no | no |
 | `ATLAS_SCROLL_ROOT` | (unset) | A path prefix trimmed off document paths (the `scroll` field on a host) when they are displayed. The full path is still copied. | no | yes (Realm) |
+
+### Moving a map between JSON and SQLite
+
+Set `ATLAS_DATA_BACKEND=db` in your deployment to move an existing JSON install onto SQLite:
+a move is never inferred while `lab-data.json` is present.
+
+**Moving from JSON (`file`) to SQLite (`db`):**
+1. Back up `/data` first.
+2. Import your JSON map into SQLite while keeping every host's review stamps:
+   ```sh
+   docker compose -f compose.public.yaml exec atlas \
+     python cli.py import-json --keep-stamps /data/lab-data.json
+   ```
+   `lab-data.json` is left untouched on disk. Change history (`revisions/`), saved maps
+   (`saved-map-*.json`), layout overlays (`positions.json`, `rack.json`,
+   `topology-layout.json`) and single-site survey sightings (`observed.json`) stay in
+   `/data` and are read identically by both stores.
+3. Set `ATLAS_DATA_BACKEND=db` in `.env` and recreate the container (`up -d`). Confirm
+   Settings → Deployment reports `SQLite`.
+
+**Moving back from SQLite (`db`) to JSON (`file`):**
+1. Export the map out of SQLite:
+   ```sh
+   docker compose -f compose.public.yaml exec atlas \
+     python cli.py export -o /data/lab-data.json
+   ```
+   If `ATLAS_DATA_BACKEND` is unset on a new SQLite install, `cli.py export` refuses to
+   overwrite `ATLAS_DATA` unless you set `ATLAS_DATA_BACKEND=db` first, export to another
+   path, or pass `--force`, because the next start would serve that JSON file instead of
+   the database.
+2. Set `ATLAS_DATA_BACKEND=file` in `.env` and recreate the container (`up -d`).
+
+**Backing up SQLite while Atlas runs:**
+- `atlas.db` uses `DELETE` journal mode (no WAL sidecar files) and `0600` permissions, and
+  lives at the top of `/data` beside `accounts.db` and the other stores.
+- While stopped, a normal archive of `/data` captures the whole database cleanly.
+- While running, take a hot snapshot with SQLite's online backup API:
+  ```sh
+  docker compose -f compose.public.yaml exec atlas \
+    python cli.py backup /data/atlas-backup-$(date +%Y%m%d).db
+  ```
+  It refuses to overwrite an existing destination and writes the copy with mode `0600`.
 
 ### Keys the app generates
 

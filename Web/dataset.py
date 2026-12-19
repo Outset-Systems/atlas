@@ -843,8 +843,9 @@ class FileDatasetStore(DatasetStore):
 
 class DbDatasetStore(DatasetStore):
 
-    def __init__(self, site, revisions_dir):
+    def __init__(self, site, revisions_dir, default_path=None):
         super().__init__(revisions_dir, site)
+        self.default_path = default_path
         self._stamp_memo = (None, None)
 
     def stamp(self):
@@ -862,24 +863,24 @@ class DbDatasetStore(DatasetStore):
         with session_scope() as session:
             data = schema.upgrade(dump_labdata(session, self.site))
         if data is None:
-            raise RejectedError(
-                f"site {self.site!r} has not been seeded yet — import a dataset first "
-                f"(python cli.py import-json --site {self.site} ...)")
+            from labdata import fallback_dataset
+            return fallback_dataset(self.default_path)
         return data
 
     def _own(self):
-        try:
-            return self._load()
-        except RejectedError:
-            return None
+        from store import dump_labdata, session_scope
+        with session_scope() as session:
+            return schema.upgrade(dump_labdata(session, self.site))
 
     def _save(self, data):
+        import labdata
         from store import load_labdata, session_scope
         with session_scope() as session:
             load_labdata(session, data, site_slug=self.site, source="manual", only_changed=True)
+        labdata.mark_db_seeded(self.site, True)
 
 
 def build_store(backend, *, data_path, default_path, site, revisions_dir):
     if backend == "db":
-        return DbDatasetStore(site, revisions_dir)
+        return DbDatasetStore(site, revisions_dir, default_path=default_path)
     return FileDatasetStore(data_path, default_path, revisions_dir, site)

@@ -157,6 +157,20 @@ def deployment_view():
             value = os.environ.get(name, "") or (
                 (envnames.env(name) or "") if envnames.is_set(name) else "")
             source = "environment" if value else "default"
+            if name == "ATLAS_DATA_BACKEND":
+                why = getattr(settings, "DATA_BACKEND_WHY", "")
+                eff = settings.DATA_BACKEND
+                value = f"{eff} ({why})" if (source == "default" and why) else eff
+                warn = getattr(settings, "DATA_BACKEND_WARNING", "")
+                if warn:
+                    value = f"{value} · {warn}"
+            elif name == "ATLAS_DB_URL" and not value:
+                import store
+                value = store.db_url()
+            elif name == "ATLAS_DATA" and not value:
+                value = settings.DATA_PATH
+            elif name == "ATLAS_MULTI_SITE" and settings.MULTI_SITE and settings.DATA_BACKEND == "file":
+                value = f"{value or '1'} (no effect on JSON file)"
         rows.append({"name": name, "source": source, "secret": secret,
                      "value": shown(name, value, secret)})
     token_set = bool(os.environ.get("ATLAS_METRICS_TOKEN") or os.environ.get("ATLAS_METRICS_TOKEN_FILE"))

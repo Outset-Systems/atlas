@@ -80,6 +80,43 @@ class FileLabData:
         self._cached = None
 
 
+_db_seeded_cache = {}
+
+
+def db_seeded(site_slug):
+    import store
+    url = store.db_url()
+    key = (url, site_slug)
+    cached = _db_seeded_cache.get(key)
+    if cached is not None:
+        return cached
+    db_file = store.sqlite_path(url)
+    if db_file and not os.path.exists(db_file):
+        _db_seeded_cache[key] = False
+        return False
+    from sqlalchemy.exc import SQLAlchemyError
+    try:
+        with store.session_scope() as session:
+            val = store.site_stamp(session, site_slug) is not None
+    except SQLAlchemyError:
+        return False
+    _db_seeded_cache[key] = val
+    return val
+
+
+def mark_db_seeded(site_slug, value=None):
+    import store
+    key = (store.db_url(), site_slug)
+    if value is None:
+        _db_seeded_cache.pop(key, None)
+    else:
+        _db_seeded_cache[key] = bool(value)
+
+
+def clear_db_seeded_cache():
+    _db_seeded_cache.clear()
+
+
 class DbLabData:
 
     def __init__(self, site_slug, default_path):
@@ -90,12 +127,7 @@ class DbLabData:
         self._cached = None
 
     def seeded(self):
-        from sqlalchemy.exc import SQLAlchemyError
-        try:
-            with self._scope() as session:
-                return self._stamp(session, self._site) is not None
-        except SQLAlchemyError:
-            return False
+        return db_seeded(self._site)
 
     def get(self):
         from sqlalchemy.exc import SQLAlchemyError
@@ -103,10 +135,12 @@ class DbLabData:
             with self._scope() as session:
                 stamp = self._stamp(session, self._site)
                 if stamp is None:
+                    mark_db_seeded(self._site, False)
                     log.warning("db backend: site %r not seeded yet — serving the %s fallback",
                                 self._site, settings.FALLBACK)
                     data = fallback_dataset(self.default_path)
                     return data, 0, validate(data)
+                mark_db_seeded(self._site, True)
                 cached = self._cached
                 if cached is None or stamp != cached[0]:
                     data = schema.upgrade(self._dump(session, self._site))
@@ -122,6 +156,7 @@ class DbLabData:
 
     def invalidate(self):
         self._cached = None
+        mark_db_seeded(self._site, None)
 
 
 def build(backend, *, data_path, default_path, site):

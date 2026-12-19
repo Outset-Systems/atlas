@@ -14,7 +14,7 @@ log = logging.getLogger("atlas.api.v2")
 
 
 def _relay_metric(ctx):
-    if ctx.backend != "db":
+    if ctx.backend != "db" or not settings.MULTI_SITE:
         return []
     from engines.relay import RELAY_MAX_AGE, relay_age_seconds
     age = relay_age_seconds(ctx.site)

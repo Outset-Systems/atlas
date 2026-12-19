@@ -76,6 +76,7 @@ def cmd_import_json(args):
               file=sys.stderr)
         return 3
     st = _store()
+    st.ensure_schema()
     with st.session_scope() as s:
         import provenance
         provenance.stamp(st.dump_labdata(s, args.site) or {}, data, None, ACTOR,
@@ -126,6 +127,7 @@ def cmd_import_netbox(args):
 def _write_netbox(args, snapshot, role_map):
     from importers.netbox import sync
     st = _store()
+    st.ensure_schema()
     with st.session_scope() as s:
         before = st.dump_labdata(s, args.site)
         stats = sync(s, snapshot, site_slug=args.site, role_map=role_map)
@@ -153,7 +155,10 @@ def cmd_import_nmap(args):
         print(f"error: {e}", file=sys.stderr)
         return 2
 
+    import discovery
+    import settings
     st = _store()
+    st.ensure_schema()
     with st.session_scope() as s:
         before = st.dump_labdata(s, args.site)
         stats = import_observations(s, hosts, site_slug=args.site,
@@ -163,6 +168,9 @@ def cmd_import_nmap(args):
             f"{o.ip or o.mac} {('(' + o.hostname + ')') if o.hostname else ''}".strip()
             for o in undocumented(s, args.site)
         ]
+    if not discovery.uses_db(settings.DATA_BACKEND):
+        discovery.record([{**h, "source": args.source} for h in hosts],
+                         backend=settings.DATA_BACKEND, site=args.site)
     print(f"{args.source} -> site {args.site!r}: {len(hosts)} host(s) up, "
           + _stats_line(stats))
     if drift:
@@ -188,6 +196,7 @@ def cmd_import_csv(args):
         print(f"error: {len(errors)} problem(s) — nothing imported", file=sys.stderr)
         return 3
     st = _store()
+    st.ensure_schema()
     with st.session_scope() as s:
         before = st.dump_labdata(s, args.site)
         stats = import_rows(s, rows, site_slug=args.site, retire_missing=args.retire_missing)
@@ -200,6 +209,18 @@ def cmd_import_csv(args):
 
 
 def cmd_export(args):
+    if args.output and args.output != "-" and not getattr(args, "force", False):
+        import settings
+        if (settings.DATA_BACKEND == "db"
+                and getattr(settings, "DATA_BACKEND_WHY", "") == "new install"
+                and os.path.abspath(args.output) == os.path.abspath(settings.DATA_PATH)):
+            print(
+                f"error: refusing to export to {args.output} while ATLAS_DATA_BACKEND is unset: "
+                "the next start would serve that JSON file instead of the database. "
+                "Set ATLAS_DATA_BACKEND=db first, export to another path, or pass --force.",
+                file=sys.stderr,
+            )
+            return 2
     st = _store()
     with st.session_scope() as s:
         data = st.dump_labdata(s, args.site)
@@ -217,8 +238,27 @@ def cmd_export(args):
     return 0
 
 
+def cmd_backup(args):
+    st = _store()
+    try:
+        size = st.backup_sqlite(args.dest)
+    except (ValueError, OSError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    print(f"backed up map database -> {args.dest} ({size} bytes)", file=sys.stderr)
+    return 0
+
+
+def _note_multi_site():
+    import settings
+    if not settings.MULTI_SITE:
+        print("note: site tokens and multi-site routes are used only with ATLAS_MULTI_SITE=1.",
+              file=sys.stderr)
+
+
 def cmd_sites(args):
     from sqlalchemy import func, select
+    _note_multi_site()
     st = _store()
     with st.session_scope() as s:
         sites = s.scalars(select(st.Site).order_by(st.Site.slug)).all()
@@ -239,6 +279,7 @@ TOKEN_SCOPES = ("ingest", "tripwires")
 
 def cmd_token_issue(args):
     from store.tokens import issue_token
+    _note_multi_site()
     scopes = [x.strip() for x in (args.scopes or "").split(",") if x.strip()]
     bad = [x for x in scopes if x not in TOKEN_SCOPES]
     if not scopes or bad:
@@ -247,6 +288,7 @@ def cmd_token_issue(args):
         return 2
     args.scopes = ",".join(scopes)
     st = _store()
+    st.ensure_schema()
     with st.session_scope() as s:
         try:
             token, row = issue_token(s, args.site, label=args.label or "", scopes=args.scopes)
@@ -288,6 +330,7 @@ def cmd_hyperv_load(args):
 
 def cmd_token_list(args):
     from store.tokens import list_tokens
+    _note_multi_site()
     st = _store()
     with st.session_scope() as s:
         rows = list_tokens(s, site_slug=args.site, include_revoked=args.all)
@@ -304,7 +347,9 @@ def cmd_token_list(args):
 
 def cmd_token_revoke(args):
     from store.tokens import revoke_token
+    _note_multi_site()
     st = _store()
+    st.ensure_schema()
     with st.session_scope() as s:
         ok = revoke_token(s, args.id)
     if not ok:
@@ -517,7 +562,13 @@ def _add_dataset_commands(sub):
     p = sub.add_parser("export", help="write a site back out as lab-data.json")
     p.add_argument("--site", default="default")
     p.add_argument("-o", "--output", help="output path (default: stdout)")
+    p.add_argument("--force", action="store_true",
+                   help="write even when overwriting ATLAS_DATA with ATLAS_DATA_BACKEND unset")
     p.set_defaults(fn=cmd_export)
+
+    p = sub.add_parser("backup", help="online backup of the SQLite map database (safe while running)")
+    p.add_argument("dest", help="destination file path (must not already exist)")
+    p.set_defaults(fn=cmd_backup)
 
     p = sub.add_parser("sites", help="list sites")
     p.set_defaults(fn=cmd_sites)
@@ -623,10 +674,10 @@ def main(argv=None):
     except Exception as e:
         if type(e).__name__ != "OperationalError" or "no such table" not in str(e):
             raise
-        print("error: this database has no tables yet. On the db backend, run `alembic "
-              "upgrade head` first. A default install uses the file backend, where this "
-              "command does not apply: fill the map from the editor instead. See "
-              "ATLAS_DATA_BACKEND in docs/configuration.md.", file=sys.stderr)
+        print("error: this database has no tables yet. On the db backend, start Atlas or run "
+              "`alembic upgrade head` first. On the file backend this command does not apply: "
+              "fill the map from the editor instead. See ATLAS_DATA_BACKEND in "
+              "docs/configuration.md.", file=sys.stderr)
         return 2
 
 

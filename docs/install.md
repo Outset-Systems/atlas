@@ -90,7 +90,7 @@ does not.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `ATLAS_TAG` | `0.2.0-dev.117` | Image tag `compose.public.yaml` pulls from `ghcr.io/outset-systems/atlas`. |
+| `ATLAS_TAG` | `0.2.0-dev.118` | Image tag `compose.public.yaml` pulls from `ghcr.io/outset-systems/atlas`. |
 | `ATLAS_ADMIN_USER` | `admin` | User name of the first admin. |
 | `ATLAS_ADMIN_PASSWORD` | (empty) | That admin's password, 12+ characters. Used only while no admin exists. |
 | `ATLAS_PUBLISH` | `127.0.0.1:5006` | Host address and port to publish. `5006` alone listens on every interface. |
@@ -238,8 +238,7 @@ failover clusters and SCVMM are not built.
    python relay/atlas_relay.py --config relay.toml --once --dry-run --verbose --dump ./out
    ```
 
-3. **Bring the snapshot to Atlas.** With the default `file` backend, copy
-   `out/hyperv.json` to the Atlas and load it:
+3. **Bring the snapshot to Atlas.** Copy `out/hyperv.json` to the Atlas and load it:
 
    ```sh
    docker compose -f compose.public.yaml cp out/hyperv.json atlas:/tmp/hyperv.json
@@ -249,7 +248,7 @@ failover clusters and SCVMM are not built.
    Or let the relay push it itself every six hours: set `ATLAS_INGEST_ENABLED=1`,
    make a relay token under Settings, Connections ("A relay on another network"),
    and put it in the relay's token file ([relay setup](../relay/README.md#setup)).
-   On the experimental `db` backend the token comes from `python cli.py token-issue`.
+   With `ATLAS_MULTI_SITE=1` on the `db` backend the token comes from `python cli.py token-issue`.
 4. **Review it** under Settings, Connections, Hyper-V, Review: each host and
    virtual machine is listed beside what the map already has, with how old
    the snapshot is, and nothing is added until you tick it.
@@ -630,7 +629,8 @@ whole volume. The files that matter:
 
 | Path in `/data` | What it is |
 |---|---|
-| `lab-data.json` | The dataset: your hosts, services, networks, racks. |
+| `atlas.db` | The map database (default for new installs; single-file SQLite, no WAL, `0600`). |
+| `lab-data.json` | The map file, when running on the `file` store. |
 | `positions.json`, `rack.json` | Hand-placed marker positions and rack layout. |
 | `revisions/` | Snapshots of the dataset after every change. |
 | `saved-map-<id>.json` | The maps saved by name in the map editor, one file each, beside the dataset. Back them up with it. |
@@ -645,7 +645,6 @@ whole volume. The files that matter:
 | `auth-config.json`, `integrations.json` | Settings saved from the Settings screen (secrets encrypted). |
 | `secrets/master.key` | **The encryption key.** |
 | `secrets/session.key` | The session signing key. |
-| `atlas.db` | The dataset, if you switched to `ATLAS_DATA_BACKEND=db`. |
 
 **Keep `secrets/master.key` with every backup of `accounts.db`.** It encrypts
 the TOTP secrets in `accounts.db` and the secrets in `integrations.json`. A
@@ -664,6 +663,13 @@ docker compose -f compose.public.yaml stop
 docker run --rm -v atlas_atlas-data:/data:ro -v "$PWD":/backup alpine \
   tar czf /backup/atlas-backup-$(date +%Y%m%d).tar.gz -C /data .
 docker compose -f compose.public.yaml start
+```
+
+To take an online snapshot of `atlas.db` without stopping the container:
+
+```sh
+docker compose -f compose.public.yaml exec atlas \
+  python cli.py backup /data/atlas-backup-$(date +%Y%m%d).db
 ```
 
 To restore into an empty volume:
@@ -699,15 +705,20 @@ The app runs as user id 1000, hence the `chown`.
    docker compose -f compose.dev.yaml up -d --build
    ```
 
-The file backend needs no migration step. If you use the `db` backend, apply
-schema migrations after the new container starts:
+The file store needs no migration step. On SQLite (`db`), schema migrations run
+automatically under a lock when the container starts (if a rollback lands an older image
+against a newer database schema, startup refuses cleanly and names the revision).
 
-```sh
-docker compose -f compose.public.yaml exec atlas alembic upgrade head
-```
+Before rolling back past this release on a new SQLite install, set `ATLAS_DATA_BACKEND=db`
+in `.env`: earlier releases treat an unset backend as `file` and would open an empty map
+beside your untouched `atlas.db`. To roll back across a schema change, restore the backup
+you took in step 1.
 
-To go back, check out the previous tag, rebuild, and restore the backup you
-took in step 1.
+If you already ran an earlier release with `ATLAS_DATA_BACKEND=db`: the sites routes,
+the relay's row-writing routes, site tokens on the tripwires webhook and sightings kept
+in the database now need `ATLAS_MULTI_SITE=1` as well. Set it before you upgrade to keep
+them as they were. Without it THE SURVEY reads `observed.json`, so sightings already in
+the database are not shown until it is set.
 
 ## Uninstall
 

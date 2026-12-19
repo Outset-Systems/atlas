@@ -56,10 +56,14 @@ def webhook_key(secret_value=None):
     return "atlas_tw_" + hmac.new(s.encode("utf-8"), _KEY_LABEL, hashlib.sha256).hexdigest()[:48]
 
 
+def _site_tokens_on():
+    return settings.DATA_BACKEND == "db" and bool(settings.MULTI_SITE)
+
+
 def enabled():
     if (envnames.env("ATLAS_TRIPWIRES_WEBHOOK") or "").strip() != "1":
         return False
-    return bool(secret()) or settings.DATA_BACKEND == "db"
+    return bool(secret()) or _site_tokens_on()
 
 
 def state_path():
@@ -120,7 +124,7 @@ def authenticate(raw):
     if key and hmac.compare_digest(key.encode(), given.encode()):
         return "key", None
 
-    if settings.DATA_BACKEND == "db":
+    if _site_tokens_on():
         from store import session_scope
         from store.tokens import verify_token
         with session_scope() as session:
@@ -583,7 +587,7 @@ def _webhook_source(now=None):
     contact = "off" if not on else "waiting" if not last_heard else "ok" if fresh else "lost"
     return {"configured": on, "contact": contact,
             "auth": {"signature": on and has_secret, "key": on and has_secret,
-                     "token": on and settings.DATA_BACKEND == "db"},
+                     "token": on and _site_tokens_on()},
             "last_heard": last_heard,
             "last_trip": _latest(*[r["last_trip"] for r in by.values()]),
             "refused": {k: sum(r[k] for r in by.values()) for k in ("repeats", "stale", "untimed")},
@@ -759,7 +763,7 @@ def setup(base_url):
     import integrations
     url = base_url.rstrip("/") + "/api/v2/ingest/tripwires"
     key_url = f"{url}?key={KEY_PLACEHOLDER}"
-    db = settings.DATA_BACKEND == "db"
+    db = _site_tokens_on()
     handler = {
         "class": "opencanary.logger.WebhookHandler",
         "url": url,
