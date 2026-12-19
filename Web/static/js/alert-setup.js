@@ -71,11 +71,12 @@ function drawStrip() {
   if (!b) { el.strip.innerHTML = ''; return; }
   const state = M.onOff(b.status, t);
   const bits = M.statusBits(b.status, clock, t);
+  const overN = Object.keys(M.overMap(b)).length;
   el.strip.innerHTML = `
     <div class="al-status">
       <span class="al-onoff ${state.off ? 'al-is-off' : 'al-is-on'}">
         <span class="svc-health ${state.off ? '' : 'h-up'}" aria-hidden="true"></span>${esc(state.off ? t('alerts_off') : t('alerts_on'))}</span>
-      ${bits.map((x, i) => `<span class="al-bit${i === 0 && list(b.status.hosts).length ? ' al-mono' : ''}">${esc(x)}</span>`).join('')}
+      ${bits.map((x, i) => `<span class="al-bit${i === 0 && list(b.status.hosts).length ? ' al-mono' : ''}${overN > 0 && i === bits.length - 1 ? ' al-warn' : ''}">${esc(x)}</span>`).join('')}
     </div>
     ${state.notes.length && !state.off ? `<ul class="al-notes">${state.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}`;
 }
@@ -107,6 +108,7 @@ function draw() {
   const stale = Store.ALERTS.error ? `<div class="dsk-notice dsk-notice-warn">${esc(t('alerts_failed', { why: Store.ALERTS.error }))}</div>` : '';
   el.main.innerHTML = `${stale}
     ${section('destinations', 'alerts_t_destinations', 'add-dest', 'alerts_add_destination', destinationsHTML())}
+    ${overHTML()}
     ${section('rites', 'alerts_t_rites', 'add-rite', 'alerts_add_rule', ritesHTML())}
     ${orphansHTML()}
     ${section('digest', 'alerts_t_digest', '', '', '')}
@@ -311,6 +313,23 @@ async function toggleRiteRule(id, on) {
     doc.rules[i] = { ...doc.rules[i], enabled: Boolean(on) };
     return true;
   }, {}, () => {}, [`[data-act="toggle-rite"][data-id="${CSS.escape(id)}"]`]);
+}
+
+function overHTML() {
+  const b = body();
+  const over = M.overMap(b);
+  const rows = list(b.doc.rules).filter((r) => r && M.ruleOn(r) && Object.hasOwn(over, String(r.id)));
+  if (!rows.length) return '';
+  const ctx = { data: A.DATA, destinations: b.doc.destinations };
+  const inner = `<ul class="al-list">${rows.map((r) => `<li class="al-row al-over" data-rule="${esc(r.id)}">
+      <div class="al-row-head">
+        <span class="al-name">${esc(r.name || r.id)}</span>
+        <span class="al-tag al-tag-over">${esc(t('alerts_rule_over'))}</span>
+      </div>
+      <p class="al-sentence">${esc(M.ruleSentence(r, ctx, t))}</p>
+      <p class="al-warn al-note">${esc(M.overLine(r, over[String(r.id)], stamp, t))}</p>
+    </li>`).join('')}</ul>`;
+  return section('over', 'alerts_t_over', '', '', inner);
 }
 
 function orphansHTML() {

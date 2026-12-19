@@ -34,6 +34,7 @@ def __getattr__(name):
 
 
 OUTCOMES = ("delivered", "refused", "unreachable", "blocked")
+TRANSITIONS = ("crossed", "recovered")
 SECRET_PREFIX = "ATLAS_ALERT_SECRET_"
 SECRET_NAME = re.compile(r"^[A-Z0-9_]{1,40}$")
 NAME_MAX = 60
@@ -871,6 +872,9 @@ def _row(entry):
     folded = entry.get("folded")
     if isinstance(folded, int) and not isinstance(folded, bool) and folded > 0:
         row["folded"] = folded
+    transition = entry.get("transition")
+    if isinstance(transition, str) and transition in TRANSITIONS:
+        row["transition"] = transition
     return row
 
 

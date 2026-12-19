@@ -28,8 +28,12 @@ export function alertsCell(row) {
       `<span class="nv-bell-n">×</span></button>`;
   }
   const cover = AM.rulesCovering(rules, row);
-  const label = cover.count ? t('nodes_bell_place', { name, n: cover.count }) : t('nodes_bell_none', { name });
-  return `<button type="button" class="nv-bell${cover.on ? ' nv-bell-lit' : ''}${on ? ' on' : ''}" data-alerts="place" ` +
+  const overMap = AM.overMap(AlertStore.ALERTS.body);
+  const over = cover.own.filter((r) => AM.ruleOn(r) && Object.hasOwn(overMap, String(r.id))).length;
+  const label = over
+    ? t('nodes_bell_place_over', { name, n: cover.count, over })
+    : cover.count ? t('nodes_bell_place', { name, n: cover.count }) : t('nodes_bell_none', { name });
+  return `<button type="button" class="nv-bell${cover.on ? ' nv-bell-lit' : ''}${over ? ' nv-bell-over' : ''}${on ? ' on' : ''}" data-alerts="place" ` +
     `data-id="${esc(row.id)}" aria-pressed="${on}" aria-label="${esc(label)}" title="${esc(label)}">${BELL}` +
     `<span class="nv-bell-n">${cover.count || ''}</span></button>`;
 }

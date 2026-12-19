@@ -44,7 +44,10 @@ function tellAll(changed) {
   }
 }
 
-const shownStatus = (b) => JSON.stringify([b.status.enabled, b.status.on, b.status.held ?? null, b.status.suspended ?? null]);
+const shownStatus = (b) => JSON.stringify([
+  b.status.enabled, b.status.on, b.status.held ?? null,
+  b.status.suspended ?? null, b.status.suspended_why ?? null, b.status.over ?? null,
+]);
 
 let inflight = null;
 export function read({ fresh = false } = {}) {

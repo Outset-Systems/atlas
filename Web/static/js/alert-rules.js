@@ -2,8 +2,10 @@
 import { A, esc } from './config.js';
 import * as M from './alerts-model.js';
 import * as Store from './alert-store.js';
+import { hasRecordedCheck } from './history-model.js';
+import { checkAsk } from './menu-model.js';
 import {
-  t, list, field, input, select, check, toggle, showProblems, byFieldOf, formBox, noticeHTML, offHTML, answerNotice,
+  t, list, stamp, field, input, select, check, toggle, showProblems, byFieldOf, formBox, noticeHTML, offHTML, answerNotice,
   keepFocus, focusKey, refocus, sameEntry,
 } from './alert-forms.js';
 
@@ -130,20 +132,24 @@ function ruleHTML(r) {
   const armed = S.armed === r.id;
   const editing = S.form?.id === r.id;
   const held = M.suspendedIds(b).has(String(r.id));
-  return `<li class="al-row${on ? '' : ' al-paused'}${editing ? ' al-editing' : ''}" data-rule="${esc(r.id)}">
+  const heldWhy = M.suspendedWhy(b, r.id);
+  const over = on && !held ? M.overMap(b)[String(r.id)] || null : null;
+  return `<li class="al-row${on ? '' : ' al-paused'}${over ? ' al-over' : ''}${editing ? ' al-editing' : ''}" data-rule="${esc(r.id)}">
       <div class="al-row-head">
         <input type="checkbox" class="dsk-check" data-act="toggle" data-id="${esc(r.id)}"${on ? ' checked' : ''}${S.busy ? ' disabled' : ''}
           aria-label="${esc(`${t('alerts_rule_on')}: ${r.name || r.id}`)}" title="${esc(t('alerts_rule_on'))}">
         <span class="al-name">${esc(r.name || r.id)}</span>
         ${on ? '' : `<span class="al-tag">${esc(t('alerts_rule_paused'))}</span>`}
+        ${over ? `<span class="al-tag al-tag-over">${esc(t('alerts_rule_over'))}</span>` : ''}
         <span class="al-acts">
           <button type="button" class="dsk-btn dsk-btn-sm" data-act="edit" data-id="${esc(r.id)}">${esc(t('alerts_edit'))}</button>
           <button type="button" class="dsk-btn dsk-btn-sm${armed ? ' dsk-btn-warn' : ''}" data-act="remove" data-id="${esc(r.id)}">${esc(armed ? t('alerts_remove_sure') : t('alerts_remove'))}</button>
         </span>
       </div>
       <p class="al-sentence">${esc(M.ruleSentence(r, { data: A.DATA, destinations: b.doc.destinations }, t))}</p>
+      ${over ? `<p class="al-warn al-note">${esc(M.overLine(r, over, stamp, t))}</p>` : ''}
       ${r.note ? `<p class="al-quiet al-note">${esc(r.note)}</p>` : ''}
-      ${held ? `<p class="al-warn al-note">${esc(t('alerts_suspended'))}</p>` : ''}
+      ${held ? `<p class="al-warn al-note">${esc(t(heldWhy === 'no_check' ? 'alerts_suspended_check' : 'alerts_suspended'))}</p>` : ''}
     </li>`;
 }
 
@@ -184,17 +190,57 @@ function placeRow(id) {
 }
 
 
+function checkEveryOf(target) {
+  const nodes = list(A.DATA?.nodes);
+  let raw;
+  if (target?.kind === 'place') {
+    raw = nodes.find((n) => n && n.id === target.id)?.check_every;
+  } else if (target?.kind === 'service') {
+    for (const node of nodes) {
+      if (!node || typeof node.id !== 'string') continue;
+      const link = list(node.links).find((l) => l && typeof l === 'object' && M.serviceKey(node.id, l) === target.id);
+      if (link) { raw = link.check_every; break; }
+    }
+  }
+  return typeof raw === 'number' && Number.isFinite(raw) ? Math.min(3600, Math.max(20, Math.trunc(raw))) : 60;
+}
+
 function ruleForm(was) {
   const b = body();
   const doc = b.doc;
+  const target = { ...S.target };
+  const canRead = (target.kind === 'place' || target.kind === 'service') && b.supports?.reading !== false;
+  const hasCheck = canRead && hasRecordedCheck(target.kind, A.DATA, target.id);
+  const nonShadowData = A.DATA && typeof A.DATA === 'object'
+    ? { ...A.DATA, meta: { ...(A.DATA.meta || {}), shadow_kuma: false } } : A.DATA;
+  const kumaOnly = canRead && !hasCheck && checkAsk(target.kind, nonShadowData, target.id) === 'kuma';
+  const initMode = M.isReadingRule(was) ? (was.measure === 'uptime' ? 'uptime' : 'ms') : 'state';
+  const limits = b.reading_limits || {};
+  const msMin = Number(limits.ms_min) || 10;
+  const msMax = Number(limits.ms_max) || 10000;
+  const every = canRead ? checkEveryOf(target) : 60;
+
   const name = input('text', was.name);
   name.maxLength = 80;
   const note = input('text', was.note || '', 'dsk-input al-wide');
   note.maxLength = 300;
 
+  const watchSel = select([
+    ['state', t('alerts_w_state')],
+    ['ms', t('alerts_w_ms')],
+    ['uptime', t('alerts_w_uptime')],
+  ], initMode);
+  if (!hasCheck) {
+    for (const opt of watchSel.options) {
+      if ((opt.value === 'ms' || opt.value === 'uptime') && opt.value !== initMode) opt.disabled = true;
+    }
+  }
+  const watchHint = canRead && !hasCheck ? t(kumaOnly ? 'alerts_w_kuma' : 'alerts_w_no_check') : '';
+  const watchField = canRead ? field('watch', t('alerts_f_watch'), watchSel, watchHint) : null;
+
   const states = document.createElement('div');
   states.className = 'al-states';
-  const chosen = new Set(list(was.to));
+  const chosen = new Set(list(was.to && was.to.length ? was.to : ['down']));
   for (const s of b.states) {
     const box = check(chosen.has(s));
     box.value = s;
@@ -214,10 +260,28 @@ function ruleForm(was) {
   statesProblem.dataset.for = 'to';
   statesField.append(legend, states, statesProblem);
 
-  const minutes = input('number', String(was.for_minutes ?? 0), 'dsk-input dsk-mono al-num');
+  const minutes = input('number', String(was.for_minutes ?? (initMode === 'ms' ? 10 : 5)), 'dsk-input dsk-mono al-num');
   minutes.min = '0';
   minutes.max = '1440';
   minutes.step = '1';
+  const minutesField = field('for_minutes', t('alerts_f_minutes'), minutes);
+
+  const limitMs = input('number', String(initMode === 'ms' && was.limit !== undefined ? was.limit : 800), 'dsk-input dsk-mono al-num');
+  limitMs.min = String(msMin);
+  limitMs.max = String(msMax);
+  limitMs.step = '1';
+  const limitMsField = field('limit', t('alerts_f_limit_ms'), limitMs);
+
+  const limitUp = input('number', String(initMode === 'uptime' && was.limit !== undefined ? was.limit : 99), 'dsk-input dsk-mono al-num');
+  limitUp.min = '0.01';
+  limitUp.max = '100';
+  limitUp.step = 'any';
+  const limitUpField = field('limit', t('alerts_f_limit_uptime'), limitUp);
+
+  const winSel = select(M.READING_WINDOWS.map((w) => [w, M.windowPhrase(w, t)]),
+    initMode === 'uptime' && was.window ? was.window : '7d');
+  const winField = field('window', t('alerts_f_window'), winSel);
+
   const dest = select([['', t('alerts_pick')], ...doc.destinations.map((d) => [d.id, d.name || d.id])], was.destination || '');
   const enabled = check(M.ruleOn(was));
 
@@ -226,30 +290,94 @@ function ruleForm(was) {
   sentence.setAttribute('aria-live', 'polite');
   const resolution = document.createElement('p');
   resolution.className = 'nv-form-note';
-  resolution.textContent = M.pollRunning(b.status) ? t('alerts_resolution', { n: Number(b.status.poll_seconds) }) : t('alerts_resolution_off');
 
-  const target = { ...S.target };
-  const read = () => ({
-    ...was,
-    name: name.value.trim(),
-    note: note.value.trim(),
-    enabled: enabled.checked,
-    target,
-    to: [...states.querySelectorAll('input:checked')].map((x) => x.value),
-    for_minutes: minutes.value === '' ? '' : Number(minutes.value),
-    destination: dest.value,
-  });
-  const preview = () => { sentence.textContent = M.ruleSentence(read(), { data: A.DATA, destinations: doc.destinations }, t); };
+  const modeOf = () => (canRead ? watchSel.value : 'state');
+  let lastMode = initMode;
+  const syncMode = () => {
+    const mode = modeOf();
+    if (mode !== lastMode) {
+      if (mode === 'ms' && !was.id && minutes.value === '5') minutes.value = '10';
+      if (mode === 'state' && !was.id && minutes.value === '10') minutes.value = '5';
+      lastMode = mode;
+    }
+    statesField.hidden = mode !== 'state';
+    minutesField.hidden = mode === 'uptime';
+    limitMsField.hidden = mode !== 'ms';
+    limitUpField.hidden = mode !== 'uptime';
+    winField.hidden = mode !== 'uptime';
+    limitMsField.querySelector('.al-problem').dataset.for = mode === 'ms' ? 'limit' : 'limit_hidden';
+    limitUpField.querySelector('.al-problem').dataset.for = mode === 'uptime' ? 'limit' : 'limit_hidden';
+  };
+
+  const read = () => {
+    const mode = modeOf();
+    const base = {
+      ...(was.id ? { id: was.id } : {}),
+      name: name.value.trim(),
+      note: note.value.trim(),
+      enabled: enabled.checked,
+      target,
+      destination: dest.value,
+    };
+    if (mode === 'ms') {
+      return {
+        ...base,
+        kind: 'reading',
+        measure: 'ms',
+        op: 'gt',
+        limit: limitMs.value === '' ? '' : Number(limitMs.value),
+        for_minutes: minutes.value === '' ? '' : Number(minutes.value),
+      };
+    }
+    if (mode === 'uptime') {
+      return {
+        ...base,
+        kind: 'reading',
+        measure: 'uptime',
+        op: 'lt',
+        limit: limitUp.value === '' ? '' : Number(limitUp.value),
+        window: winSel.value,
+      };
+    }
+    return {
+      ...base,
+      to: [...states.querySelectorAll('input:checked')].map((x) => x.value),
+      for_minutes: minutes.value === '' ? '' : Number(minutes.value),
+    };
+  };
+
+  const preview = () => {
+    syncMode();
+    const cur = read();
+    sentence.textContent = M.ruleSentence(cur, { data: A.DATA, destinations: doc.destinations }, t);
+    const mode = modeOf();
+    if (mode === 'uptime') {
+      resolution.textContent = t('alerts_uptime_note');
+    } else if (mode === 'ms') {
+      const poll = M.pollRunning(b.status) ? t('alerts_check_resolution', { every, n: Number(b.status.poll_seconds) }) : t('alerts_resolution_off');
+      const mins = Number(cur.for_minutes) || 0;
+      resolution.textContent = mins > 0 && mins * 60 < every
+        ? `${poll} ${t('alerts_check_short_wait', { every })}` : poll;
+    } else {
+      resolution.textContent = M.pollRunning(b.status) ? t('alerts_resolution', { n: Number(b.status.poll_seconds) }) : t('alerts_resolution_off');
+    }
+  };
   preview();
 
-  const box = formBox('al-form-rule', [
+  const fields = [
     field('name', t('alerts_f_rule_name'), name),
     field('note', t('alerts_f_note'), note),
+    ...(watchField ? [watchField] : []),
     statesField,
-    field('for_minutes', t('alerts_f_minutes'), minutes),
+    limitMsField,
+    limitUpField,
+    winField,
+    minutesField,
     field('destination', t('alerts_f_dest'), dest),
     toggle('enabled', t('alerts_f_enabled'), enabled),
-  ], t('alerts_save'), () => saveRule(was.id || '', read()), closeForm, [sentence, resolution], () => S.busy);
+  ];
+  const box = formBox('al-form-rule', fields, t('alerts_save'),
+    () => saveRule(was.id || '', read()), closeForm, [sentence, resolution], () => S.busy);
   box.addEventListener('input', preview);
   box.addEventListener('change', preview);
   return box;
@@ -306,7 +434,7 @@ async function saveChange(change, where = {}) {
 
 async function saveRule(id, entry) {
   const form = S.form?.el;
-  const checks = M.checkRule(entry, { destinations: body().doc.destinations }, t);
+  const checks = M.checkRule(entry, { destinations: body().doc.destinations, readingLimits: body().reading_limits }, t);
   if (checks.length) { showProblems(form, byFieldOf(checks)); tell(t('alerts_fix'), 'warn'); return; }
   const rules = body().doc.rules;
   const at = id ? rules.findIndex((r) => r.id === id) : rules.length;
@@ -314,7 +442,9 @@ async function saveRule(id, entry) {
   const was = S.form?.was;
   const key = focusKey(host);
   const ok = await saveChange((doc) => {
-    const rule = { ...entry, for_minutes: Number(entry.for_minutes) || 0 };
+    const rule = M.isReadingRule(entry) && entry.measure === 'uptime'
+      ? { ...entry }
+      : { ...entry, for_minutes: Number(entry.for_minutes) || 0 };
     const i = id ? doc.rules.findIndex((r) => r.id === id) : -1;
     if (id && (i < 0 || !sameEntry(doc.rules[i], was))) return Store.CONFLICT;
     if (i >= 0) doc.rules[i] = rule;

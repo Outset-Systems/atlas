@@ -744,6 +744,29 @@ def stale_after(t, factor=1.0):
     return max(3 * t.every * factor, 300)
 
 
+def latest_reading(store, t, now=None, factor=1.0):
+    now = time.time() if now is None else now
+    entry = ((store or {}).get("checks") or {}).get(t.ckey)
+    if not isinstance(entry, dict):
+        return {"status": "no_answer", "ms": None, "heard": None, "state": None, "said": None}
+    num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)
+    asked, heard, ms = entry.get("asked"), entry.get("heard"), entry.get("ms")
+    said = entry.get("said") if entry.get("said") in NODE_STATES else None
+    held = entry.get("state") if entry.get("state") in NODE_STATES else None
+    answered = num(asked) and num(heard) and heard >= asked
+    stale = (not num(heard)) or (now - heard > stale_after(t, factor))
+    valid_ms = isinstance(ms, int) and not isinstance(ms, bool) and ms >= 0
+    if not answered or stale or not valid_ms or said is None:
+        return {"status": "no_answer", "ms": None, "heard": None, "state": held, "said": said}
+    if said == DOWN or held == DOWN:
+        return {"status": "down", "ms": ms, "heard": float(heard), "state": held, "said": said}
+    if said == DEGRADED:
+        return {"status": "degraded", "ms": ms, "heard": float(heard), "state": held, "said": said}
+    if said == HEALTHY:
+        return {"status": "ok", "ms": ms, "heard": float(heard), "state": held, "said": said}
+    return {"status": "no_answer", "ms": None, "heard": None, "state": held, "said": said}
+
+
 def as_feed(store, ts, now=None, factor=None):
     now = time.time() if now is None else now
     factor = stretch(ts) if factor is None else factor

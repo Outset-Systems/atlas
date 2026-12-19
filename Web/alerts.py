@@ -2,6 +2,7 @@ import datetime
 import hashlib
 import json
 import logging
+import math
 import os
 import re
 import time
@@ -18,6 +19,26 @@ log = logging.getLogger("atlas.live.alerts")
 
 TARGET_KINDS = ("place", "collection", "network", "service", "rite")
 OLD_TARGET_KINDS = {"set": "collection"}
+
+RULE_KINDS = ("state", "reading")
+READING_MEASURES = ("ms", "uptime")
+READING_OPS = {"ms": "gt", "uptime": "lt"}
+READING_TARGETS = ("place", "service")
+READING_WINDOWS = ("24h", "7d", "30d", "90d")
+UPTIME_WINDOW_DAYS = {"24h": 1, "7d": 7, "30d": 30, "90d": 90}
+UPTIME_MIN_ANSWERED = 12
+UPTIME_MIN_HOURS = {"24h": 6, "7d": 42, "30d": 180, "90d": 540}
+MS_LIMIT_MIN = 10
+
+
+def ms_limit_max():
+    import watch
+    return int(watch.TIMEOUT_MAX * 1000)
+
+
+def _rule_kind(rule):
+    raw = rule.get("kind") if isinstance(rule, dict) else None
+    return "state" if raw in (None, "state") else raw
 
 
 def rule_on(rule):
@@ -37,7 +58,7 @@ UNSEEN_KEEP_S = 3600
 SEND_AGAIN_S = (60, 120, 300, 900, 1800) + (3600,) * 5
 SEND_TRIES = len(SEND_AGAIN_S) + 1
 RETRY_WINDOW_S = 6 * 3600
-RETRY_KINDS = ("tripwire", "renewal", "certificate", "digest", "fold")
+RETRY_KINDS = ("tripwire", "renewal", "certificate", "digest", "fold", "reading")
 MAX_DESTINATIONS = 20
 MAX_FOR_MINUTES = 1440
 MAX_TIMERS = 500
@@ -115,15 +136,37 @@ def save(doc, expect=None):
 def normalize(doc):
     doc = doc if isinstance(doc, dict) else {}
     out = _shape(doc)
-    out["rules"] = [{k: r.get(k) for k in ("id", "name", "note", "enabled", "target", "to",
-                                           "for_minutes", "destination")}
-                    for r in out["rules"]]
+    norm_rules = []
     for r in out["rules"]:
-        r["note"] = r["note"] if r["note"] is not None else ""
-        r["enabled"] = True if r["enabled"] is None else r["enabled"]
-        r["for_minutes"] = 0 if r["for_minutes"] is None else r["for_minutes"]
-        if isinstance(r["target"], dict):
-            r["target"] = {"kind": target_kind(r["target"].get("kind")), "id": r["target"].get("id")}
+        rkind = _rule_kind(r)
+        if rkind == "reading":
+            kept = {k: r.get(k) for k in ("id", "name", "note", "enabled", "kind", "target",
+                                          "measure", "op", "limit", "destination")}
+            kept["kind"] = "reading"
+            kept["note"] = kept["note"] if kept["note"] is not None else ""
+            kept["enabled"] = True if kept["enabled"] is None else kept["enabled"]
+            if kept["measure"] == "ms":
+                kept["for_minutes"] = 0 if r.get("for_minutes") is None else r.get("for_minutes")
+            elif kept["measure"] == "uptime":
+                kept["window"] = r.get("window")
+            else:
+                if "for_minutes" in r:
+                    kept["for_minutes"] = r.get("for_minutes")
+                if "window" in r:
+                    kept["window"] = r.get("window")
+        else:
+            kept = {k: r.get(k) for k in ("id", "name", "note", "enabled", "target", "to",
+                                          "for_minutes", "destination")}
+            kept["note"] = kept["note"] if kept["note"] is not None else ""
+            kept["enabled"] = True if kept["enabled"] is None else kept["enabled"]
+            kept["for_minutes"] = 0 if kept["for_minutes"] is None else kept["for_minutes"]
+            if rkind != "state":
+                kept["kind"] = rkind
+        if isinstance(kept["target"], dict):
+            kept["target"] = {"kind": target_kind(kept["target"].get("kind")),
+                              "id": kept["target"].get("id")}
+        norm_rules.append(kept)
+    out["rules"] = norm_rules
     import senders
     dests = []
     for d in out["destinations"]:
@@ -217,10 +260,41 @@ def _target_in(target, visible):
             or (kind == "rite" and tid in rites))
 
 
+def _recorded_check_keys(view):
+    import watch
+    out = set()
+    for t in watch.targets(view):
+        if t.kind in watch.SHADOW_KINDS:
+            continue
+        if t.kind in READING_TARGETS:
+            out.add((t.kind, t.key))
+    return out
+
+
+def suspended_reasons(doc, data):
+    view = public_view(data)
+    visible = _visible_all(view)
+    rules = doc.get("rules") or []
+    has_reading = any(isinstance(r, dict) and _rule_kind(r) == "reading" for r in rules)
+    checks = _recorded_check_keys(view) if has_reading else set()
+    out = {}
+    for r in rules:
+        if not isinstance(r, dict) or not rule_on(r):
+            continue
+        rid = r.get("id")
+        target = r.get("target")
+        if not _target_in(target, visible):
+            out[rid] = "hidden"
+        elif _rule_kind(r) == "reading":
+            tkind = target_kind(target.get("kind")) if isinstance(target, dict) else None
+            tid = target.get("id") if isinstance(target, dict) else None
+            if (tkind, tid) not in checks:
+                out[rid] = "no_check"
+    return out
+
+
 def suspended(doc, data):
-    visible = _visible_all(public_view(data))
-    return [r.get("id") for r in doc.get("rules") or []
-            if rule_on(r) and not _target_in(r.get("target"), visible)]
+    return list(suspended_reasons(doc, data))
 
 
 def held_places(data):
@@ -254,14 +328,21 @@ def validate(doc, data):
             dest_ids.add(did)
         problems += [f"destination {label}: {p}" for p in sender.check_destination(d) or []]
 
-    visible = _visible_all(public_view(data))
-    stored, stored_enabled = {}, {}
+    view = public_view(data)
+    visible = _visible_all(view)
+    has_reading = any(isinstance(r, dict) and _rule_kind(r) == "reading" for r in rules)
+    checks = _recorded_check_keys(view) if has_reading else set()
+    ms_max = ms_limit_max() if has_reading else 0
+    stored, stored_reading, stored_enabled = {}, {}, {}
     for r in read()[0].get("rules") or []:
         if not isinstance(r, dict):
             continue
         t = r.get("target")
         if isinstance(r.get("id"), str) and isinstance(t, dict):
-            stored[r["id"]] = (target_kind(t.get("kind")), t.get("id"))
+            pair = (target_kind(t.get("kind")), t.get("id"))
+            stored[r["id"]] = pair
+            if _rule_kind(r) == "reading":
+                stored_reading[r["id"]] = pair
         if isinstance(r.get("id"), str) and "enabled" in r:
             stored_enabled[r["id"]] = r["enabled"]
     rule_ids = set()
@@ -283,23 +364,65 @@ def validate(doc, data):
                 and isinstance(stored_enabled[rid], bool) == isinstance(r.get("enabled"), bool)
                 and stored_enabled[rid] == r.get("enabled")):
             problems.append(f"rule {label}: enabled must be true or false")
+        rkind = _rule_kind(r)
         target = r.get("target")
-        if not (isinstance(target, dict) and target_kind(target.get("kind")) in TARGET_KINDS
-                and isinstance(target.get("id"), str) and target["id"]):
-            problems.append(f"rule {label}: its target must be a host, a collection, a network, a service or a rite")
-        elif not _target_in(target, visible) and (
-                not isinstance(rid, str)
-                or stored.get(rid) != (target_kind(target.get("kind")), target.get("id"))):
-            problems.append(f"rule {label}: that {_kind_word(target['kind'])} cannot be alerted on. It is "
-                            "not on the map, or a viewer with no access groups cannot see it, "
-                            "and a message about it could not be sent without naming it")
-        to = r.get("to")
-        if not (isinstance(to, list) and to and all(isinstance(s, str) and s in NODE_STATES for s in to)):
-            problems.append(f"rule {label}: it needs one or more states from "
-                            + ", ".join(sorted(NODE_STATES)))
-        if not _int_in(r.get("for_minutes"), 0, MAX_FOR_MINUTES):
-            problems.append(f"rule {label}: how long it must stay is a whole number of "
-                            f"minutes from 0 to {MAX_FOR_MINUTES}")
+        if rkind not in RULE_KINDS:
+            problems.append(f"rule {label}: its kind must be state or reading")
+        elif rkind == "reading":
+            tkind = target_kind(target.get("kind")) if isinstance(target, dict) else None
+            tid = target.get("id") if isinstance(target, dict) else None
+            if not (isinstance(target, dict) and tkind in READING_TARGETS
+                    and isinstance(tid, str) and tid):
+                problems.append(f"rule {label}: a reading rule watches one host or one service "
+                                "with a built-in check")
+            elif not _target_in(target, visible) and (
+                    not isinstance(rid, str) or stored.get(rid) != (tkind, tid)):
+                problems.append(f"rule {label}: that {_kind_word(tkind)} cannot be alerted on. It is "
+                                "not on the map, or a viewer with no access groups cannot see it, "
+                                "and a message about it could not be sent without naming it")
+            elif _target_in(target, visible) and (tkind, tid) not in checks and (
+                    not isinstance(rid, str) or stored_reading.get(rid) != (tkind, tid)):
+                problems.append(f"rule {label}: that {_kind_word(tkind)} has no built-in check "
+                                "Atlas records (shadow checks beside Kuma are not recorded)")
+            measure = r.get("measure")
+            if measure not in READING_MEASURES:
+                problems.append(f"rule {label}: its measure must be ms or uptime")
+            elif measure == "ms":
+                if r.get("op") != READING_OPS["ms"]:
+                    problems.append(f"rule {label}: response time compares above a limit")
+                if not _int_in(r.get("limit"), MS_LIMIT_MIN, ms_max):
+                    problems.append(f"rule {label}: the response time limit is a whole number of "
+                                    f"milliseconds from {MS_LIMIT_MIN} to {ms_max}")
+                if not _int_in(r.get("for_minutes"), 0, MAX_FOR_MINUTES):
+                    problems.append(f"rule {label}: how long it must stay is a whole number of "
+                                    f"minutes from 0 to {MAX_FOR_MINUTES}")
+            else:
+                if r.get("op") != READING_OPS["uptime"]:
+                    problems.append(f"rule {label}: uptime compares below a limit")
+                lim = r.get("limit")
+                if not (isinstance(lim, (int, float)) and not isinstance(lim, bool)
+                        and math.isfinite(lim) and 0 < lim <= 100 and round(lim, 2) == lim):
+                    problems.append(f"rule {label}: the uptime limit is a percentage above 0 and "
+                                    "at most 100 (at most two decimal places)")
+                if not (isinstance(r.get("window"), str) and r["window"] in READING_WINDOWS):
+                    problems.append(f"rule {label}: the uptime window must be 24h, 7d, 30d or 90d")
+        else:
+            if not (isinstance(target, dict) and target_kind(target.get("kind")) in TARGET_KINDS
+                    and isinstance(target.get("id"), str) and target["id"]):
+                problems.append(f"rule {label}: its target must be a host, a collection, a network, a service or a rite")
+            elif not _target_in(target, visible) and (
+                    not isinstance(rid, str)
+                    or stored.get(rid) != (target_kind(target.get("kind")), target.get("id"))):
+                problems.append(f"rule {label}: that {_kind_word(target['kind'])} cannot be alerted on. It is "
+                                "not on the map, or a viewer with no access groups cannot see it, "
+                                "and a message about it could not be sent without naming it")
+            to = r.get("to")
+            if not (isinstance(to, list) and to and all(isinstance(s, str) and s in NODE_STATES for s in to)):
+                problems.append(f"rule {label}: it needs one or more states from "
+                                + ", ".join(sorted(NODE_STATES)))
+            if not _int_in(r.get("for_minutes"), 0, MAX_FOR_MINUTES):
+                problems.append(f"rule {label}: how long it must stay is a whole number of "
+                                f"minutes from 0 to {MAX_FOR_MINUTES}")
         if not (isinstance(r.get("destination"), str) and r["destination"] in dest_ids):
             problems.append(f"rule {label}: it sends to a destination that does not exist")
 
@@ -351,6 +474,88 @@ def for_reading(doc):
     return out
 
 
+def _reading_sig(rule):
+    target = rule.get("target") if isinstance(rule.get("target"), dict) else {}
+    tkind = target_kind(target.get("kind"))
+    tid = target.get("id")
+    measure = rule.get("measure")
+    op = rule.get("op")
+    limit = rule.get("limit")
+    if measure == "ms":
+        extra = f"{int(rule.get('for_minutes') or 0)}|"
+    else:
+        extra = f"|{rule.get('window') or ''}"
+    return f"{tkind}:{tid}|{measure}|{op}|{limit}|{extra}"
+
+
+def _valid_reading_rule(r, dests, ms_max):
+    if not (rule_on(r) and _rule_kind(r) == "reading"
+            and isinstance(r.get("id"), str) and r["id"]
+            and isinstance(r.get("destination"), str) and r["destination"] in dests):
+        return False
+    target = r.get("target")
+    if not (isinstance(target, dict) and target_kind(target.get("kind")) in READING_TARGETS
+            and isinstance(target.get("id"), str) and target["id"]):
+        return False
+    measure = r.get("measure")
+    if measure == "ms":
+        return (r.get("op") == READING_OPS["ms"]
+                and _int_in(r.get("limit"), MS_LIMIT_MIN, ms_max)
+                and _int_in(r.get("for_minutes") if r.get("for_minutes") is not None else 0,
+                            0, MAX_FOR_MINUTES))
+    if measure == "uptime":
+        lim = r.get("limit")
+        return (r.get("op") == READING_OPS["uptime"]
+                and isinstance(lim, (int, float)) and not isinstance(lim, bool)
+                and math.isfinite(lim) and 0 < lim <= 100 and round(lim, 2) == lim
+                and isinstance(r.get("window"), str) and r["window"] in READING_WINDOWS)
+    return False
+
+
+def _valid_reading_state(rec):
+    if not isinstance(rec, dict):
+        return None
+    status = rec.get("status")
+    if status not in ("ok", "over"):
+        return None
+    sig = rec.get("sig")
+    if not isinstance(sig, str):
+        return None
+    num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)
+    streak = rec.get("streak", 0)
+    checked = rec.get("checked_hour")
+    return {
+        "status": status,
+        "since": float(rec["since"]) if num(rec.get("since")) else None,
+        "streak": streak if isinstance(streak, int) and not isinstance(streak, bool) and streak >= 0 else 0,
+        "last_heard": float(rec["last_heard"]) if num(rec.get("last_heard")) else None,
+        "last_value": rec["last_value"] if num(rec.get("last_value")) else None,
+        "checked_hour": checked if isinstance(checked, int) and not isinstance(checked, bool) else None,
+        "over_since": rec["over_since"] if isinstance(rec.get("over_since"), str) else None,
+        "told": rec.get("told") is True,
+        "sig": sig,
+    }
+
+
+def over_limit(doc, data):
+    rules = doc.get("rules") or []
+    if not any(isinstance(r, dict) and rule_on(r) and _rule_kind(r) == "reading" for r in rules):
+        return {}
+    reasons = suspended_reasons(doc, data)
+    readings = _STATE.load()["readings"]
+    out = {}
+    for r in rules:
+        if not isinstance(r, dict) or not rule_on(r) or _rule_kind(r) != "reading":
+            continue
+        rid = r.get("id")
+        if not isinstance(rid, str) or rid in reasons:
+            continue
+        rec = readings.get(rid)
+        if rec and rec.get("status") == "over" and rec.get("sig") == _reading_sig(r):
+            out[rid] = {"value": rec.get("last_value"), "since": rec.get("over_since")}
+    return out
+
+
 def _valid_timer(t):
     if not (isinstance(t, dict) and type(t.get("due")) in (int, float)
             and type(t.get("started", 0)) in (int, float)
@@ -368,6 +573,15 @@ def _valid_timer(t):
         if kind == "fold":
             return (type(t.get("count")) is int and t["count"] > 0
                     and isinstance(t.get("events"), list) and all(type(e) is int for e in t["events"]))
+        if kind == "reading":
+            val = t.get("value")
+            ans = t.get("answered")
+            return (isinstance(t.get("rule"), str)
+                    and t.get("transition") in ("crossed", "recovered")
+                    and isinstance(t.get("sig"), str)
+                    and isinstance(val, (int, float)) and not isinstance(val, bool)
+                    and (ans is None or (type(ans) is int and ans >= 0))
+                    and (t.get("at") is None or isinstance(t.get("at"), str)))
         return True
     return (kind in (None, "node", "service", "rite") and isinstance(t.get("rule"), str)
             and isinstance(t.get("target"), str) and type(t.get("event")) is int
@@ -383,6 +597,13 @@ def _state_shape(raw):
     sent = raw.get("sent") if isinstance(raw.get("sent"), dict) else {}
     folded = raw.get("folded") if isinstance(raw.get("folded"), dict) else {}
     seq = raw.get("seq")
+    raw_readings = raw.get("readings") if isinstance(raw.get("readings"), dict) else {}
+    readings = {}
+    for k, v in raw_readings.items():
+        if isinstance(k, str) and len(readings) < MAX_RULES:
+            clean = _valid_reading_state(v)
+            if clean is not None:
+                readings[k] = clean
     return {
         "seq": seq if isinstance(seq, int) and not isinstance(seq, bool) else None,
         "timers": [t for t in raw["timers"] if _valid_timer(t)]
@@ -401,6 +622,7 @@ def _state_shape(raw):
         if isinstance(raw.get("renewals_seen"), list) else None,
         "certs_seen": [k for k in raw["certs_seen"] if isinstance(k, str)]
         if isinstance(raw.get("certs_seen"), list) else None,
+        "readings": readings,
     }
 
 
@@ -552,6 +774,79 @@ def compose_rite(key, state, event, view, rites):
             "body": "\n".join(lines),
             "priority": "high" if state == "down" else "default",
             "link": _link(), "tags": [state, "rite"]}
+
+
+_WINDOW_WORDS = {"24h": "24 hours", "7d": "7 days", "30d": "30 days", "90d": "90 days"}
+
+
+def _pct_text(value):
+    return f"{float(value):.2f}".rstrip("0").rstrip(".") + "%"
+
+
+def _wait_words(minutes):
+    n = int(minutes or 0)
+    if n >= 60 and n % 60 == 0:
+        return "an hour" if n == 60 else f"{n // 60} hours"
+    return "1 minute" if n == 1 else f"{n} minutes"
+
+
+def compose_reading(rule, transition, value, view, services, at=None, answered=None):
+    places, _, _ = _visible_targets(view)
+    target = rule.get("target") or {}
+    tkind, tid = target_kind(target.get("kind")), target.get("id")
+    lines = []
+    if tkind == "service":
+        pid = services.get(tid)
+        place = _name(places, pid) if pid else ""
+        label = tid
+        for link_entry in (places.get(pid) or {}).get("links") or []:
+            from engines.places import service_key
+            if isinstance(link_entry, dict) and service_key(pid, link_entry) == tid:
+                label = str(link_entry.get("label") or tid)
+                break
+        subject = f"{label} on {place}" if place else label
+        lines.append(f"Service: {subject}")
+        link = _link("place=" + quote(pid, safe="")) if pid else _link()
+        extra_tags = ["service"]
+    else:
+        node = places.get(tid) or {}
+        subject = _name(places, tid)
+        if node.get("role"):
+            lines.append(f"What it is for: {node['role']}")
+        link = _link("place=" + quote(tid, safe=""))
+        extra_tags = []
+
+    when = _when(at)
+    when_tail = f" at {when}" if when else ""
+    measure = rule.get("measure")
+    limit = rule.get("limit")
+    if measure == "ms":
+        val_i = int(round(value))
+        lim_i = int(limit)
+        if transition == "crossed":
+            title = f"{subject} is slow ({val_i} ms)"
+            for_m = int(rule.get("for_minutes") or 0)
+            stayed = f", stayed over for {_wait_words(for_m)}" if for_m > 0 else ""
+            lines.append(f"Response time: {val_i} ms (limit {lim_i} ms{stayed}){when_tail}.")
+            tags = ["slow", *extra_tags]
+        else:
+            title = f"{subject} response time is back within {lim_i} ms ({val_i} ms)"
+            lines.append(f"Response time: {val_i} ms (limit {lim_i} ms){when_tail}.")
+            tags = ["recovered", *extra_tags]
+    else:
+        val_str = _pct_text(value)
+        lim_str = _pct_text(limit)
+        win_words = _WINDOW_WORDS.get(rule.get("window"), str(rule.get("window") or ""))
+        checks_part = f", {int(answered)} checks" if isinstance(answered, int) and not isinstance(answered, bool) else ""
+        if transition == "crossed":
+            title = f"{subject} uptime is below {lim_str} ({val_str})"
+            tags = ["uptime", *extra_tags]
+        else:
+            title = f"{subject} uptime recovered ({val_str})"
+            tags = ["recovered", "uptime", *extra_tags]
+        lines.append(f"Uptime over {win_words}: {val_str} (limit {lim_str}{checks_part}){when_tail}.")
+    return {"title": title, "body": "\n".join(lines), "priority": "default",
+            "link": link, "tags": tags}
 
 
 MODE_DAYS = 7
@@ -794,27 +1089,32 @@ class _Run:
         return (len(self.state["sent"].get(dest_id, [])) < PER_DESTINATION_PER_MINUTE
                 and len(self.state["all"]) < PER_HOUR)
 
-    def _entry(self, rule_id, dest, event_ids, outcome, status=None, why=None, folded=None):
+    def _entry(self, rule_id, dest, event_ids, outcome, status=None, why=None,
+               folded=None, transition=None):
         entry = {"at": iso_utc(self.now), "rule": rule_id, "destination": dest.get("name"),
                  "events": list(event_ids), "outcome": outcome, "status": status, "why": why}
         if folded:
             entry["folded"] = folded
+        if transition in ("crossed", "recovered"):
+            entry["transition"] = transition
         return entry
 
-    def failed(self, rule_id, dest, event_ids, why):
-        self.logs.append(self._entry(rule_id, dest, event_ids, "blocked", why=why))
+    def failed(self, rule_id, dest, event_ids, why, transition=None):
+        self.logs.append(self._entry(rule_id, dest, event_ids, "blocked", why=why,
+                                     transition=transition))
 
     def fold(self, dest, event_ids):
         bucket = self.state["folded"].setdefault(dest["id"], {"count": 0, "events": []})
         bucket["count"] += 1
         bucket["events"] = ((bucket.get("events") or []) + list(event_ids))[-100:]
 
-    def deliver(self, rule_id, dest, message, event_ids, folded=None, timers=()):
+    def deliver(self, rule_id, dest, message, event_ids, folded=None, timers=(), transition=None):
         if any((self.hidden and self.hidden.search(t))
                or (self.hidden_slugs and self.hidden_slugs.in_text(t))
                for t in _texts(message)):
             self.logs.append(self._entry(rule_id, dest, event_ids, "blocked",
-                                         why="would name a hidden host", folded=folded))
+                                         why="would name a hidden host", folded=folded,
+                                         transition=transition))
             return "blocked"
         if not self.allowed(dest["id"]):
             if any(t.get("tries") for t in timers):
@@ -830,7 +1130,8 @@ class _Run:
         self.state["sent"].setdefault(dest["id"], []).append(self.now)
         outcome = result.get("outcome") or "unreachable"
         self.logs.append(self._entry(rule_id, dest, event_ids, outcome,
-                                     result.get("status"), result.get("why"), folded=folded))
+                                     result.get("status"), result.get("why"), folded=folded,
+                                     transition=transition))
         if outcome == "delivered":
             self.sent += 1
             if event_ids:
@@ -910,9 +1211,9 @@ def _idle():
         with exclusive(lock_for(settings.ALERTS_STATE_PATH), timeout=LOCK_WAIT):
             state = _STATE.load()
             seq = events.current_seq()
-            if state["seq"] == seq and not state["timers"]:
+            if state["seq"] == seq and not state["timers"] and not state["readings"]:
                 return
-            state["seq"], state["timers"] = seq, []
+            state["seq"], state["timers"], state["readings"] = seq, [], {}
             _STATE.save(state)
     except LockTimeout:
         pass
@@ -985,7 +1286,8 @@ def _tick_locked(run, doc, feed, data, now, ctx):
     services = _visible_services(view)
     rites = _visible_rites(view)
     rules = [r for r in doc["rules"]
-             if rule_on(r) and isinstance(r.get("destination"), str)
+             if rule_on(r) and _rule_kind(r) == "state"
+             and isinstance(r.get("destination"), str)
              and r["destination"] in dests and isinstance(r.get("id"), str)
              and isinstance(r.get("target"), dict) and isinstance(r.get("to"), list)
              and all(isinstance(s, str) for s in r["to"])
@@ -1306,6 +1608,8 @@ def _tick_locked(run, doc, feed, data, now, ctx):
         if message:
             run.deliver("certificate", dest, message, [], timers=[timer])
 
+    _judge_readings(run, doc, view, data, services, nodes, under, svc_states, svc_under, now)
+
     digest = doc["digest"]
     local = time.localtime(now)
     today = time.strftime("%Y-%m-%d", local)
@@ -1328,6 +1632,281 @@ def _tick_locked(run, doc, feed, data, now, ctx):
         if message:
             timer = retry or {"kind": "digest"}
             run.deliver("digest", dest, message, [], timers=[timer])
+
+
+def _reading_suppressed(rule, nodes, under, svc_states, svc_under, services):
+    target = rule["target"]
+    tkind, tid = target_kind(target["kind"]), target["id"]
+    if tkind == "place":
+        pinfo = nodes.get(tid) if isinstance(nodes.get(tid), dict) else {}
+        return (tid in under or pinfo.get("state") in ("maintenance", "slumbering")
+                or bool(pinfo.get("planned")))
+    pid = services.get(tid)
+    sinfo = svc_states.get(tid) if isinstance(svc_states.get(tid), dict) else {}
+    pinfo = nodes.get(pid) if pid and isinstance(nodes.get(pid), dict) else {}
+    return (tid in svc_under or sinfo.get("state") in ("maintenance", "slumbering")
+            or (pid is not None and (pid in under or pinfo.get("state") in ("maintenance", "slumbering")
+                                     or bool(pinfo.get("planned")))))
+
+
+def _drop_reading_timers(timers, rid, transition=None):
+    timers[:] = [t for t in timers if not (
+        t.get("kind") == "reading" and t.get("rule") == rid
+        and (transition is None or t.get("transition") == transition))]
+
+
+def _judge_ms_rule(rule, rec, target_obj, checks_store, factor, suppressed, parent_down, now, sig,
+                   readings, timers, pending_sends):
+    rid = rule["id"]
+    if suppressed or parent_down:
+        if rec is not None:
+            rec["since"], rec["streak"] = None, 0
+        return
+    import watch
+    reading = watch.latest_reading(checks_store, target_obj, now, factor=factor)
+    if reading["status"] != "ok":
+        if rec is not None:
+            rec["since"], rec["streak"] = None, 0
+        return
+    val, heard = reading["ms"], reading["heard"]
+    if rec is not None and rec.get("last_heard") is not None and heard <= rec["last_heard"]:
+        return
+    is_over = val > int(rule["limit"])
+    if rec is None:
+        readings[rid] = {
+            "status": "over" if is_over else "ok",
+            "since": None, "streak": 0,
+            "last_heard": heard, "last_value": val, "checked_hour": None,
+            "over_since": iso_utc(now) if is_over else None,
+            "told": False, "sig": sig,
+        }
+        return
+    rec["last_heard"], rec["last_value"] = heard, val
+    wait_s = 60 * int(rule.get("for_minutes") or 0)
+    if rec["status"] == "ok":
+        if not is_over:
+            rec["since"], rec["streak"] = None, 0
+            return
+        if rec["since"] is None:
+            rec["since"], rec["streak"] = heard, 1
+        else:
+            rec["streak"] += 1
+        if wait_s == 0 or heard - rec["since"] >= wait_s:
+            rec["status"] = "over"
+            rec["since"], rec["streak"] = None, 0
+            rec["over_since"] = iso_utc(now)
+            rec["told"] = False
+            _drop_reading_timers(timers, rid, "recovered")
+            pending_sends.append((rule, "crossed", val, None, iso_utc(now), sig))
+    else:
+        if is_over:
+            rec["since"], rec["streak"] = None, 0
+            return
+        if rec["since"] is None:
+            rec["since"], rec["streak"] = heard, 1
+        else:
+            rec["streak"] += 1
+        ready = (wait_s == 0 and rec["streak"] >= 2) or (wait_s > 0 and heard - rec["since"] >= wait_s)
+        if ready:
+            was_told = rec["told"]
+            rec["status"] = "ok"
+            rec["since"], rec["streak"] = None, 0
+            rec["over_since"] = None
+            rec["told"] = False
+            _drop_reading_timers(timers, rid, "crossed")
+            if was_told:
+                pending_sends.append((rule, "recovered", val, None, iso_utc(now), sig))
+
+
+def _judge_uptime_rule(rule, rec, row, current_hour, now, sig, readings, timers, pending_sends):
+    rid = rule["id"]
+    win = rule["window"]
+    answered = int((row or {}).get("answered") or 0)
+    hours = int((row or {}).get("hours") or 0)
+    val = (row or {}).get("uptime")
+    if val is None or answered < UPTIME_MIN_ANSWERED or hours < UPTIME_MIN_HOURS[win]:
+        if rec is not None:
+            rec["checked_hour"] = current_hour
+            rec["streak"] = 0
+        return
+    is_over = val < float(rule["limit"])
+    if rec is None:
+        readings[rid] = {
+            "status": "over" if is_over else "ok",
+            "since": None, "streak": 0,
+            "last_heard": None, "last_value": val,
+            "checked_hour": current_hour,
+            "over_since": iso_utc(now) if is_over else None,
+            "told": False, "sig": sig,
+        }
+        return
+    rec["checked_hour"] = current_hour
+    rec["last_value"] = val
+    if rec["status"] == "ok":
+        if is_over:
+            rec["status"] = "over"
+            rec["streak"] = 0
+            rec["over_since"] = iso_utc(now)
+            rec["told"] = False
+            _drop_reading_timers(timers, rid, "recovered")
+            pending_sends.append((rule, "crossed", val, answered, iso_utc(now), sig))
+        else:
+            rec["streak"] = 0
+    else:
+        if is_over:
+            rec["streak"] = 0
+            return
+        rec["streak"] += 1
+        if rec["streak"] >= 2:
+            was_told = rec["told"]
+            rec["status"] = "ok"
+            rec["streak"] = 0
+            rec["over_since"] = None
+            rec["told"] = False
+            _drop_reading_timers(timers, rid, "crossed")
+            if was_told:
+                pending_sends.append((rule, "recovered", val, answered, iso_utc(now), sig))
+
+
+def _judge_readings(run, doc, view, data, services, nodes, under, svc_states, svc_under, now):
+    state, dests = run.state, run.dests
+    raw_reading = [r for r in doc["rules"] if isinstance(r, dict) and rule_on(r) and _rule_kind(r) == "reading"]
+    if not raw_reading:
+        state["readings"] = {}
+        state["timers"][:] = [t for t in state["timers"] if t.get("kind") != "reading"]
+        return
+    import demofigures
+    if demofigures.enabled() or settings.bundled_shown():
+        return
+
+    import watch
+    ms_max = ms_limit_max()
+    valid = [r for r in raw_reading if _valid_reading_rule(r, dests, ms_max)]
+    view_targets = {(t.kind, t.key): t for t in watch.targets(view)
+                    if t.kind not in watch.SHADOW_KINDS and t.kind in READING_TARGETS}
+    active = {}
+    sigs = {}
+    for r in valid:
+        target = r["target"]
+        pair = (target_kind(target["kind"]), target["id"])
+        if pair in view_targets:
+            active[r["id"]] = r
+            sigs[r["id"]] = _reading_sig(r)
+
+    readings = state["readings"]
+    for rid in list(readings):
+        if rid not in active or readings[rid].get("sig") != sigs[rid]:
+            readings.pop(rid, None)
+            _drop_reading_timers(state["timers"], rid)
+    for t in list(state["timers"]):
+        if t.get("kind") != "reading":
+            continue
+        rid = t.get("rule")
+        r = active.get(rid)
+        if r is None or t.get("sig") != sigs[rid] or t.get("destination") != r["destination"]:
+            state["timers"].remove(t)
+
+    if not active:
+        return
+
+    ms_rules = [r for r in active.values() if r["measure"] == "ms"]
+    uptime_rules = [r for r in active.values() if r["measure"] == "uptime"]
+    pending_sends = []
+
+    if ms_rules:
+        factor = watch.stretch(watch.targets(clean_data(data)))
+        checks_store = watch.load()
+        for r in ms_rules:
+            rid = r["id"]
+            try:
+                pair = (target_kind(r["target"]["kind"]), r["target"]["id"])
+                suppressed = _reading_suppressed(r, nodes, under, svc_states, svc_under, services)
+                parent_down = False
+                if pair[0] == "service":
+                    pid = services.get(pair[1])
+                    pinfo = nodes.get(pid) if pid and isinstance(nodes.get(pid), dict) else {}
+                    parent_down = pinfo.get("state") == "down"
+                _judge_ms_rule(r, readings.get(rid), view_targets[pair], checks_store, factor,
+                               suppressed, parent_down, now, sigs[rid], readings, state["timers"],
+                               pending_sends)
+            except Exception:
+                log.warning("alerts: skipped reading rule %s it could not judge", rid, exc_info=True)
+
+    if uptime_rules:
+        import watch_history
+        current_hour = watch_history.hour_floor(now)
+        due_uptime = []
+        ckeys_by_days = {}
+        for r in uptime_rules:
+            rid = r["id"]
+            rec = readings.get(rid)
+            if rec is not None and rec.get("checked_hour") == current_hour:
+                continue
+            if _reading_suppressed(r, nodes, under, svc_states, svc_under, services):
+                if rec is not None:
+                    rec["streak"] = 0
+                continue
+            pair = (target_kind(r["target"]["kind"]), r["target"]["id"])
+            ckey = view_targets[pair].ckey
+            days = UPTIME_WINDOW_DAYS[r["window"]]
+            due_uptime.append((r, days, ckey))
+            ckeys_by_days.setdefault(days, set()).add(ckey)
+        if due_uptime:
+            summary = watch_history.uptime_summary(ckeys_by_days, now=now)
+            if summary is not None:
+                for r, days, ckey in due_uptime:
+                    rid = r["id"]
+                    try:
+                        _judge_uptime_rule(r, readings.get(rid), summary.get((days, ckey)),
+                                           current_hour, now, sigs[rid], readings, state["timers"],
+                                           pending_sends)
+                    except Exception:
+                        log.warning("alerts: skipped reading rule %s it could not judge", rid, exc_info=True)
+
+    for t in list(state["timers"]):
+        if t.get("kind") != "reading":
+            continue
+        rid = t["rule"]
+        r = active.get(rid)
+        rec = readings.get(rid)
+        if r is None or rec is None:
+            state["timers"].remove(t)
+            continue
+        if (t["transition"] == "crossed" and rec["status"] != "over") or (
+                t["transition"] == "recovered" and rec["status"] != "ok"):
+            state["timers"].remove(t)
+            continue
+        if t["due"] > now or not run.allowed(t["destination"]):
+            continue
+        if _reading_suppressed(r, nodes, under, svc_states, svc_under, services):
+            continue
+        state["timers"].remove(t)
+        dest = dests[r["destination"]]
+        try:
+            message = compose_reading(r, t["transition"], t["value"], view, services,
+                                      at=t.get("at"), answered=t.get("answered"))
+        except Exception as e:
+            log.warning("alerts: could not compose a reading message: %s", type(e).__name__, exc_info=True)
+            run.failed(rid, dest, [], "the message could not be put together", transition=t["transition"])
+            continue
+        outcome = run.deliver(rid, dest, message, [], timers=[t], transition=t["transition"])
+        if t["transition"] == "crossed" and outcome in ("delivered", "folded"):
+            rec["told"] = True
+
+    for r, transition, value, answered, at, sig in pending_sends:
+        rid = r["id"]
+        dest = dests[r["destination"]]
+        try:
+            message = compose_reading(r, transition, value, view, services, at=at, answered=answered)
+        except Exception as e:
+            log.warning("alerts: could not compose a reading message: %s", type(e).__name__, exc_info=True)
+            run.failed(rid, dest, [], "the message could not be put together", transition=transition)
+            continue
+        timer = {"kind": "reading", "rule": rid, "transition": transition, "sig": sig,
+                 "value": value, "answered": answered, "at": at}
+        outcome = run.deliver(rid, dest, message, [], timers=[timer], transition=transition)
+        if transition == "crossed" and outcome in ("delivered", "folded") and rid in readings:
+            readings[rid]["told"] = True
 
 
 def instance_title(data):

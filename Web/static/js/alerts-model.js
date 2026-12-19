@@ -87,9 +87,40 @@ export const ALERTS_TEXT = {
   alerts_resolution_off: 'Atlas measures a wait at the annals\' poll, which is off.',
   alerts_rule_on: 'Send by this rule',
   alerts_rule_paused: 'paused',
+  alerts_rule_over: 'over limit',
   alerts_suspended: 'Suspended: what it watches is hidden from a viewer with no groups, so nothing about it is sent.',
+  alerts_suspended_check: 'Suspended: this target has no built-in check Atlas records, so nothing is sent.',
   alerts_rule_now: 'When {target} goes {states}, send to {dest} at once.',
   alerts_rule_wait: 'When {target} goes {states} and stays for {wait}, send to {dest}.',
+  alerts_f_watch: 'Watch',
+  alerts_w_state: 'State change',
+  alerts_w_ms: 'Response time',
+  alerts_w_uptime: 'Uptime',
+  alerts_w_no_check: 'Needs a built-in check of its own. Add one in Check… to watch response time or uptime.',
+  alerts_w_kuma: 'Watched by Kuma. Response time and uptime rules read Atlas\'s own built-in checks only.',
+  alerts_f_limit_ms: 'Slower than (ms)',
+  alerts_f_limit_uptime: 'Below (%)',
+  alerts_f_window: 'Over',
+  alerts_win_24h: '24 hours',
+  alerts_win_7d: '7 days',
+  alerts_win_30d: '30 days',
+  alerts_win_90d: '90 days',
+  alerts_rule_ms_now: 'When {target} is slower than {limit} ms, send to {dest} at once.',
+  alerts_rule_ms_wait: 'When {target} is slower than {limit} ms and stays for {wait}, send to {dest}.',
+  alerts_rule_uptime: 'When {target} has uptime below {limit}% over {window}, send to {dest}.',
+  alerts_check_resolution: 'This check asks every {every} seconds, and alerts look every {n} seconds.',
+  alerts_check_short_wait: 'A wait shorter than the check\'s interval ({every} seconds) waits for at least two slow answers.',
+  alerts_uptime_note: 'Checked once an hour from built-in check history. Needs a quarter of the window and 12 answered checks before it sends.',
+  alerts_need_limit_ms: 'The response time limit is a whole number of milliseconds from {min} to {max}.',
+  alerts_need_limit_uptime: 'The uptime limit is a percentage above 0 and at most 100.',
+  alerts_need_window: 'Pick a window: 24 hours, 7 days, 30 days or 90 days.',
+  alerts_over_ms: 'Over limit now: {value} ms (since {when}).',
+  alerts_over_ms_nodate: 'Over limit now: {value} ms.',
+  alerts_over_uptime: 'Over limit now: {value}% over {window} (since {when}).',
+  alerts_over_uptime_nodate: 'Over limit now: {value}% over {window}.',
+  alerts_status_over_one: '1 rule over limit',
+  alerts_status_over_many: '{n} rules over limit',
+  alerts_t_over: 'Over limit now',
   alerts_t_place: '{name}',
   alerts_t_collection: 'any host in the collection {name}',
   alerts_t_network: 'any host on the network {name}',
@@ -188,7 +219,10 @@ export const ALERTS_TEXT = {
   alerts_l_fold: 'The changes held back by the rate limit',
   alerts_l_one: '1 change',
   alerts_l_many: '{n} changes',
+  alerts_l_crossed: 'crossed limit',
+  alerts_l_recovered: 'recovered',
   alerts_l_line: '{what} to {dest}: {outcome}.',
+  alerts_l_line_t: '{what} ({transition}) to {dest}: {outcome}.',
   alerts_l_line_n: '{what}, {count}, to {dest}: {outcome}.',
 
   alerts_setup_title: 'ALERTS',
@@ -250,6 +284,9 @@ export function destinationValues(fields, read) {
 export const ruleOn = (rule) => ((rule && rule.enabled) ?? true) === true;
 
 export const TARGETS = ['place', 'collection', 'network', 'service', 'rite'];
+export const READING_WINDOWS = ['24h', '7d', '30d', '90d'];
+export const isReadingRule = (rule) => Boolean(rule && typeof rule === 'object' && rule.kind === 'reading');
+export const windowPhrase = (win, t = plainT) => (ALERTS_TEXT[`alerts_win_${win}`] ? t(`alerts_win_${win}`) : String(win || ''));
 
 const list = (v) => (Array.isArray(v) ? v : []);
 const blank = (v) => v === null || v === undefined || String(v).trim() === '';
@@ -349,11 +386,22 @@ const destName = (id, destinations) => {
 
 export function ruleSentence(rule, { data, destinations } = {}, t = plainT) {
   const r = rule || {};
+  const target = targetPhrase(r.target, data, t);
+  const dest = destName(r.destination, destinations) || t('alerts_nowhere');
+  if (isReadingRule(r)) {
+    const limit = blank(r.limit) ? '…' : String(r.limit);
+    if (r.measure === 'uptime') {
+      return t('alerts_rule_uptime', { target, limit, window: windowPhrase(r.window, t), dest });
+    }
+    const n = Number(r.for_minutes) || 0;
+    if (n <= 0) return t('alerts_rule_ms_now', { target, limit, dest });
+    return t('alerts_rule_ms_wait', { target, limit, wait: waitPhrase(n, t), dest });
+  }
   const states = list(r.to).filter((s) => !blank(s));
   const vars = {
-    target: targetPhrase(r.target, data, t),
+    target,
     states: states.length ? listWords(states.map((s) => goes(s, t)), t) : t('alerts_go_none'),
-    dest: destName(r.destination, destinations) || t('alerts_nowhere'),
+    dest,
   };
   const n = Number(r.for_minutes) || 0;
   if (n <= 0) return t('alerts_rule_now', vars);
@@ -431,13 +479,33 @@ export function checkDestination(dest, { hosts, kinds } = {}, t = plainT) {
   return out;
 }
 
-export function checkRule(rule, { destinations } = {}, t = plainT) {
+export function checkRule(rule, { destinations, readingLimits } = {}, t = plainT) {
   const r = rule || {};
   const out = [];
   if (blank(r.name)) out.push({ field: 'name', text: t('alerts_need_name') });
-  if (!TARGETS.includes(r.target?.kind) || blank(r.target?.id)) out.push({ field: 'target', text: t('alerts_need_target') });
-  if (!list(r.to).filter((s) => !blank(s)).length) out.push({ field: 'to', text: t('alerts_need_state') });
-  if (!wholeIn(r.for_minutes ?? 0, 0, 1440)) out.push({ field: 'for_minutes', text: t('alerts_need_minutes') });
+  if (isReadingRule(r)) {
+    if (!['place', 'service'].includes(r.target?.kind) || blank(r.target?.id)) {
+      out.push({ field: 'target', text: t('alerts_need_target') });
+    }
+    if (r.measure === 'uptime') {
+      const n = blank(r.limit) ? NaN : Number(r.limit);
+      if (!Number.isFinite(n) || n <= 0 || n > 100 || Math.round(n * 100) / 100 !== n) {
+        out.push({ field: 'limit', text: t('alerts_need_limit_uptime') });
+      }
+      if (!READING_WINDOWS.includes(r.window)) out.push({ field: 'window', text: t('alerts_need_window') });
+    } else {
+      const msMin = Number(readingLimits?.ms_min) || 10;
+      const msMax = Number(readingLimits?.ms_max) || 10000;
+      if (!wholeIn(r.limit, msMin, msMax)) {
+        out.push({ field: 'limit', text: t('alerts_need_limit_ms', { min: msMin, max: msMax }) });
+      }
+      if (!wholeIn(r.for_minutes ?? 0, 0, 1440)) out.push({ field: 'for_minutes', text: t('alerts_need_minutes') });
+    }
+  } else {
+    if (!TARGETS.includes(r.target?.kind) || blank(r.target?.id)) out.push({ field: 'target', text: t('alerts_need_target') });
+    if (!list(r.to).filter((s) => !blank(s)).length) out.push({ field: 'to', text: t('alerts_need_state') });
+    if (!wholeIn(r.for_minutes ?? 0, 0, 1440)) out.push({ field: 'for_minutes', text: t('alerts_need_minutes') });
+  }
   if (!list(destinations).length) out.push({ field: 'destination', text: t('alerts_need_dest_first') });
   else if (blank(r.destination)) out.push({ field: 'destination', text: t('alerts_need_dest') });
   return out;
@@ -477,6 +545,7 @@ export function slugFor(name, taken = [], fallback = 'alert') {
 
 const FIELD_WORDS = [
   [/sends to a destination|destination that does not exist/i, 'destination'],
+  [/target|cannot be alerted|reading rule watches|no built-in check/i, 'target'],
   [/sender address/i, 'from_addr'],
   [/recipient address/i, 'to_addr'],
   [/address|url\b|ATLAS_ALERT_HOSTS|\bport\b|\bhost\b|topic|loopback/i, 'url'],
@@ -484,7 +553,9 @@ const FIELD_WORDS = [
   [/secret/i, 'secret'],
   [/\bnote\b/i, 'note'],
   [/\bname\b/i, 'name'],
-  [/target|cannot be alerted/i, 'target'],
+  [/response time limit|uptime limit|percentage above|milliseconds from/i, 'limit'],
+  [/uptime window|24h, 7d/i, 'window'],
+  [/measure|compares above|compares below/i, 'watch'],
   [/\bstates?\b/i, 'to'],
   [/how long|minutes/i, 'for_minutes'],
   [/\bkind\b/i, 'kind'],
@@ -534,6 +605,28 @@ export function suspendedIds(body) {
   return ids;
 }
 
+export const suspendedWhy = (body, id) => {
+  const map = body?.status?.suspended_why;
+  return map && typeof map === 'object' ? String(map[String(id)] || '') : '';
+};
+
+export const overMap = (body) => {
+  const map = body?.status?.over;
+  return map && typeof map === 'object' ? map : {};
+};
+
+export function overLine(rule, entry, stampFn, t = plainT) {
+  if (!entry || typeof entry !== 'object') return '';
+  const at = toMs(entry.since);
+  const when = at !== null && stampFn ? stampFn(at) : '';
+  const value = entry.value === null || entry.value === undefined ? '…' : String(entry.value);
+  if (rule?.measure === 'uptime') {
+    const window = windowPhrase(rule.window, t);
+    return when ? t('alerts_over_uptime', { value, window, when }) : t('alerts_over_uptime_nodate', { value, window });
+  }
+  return when ? t('alerts_over_ms', { value, when }) : t('alerts_over_ms_nodate', { value });
+}
+
 export const pollRunning = (status) => Number(status?.poll_seconds) > 0 && status?.poll_running !== false;
 
 export function onOff(status, t = plainT) {
@@ -568,6 +661,8 @@ export function statusBits(status, clock, t = plainT) {
     : Number(s.poll_seconds) > 0 ? t('alerts_poll_stopped') : t('alerts_poll_off'));
   const at = toMs(s.last_tick);
   bits.push(at === null ? t('alerts_tick_never') : t('alerts_tick', { when: clock(at) }));
+  const overN = s.over && typeof s.over === 'object' ? Object.keys(s.over).length : 0;
+  if (overN > 0) bits.push(overN === 1 ? t('alerts_status_over_one') : t('alerts_status_over_many', { n: overN }));
   return bits;
 }
 
@@ -661,9 +756,13 @@ export function deliveryLine(row, { rules, destinations } = {}, t = plainT) {
   const dest = destName(r.destination, destinations) || t('alerts_nowhere');
   let outcome = outcomeWord(r.outcome, r.status, t);
   if (!blank(r.why) && r.outcome !== 'delivered') outcome += `: ${String(r.why).trim()}`;
-  return n > 0
-    ? t('alerts_l_line_n', { what, count: n === 1 ? t('alerts_l_one') : t('alerts_l_many', { n }), dest, outcome })
-    : t('alerts_l_line', { what, dest, outcome });
+  if (n > 0) {
+    return t('alerts_l_line_n', { what, count: n === 1 ? t('alerts_l_one') : t('alerts_l_many', { n }), dest, outcome });
+  }
+  if (r.transition === 'crossed' || r.transition === 'recovered') {
+    return t('alerts_l_line_t', { what, transition: t(`alerts_l_${r.transition}`), dest, outcome });
+  }
+  return t('alerts_l_line', { what, dest, outcome });
 }
 
 export function sentNote(sent, t = plainT) {

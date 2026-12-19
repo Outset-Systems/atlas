@@ -54,6 +54,8 @@ def _status(doc, data):
         "poll_running": annalist.liveness()["running"],
         "last_tick": alerts.last_tick(),
         "suspended": alerts.suspended(doc, data),
+        "suspended_why": alerts.suspended_reasons(doc, data),
+        "over": alerts.over_limit(doc, data),
         "held": alerts.held_places(data),
     }
 
@@ -69,7 +71,9 @@ def alerts_read():
     data = _data()
     return jsonify({"doc": alerts.for_reading(doc), "stamp": stamp,
                     "status": _status(doc, data), "states": sorted(NODE_STATES),
-                    "kinds": senders.declarations(), "supports": {"uncharted": True}})
+                    "kinds": senders.declarations(),
+                    "supports": {"uncharted": True, "reading": True},
+                    "reading_limits": {"ms_min": alerts.MS_LIMIT_MIN, "ms_max": alerts.ms_limit_max()}})
 
 
 def _bind(incoming, stored_by_id):

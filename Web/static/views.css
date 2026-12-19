@@ -296,6 +296,8 @@ body.phone .nv-svc.nv-thing > .nv-svc-host { grid-column: 2; grid-row: 2; }
 .nv-bell-i { width: 13px; height: 13px; opacity: 0.55; }
 .nv-bell-lit { color: var(--text); }
 .nv-bell-lit .nv-bell-i { opacity: 1; }
+.nv-bell-over { color: var(--sem-warn); }
+.nv-bell-over .nv-bell-i { opacity: 1; }
 .nv-bell-n { font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; font-variant-numeric: tabular-nums; }
 .nv-bell:hover, .nv-bell.on { color: var(--gilt); border-color: rgba(var(--gilt-rgb), 0.3); }
 .nv-bell.on .nv-bell-i { opacity: 1; }
@@ -720,6 +722,7 @@ body.phone .ov-notes { margin-left: auto; min-height: 30px; padding: 4px 10px; }
   border-bottom: 1px solid color-mix(in srgb, var(--ink-line) 60%, transparent);
   border-left: 2px solid transparent;
 }
+.al-row.al-over { border-left-color: var(--sem-warn); }
 .al-row.al-editing { border-left-color: var(--gilt); }
 .al-row.al-paused .al-sentence { color: var(--text-dim); }
 .al-row-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; }
@@ -729,6 +732,7 @@ body.phone .ov-notes { margin-left: auto; min-height: 30px; padding: 4px 10px; }
   text-transform: uppercase; color: var(--text-dim);
 }
 .al-tag { border: 1px solid var(--ink-line); border-radius: 20px; padding: 1px 8px; }
+.al-tag-over { border-color: var(--sem-warn); color: var(--sem-warn); }
 .al-acts { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
 .al-sentence {
   margin: 0; font-family: 'Alegreya Sans', sans-serif; font-size: 1.02rem; line-height: 1.45; color: var(--text);

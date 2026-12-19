@@ -83,7 +83,7 @@ this one explain how the main ones work together.
 | Wiring and names | `topology.py` (the wiring as a graph: paths to the head, the connections sheet), `topology_layout.py` (where an admin put each card on the WIRING canvas), `names.py` (every DNS name the map uses and what it is meant to be), `renames.py` (when a service is renamed, moves the collections, repair windows and alert rules that name it; off unless the map turns it on), `certs.py` (days left on a certificate) |
 | Live health | `signals.py` and `engines/` (the sources and the merged feed), `watch.py` (Atlas's own checks), `shadow.py` (those checks counted beside Kuma's monitors), `diagnose.py` (one host asked as a chain, "where does it break?"), `annalist.py` (the background poll), `events.py` (the event history), `dependencies.py`, `heartbeats.py` and `maintenance.py` (scheduled jobs and repair windows) |
 | What the page reads | `overview.py` (OVERVIEW's facts), `roster_query.py` (filter, sort and page for the hosts table), `favourite_opens.py` (how often each favourite is opened), `chart_catalogue.py` and `demofigures.py` (charts, and the demo lab's invented ones), `embeddable.py` (may this service be shown in a pane?), `whois.py` |
-| Alerts, tripwires, renewals | `alerts.py` (rules, the digest, what a message may say), `alert_send.py` (the allow-list, the send, the delivery log), `senders/` (one module per kind of destination: ntfy, Gotify, webhook, Discord), `tripwires.py`, `renewals.py` |
+| Alerts, tripwires, renewals | `alerts.py` (state and reading rules, the digest, what a message may say), `alert_send.py` (the allow-list, the send, the delivery log), `senders/` (one module per kind of destination: ntfy, Gotify, webhook, Discord, Slack, email), `tripwires.py`, `renewals.py` |
 | Bringing things in | `connections.py` and `importers/` (systems an Atlas reads, for review), `discovery.py` (scans, leases and the survey inbox), `suggest.py` (a suggested type for a found device), `ingest.py` (the relay's token gate and limits), `relayed.py` (the last snapshot a relay pushed for review), `integrations.py` (source settings saved from the page) |
 | Scripts and AI agents | `api_tokens.py`, `token_log.py`, `cloud_view.py` (the reduced view a cloud token reads), `mcp_tools.py`, `mcp_stdio.py` (`cli.py mcp`, a pipe to the endpoint), `openapi.py`, `cli.py` |
 | The app manifest and calendar | `outset_manifest.py` (builds and checks `/api/manifest`), `outset_calendar.py` (lays out one day of scheduled blocks for the CALENDAR) |
@@ -402,12 +402,14 @@ the head of the network down, and stops at the first step that fails.
 when more than one could.
 
 **Alerts.** After each build of the feed the same poll calls `alerts.tick`,
-which reads new events and sends what a rule asks for. `alerts.py` decides
-what to say and when; `alert_send.py` decides whether an address may be sent
-to (the `ATLAS_ALERT_HOSTS` allow-list, one pinned name lookup) and writes
-the delivery log. Each kind of destination is one module in `senders/` that
-declares its form fields and builds its message. A touched tripwire and a
-renewal coming due send through the same path.
+which reads new events, judges reading rules against built-in check answers
+(`watch.load`) and hourly rollups (`watch_history`), and sends what a rule asks
+for. `alerts.py` decides what to say and when; `alert_send.py` decides whether
+an address may be sent to (the `ATLAS_ALERT_HOSTS` allow-list, one pinned name
+lookup) and writes the delivery log. Each kind of destination is one module in
+`senders/` that declares its form fields and builds its message. A touched
+tripwire, a certificate coming near lapsing and a renewal coming due send
+through the same path.
 
 ## The front end
 

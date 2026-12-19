@@ -123,9 +123,13 @@ Every picture is in [the README](../README.md); every setting is in
   right now, and Uptime Kuma can still drive the markers if you run it. A
   source that goes down only removes its markers; the map keeps working.
 - **Alerts.** Per host, service, scheduled job, network or collection, to
-  Discord, Slack, email, ntfy, Gotify or a webhook, with an optional daily digest. A
-  touched tripwire, a certificate coming near lapsing and a renewal coming due
-  can send too. Off until an operator turns them on.
+  Discord, Slack, email, ntfy, Gotify or a webhook, with an optional daily digest.
+  A host or service with a built-in check can also alert when response time
+  stays over a millisecond limit or when rolling uptime (24h, 7d, 30d or 90d)
+  falls below a percentage; renaming a service leaves its check history under
+  the old key, so an uptime rule on it waits until the new key has enough
+  history again. A touched tripwire, a certificate coming near lapsing and a
+  renewal coming due can send too. Off until an operator turns them on.
 - **Know what a person checked.** Every host records when it was charted,
   where it came from and whether a person has reviewed it. An import is a
   guess until someone checks it.

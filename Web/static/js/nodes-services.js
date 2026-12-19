@@ -56,8 +56,12 @@ function serviceItem(svc, row, s, rules, flat = '', menu = true) {
       const reaching = AM.rulesReachingService(rules, svc.id, S.roster?.collections || []);
       const n = reaching.length;
       const lit = reaching.some(AM.ruleOn);
-      const label = n ? t('nodes_bell_watched', { name: svc.label, n }) : t('nodes_bell_group', { name: svc.label });
-      bell = `<button type="button" class="nv-bell${lit ? ' nv-bell-lit' : ''}${on ? ' on' : ''}" data-alerts="service" ` +
+      const overMap = AM.overMap(AlertStore.ALERTS.body);
+      const over = reaching.filter((r) => AM.ruleOn(r) && Object.hasOwn(overMap, String(r.id))).length;
+      const label = over
+        ? t('nodes_bell_watched_over', { name: svc.label, n, over })
+        : n ? t('nodes_bell_watched', { name: svc.label, n }) : t('nodes_bell_group', { name: svc.label });
+      bell = `<button type="button" class="nv-bell${lit ? ' nv-bell-lit' : ''}${over ? ' nv-bell-over' : ''}${on ? ' on' : ''}" data-alerts="service" ` +
         `data-id="${esc(svc.id)}" aria-pressed="${on}" aria-label="${esc(label)}" title="${esc(label)}">${BELL}` +
         `<span class="nv-bell-n">${n || ''}</span></button>`;
     }

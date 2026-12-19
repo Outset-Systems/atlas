@@ -215,3 +215,49 @@ def summarize(ckey, days=30, now=None, path=None):
     win_start = end_h - (int(days) * 24 - 1) * 3600
     hours = [r for r in rows if r["at"] >= win_start]
     return {"uptime": uptime, "hours": hours}
+
+
+def uptime_summary(ckeys_by_days, now=None, path=None):
+    where = path_of(path)
+    if not os.path.exists(where) or not os.path.getsize(where):
+        return None
+    ts = time.time() if now is None else float(now)
+    end_h = hour_floor(ts)
+    out = {}
+    queries = []
+    for days, raw_keys in (ckeys_by_days or {}).items():
+        if days not in ALLOWED_DAYS:
+            continue
+        keys = sorted({k for k in raw_keys if isinstance(k, str) and k})
+        if not keys:
+            continue
+        for k in keys:
+            out[(days, k)] = {"uptime": None, "answered": 0, "hours": 0}
+        queries.append((days, keys))
+    if not queries:
+        return out
+    try:
+        with _db(where) as conn:
+            for days, keys in queries:
+                start_h = end_h - (int(days) * 24 - 1) * 3600
+                marks = ",".join("?" for _ in keys)
+                cur = conn.execute(
+                    f"SELECT ckey, "
+                    f"SUM(healthy) + SUM(degraded) AS up, "
+                    f"SUM(healthy) + SUM(degraded) + SUM(down) AS answered, "
+                    f"SUM(CASE WHEN healthy + degraded + down > 0 THEN 1 ELSE 0 END) AS hours "
+                    f"FROM check_hours "
+                    f"WHERE ckey IN ({marks}) AND hour >= ? AND hour <= ? "
+                    f"GROUP BY ckey",
+                    (*keys, start_h, end_h),
+                )
+                for row in cur.fetchall():
+                    ans = int(row["answered"] or 0)
+                    up = int(row["up"] or 0)
+                    hrs = int(row["hours"] or 0)
+                    pct = round(100.0 * up / ans, 2) if ans > 0 else None
+                    out[(days, row["ckey"])] = {"uptime": pct, "answered": ans, "hours": hrs}
+        return out
+    except (sqlite3.Error, OSError) as e:
+        log.debug("watch_history: could not summarize %s (%s)", where, type(e).__name__)
+        return None
