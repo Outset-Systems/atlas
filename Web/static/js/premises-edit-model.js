@@ -3,7 +3,7 @@ import { LEVELS, premiseIndex } from './premises-model.js';
 import { clean } from './locations-model.js';
 
 export const FIELDS = Object.freeze({
-  site: ['address', 'kind'],
+  site: ['address', 'kind', 'country', 'state'],
   building: [],
   floor: ['order'],
   room: ['kind'],
@@ -26,6 +26,33 @@ export function kindChoices(level, stored = '') {
 }
 
 export const kindSelected = (choices, now) => (choices.some((o) => o.value === now) ? now : '');
+
+export const WORKED_OUT = 'Worked out from the map';
+const COUNTRY_CODE = /^[A-Z]{2}$/;
+const STATE_CODE = /^[A-Z]{2}-[A-Z0-9]{1,3}$/;
+const PLACE_CODE = { country: COUNTRY_CODE, state: STATE_CODE };
+const byLabel = (a, b) => a.label.localeCompare(b.label);
+const nameOr = (n, code) => (typeof n === 'string' && n ? n : code);
+function withKept(list, kept, pattern, label) {
+  const code = String(kept || '');
+  if (code && pattern.test(code) && !list.some((o) => o.value === code)) list.push({ value: code, label: label(code) });
+  return list;
+}
+
+export function countryChoices(table, kept = '') {
+  const all = table?.countries && typeof table.countries === 'object' ? table.countries : {};
+  const list = Object.keys(all).filter((code) => COUNTRY_CODE.test(code) && all[code])
+    .map((code) => ({ value: code, label: nameOr(all[code].name, code) })).sort(byLabel);
+  return [{ value: '', label: WORKED_OUT }, ...withKept(list, kept, COUNTRY_CODE, (c) => c)];
+}
+
+export function stateChoices(table, country, kept = '') {
+  const states = Array.isArray(table?.states) ? table.states : [];
+  const list = country ? states.filter((s) => s && s.country === country && STATE_CODE.test(s.code))
+    .map((s) => ({ value: s.code, label: nameOr(s.name, s.code) })).sort(byLabel) : [];
+  const named = (code) => nameOr(states.find((s) => s?.code === code)?.name, code);
+  return [{ value: '', label: WORKED_OUT }, ...withKept(list, kept, STATE_CODE, named)];
+}
 
 export const LEVEL_WORDS = Object.freeze({
   site: 'Site', building: 'Building', floor: 'Floor', room: 'Room', desk: 'Desk',
@@ -136,7 +163,11 @@ export function premiseOps(data, form, editing = '') {
   body.parent = form.parent || (editing ? null : undefined);
   for (const key of FIELDS[level] || []) {
     const raw = form[key];
-    if (key === 'order') body.order = raw === '' || raw === undefined ? null : Number(raw);
+    if (PLACE_CODE[key]) {
+      if (!Object.hasOwn(form, key)) continue;
+      const code = clean(raw);
+      body[key] = PLACE_CODE[key].test(code) ? code : null;
+    } else if (key === 'order') body.order = raw === '' || raw === undefined ? null : Number(raw);
     else body[key] = clean(raw) || null;
   }
   if (level === 'site' && Number.isFinite(form.lat) && Number.isFinite(form.lon)) {

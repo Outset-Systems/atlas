@@ -48,6 +48,11 @@ let swapping = 0;
 let geoWas = 'null';
 
 function shownPicture(style) {
+  const r = picture.region;
+  if (r && A.inRegion?.()) {
+    const under = style ? style.bright === true : own.bright;
+    return { day: r.day, night: artUrl(r.night), bright: under || Boolean(picture.regionBright?.()), geo: r.geo, region: true };
+  }
   return style
     ? { day: artUrl(style.url), night: artUrl(style.night), bright: style.bright === true, geo: style.geo || null }
     : { day: ownSrc, night: artUrl(own.night), bright: own.bright, geo: own.geo };
@@ -60,15 +65,29 @@ function look(style) {
   const geoNow = JSON.stringify(p.geo);
   if (geoNow !== geoWas) { geoWas = geoNow; dispatchEvent(new CustomEvent('atlas:picture')); }
   const onNight = Boolean(p.night) && sameArt(base?.src, p.night);
+  if (p.region) {
+    document.body.classList.toggle('style-bright', p.bright && !onNight);
+    if (base && p.night && !picking()) showFor(base, p, onNight);
+    return;
+  }
   const inRegion = Boolean(A.inRegion?.());
   const planInk = inRegion && (p.night || p.geo) ? Boolean(picture.regionBright?.()) : null;
   document.body.classList.toggle('style-bright', planInk ?? (p.bright && (inRegion || !onNight)));
   if (!base || !p.night || picking() || inRegion) return;
+  showFor(base, p, onNight);
+}
+
+function showFor(base, p, onNight) {
   if (!onNight && !sameArt(base.src, p.day)) return;
   const want = dark() && !refused.has(p.night) ? p.night : p.day;
   if (refused.has(want) || sameArt(base.src, want)) return;
   if (!A.MAPW && !(base.complete && base.naturalWidth)) { waitForBase(base); return; }
   swapTo(base, want);
+}
+
+export function lookAgain() {
+  swapping++;
+  look(stored());
 }
 
 let baseWait = false;
@@ -84,7 +103,7 @@ function swapTo(base, url) {
   const token = ++swapping;
   const img = new Image();
   img.onload = () => {
-    if (token !== swapping || picking() || A.inRegion?.()) return;
+    if (token !== swapping || picking() || (A.inRegion?.() && !picture.region)) return;
     const now = shownPicture(stored());
     const shown = sameArt(base.src, now.day) || sameArt(base.src, now.night);
     const want = dark() && !refused.has(now.night) ? now.night : now.day;

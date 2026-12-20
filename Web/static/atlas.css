@@ -4219,6 +4219,7 @@ body.constellation .mk.active .mk-dot { opacity: 0.35; }
 .rg-tab[data-worst="degraded"] { box-shadow: 0 0 0 1px var(--sem-warn), 0 0 14px 2px var(--sem-warn); }
 .rg-tab[data-worst="maintenance"] { box-shadow: 0 0 0 1px color-mix(in srgb, var(--sem-warn) 70%, transparent), 0 0 10px 1px color-mix(in srgb, var(--sem-warn) 55%, transparent); }
 body.region-open #colophon { opacity: 0; }               
+body:has(.rl-hint.on) #colophon { opacity: 0; }         
 body.region-open #viewport, body.rg-crossing #viewport { background: var(--abyss); }
 body.region-open #sky-realm, body.region-open #chronicle, body.region-open #void-fade,
 body.region-open #void, body.region-open #depths-realm, body.region-open #abyss,
@@ -4262,7 +4263,7 @@ button.rl-crumb:focus-visible { outline: 2px solid var(--gilt-bright); outline-o
 }
 
 .rl-hint {
-  position: fixed; left: 50%; bottom: 28px; z-index: 964; transform: translate(-50%, 8px);
+  position: fixed; left: 50%; bottom: 28px; z-index: 930; transform: translate(-50%, 8px);
   padding: 7px 16px; border-radius: 999px; pointer-events: none;
   background: var(--hint-glass); border: 1px solid rgba(var(--gilt-rgb), 0.4);
   color: var(--text); font: 500 13px/1.3 'Alegreya Sans', sans-serif; letter-spacing: 0.02em;
@@ -4480,7 +4481,7 @@ body.style-bright #overlay.net-on .territory { fill-opacity: 0.16; stroke-opacit
 body { --view-top: var(--crown-clear); }   
 .atlas-view { display: none; }
 body.deck #viewport, body.deck .zoom-stack,
-body.deck .region-lens { display: none; }
+body.deck .region-lens, body.deck .rl-hint { display: none; }
 body.deck .atlas-view:not([hidden]) {
   display: block; position: fixed; inset: 0; z-index: 1;
   overflow-y: auto; overscroll-behavior: contain;
@@ -4564,6 +4565,10 @@ body:is([data-view="overview"], [data-view="nodes"], [data-view="topology"]) #co
 .idx-prem[data-seek] { padding-left: 10px; }
 .idx-prem[data-seek] .idx-role { max-width: 64%; }
 .idx-prem[aria-current="true"] { color: var(--gilt); background: var(--scene-active-bg); border-color: rgba(var(--gilt-rgb), 0.45); }
+.idx-place-head { padding-left: calc(10px + var(--pm-depth, 0) * 14px); }
+.idx-place-head[hidden] { display: none; }
+.idx-place-head .idx-name { color: var(--text-dim); }
+.idx-place-head:is(:hover, :focus-visible) .idx-name { color: var(--gilt-bright); }
 #view-menu { max-height: calc(100svh - var(--crown-clear) - 24px); overflow-y: auto; }
 .premise-bar .pm-fold { cursor: pointer; }
 .premise-bar .pm-fold[aria-expanded="false"] { color: var(--text-dim); }

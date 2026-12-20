@@ -1,6 +1,6 @@
 
 import { REDUCED, esc } from './config.js';
-import { BLOCK_MAX_M, SITE_VIEW, blockHead, blockUnsure, findBuildings, globeMargin, globeNames, globeView, inRing, ownFilters, reachRing, swayAmplitude, swayLon, SWAY_PERIOD_S, tilesNeeded } from './worldmap-model.js';
+import { BLOCK_MAX_M, SITE_VIEW, blockHead, blockUnsure, findBuildings, frameBoxOk, frameView, frameWheeledToTop, globeMargin, globeNames, globeView, inRing, ownFilters, reachRing, swayAmplitude, swayLon, SWAY_PERIOD_S, tilesNeeded } from './worldmap-model.js';
 
 const BASE = new URL('./vendor/maplibre/', import.meta.url).href;
 const PICK_ZOOM = 18;
@@ -147,7 +147,14 @@ function tint(colour, a) {
 const SWAY_REST_MS = 20000;
 const SWAY_STEP_MS = 33;
 
-export async function mountGround(host, { tilesUrl = '', overture = false, landUrl = '', bordersUrl = '', on = {} } = {}) {
+const FRAME_MAX_ZOOM = 7;
+const NEAR_PAST = 0.5, NEAR_FULL = 1.2, GLOBE_ZOOM_GUESS = 2.3;
+
+const chromePad = (w, h) => ({ top: Math.min(170, h * 0.25), bottom: Math.min(120, h * 0.18),
+  left: Math.min(160, w * 0.15), right: Math.min(300, w * 0.28) });
+
+export async function mountGround(host, { tilesUrl = '', overture = false, landUrl = '', bordersUrl = '',
+  statesFarUrl = '', statesUrl = '', on = {} } = {}) {
   let m;
   try {
     m = await library();
@@ -184,6 +191,7 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
   let coreMarks = [], coreKey = '', frameKey = '';
   let aim = null, framing = false, byTurn = false;
   map.on('moveend', () => { if (!framing) aim = null; });
+  let flownAt = 0, ownAt = 0;
   let noded = new Set();
   const shade = () => { for (const l of labels) l.getElement().hidden = noded.has(l.getElement().dataset.id); };
   function standWans() {
@@ -269,10 +277,23 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
   }
 
   let globeWanted = false, globeOn = false, globeAdded = false, globeStop = false, globeZoom = null;
+  let globeFramed = null;
   let globeFloored = false;
-  const GLOBE_LAYERS = ['land', 'coast', 'borders', 'graticule'];
+  let frameAt = '', frameBox = null;
+  const GLOBE_LAYERS = ['land', 'coast', 'states-far', 'states', 'borders', 'graticule'];
   const fade = (top) => (tilesUrl ? ['interpolate', ['linear'], ['zoom'], 7, top, 10, 0] : top);
   const meet = (far, near) => (tilesUrl ? ['interpolate', ['linear'], ['zoom'], 7, far, 10, near] : far);
+  const STATE_ALPHA = 0.65;
+  function stateFade(nearSet) {
+    const to = Math.min(6.5, (globeFramed ?? GLOBE_ZOOM_GUESS) + NEAR_FULL);
+    const from = Math.min(to - 0.1, (globeFramed ?? GLOBE_ZOOM_GUESS) + NEAR_PAST);
+    if (!nearSet) return ['interpolate', ['linear'], ['zoom'], from, STATE_ALPHA, to, 0];
+    return ['interpolate', ['linear'], ['zoom'], from, 0, to, STATE_ALPHA, ...(tilesUrl ? [7, STATE_ALPHA, 10, 0] : [])];
+  }
+  function stateFades() {
+    if (map.getLayer('states-far')) map.setPaintProperty('states-far', 'line-opacity', stateFade(false));
+    if (map.getLayer('states')) map.setPaintProperty('states', 'line-opacity', stateFade(true));
+  }
   function readInk() {
     const abyss = token('--abyss', '#0D0B07'), surface = token('--surface', '#16120D');
     const raised = token('--surface-2', '#1E1912'), line = token('--ink-line', '#3A342A');
@@ -285,14 +306,20 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
     const below = tilesUrl && map.getLayer('earth') ? 'earth' : 'own';
     if (landUrl) map.addSource('land', { type: 'geojson', data: landUrl });
     if (bordersUrl) map.addSource('borders', { type: 'geojson', data: bordersUrl });
+    if (statesFarUrl) map.addSource('states-far', { type: 'geojson', data: statesFarUrl });
     map.addSource('graticule', { type: 'geojson', data: GRATICULE });
     const layers = [
       ...(landUrl ? [
         { id: 'land', type: 'fill', source: 'land', paint: { 'fill-color': globeInk.land } },
         { id: 'coast', type: 'line', source: 'land', paint: { 'line-color': soft, 'line-width': 0.8, 'line-opacity': fade(1) } },
       ] : []),
+      ...(statesFarUrl ? [
+        { id: 'states-far', type: 'line', source: 'states-far', paint: { 'line-color': line, 'line-width': 0.5,
+          'line-opacity': stateFade(false) } },
+      ] : []),
       ...(bordersUrl ? [
-        { id: 'borders', type: 'line', source: 'borders', paint: { 'line-color': line, 'line-width': 0.6, 'line-opacity': fade(1) } },
+        { id: 'borders', type: 'line', source: 'borders', paint: { 'line-color': soft, 'line-opacity': fade(1),
+          'line-width': ['interpolate', ['linear'], ['zoom'], 1, 1, 4, 1.8] } },
       ] : []),
       { id: 'graticule', type: 'line', source: 'graticule', paint: { 'line-color': line, 'line-width': 0.4,
         'line-opacity': ['interpolate', ['linear'], ['zoom'], 7, 0.6, 10, 0] } },
@@ -305,7 +332,8 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
     const ink = globeInk;
     if (map.getLayer('land')) map.setPaintProperty('land', 'fill-color', ink.land);
     if (map.getLayer('coast')) map.setPaintProperty('coast', 'line-color', ink.soft);
-    for (const id of ['borders', 'graticule']) if (map.getLayer(id)) map.setPaintProperty(id, 'line-color', ink.line);
+    if (map.getLayer('borders')) map.setPaintProperty('borders', 'line-color', ink.soft);
+    for (const id of ['states-far', 'states', 'graticule']) if (map.getLayer(id)) map.setPaintProperty(id, 'line-color', ink.line);
     map.setPaintProperty('ground', 'background-color', ink.sea);
     map.setSky(skyFor());
     tilesUnder(true);
@@ -341,14 +369,28 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
     map.setSky(on ? skyFor() : undefined);
     tilesUnder(on);
     host.classList.toggle('wm-globe-on', on);
-    if (!on) { globeStop = false; host.classList.remove('wm-globe'); stopSway(); clearNames(); }
+    if (!on) { globeStop = false; frameAt = ''; frameBox = null; host.classList.remove('wm-globe'); stopSway(); clearNames(); }
   }
   const schemeWatch = typeof MutationObserver === 'function' ? new MutationObserver(() => { if (globeOn) inkGlobe(); }) : null;
   schemeWatch?.observe(document.documentElement, { attributes: true, attributeFilter: ['data-scheme'] });
+  let nearAdded = false;
+  function addNearStates() {
+    if (nearAdded || !statesUrl || !globeOn) return;
+    nearAdded = true;
+    map.addSource('states', { type: 'geojson', data: statesUrl });
+    const layer = { id: 'states', type: 'line', source: 'states',
+      paint: { 'line-width': 0.7, 'line-opacity': stateFade(true),
+        'line-color': globeInk.line } };
+    const under = ['borders', 'graticule'].find((id) => map.getLayer(id)) || (tilesUrl && map.getLayer('earth') ? 'earth' : 'own');
+    map.addLayer(layer, under);
+  }
+  const nearFrom = () => (globeFramed ?? GLOBE_ZOOM_GUESS) + NEAR_PAST;
+  map.on('zoom', () => { if (globeOn && !nearAdded && map.getZoom() > nearFrom()) addNearStates(); });
 
   let swayFrame = 0, swayLast = 0, swayRest = 0, swayFrom = 0, swayPhase = 0;
   let swayA = 0, swayLon0 = 0, swayLat0 = 0;
   const atGlobe = () => globeStop && !at;
+  const atWide = () => (globeStop || Boolean(frameAt)) && !at;
   const lat0 = (zoom, lat) => zoom - Math.log2(Math.cos(lat * Math.PI / 180));
   const sphereZoom = () => lat0(map.getZoom(), map.getCenter().lat);
   const atStop = () => atGlobe() && globeZoom != null && sphereZoom() <= globeZoom + 0.05;
@@ -397,7 +439,7 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
     namedAt = null;
   }
   function nameGlobe() {
-    if (!atGlobe()) return;
+    if (!atWide()) return;
     const box = host.getBoundingClientRect();
     const column = document.querySelector('.zoom-stack');
     const right = (column?.offsetWidth ? column.getBoundingClientRect().left : box.right) - box.left - 8;
@@ -431,7 +473,7 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
     nameGlobe();
   }
   map.on('moveend', () => {
-    if (framing || !atGlobe()) return;
+    if (framing || !atWide()) return;
     nameGlobe();
     if (!swayFrame && !swayRest && atStop()) rest();
   });
@@ -444,6 +486,7 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
     const { w, h } = room();
     const view = globeView(sites, w, h);
     globeStop = true; globeZoom = lat0(view.zoom, view.center[1]);
+    if (globeFramed !== view.zoom) { globeFramed = view.zoom; stateFades(); }
     swayA = swayAmplitude(view.margin); swayLon0 = view.center[0]; swayLat0 = view.center[1];
     host.classList.add('wm-globe');
     stopSway();
@@ -460,8 +503,10 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
   }
 
   function toAll(jump = false) {
+    flownAt = performance.now();
     at = '';
     frameKey = '';
+    frameAt = ''; frameBox = null;
     hideCore();
     host.classList.remove('wm-at-site');
     for (const mk of marks.values()) mk.getElement().classList.remove('wm-here');
@@ -471,8 +516,7 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
     if (globeWanted && sites.length) toGlobe(jump);
     else if (bounds) {
       const { w, h } = room();
-      const padding = { top: Math.min(170, h * 0.25), bottom: Math.min(120, h * 0.18),
-        left: Math.min(160, w * 0.15), right: Math.min(300, w * 0.28) };
+      const padding = chromePad(w, h);
       map.setMinZoom(0);
       const fit = { padding, maxZoom: 15, pitch: 0, bearing: 0, duration: REDUCED || jump ? 0 : 1100, essential: true };
       const framed = map.cameraForBounds(bounds, { ...fit })?.zoom;
@@ -484,10 +528,36 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
     on.stop?.('');
   }
 
+  function toFrame(box, key, jump = false) {
+    if (!globeOn || !key || typeof key !== 'string' || !frameBoxOk(box)) return;
+    flownAt = performance.now();
+    at = '';
+    frameKey = '';
+    hideCore();
+    host.classList.remove('wm-at-site');
+    for (const mk of marks.values()) mk.getElement().classList.remove('wm-here');
+    for (const l of labels) l.remove();
+    labels = [];
+    globeStop = false; stopSway();
+    frameAt = key; frameBox = [...box];
+    host.classList.add('wm-globe');
+    if (!host.clientWidth || !host.clientHeight) blind = true;
+    const { w, h } = room();
+    const view = frameView(box, w, h, chromePad(w, h), FRAME_MAX_ZOOM);
+    addNearStates();
+    if (view) {
+      const to = { center: view.center, zoom: view.zoom, pitch: 0, bearing: 0 };
+      if (REDUCED || jump) map.jumpTo(to); else map.flyTo({ ...to, duration: 1100, essential: true });
+    }
+    on.stop?.('');
+  }
+
   function toSite(id, jump = false) {
     const s = sites.find((x) => x.id === id);
     if (!s) return;
+    flownAt = performance.now();
     at = id;
+    frameAt = ''; frameBox = null;
     globeStop = false; host.classList.remove('wm-globe'); stopSway(); clearNames();
     host.classList.add('wm-at-site');
     for (const [sid, mk] of marks) mk.getElement().classList.toggle('wm-here', sid === id);
@@ -664,22 +734,49 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
     if (map.getZoom() < stopZoom - 0.6) {
       upAt = now;
       map.scrollZoom.disable();
-      toAll();
+      if (on.out) on.out(); else toAll();
       setTimeout(() => map.scrollZoom.enable(), REDUCED ? 300 : 1300);
     }
   });
+  let lastZoom = null, lastSphere = null;
+  host.addEventListener('wheel', () => { if (map.scrollZoom.isEnabled()) ownAt = performance.now(); }, { passive: true, capture: true });
+  host.addEventListener('touchmove', () => { ownAt = performance.now(); }, { passive: true, capture: true });
+  map.on('zoom', () => {
+    const zoom = map.getZoom(), sphere = sphereZoom();
+    const falling = lastZoom !== null && zoom < lastZoom - 1e-6 && sphere < lastSphere - 1e-6;
+    lastZoom = zoom; lastSphere = sphere;
+    if (framing) return;
+    const now = performance.now();
+    const own = ownAt > flownAt && now - ownAt < 1200;
+    if (!frameWheeledToTop({ frame: frameAt, site: at, own, falling, sphere, globe: globeZoom })) return;
+    map.scrollZoom.disable();
+    toAll();
+    setTimeout(() => map.scrollZoom.enable(), REDUCED ? 300 : 1300);
+  });
   map.on('dblclick', (e) => {
     if (drawing || turning || e.originalEvent?.target !== map.getCanvas()) return;
+    if (atWide() && on.lands?.()) return;
     map.easeTo({ zoom: map.getZoom() + (e.originalEvent.shiftKey ? -1 : 1), around: e.lngLat,
       duration: REDUCED ? 0 : 300, essential: true });
+  });
+  map.on('click', (e) => {
+    if (!on.land || !atWide() || picking || drawing || turning || e.originalEvent?.target !== map.getCanvas()) return;
+    if (e.originalEvent.detail > 1) return;
+    const back = map.project(e.lngLat);
+    if (!(Math.hypot(back.x - e.point.x, back.y - e.point.y) <= 3)) return;
+    const p = e.lngLat.wrap();
+    on.land(p.lat, p.lng);
   });
 
   return {
     at: () => at,
     looked,
     toAll, toSite,
+    toFrame,
+    frame: () => (at ? '' : frameAt),
     toBox(ring) {
       if (!Array.isArray(ring) || ring.length < 4) return;
+      flownAt = performance.now();
       const lons = ring.map((q) => q[0]), lats = ring.map((q) => q[1]);
       const { w, h } = room();
       const padding = { top: Math.min(150, h * 0.2), bottom: Math.min(110, h * 0.15),
@@ -687,7 +784,7 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
       map.fitBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]],
         { padding, maxZoom: 20.5, pitch: 0, bearing: 0, duration: REDUCED ? 0 : 900, essential: true });
     },
-    zoomBy(dir) { map.easeTo({ zoom: map.getZoom() + (dir > 0 ? 1 : -1), duration: REDUCED ? 0 : 300, essential: true }); },
+    zoomBy(dir) { ownAt = performance.now(); map.easeTo({ zoom: map.getZoom() + (dir > 0 ? 1 : -1), duration: REDUCED ? 0 : 300, essential: true }); },
     shown(id, on) { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'); },
     turn(want = !turning) { if (!drawing) setTurning(want); return turning; },
     atGlobe,
@@ -730,7 +827,7 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
       const gone = Boolean(at) && !seen.has(at);
       if (gone) toAll();
       if (at) nameBlocks(sites.find((x) => x.id === at));
-      if (!at && !gone && (moved || first || turned)) {
+      if (!at && !gone && (first || turned || (moved && !frameAt))) {
         const jump = first;
         first = false;
         const one = sites.length === 1 && !sites[0].direct;
@@ -738,7 +835,7 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
         if (jump) map.once('idle', () => host.classList.add('wm-ready'));
       }
       paintOwn();
-      if (atGlobe()) nameGlobe();
+      if (atWide()) nameGlobe();
     },
     draft(ring) {
       map.getSource('draft')?.setData({ type: 'FeatureCollection',
@@ -929,11 +1026,12 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
       size = { w, h };
       framing = true;
       try { map.resize(); } finally { framing = false; }
-      if (!at && !fresh) toAll(stale);
+      if (!at && !fresh && frameAt) toFrame(frameBox, frameAt, stale);
+      else if (!at && !fresh) toAll(stale);
       else if (at && stale) toSite(at);
     },
     destroy() {
-      globeStop = false;
+      globeStop = false; frameAt = ''; frameBox = null;
       stopSway();
       schemeWatch?.disconnect();
       for (const ev of SWAY_STOPS) host.removeEventListener(ev, touched, { capture: true });

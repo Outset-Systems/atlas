@@ -135,7 +135,7 @@ def _style_logos(raw):
     return out
 
 
-def _style_region(raw):
+def _style_region(raw, directory=None, render=""):
     if not isinstance(raw, dict) or not _REGION_ID.match(str(raw.get("id") or "")):
         return None
     name = str(raw.get("name") or "").strip()
@@ -156,6 +156,22 @@ def _style_region(raw):
     pins = _style_points(raw.get("places"))
     if pins:
         region["places"] = pins
+    sidecar = _sidecar_name(render) if render else "?"
+    if "geo" in raw:
+        geo = _style_geo(raw.get("geo"))
+        if geo:
+            region["geo"] = geo
+        else:
+            log.warning("map style %s: region %s's geo is not four edges inside the world, so it is ignored",
+                        sidecar, raw["id"])
+    if "night" in raw:
+        night = _style_night(raw.get("night"), directory, render) if directory and render else None
+        if night and _sidecar_name(night) != _sidecar_name(region["map"]):
+            region["night"] = night
+            region["night_url"] = url_of(night, directory == BUNDLED_DIR)
+        else:
+            log.warning("map style %s: region %s's night picture is not a file beside it, so it is ignored",
+                        sidecar, raw["id"])
     return region
 
 
@@ -238,7 +254,7 @@ def style(name):
         log.warning("map style %s is unreadable: %s", filename, e)
         return {}
     found = raw.get("regions") if isinstance(raw.get("regions"), list) else []
-    regions = [r for r in map(_style_region, found[:MAX_STYLE_REGIONS]) if r]
+    regions = [r for r in (_style_region(each, directory, safe) for each in found[:MAX_STYLE_REGIONS]) if r]
     if len(regions) != len(found):
         log.warning("map style %s: kept %d of %d regions", filename, len(regions), len(found))
     out = {"label": str(raw.get("label") or "").strip(), "regions": regions,
@@ -315,6 +331,7 @@ def _region_art(directory):
         return set()
     styles = [style(name[:-len(STYLE_SUFFIX)] + ".webp") for name in names if name.endswith(STYLE_SUFFIX)]
     return ({region["map"] for found in styles for region in found.get("regions", [])}
+            | {region["night"] for found in styles for region in found.get("regions", []) if region.get("night")}
             | {found["night"] for found in styles if found.get("night")})
 
 

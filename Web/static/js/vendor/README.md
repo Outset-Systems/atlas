@@ -58,19 +58,30 @@ To upgrade: replace the three MapLibre files from one version together, then ope
 with a tile file set and check that streets, buildings and names still draw.
 
 
-## Natural Earth land and country lines (static/geo/)
+## Natural Earth land, country and state lines, places (static/geo/)
 
-The globe's land and country lines (`static/js/worldmap-ground.js`), made on 2026-12-19
-by `tools/build-world-land.py` from Natural Earth vector data (public domain, no
-attribution required; naturalearthdata.com), fetched from
+The globe's land, country lines and state lines (`static/js/worldmap-ground.js`) and the
+table that says which country and state a point is in. Natural Earth vector data (public
+domain, no attribution required; naturalearthdata.com), fetched from
 `raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/`. The land
-is `ne_50m_land` (a 110m coast can stand up to about 10 km off, which puts a coastal site
-in the sea); the country lines are `ne_110m_admin_0_boundary_lines_land`. Both are rounded to
-2 decimals, no properties:
+(`world-land.json`, made 2026-12-19 by `tools/build-world-land.py`) is `ne_50m_land` (a 110m
+coast can stand up to about 10 km off, which puts a coastal site in the sea):
 
     python -I tools/build-world-land.py <ne-dir> Web/static/geo
+
+The rest is made by `tools/build-world-admin.py` (2026-12-20): `world-borders.json` from
+`ne_50m_admin_0_boundary_lines_land`, `world-states-far.json` from
+`ne_50m_admin_1_states_provinces_lines`, `world-states.json` from
+`ne_10m_admin_1_states_provinces_lines`, and `world-admin.json` (country boxes and state
+rings, as integer hundredths of a degree in `r`) from `ne_50m_admin_0_countries` and `ne_10m_admin_1_states_provinces`. Rounded to 2
+decimals; the line files carry no properties:
+
+    python -I tools/build-world-admin.py <ne-dir> Web/static/geo
 
 | File | sha256 |
 |---|---|
 | `world-land.json` (1,016,081 bytes) | `d304811dcab9eef6b1abc1454055813391c53e2b70dd5145ebccdd8654dac415` |
-| `world-borders.json` (69,679 bytes) | `80cf8dbb825905920461558d64dd72e6b8aaf8250be230eb562ae921258f28ec` |
+| `world-borders.json` (310,045 bytes) | `660e8298cfb99ec84d1e44f704605f6e05c30d004b34e1ef945abce4904448da` |
+| `world-states-far.json` (286,657 bytes) | `fd2405f7756ae63085f8744919bc036bb785f2785d94bea8dc612491212b3cc9` |
+| `world-states.json` (2,421,597 bytes) | `6048021266841d63f2d5bc7135082fda6ae3b167e8a7287075610a7e98945167` |
+| `world-admin.json` (1,442,319 bytes) | `fe9fa73e5494d885e0a50415545656446592f9170080ac80b982c9ccddd47983` |

@@ -1091,7 +1091,9 @@ that proxy's login cannot be answered with a token.
 
 A region is a rectangle on one picture, so regions follow the art. The regions in your dataset
 belong to the map's own default image. When a viewer picks another style (under **ATLAS**, **MAP
-EDITOR**, BACKGROUND), the map shows that style's regions instead, or none.
+EDITOR**, BACKGROUND), the map shows that style's regions instead, or none. The map's own image
+uses only those regions in its style file that say where on earth they are (`geo`, below), with
+every region inside them, beside the dataset's; a dataset region with the same id wins.
 
 A style brings its regions in a file beside the image, written by you and never uploaded. For
 `island.webp`, that is `island.style.json`:
@@ -1162,3 +1164,24 @@ instead of where a host is dragged. Anything less than four such numbers is no `
 name, not a path: the night picture sits beside the style file and its day picture, in the same
 folder, and must be the same size in pixels as the day picture; one of another size is not shown
 and the day picture stays. The night picture is not offered as a backdrop of its own.
+
+A region in the style file takes `geo` and `night` too, for its own picture: a country's or a
+state's picture reached by zooming in. Inside a region with `geo`, the 2D map marks the sites that
+fall on its picture, and a press on one goes to the site on the 3D map, as on the world picture.
+Inside a region with `night`, a dark scheme shows its night picture, which sits beside the style
+file like the style's own. A bad `geo` or `night` costs the region that key, never the region, and
+a region with neither (a floor plan) is shown as before. Its `x`, `y`, `w` and `h` below are
+where its `geo` falls on a world picture whose own `geo` is the one above:
+
+```json
+{"id": "c-us", "name": "United States", "map": "world-us.webp", "night": "world-us-dark.webp",
+ "geo": {"west": -125, "east": -66, "north": 49.5, "south": 24},
+ "x": 15.3, "y": 24.3, "w": 16.4, "h": 18, "auto": true}
+```
+
+A region with `geo` opens by zooming in only if it has `"auto": true`. A country's id is
+`c-<country code>` and a state's is `s-<country code>-<state code>`, in lower case
+(`c-us`, `s-us-ok`); that is what lets a country or state heading in the Index's PLACES
+list open it. On the 2D map that heading, or a second zoom-in at the zoom ceiling, is the
+way in (the bar has no country or state crumbs there); inside one, the map's own crumbs go
+back up.

@@ -5,7 +5,7 @@ import { movedCount } from './places.js';
 import { describe, zoomKey } from './keys-model.js';
 import { chronicleItems, buildChronicle, buildAbyss } from './chronicle.js';
 import { makeScene } from './scene.js';
-import { premiseList, premiseScope } from './premises.js';
+import { goAdminStop, premiseList, premiseScope } from './premises.js';
 import { sceneChanged } from './scheme.js';
 import { openRenewals, closeRenewals } from './renewals.js';
 import { openThreats, closeThreats } from './threats.js';
@@ -50,6 +50,17 @@ function buildPremises() {
   };
   row('', 'Every place', '', 0, 'every place every premise');
   for (const p of rows) {
+    if (p.key) {
+      const head = document.createElement('button');
+      head.className = 'idx-item idx-place-head';
+      head.dataset.admin = p.key;
+      head.dataset.search = `${p.name} ${p.word}`.toLowerCase();
+      head.style.setProperty('--pm-depth', String(p.depth));
+      head.title = `${p.name}, from above`;
+      head.innerHTML = `<span class="idx-name">${esc(p.name)}</span><span class="idx-role">${esc(p.word)}</span>`;
+      list.appendChild(head);
+      continue;
+    }
     const room = p.level === 'room';
     const btn = row(p.id, p.name, room && p.within ? p.within : p.word, p.depth, `${p.name} ${p.word} ${p.kind}`);
     if (room) { btn.dataset.seek = '1'; btn.hidden = true; }
@@ -63,11 +74,18 @@ function markPremise() {
 }
 addEventListener('atlas:premise', markPremise);
 $('premises-list').addEventListener('click', (e) => {
-  const b = e.target.closest('.idx-prem');
+  const head = e.target.closest('.idx-place-head');
+  const b = head || e.target.closest('.idx-prem');
   if (!b) return;
   A.toggleDrawer(false);
   if (A.VIEW !== 'map' || A.sceneOpen) { closeAllScenes(); setSceneActive('atlas'); if (A.VIEW !== 'map') A.setView('map', { remember: true }); }
+  if (head) { goAdminStop(head.dataset.admin); return; }
   dispatchEvent(new CustomEvent('atlas:premise-pick', { detail: { id: b.dataset.premise } }));
+});
+addEventListener('atlas:admin-table', () => {
+  if (!drawer.classList.contains('open')) { listsStale = true; return; }
+  buildPremises();
+  applyIndexSearch();
 });
 
 function buildIndex() {

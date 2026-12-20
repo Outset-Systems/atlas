@@ -37,3 +37,16 @@ export function pictureHomeX(geo, marks, v, fallbackX) {
   }
   return (best.lo + best.hi) / 2;
 }
+
+
+export function regionPicture(r, day) {
+  if (!r || r.drawn) return null;
+  const geo = r.geo && typeof r.geo === 'object' && !Array.isArray(r.geo) ? r.geo : null;
+  const night = typeof r.night_url === 'string' && r.night_url ? r.night_url : null;
+  return geo || night ? { day, night, geo } : null;
+}
+
+export function marksGeo({ geo = null, region = null, regionOpen = false, premise = '' } = {}) {
+  if (premise) return null;
+  return (regionOpen ? region?.geo : geo) || null;
+}

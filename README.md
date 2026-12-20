@@ -26,7 +26,7 @@ health from the monitoring you already run, or from Atlas's own checks.
 | ![Addresses](docs/img/addresses.png) **Addresses on real CIDR maths** | ![Calendar](docs/img/calendar.png) **A calendar that notices a missed job** | ![Tripwires](docs/img/tripwires.png) **Tripwires that light up when touched** |
 
 Every name and address in these pictures is invented: they are Fernhill, an
-invented company on nine sites and three continents, the demo lab that ships
+invented company on eleven sites and three continents, the demo lab that ships
 with Atlas.
 
 > **Status: v0.2, in development.** It works and is in daily use. Expect rough

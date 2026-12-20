@@ -7,5 +7,307 @@
     "north": 84,
     "south": -58
   },
-  "night": "demo-lab-dark.webp"
+  "night": "demo-lab-dark.webp",
+  "regions": [
+    {
+      "id": "c-ca",
+      "name": "Canada",
+      "map": "fernhill-c-ca.webp",
+      "night": "fernhill-c-ca-dark.webp",
+      "geo": {
+        "west": -147.9886,
+        "east": -39.6683,
+        "north": 75.3503,
+        "south": 38.3097
+      },
+      "x": 8.8921,
+      "y": 6.0913,
+      "w": 30.089,
+      "h": 26.0849,
+      "auto": true
+    },
+    {
+      "id": "s-ca-qc",
+      "name": "Québec",
+      "parent": "c-ca",
+      "map": "fernhill-s-ca-qc.webp",
+      "night": "fernhill-s-ca-qc-dark.webp",
+      "geo": {
+        "west": -97.2016,
+        "east": -39.6684,
+        "north": 63.9972,
+        "south": 42.4757
+      },
+      "x": 46.8859,
+      "y": 30.6504,
+      "w": 53.114,
+      "h": 58.1025,
+      "auto": true
+    },
+    {
+      "id": "c-br",
+      "name": "Brazil",
+      "map": "fernhill-c-br.webp",
+      "night": "fernhill-c-br-dark.webp",
+      "geo": {
+        "west": -90.4568,
+        "east": -18.3532,
+        "north": 7.6,
+        "south": -36.08
+      },
+      "x": 24.8731,
+      "y": 53.8028,
+      "w": 20.0288,
+      "h": 30.7606,
+      "auto": true
+    },
+    {
+      "id": "s-br-pr",
+      "name": "Paraná",
+      "parent": "c-br",
+      "map": "fernhill-s-br-pr.webp",
+      "night": "fernhill-s-br-pr-dark.webp",
+      "geo": {
+        "west": -55.5817,
+        "east": -47.0483,
+        "north": -22.1856,
+        "south": -27.0344
+      },
+      "x": 48.368,
+      "y": 68.1905,
+      "w": 11.8349,
+      "h": 11.1007,
+      "auto": true
+    },
+    {
+      "id": "c-us",
+      "name": "United States of America",
+      "map": "fernhill-c-us.webp",
+      "night": "fernhill-c-us-dark.webp",
+      "geo": {
+        "west": -133.2341,
+        "east": -63.5268,
+        "north": 54.5898,
+        "south": 19.9102
+      },
+      "x": 12.9905,
+      "y": 20.7114,
+      "w": 19.3631,
+      "h": 24.4223,
+      "auto": true
+    },
+    {
+      "id": "s-us-ca",
+      "name": "California",
+      "parent": "c-us",
+      "map": "fernhill-s-us-ca.webp",
+      "night": "fernhill-s-us-ca-dark.webp",
+      "geo": {
+        "west": -130.3076,
+        "east": -108.2224,
+        "north": 42.7576,
+        "south": 31.7724
+      },
+      "x": 4.1983,
+      "y": 34.1186,
+      "w": 31.6828,
+      "h": 31.6763,
+      "auto": true
+    },
+    {
+      "id": "s-us-il",
+      "name": "Illinois",
+      "parent": "c-us",
+      "map": "fernhill-s-us-il.webp",
+      "night": "fernhill-s-us-il-dark.webp",
+      "geo": {
+        "west": -95.9443,
+        "east": -82.5957,
+        "north": 42.9524,
+        "south": 36.5376
+      },
+      "x": 53.4948,
+      "y": 33.5569,
+      "w": 19.1495,
+      "h": 18.4973,
+      "auto": true
+    },
+    {
+      "id": "s-us-mo",
+      "name": "Missouri",
+      "parent": "c-us",
+      "map": "fernhill-s-us-mo.webp",
+      "night": "fernhill-s-us-mo-dark.webp",
+      "geo": {
+        "west": -97.9204,
+        "east": -86.9696,
+        "north": 40.9904,
+        "south": 35.6196
+      },
+      "x": 50.66,
+      "y": 39.2144,
+      "w": 15.7097,
+      "h": 15.4869,
+      "auto": true
+    },
+    {
+      "id": "s-us-ok",
+      "name": "Oklahoma",
+      "parent": "c-us",
+      "map": "fernhill-s-us-ok.webp",
+      "night": "fernhill-s-us-ok-dark.webp",
+      "geo": {
+        "west": -103.6848,
+        "east": -93.7552,
+        "north": 37.8567,
+        "south": 32.7933
+      },
+      "x": 42.3905,
+      "y": 48.2506,
+      "w": 14.2447,
+      "h": 14.6005,
+      "auto": true
+    },
+    {
+      "id": "s-us-tx",
+      "name": "Texas",
+      "parent": "c-us",
+      "map": "fernhill-s-us-tx.webp",
+      "night": "fernhill-s-us-tx-dark.webp",
+      "geo": {
+        "west": -111.6466,
+        "east": -88.5234,
+        "north": 37.3528,
+        "south": 24.9872
+      },
+      "x": 30.9688,
+      "y": 49.7036,
+      "w": 33.1718,
+      "h": 35.6567,
+      "auto": true
+    },
+    {
+      "id": "s-us-wa",
+      "name": "Washington",
+      "parent": "c-us",
+      "map": "fernhill-s-us-wa.webp",
+      "night": "fernhill-s-us-wa-dark.webp",
+      "geo": {
+        "west": -125.4832,
+        "east": -116.1268,
+        "north": 49.2636,
+        "south": 45.2964
+      },
+      "x": 11.1192,
+      "y": 15.3583,
+      "w": 13.4224,
+      "h": 11.4396,
+      "auto": true
+    },
+    {
+      "id": "c-mx",
+      "name": "Mexico",
+      "map": "fernhill-c-mx.webp",
+      "night": "fernhill-c-mx-dark.webp",
+      "geo": {
+        "west": -122.1739,
+        "east": -82.9383,
+        "north": 35.755,
+        "south": 13.4598
+      },
+      "x": 16.0628,
+      "y": 33.9754,
+      "w": 10.8988,
+      "h": 15.7008,
+      "auto": true
+    },
+    {
+      "id": "s-mx-bcn",
+      "name": "Baja California",
+      "parent": "c-mx",
+      "map": "fernhill-s-mx-bcn.webp",
+      "night": "fernhill-s-mx-bcn-dark.webp",
+      "geo": {
+        "west": -120.8623,
+        "east": -110.0577,
+        "north": 33.4398,
+        "south": 27.6232
+      },
+      "x": 3.3429,
+      "y": 10.3843,
+      "w": 27.5377,
+      "h": 26.089,
+      "auto": true
+    },
+    {
+      "id": "c-de",
+      "name": "Germany",
+      "map": "fernhill-c-de.webp",
+      "night": "fernhill-c-de-dark.webp",
+      "geo": {
+        "west": -0.4302,
+        "east": 21.3102,
+        "north": 55.3572,
+        "south": 46.8228
+      },
+      "x": 49.8805,
+      "y": 20.171,
+      "w": 6.039,
+      "h": 6.0101,
+      "auto": true
+    },
+    {
+      "id": "s-de-bw",
+      "name": "Baden-Württemberg",
+      "parent": "c-de",
+      "map": "fernhill-s-de-bw.webp",
+      "night": "fernhill-s-de-bw-dark.webp",
+      "geo": {
+        "west": 5.8491,
+        "east": 12.1709,
+        "north": 49.96,
+        "south": 47.35
+      },
+      "x": 28.8831,
+      "y": 63.2405,
+      "w": 29.0786,
+      "h": 30.5821,
+      "auto": true
+    },
+    {
+      "id": "c-es",
+      "name": "Spain",
+      "map": "fernhill-c-es.webp",
+      "night": "fernhill-c-es-dark.webp",
+      "geo": {
+        "west": -11.9925,
+        "east": 6.0625,
+        "north": 44.2238,
+        "south": 35.5662
+      },
+      "x": 46.6687,
+      "y": 28.0114,
+      "w": 5.0153,
+      "h": 6.0969,
+      "auto": true
+    },
+    {
+      "id": "s-es-vc",
+      "name": "Valenciana",
+      "parent": "c-es",
+      "map": "fernhill-s-es-vc.webp",
+      "night": "fernhill-s-es-vc-dark.webp",
+      "geo": {
+        "west": -4.0145,
+        "east": 3.0145,
+        "north": 41.0144,
+        "south": 37.6156
+      },
+      "x": 44.1872,
+      "y": 37.0703,
+      "w": 38.931,
+      "h": 39.258,
+      "auto": true
+    }
+  ]
 }

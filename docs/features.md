@@ -58,7 +58,13 @@ Every picture is in [the README](../README.md); every setting is in
   instead. Press a site to go down to its buildings, then a floor, then a
   room. With a map tile file of your own area the streets are drawn and a
   site's real building is lit; Atlas serves that file itself and asks no
-  outside map service.
+  outside map service. The globe draws country borders and state lines, and
+  the 3D map stops at a country or a state, from the bar's country and
+  state crumbs. On the 2D map a country's or a state's own picture opens
+  from the Index's PLACES headings, or by zooming in again at the zoom
+  ceiling; inside one, the map's own crumbs go back up. A site's country
+  and state are worked out from its coordinates, and can be set by hand in
+  the map editor's site form.
 - **Everything one press away.** A rail of scenes stands at the right, the
   map's tools and layers at the left, and a status band across the top shows
   the map's name, the clock, live status and counts of sites, buildings,

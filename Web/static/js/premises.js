@@ -5,10 +5,10 @@ import {
   boxesOn, crumbLabel, crumbs, descend, hashWithPremise, hiddenAt, leaveTo, lineage, ownHolders,
   planSpots, premiseFromHash, premiseIndex, premiseOfPlan, schematic, standsAt, under,
   floorStack, floorStep, boxFor, boxStop, castAt, manySites, showsByCollection, levelOf, drawnPlans, DRAWN,
-  menuRows, zoomRungs, crumbDoes, siteApart, headLooks, zoomGoes, zoomLooks,
+  menuRows, zoomRungs, crumbDoes, siteApart, headLooks, zoomGoes, zoomLooks, placeLine, withHeadings,
 } from './premises-model.js';
 import { floorKey, describe } from './keys-model.js';
-import { groundOf, groundSeen } from './worldmap-model.js';
+import { globeApplies, groundOf, groundSeen, worldSites } from './worldmap-model.js';
 
 const SCOPE_KEY = 'atlas.premise';
 const bar = $('premise-bar');
@@ -25,15 +25,89 @@ let menuOpen = false;
 let sheetAt = '';
 
 
-let read = { data: null, ix: null, where: null, own: null, via: null, drawn: [] };
+let read = { data: null, ix: null, where: null, own: null, via: null, drawn: [], sites: null };
 function tree() {
   if (read.data !== A.DATA) {
     const ix = premiseIndex(A.DATA);
     const where = standsAt(A.DATA, ix);
     read = { data: A.DATA, ix, where, own: ownHolders(where), via: showsByCollection(A.DATA),
-      drawn: ix.size ? drawnPlans(A.DATA, ix) : [] };
+      drawn: ix.size ? drawnPlans(A.DATA, ix) : [], sites: null };
   }
   return read;
+}
+function mapSites() {
+  const r = tree();
+  r.sites ??= r.ix.size ? worldSites(r.ix, r.where, A.DATA?.nodes) : [];
+  return r.sites;
+}
+
+let placeKit = null, placeAsked = false;
+let placeStop = { key: '', country: '', state: '', site: '' };
+const farApart = () => !A.PHONE && Boolean(A.DATA) && globeApplies(mapSites());
+function askPlaces() {
+  if (placeAsked || !farApart()) return;
+  placeAsked = true;
+  Promise.all([import('./admin.js'), import('./admin-model.js')])
+    .then(([a, m]) => { placeKit = { ...a, ...m }; return a.adminTable(); })
+    .then((t) => {
+      if (!t) return;
+      paintBar();
+      dispatchEvent(new CustomEvent('atlas:admin-table'));
+    })
+    .catch(() => {   });
+}
+export function placeTable() {
+  if (!farApart()) return null;
+  askPlaces();
+  return placeKit?.adminNow() || null;
+}
+addEventListener('atlas:admin-at', (e) => {
+  const d = e.detail || {};
+  if (d.ground === 'picture') return;
+  placeStop = { key: String(d.key || ''), country: String(d.country || ''), state: String(d.state || ''), site: String(d.site || '') };
+  paintBar();
+});
+function placeNow() {
+  const none = { rungs: [], out: null };
+  if (A.PHONE || !document.body.classList.contains('world-open') || groundSeen(A.DATA) !== 'world') return none;
+  const t = placeTable();
+  if (!t) return none;
+  return placeLine(placeStop, (k) => placeKit.adminName(t, k), (k) => placeKit.adminUp(t, k, {}));
+}
+const PLACE_SEP = '<span class="rl-sep" aria-hidden="true">›</span>';
+function placeHtml(place, more) {
+  if (!place.rungs.length) return '';
+  return place.rungs.map((r) => `<button type="button" class="${r.here ? 'rl-crumb rl-here' : 'rl-crumb'}" data-admin="${esc(r.key)}"` +
+    `${r.here ? ' aria-current="location"' : ''} title="${esc(`${r.name}, from above`)}">${esc(r.name)}</button>`).join(PLACE_SEP) +
+    (more ? PLACE_SEP : '');
+}
+function placeOutHtml(place) {
+  return place.out === null ? ''
+    : `<button type="button" class="rl-crumb pm-out" data-admin-out="${esc(place.out)}" title="Back out (Esc)" aria-label="Back out">✕</button>`;
+}
+let placeAsk = 0;
+addEventListener('atlas:top', () => { placeAsk++; });
+export async function goAdminStop(key) {
+  if (!key) return;
+  const ask = ++placeAsk;
+  A.closeCard?.();
+  const hadPremise = Boolean(premiseScope());
+  if (hadPremise) openPremise('', { exact: true });
+  if (groundSeen(A.DATA) === 'picture') {
+    const { hasAdminRegion } = await import('./regions.js');
+    if (ask !== placeAsk) return;
+    if (hasAdminRegion(key)) { dispatchEvent(new CustomEvent('atlas:admin-stop', { detail: { key } })); return; }
+    if (!hadPremise && A.inRegion?.()) A.leaveToMap?.();
+    dispatchEvent(new CustomEvent('atlas:see-ground', { detail: { ground: 'world' } }));
+    placeStop = { key: '', country: '', state: '', site: '' };
+  } else if (!hadPremise && A.inRegion?.()) A.leaveToMap?.();
+  stopOnWorld(key, ask);
+}
+function stopOnWorld(key, ask, tries = 0) {
+  if (ask !== placeAsk || groundSeen(A.DATA) !== 'world') return;
+  dispatchEvent(new CustomEvent('atlas:admin-stop', { detail: { key } }));
+  if (placeStop.key === key || tries >= 30) return;
+  setTimeout(() => stopOnWorld(key, ask, tries + 1), 150);
 }
 
 export function premiseScope() {
@@ -334,11 +408,12 @@ function paintBar() {
   paintHead();
   document.body.classList.toggle('phone-premises', on && Boolean(A.PHONE));
   if (!on) return;
+  const place = placeNow();
   if (bare) {
     const site = overWorld && stoodAt ? ix.byId.get(stoodAt) : null;
-    barLine.innerHTML = zoomHtml() + (site && !siteInBand()
+    barLine.innerHTML = zoomHtml() + placeHtml(place, site && !siteInBand()) + (site && !siteInBand()
       ? `<button type="button" class="rl-crumb rl-here" data-premise="${esc(site.id)}" aria-current="location" ` +
-        `title="${esc(`${site.name || site.id}, from an angle`)}">${esc(site.name || site.id)}</button>` : '');
+        `title="${esc(`${site.name || site.id}, from an angle`)}">${esc(site.name || site.id)}</button>` : '') + placeOutHtml(place);
     return;
   }
   if (atStop) {
@@ -346,7 +421,7 @@ function paintBar() {
     const site = lineage(ix, stoodIn)[0] || '';
     const sep = '<span class="rl-sep" aria-hidden="true">›</span>';
     const floors = (ix.children.get(stoodIn) || []).filter((p) => p.level === 'floor');
-    barLine.innerHTML = zoomHtml() + (site && !siteInBand() ? `<button type="button" class="rl-crumb" data-premise="${esc(site)}">${esc(ix.byId.get(site)?.name || site)}</button>${sep}` : '') +
+    barLine.innerHTML = zoomHtml() + placeHtml(place, true) + (site && !siteInBand() ? `<button type="button" class="rl-crumb" data-premise="${esc(site)}">${esc(ix.byId.get(site)?.name || site)}</button>${sep}` : '') +
       `<button type="button" class="rl-crumb rl-here pm-fold" data-fold-stood aria-current="location" aria-expanded="${stoodSheet}" ` +
       `title="${stoodSheet ? 'Hide this, and see only the map' : 'Show what stands here'}">${esc(b?.name || stoodIn)}</button>` +
       (floors.length ? sep + floors.map((f) => `<button type="button" class="rl-crumb pm-floor" data-premise="${esc(f.id)}" ` +
@@ -460,12 +535,14 @@ sceneHome?.addEventListener('click', (e) => {
 export function premiseList() {
   const { ix } = tree();
   if (!ix?.size) return [];
-  return menuRows(ix, new Set(ix.byId.keys())).map(({ p, depth }) => ({
+  const rows = menuRows(ix, new Set(ix.byId.keys())).map(({ p, depth }) => ({
     id: p.id, name: p.name || p.id, level: p.level || '', word: LEVEL_WORD[p.level] || '', kind: p.kind || '', depth,
     within: [ix.byId.get(ix.parentOf(p.id))?.name, ix.byId.get(lineage(ix, p.id)[0])?.name].filter(Boolean).join(', '),
   }));
+  const t = placeTable();
+  return t ? withHeadings(rows, placeKit.adminGroups(t, mapSites())) : rows;
 }
-addEventListener('atlas:premise-pick', (e) => openPremise(String(e.detail?.id || '')));
+addEventListener('atlas:premise-pick', (e) => { placeAsk++; openPremise(String(e.detail?.id || '')); });
 
 export function openOnWorld(id) {
   if (crumbDoes({ level: tree().ix.byId.get(id)?.level, seen: groundSeen(A.DATA) }) !== 'world') return false;
@@ -475,6 +552,7 @@ export function openOnWorld(id) {
 }
 
 bar?.addEventListener('click', (e) => {
+  placeAsk++;
   if (e.target.closest('.pm-open')) {
     menuOpen = !menuOpen;
     paintBar();
@@ -485,6 +563,11 @@ bar?.addEventListener('click', (e) => {
   if (zoom) { goZoom(zoom.dataset.zoom); return; }
   if (e.target.closest('[data-hardware]')) { showHardware(); return; }
   if (e.target.closest('[data-out]')) { leavePremise(); return; }
+  const rung = e.target.closest('[data-admin], [data-admin-out]');
+  if (rung) {
+    dispatchEvent(new CustomEvent('atlas:admin-stop', { detail: { key: rung.dataset.admin ?? rung.dataset.adminOut ?? '' } }));
+    return;
+  }
   const twist = e.target.closest('[data-fold-premise]');
   if (twist) {
     const id = twist.dataset.foldPremise;
@@ -693,6 +776,7 @@ addEventListener('keydown', (e) => {
 });
 
 function paint() {
+  askPlaces();
   const open = regionOpen();
   document.body.classList.toggle('premise-plan-open', Boolean(open && tree().ix.size && premiseOfPlan(tree().ix, open)));
   paintBar();

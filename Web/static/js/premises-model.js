@@ -566,3 +566,45 @@ export function siteApart(trail) {
   if (!site || site.level !== 'site') return trail;
   return [{ ...site, skipped: [] }, { ...first, skipped: first.skipped.slice(1) }, ...rest];
 }
+
+
+const PLACE_WORD = { country: 'Country', state: 'State' };
+
+export function placeLine(stop, name, upOf) {
+  const none = { rungs: [], out: null };
+  if (!stop || typeof stop !== 'object' || stop.ground === 'picture' || (!stop.key && !stop.site)) return none;
+  const rungs = [];
+  for (const level of ['country', 'state']) {
+    const key = typeof stop[level] === 'string' ? stop[level] : '';
+    const shown = key ? String(name(key) || '') : '';
+    if (shown) rungs.push({ key, level, name: shown, here: Boolean(stop.key) && key === stop.key });
+  }
+  if (!rungs.length || (stop.key && !rungs.some((r) => r.here))) return none;
+  return { rungs, out: stop.key ? String(upOf(stop.key) || '') : null };
+}
+
+export function withHeadings(rows, groups) {
+  if (!Array.isArray(groups) || !groups.length || !Array.isArray(rows)) return rows;
+  const blocks = new Map();
+  const order = [];
+  for (const r of rows) {
+    if (!r.depth || !order.length) { order.push(r.id); blocks.set(r.id, []); }
+    blocks.get(order[order.length - 1]).push(r);
+  }
+  const out = [];
+  const used = new Set();
+  let waiting = [];
+  for (const g of groups) {
+    if (g.type === 'country' || g.type === 'state') {
+      waiting = [...waiting.filter((h) => h.depth < g.depth),
+        { id: '', key: g.key, level: g.type, name: g.name, word: PLACE_WORD[g.type], kind: '', depth: g.depth, within: '' }];
+    } else if (g.type === 'site' && blocks.has(g.key) && !used.has(g.key)) {
+      used.add(g.key);
+      out.push(...waiting.filter((h) => h.depth < g.depth));
+      waiting = [];
+      for (const r of blocks.get(g.key)) out.push({ ...r, depth: r.depth + g.depth });
+    }
+  }
+  for (const id of order) if (!used.has(id)) out.push(...blocks.get(id));
+  return out;
+}

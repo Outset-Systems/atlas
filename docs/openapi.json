@@ -780,6 +780,14 @@
                   "type": "string",
                   "description": "A site's street address."
                 },
+                "country": {
+                  "type": "string",
+                  "description": "A site's country, as its two-letter ISO 3166-1 code (`MX`). Admins only. Blank: worked out from where the site is on the map."
+                },
+                "state": {
+                  "type": "string",
+                  "description": "A site's state or province, as its ISO 3166-2 code (`MX-BCN`). Admins only. Blank: worked out from where the site is on the map."
+                },
                 "lat": {
                   "type": "number",
                   "description": "A site's position on the world map. Admins only. Left blank with an address, it is looked up on save if this Atlas has a lookup service set; clear both numbers to look it up again."

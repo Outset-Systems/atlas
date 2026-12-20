@@ -145,6 +145,30 @@
       "lore": "Where the planes and chisels are ground, set and tried on a pine offcut."
     },
     {
+      "id": "stuttgart",
+      "name": "Stuttgart",
+      "vlan": 174,
+      "subnet": "172.28.174.0/24",
+      "hue": "#B8C4D6",
+      "net_hue": "#B8C4D6",
+      "label_x": 52.5,
+      "label_y": 24.8,
+      "hide_label": true,
+      "lore": "The engineers: jigs for the plants, the tools' next versions, and a test lab that smells of oil."
+    },
+    {
+      "id": "tulsa",
+      "name": "Tulsa depot",
+      "vlan": 175,
+      "subnet": "172.28.175.0/24",
+      "hue": "#C9A554",
+      "net_hue": "#C9A554",
+      "label_x": 23.4,
+      "label_y": 33.7,
+      "hide_label": true,
+      "lore": "Where what comes back is mended: a chair with a loose leg, a plane with a chipped iron."
+    },
+    {
       "id": "core",
       "name": "Core",
       "vlan": 180,
@@ -490,6 +514,8 @@
       "address": "210 Example Industrial Avenue",
       "lat": 32.6225,
       "lon": -115.401688,
+      "country": "MX",
+      "state": "MX-BCN",
       "note": "Where the chairs and tables are welded, assembled and boxed: a plant floor and its office."
     },
     {
@@ -691,6 +717,121 @@
       "level": "room",
       "kind": "other",
       "parent": "fh-cwb-floor"
+    },
+    {
+      "id": "fh-stuttgart",
+      "name": "Fernhill Stuttgart",
+      "level": "site",
+      "address": "Beispielstraße 14",
+      "lat": 48.729051,
+      "lon": 9.108739,
+      "note": "The engineers: the jigs the plants build on, the next plane and the next chair, drawn here and tried in the test lab before a plant sees them."
+    },
+    {
+      "id": "fh-stg-main",
+      "name": "Engineering office",
+      "level": "building",
+      "parent": "fh-stuttgart",
+      "foot_lat": 48.729051,
+      "foot_lon": 9.108739,
+      "foot_w": 65.4,
+      "foot_d": 36.6,
+      "foot_turn": 1
+    },
+    {
+      "id": "fh-stg-floor",
+      "name": "Main floor",
+      "level": "floor",
+      "parent": "fh-stg-main"
+    },
+    {
+      "id": "fh-stg-office",
+      "name": "Drawing office",
+      "level": "room",
+      "kind": "office",
+      "parent": "fh-stg-floor"
+    },
+    {
+      "id": "fh-stg-meeting",
+      "name": "Conference room",
+      "level": "room",
+      "kind": "conference",
+      "parent": "fh-stg-floor"
+    },
+    {
+      "id": "fh-stg-idf",
+      "name": "IDF",
+      "level": "room",
+      "kind": "idf",
+      "parent": "fh-stg-floor"
+    },
+    {
+      "id": "fh-stg-lab",
+      "name": "Test lab",
+      "level": "room",
+      "kind": "other",
+      "parent": "fh-stg-floor"
+    },
+    {
+      "id": "fh-tulsa",
+      "name": "Fernhill Tulsa",
+      "level": "site",
+      "address": "61 Sample Depot Road",
+      "lat": 36.189351,
+      "lon": -95.841908,
+      "note": "The service depot: what dealers send back is mended here and sent home, and the parts for it are kept on the shelves."
+    },
+    {
+      "id": "fh-tul-main",
+      "name": "Depot",
+      "level": "building",
+      "parent": "fh-tulsa",
+      "foot_lat": 36.189351,
+      "foot_lon": -95.841908,
+      "foot_w": 118.6,
+      "foot_d": 54.0,
+      "foot_turn": 90
+    },
+    {
+      "id": "fh-tul-floor",
+      "name": "Main floor",
+      "level": "floor",
+      "parent": "fh-tul-main"
+    },
+    {
+      "id": "fh-tul-office",
+      "name": "Service office",
+      "level": "room",
+      "kind": "office",
+      "parent": "fh-tul-floor"
+    },
+    {
+      "id": "fh-tul-meeting",
+      "name": "Conference room",
+      "level": "room",
+      "kind": "conference",
+      "parent": "fh-tul-floor"
+    },
+    {
+      "id": "fh-tul-idf",
+      "name": "IDF",
+      "level": "room",
+      "kind": "idf",
+      "parent": "fh-tul-floor"
+    },
+    {
+      "id": "fh-tul-bays",
+      "name": "Repair bays",
+      "level": "room",
+      "kind": "other",
+      "parent": "fh-tul-floor"
+    },
+    {
+      "id": "fh-tul-parts",
+      "name": "Parts store",
+      "level": "room",
+      "kind": "storage",
+      "parent": "fh-tul-floor"
     },
     {
       "id": "fh-chicago",
@@ -2630,6 +2771,457 @@
       "y": 77.02
     },
     {
+      "id": "stuttgart-gateway",
+      "name": "STUTTGART GATEWAY",
+      "kind": "network",
+      "zone": "stuttgart",
+      "shape": "diamond",
+      "ip": "172.28.174.1",
+      "device": "router",
+      "premise": "fh-stg-idf",
+      "role": "Router · tunnel to Chicago",
+      "lore": "Stuttgart's tunnel to Chicago. The drawings go one way, the build server's questions the other.",
+      "hw": "MikroTik RB5009 · 1 GB",
+      "links": [
+        {
+          "label": "Router",
+          "url": "https://172.28.174.1",
+          "desc": "Its tunnel to Chicago and its leases.",
+          "hue": "#8ec07c",
+          "kuma": "Stuttgart gateway",
+          "require_group": "atlas-admins"
+        }
+      ],
+      "reaches": [
+        "stuttgart-switch",
+        "chi-fw-1"
+      ],
+      "x": 52.15,
+      "y": 24.88
+    },
+    {
+      "id": "stuttgart-switch",
+      "name": "STUTTGART SWITCH",
+      "kind": "network",
+      "zone": "stuttgart",
+      "shape": "triangle",
+      "ip": "172.28.174.2",
+      "device": "switch",
+      "premise": "fh-stg-idf",
+      "role": "Switch · 16 ports",
+      "lore": "In the IDF, beside the drawings' backup disk.",
+      "hw": "TP-Link SG2218P · PoE",
+      "links": [],
+      "reaches": [
+        "stuttgart-gateway"
+      ],
+      "x": 51.92,
+      "y": 24.33
+    },
+    {
+      "id": "stuttgart-ap",
+      "name": "STUTTGART WI-FI",
+      "kind": "network",
+      "zone": "stuttgart",
+      "ip": "172.28.174.3",
+      "device": "ap",
+      "premise": "fh-stg-office",
+      "role": "Access point",
+      "lore": "In the middle of the drawing office. The test lab is wired.",
+      "hw": "OpenWrt 24.10 · Wi-Fi 6",
+      "links": [],
+      "reaches": [
+        "stuttgart-switch"
+      ],
+      "x": 51.66,
+      "y": 25.33
+    },
+    {
+      "id": "stuttgart-box",
+      "name": "STUTTGART BOX",
+      "kind": "physical",
+      "zone": "stuttgart",
+      "ip": "172.28.174.10",
+      "device": "server",
+      "premise": "fh-stg-idf",
+      "role": "Small server · drawing vault",
+      "lore": "Keeps the drawings the plants build to, and the revisions nobody may build to any more.",
+      "hw": "Mini PC · 4 cores · 16 GB",
+      "ram_gb": 16,
+      "cpu_cores": 4,
+      "cpu_threads": 8,
+      "links": [
+        {
+          "label": "Drawing vault",
+          "url": "https://172.28.174.10",
+          "desc": "Every jig and tool drawing, and which revision the plants build to.",
+          "hue": "#83a598",
+          "kuma": "Drawing vault"
+        }
+      ],
+      "reaches": [
+        "stuttgart-switch"
+      ],
+      "x": 53.03,
+      "y": 25.13
+    },
+    {
+      "id": "stuttgart-printer",
+      "name": "STUTTGART PRINTER",
+      "kind": "physical",
+      "zone": "stuttgart",
+      "ip": "172.28.174.50",
+      "role": "Printer · scans to the files",
+      "device": "mfp",
+      "premise": "fh-stg-office",
+      "lore": "Prints drawings for the test lab, where nobody takes a laptop.",
+      "links": [],
+      "x": 52.79,
+      "y": 24.29
+    },
+    {
+      "id": "stuttgart-screen",
+      "name": "STUTTGART SCREEN",
+      "kind": "physical",
+      "zone": "stuttgart",
+      "ip": "172.28.174.51",
+      "role": "Display",
+      "device": "display",
+      "premise": "fh-stg-meeting",
+      "lore": "Turns a model round for anyone who asks.",
+      "links": [],
+      "x": 52.86,
+      "y": 24.01
+    },
+    {
+      "id": "stuttgart-codec",
+      "name": "STUTTGART CODEC",
+      "kind": "physical",
+      "zone": "stuttgart",
+      "ip": "172.28.174.52",
+      "role": "Room system · camera and speakerphone",
+      "device": "room-system",
+      "premise": "fh-stg-meeting",
+      "lore": "Calls Curitiba about the grinding angles, and Mexicali about the jigs.",
+      "links": [],
+      "x": 53.13,
+      "y": 25.14
+    },
+    {
+      "id": "stuttgart-laptop-1",
+      "name": "STUTTGART LAPTOP 1",
+      "kind": "physical",
+      "zone": "stuttgart",
+      "ip": "172.28.174.53",
+      "role": "Laptop",
+      "device": "laptop",
+      "premise": "fh-stg-office",
+      "lore": "The lead engineer's. Its fans are louder than the test rig.",
+      "links": [],
+      "unmanaged": true,
+      "x": 52.68,
+      "y": 26.04
+    },
+    {
+      "id": "stuttgart-laptop-2",
+      "name": "STUTTGART LAPTOP 2",
+      "kind": "physical",
+      "zone": "stuttgart",
+      "ip": "172.28.174.54",
+      "role": "Laptop",
+      "device": "laptop",
+      "premise": "fh-stg-office",
+      "lore": "A tool engineer's.",
+      "links": [],
+      "unmanaged": true,
+      "x": 53.51,
+      "y": 24.19
+    },
+    {
+      "id": "stuttgart-laptop-3",
+      "name": "STUTTGART LAPTOP 3",
+      "kind": "physical",
+      "zone": "stuttgart",
+      "ip": "172.28.174.55",
+      "role": "Laptop",
+      "device": "laptop",
+      "premise": "fh-stg-office",
+      "lore": "Another tool engineer's.",
+      "links": [],
+      "unmanaged": true,
+      "x": 52.67,
+      "y": 24.14
+    },
+    {
+      "id": "stuttgart-laptop-4",
+      "name": "STUTTGART LAPTOP 4",
+      "kind": "physical",
+      "zone": "stuttgart",
+      "ip": "172.28.174.56",
+      "role": "Laptop",
+      "device": "laptop",
+      "premise": "fh-stg-office",
+      "lore": "The jig designer's, with a drawer of spare dongles.",
+      "links": [],
+      "unmanaged": true,
+      "x": 52.63,
+      "y": 24.95
+    },
+    {
+      "id": "stuttgart-laptop-5",
+      "name": "STUTTGART LAPTOP 5",
+      "kind": "physical",
+      "zone": "stuttgart",
+      "ip": "172.28.174.57",
+      "role": "Laptop",
+      "device": "laptop",
+      "premise": "fh-stg-office",
+      "lore": "The test engineer's, kept clean of oil, mostly.",
+      "links": [],
+      "unmanaged": true,
+      "x": 51.95,
+      "y": 24.59
+    },
+    {
+      "id": "stuttgart-camera",
+      "name": "STUTTGART CAMERA",
+      "kind": "physical",
+      "zone": "stuttgart",
+      "ip": "172.28.174.58",
+      "role": "Camera",
+      "device": "camera",
+      "premise": "fh-stg-lab",
+      "lore": "Watches the test rig through the night runs.",
+      "links": [],
+      "x": 52.39,
+      "y": 24.24
+    },
+    {
+      "id": "tulsa-gateway",
+      "name": "TULSA GATEWAY",
+      "kind": "network",
+      "zone": "tulsa",
+      "shape": "diamond",
+      "ip": "172.28.175.1",
+      "device": "router",
+      "premise": "fh-tul-idf",
+      "role": "Router · tunnel to Chicago",
+      "lore": "The depot's tunnel to Chicago. The repair tickets wait here when it drops.",
+      "hw": "MikroTik RB5009 · 1 GB",
+      "links": [
+        {
+          "label": "Router",
+          "url": "https://172.28.175.1",
+          "desc": "Its tunnel to Chicago and its leases.",
+          "hue": "#8ec07c",
+          "kuma": "Tulsa gateway",
+          "require_group": "atlas-admins"
+        }
+      ],
+      "reaches": [
+        "tulsa-switch",
+        "chi-fw-1"
+      ],
+      "x": 24.39,
+      "y": 33.98
+    },
+    {
+      "id": "tulsa-switch",
+      "name": "TULSA SWITCH",
+      "kind": "network",
+      "zone": "tulsa",
+      "shape": "triangle",
+      "ip": "172.28.175.2",
+      "device": "switch",
+      "premise": "fh-tul-idf",
+      "role": "Switch · 16 ports",
+      "lore": "On the IDF wall. Half its ports run out to the bays.",
+      "hw": "TP-Link SG2218P · PoE",
+      "links": [],
+      "reaches": [
+        "tulsa-gateway"
+      ],
+      "x": 22.23,
+      "y": 33.52
+    },
+    {
+      "id": "tulsa-ap",
+      "name": "TULSA WI-FI",
+      "kind": "network",
+      "zone": "tulsa",
+      "ip": "172.28.175.3",
+      "device": "ap",
+      "premise": "fh-tul-office",
+      "role": "Access point",
+      "lore": "Over the service office door. It reaches the first bay.",
+      "hw": "OpenWrt 24.10 · Wi-Fi 6",
+      "links": [],
+      "reaches": [
+        "tulsa-switch"
+      ],
+      "x": 23.33,
+      "y": 33.64
+    },
+    {
+      "id": "tulsa-box",
+      "name": "TULSA BOX",
+      "kind": "physical",
+      "zone": "tulsa",
+      "ip": "172.28.175.10",
+      "device": "server",
+      "premise": "fh-tul-idf",
+      "role": "Small server · repair tickets",
+      "lore": "Keeps the repair tickets, and a day of them in case Chicago is slow.",
+      "hw": "Mini PC · 4 cores · 16 GB",
+      "ram_gb": 16,
+      "cpu_cores": 4,
+      "cpu_threads": 8,
+      "links": [
+        {
+          "label": "Repair tickets",
+          "url": "https://172.28.175.10",
+          "desc": "What came back, what is wrong with it, and when it goes home.",
+          "hue": "#83a598",
+          "kuma": "Repair tickets"
+        }
+      ],
+      "reaches": [
+        "tulsa-switch"
+      ],
+      "x": 23.77,
+      "y": 32.5
+    },
+    {
+      "id": "tulsa-printer",
+      "name": "TULSA PRINTER",
+      "kind": "physical",
+      "zone": "tulsa",
+      "ip": "172.28.175.50",
+      "role": "Printer · scans to the files",
+      "device": "mfp",
+      "premise": "fh-tul-office",
+      "lore": "Prints the repair sheets that travel with each piece.",
+      "links": [],
+      "x": 24.15,
+      "y": 33.37
+    },
+    {
+      "id": "tulsa-screen",
+      "name": "TULSA SCREEN",
+      "kind": "physical",
+      "zone": "tulsa",
+      "ip": "172.28.175.51",
+      "role": "Display",
+      "device": "display",
+      "premise": "fh-tul-meeting",
+      "lore": "Shows the week's returns to the dealers who call in.",
+      "links": [],
+      "x": 24.46,
+      "y": 32.65
+    },
+    {
+      "id": "tulsa-codec",
+      "name": "TULSA CODEC",
+      "kind": "physical",
+      "zone": "tulsa",
+      "ip": "172.28.175.52",
+      "role": "Room system · camera and speakerphone",
+      "device": "room-system",
+      "premise": "fh-tul-meeting",
+      "lore": "Calls Santa Rosa when a fault turns up twice.",
+      "links": [],
+      "x": 22.85,
+      "y": 32.75
+    },
+    {
+      "id": "tulsa-laptop-1",
+      "name": "TULSA LAPTOP 1",
+      "kind": "physical",
+      "zone": "tulsa",
+      "ip": "172.28.175.53",
+      "role": "Laptop",
+      "device": "laptop",
+      "premise": "fh-tul-office",
+      "lore": "The depot manager's.",
+      "links": [],
+      "unmanaged": true,
+      "x": 23.98,
+      "y": 32.89
+    },
+    {
+      "id": "tulsa-laptop-2",
+      "name": "TULSA LAPTOP 2",
+      "kind": "physical",
+      "zone": "tulsa",
+      "ip": "172.28.175.54",
+      "role": "Laptop",
+      "device": "laptop",
+      "premise": "fh-tul-office",
+      "lore": "A repair technician's, by the first bay.",
+      "links": [],
+      "unmanaged": true,
+      "x": 23.7,
+      "y": 33.21
+    },
+    {
+      "id": "tulsa-laptop-3",
+      "name": "TULSA LAPTOP 3",
+      "kind": "physical",
+      "zone": "tulsa",
+      "ip": "172.28.175.55",
+      "role": "Laptop",
+      "device": "laptop",
+      "premise": "fh-tul-office",
+      "lore": "Another technician's.",
+      "links": [],
+      "unmanaged": true,
+      "x": 22.5,
+      "y": 33.09
+    },
+    {
+      "id": "tulsa-laptop-4",
+      "name": "TULSA LAPTOP 4",
+      "kind": "physical",
+      "zone": "tulsa",
+      "ip": "172.28.175.56",
+      "role": "Laptop",
+      "device": "laptop",
+      "premise": "fh-tul-office",
+      "lore": "The parts clerk's.",
+      "links": [],
+      "unmanaged": true,
+      "x": 22.55,
+      "y": 34.24
+    },
+    {
+      "id": "tulsa-camera",
+      "name": "TULSA CAMERA",
+      "kind": "physical",
+      "zone": "tulsa",
+      "ip": "172.28.175.57",
+      "role": "Camera",
+      "device": "camera",
+      "premise": "fh-tul-bays",
+      "lore": "Watches the bay doors and what comes through them.",
+      "links": [],
+      "x": 24.01,
+      "y": 32.99
+    },
+    {
+      "id": "tulsa-labels",
+      "name": "TULSA LABELS",
+      "kind": "physical",
+      "zone": "tulsa",
+      "ip": "172.28.175.58",
+      "role": "Printer · carton labels",
+      "device": "printer",
+      "premise": "fh-tul-bays",
+      "lore": "A label for every piece that goes home, with its ticket on it.",
+      "links": [],
+      "x": 24.13,
+      "y": 34.82
+    },
+    {
       "id": "chi-fw-1",
       "name": "CHI FW 1",
       "kind": "network",
@@ -2639,7 +3231,7 @@
       "device": "firewall",
       "premise": "fh-chi-cage",
       "role": "Firewall · every office's tunnel ends here",
-      "lore": "Seven tunnels in, one out to Texas, and a rule for each.",
+      "lore": "Nine tunnels in, one out to Texas, and a rule for each.",
       "hw": "1U firewall · 10 GbE",
       "links": [
         {
@@ -2886,7 +3478,7 @@
       "premise": "fh-chi-cage",
       "ip": "172.28.180.41",
       "role": "Directory + sign-in",
-      "lore": "Every account at nine sites, and why a new starter can sign in on day one.",
+      "lore": "Every account at eleven sites, and why a new starter can sign in on day one.",
       "hw": "Linux · 4 vCPU · 16 GB",
       "links": [
         {
@@ -3545,6 +4137,46 @@
     {
       "from": "curitiba-switch",
       "to": "curitiba-ap",
+      "kind": "vlan"
+    },
+    {
+      "from": "stuttgart-gateway",
+      "to": "chi-fw-1",
+      "kind": "edge"
+    },
+    {
+      "from": "stuttgart-gateway",
+      "to": "stuttgart-switch",
+      "kind": "vlan"
+    },
+    {
+      "from": "stuttgart-switch",
+      "to": "stuttgart-box",
+      "kind": "vlan"
+    },
+    {
+      "from": "stuttgart-switch",
+      "to": "stuttgart-ap",
+      "kind": "vlan"
+    },
+    {
+      "from": "tulsa-gateway",
+      "to": "chi-fw-1",
+      "kind": "edge"
+    },
+    {
+      "from": "tulsa-gateway",
+      "to": "tulsa-switch",
+      "kind": "vlan"
+    },
+    {
+      "from": "tulsa-switch",
+      "to": "tulsa-box",
+      "kind": "vlan"
+    },
+    {
+      "from": "tulsa-switch",
+      "to": "tulsa-ap",
       "kind": "vlan"
     },
     {
@@ -4311,6 +4943,10 @@
       "Samples": "valencia-box",
       "Curitiba gateway": "curitiba-gateway",
       "Edge tests": "curitiba-box",
+      "Stuttgart gateway": "stuttgart-gateway",
+      "Drawing vault": "stuttgart-box",
+      "Tulsa gateway": "tulsa-gateway",
+      "Repair tickets": "tulsa-box",
       "Chicago firewall": "chi-fw-1",
       "Chicago storage": "chi-san",
       "Chicago vault": "chi-vault",

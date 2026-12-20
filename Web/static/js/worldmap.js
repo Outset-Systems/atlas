@@ -6,7 +6,7 @@ import { SHOWN_LAYERS, devicesShown } from './rail-model.js';
 import { headlineOf, lineage, premiseIndex, showsByCollection, standsAt, under } from './premises-model.js';
 import { openPremise, premiseScope, sheetFor, siteInBand, standAt, standHome, standIn } from './premises.js';
 import {
-  HOME_SITE, blockHead, boxFromCorners, buildingItems, coreGroups, degreeLabel, fitSites, footprintFields, footprintOf, footprintRing, globeApplies, greatArc, groundSeen, impliedSite,
+  HOME_SITE, blockHead, boxFromCorners, buildingItems, coreGroups, degreeLabel, fitSites, footprintFields, footprintOf, footprintRing, frameBoxOk, globeApplies, greatArc, groundSeen, impliedSite,
   SITE_VIEW, labelSides, realBlocks, siteBlocks, siteBounds, siteCore, siteLinks, sitesWithout, spotsInBox, spotsInShape, treeFitted, wanSpot, worldSites,
 } from './worldmap-model.js';
 import { serviceEntries } from './world-model.js';
@@ -50,8 +50,48 @@ let groundLate = false;
 const GROUND_WAIT_MS = 6000;
 let netOn = false;
 let globeLinksOff = false;
-const atGlobeStop = () => Boolean(ground && !layer?.hidden && ground.atGlobe());
+const atGlobeStop = () => Boolean(ground && !layer?.hidden && (ground.atGlobe() || ground.frame()));
 const linksShown = () => (atGlobeStop() ? !globeLinksOff : netOn);
+let shownSites = [], shownGlobe = false;
+let admin = null, tableAsked = false;
+function askTable() {
+  if (tableAsked) return;
+  tableAsked = true;
+  Promise.all([import('./admin.js'), import('./admin-model.js'), import('./admin-stop-model.js')])
+    .then(([a, m, st]) => { admin = { ...a, ...m, ...st }; return a.adminTable(); })
+    .then((t) => { if (t) tellStop(); })
+    .catch(() => {   });
+}
+const tableNow = () => (shownGlobe && admin ? admin.adminNow() : null);
+function goFrame(key) {
+  const t = tableNow();
+  const box = t && key ? admin.adminBox(t, key, shownSites) : null;
+  if (!ground || !frameBoxOk(box)) return false;
+  fanned = ''; inHome = false;
+  arrive('');
+  ground.toFrame(box, key);
+  return ground.frame() === key;
+}
+function goUp() {
+  if (!ground) return;
+  const t = tableNow(), site = ground.at();
+  const up = t ? admin.upKey(t, site ? { site: shownSites.find((s) => s.id === site) || null } : { key: ground.frame() }) : '';
+  if (up && goFrame(up)) return;
+  const above = up ? admin.upKey(t, { key: up }) : '';
+  if (!above || !goFrame(above)) ground.toAll();
+}
+let toldStop = '', retell = false;
+function tellStop() {
+  const t = tableNow();
+  if (!ground || !t) return;
+  const site = ground.at();
+  const detail = { ...admin.stopDetail(t, site ? { site: shownSites.find((s) => s.id === site) || { id: site } } : { key: ground.frame() }),
+    ground: 'world' };
+  const said = JSON.stringify(detail);
+  if (said === toldStop) return;
+  toldStop = said;
+  dispatchEvent(new CustomEvent('atlas:admin-at', { detail }));
+}
 let inHome = false;
 let cardHere = false;
 function showCard(n) { cardHere = true; A.openCard?.(n); }
@@ -357,6 +397,8 @@ function startGround() {
     overture: Boolean(document.body.dataset.worldBuildings),
     landUrl: new URL('../geo/world-land.json', import.meta.url).href,
     bordersUrl: new URL('../geo/world-borders.json', import.meta.url).href,
+    statesFarUrl: new URL('../geo/world-states-far.json', import.meta.url).href,
+    statesUrl: new URL('../geo/world-states.json', import.meta.url).href,
     on: {
       open: (id) => {
         if (id === HOME_SITE) { enterHome(); return; }
@@ -379,7 +421,16 @@ function startGround() {
           if (keep) { inside = keep; openBuildings = new Set([keep]); }
         }
         atSite = site; layer.classList.toggle('wm-at-site', Boolean(site)); standAt(site); paint();
+        tellStop();
         if (site && wanted) { const id = wanted; wanted = ''; if (openItem !== id) pressTree('item', id); } },
+      land: (lat, lon) => {
+        const t = tableNow();
+        if (!t || !ground || ground.at()) return;
+        const key = admin.landKey(t, ground.frame(), lat, lon);
+        if (key) goFrame(key);
+      },
+      lands: () => Boolean(tableNow()),
+      out: () => goUp(),
       turn: (on) => dressColumn(on),
       turned: (bearing) => { facing = bearing; if (atSite && unfolded === atSite) paint(); },
       real: (hits) => {
@@ -507,6 +558,7 @@ function paintOnce() {
   document.body.classList.toggle('world-under', can && Boolean(premiseScope() || A.inRegion?.()));
   const was = !layer.hidden;
   layer.hidden = !on;
+  if (on && !was) retell = true;
   document.body.classList.toggle('wm-above', on && Boolean(ground) && Boolean(above) && ground.at() === above);
   if (A.DATA) document.body.classList.remove('world-first');
   document.body.classList.toggle('world-open', on);
@@ -561,6 +613,9 @@ function paintOnce() {
       ? `<p class="wm-note">${missing} ${missing === 1 ? 'site has' : 'sites have'} no coordinates yet, and ${missing === 1 ? 'is' : 'are'} not drawn here. ` +
         'Find them under Premises, in the Index.</p>' : '');
   const globe = globeApplies(sites);
+  shownSites = sites; shownGlobe = globe;
+  if (globe && ground) askTable();
+  if (retell && ground) { retell = false; toldStop = ''; tellStop(); }
   const joined = linksShown() ? siteLinks(ix, where, A.DATA?.routes, sites) : [];
   const emptyNote = emptySiteNote(sites);
   const linkLines = joined.map((l) => {
@@ -883,6 +938,15 @@ addEventListener('atlas:top', () => {
   arrive('');
   if (ground) ground.toAll(); else paint();
 });
+addEventListener('atlas:admin-stop', (e) => {
+  if (!ground || groundFailed || !layer || layer.hidden || !tableNow()) return;
+  toldStop = '';
+  const key = String(e.detail?.key || '');
+  if (key) { goFrame(key); return; }
+  fanned = ''; inHome = false;
+  arrive('');
+  ground.toAll();
+});
 
 for (const ev of ['atlas:data', 'atlas:premise', 'atlas:view', 'resize']) addEventListener(ev, paint);
 let asideWas = '';
@@ -909,12 +973,12 @@ addEventListener('keydown', (e) => {
   }
   if (A.sceneOpen || A.cardOpen?.() || document.getElementById('palette')?.classList.contains('open')
     || document.body.classList.contains('ov-band-up')) return;
-  if (!ground?.at() && !fanned) return;
+  if (!ground?.at() && !ground?.frame() && !fanned) return;
   if (e.target.closest?.('input, textarea, select, [contenteditable="true"], .pm-menu')) return;
   e.preventDefault();
   e.stopImmediatePropagation();
   if (inside) { leaveBuilding(); return; }
-  if (ground?.at()) { ground.toAll(); return; }
+  if (ground?.at() || ground?.frame()) { goUp(); return; }
   const was = fanned;
   fanned = '';
   paint();

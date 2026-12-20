@@ -5,7 +5,7 @@ import { globeNames, groundSeen, siteLinks, worldSites } from './worldmap-model.
 import { openOnWorld, openPremise, premiseScope } from './premises.js';
 import { siteWhat } from './worldmap.js';
 import { heardOf } from './unheard.js';
-import { pictureHomeX, pictureMarks } from './picture-sites-model.js';
+import { marksGeo, pictureHomeX, pictureMarks } from './picture-sites-model.js';
 import { picture } from './picture-state.js';
 
 export { pictureMarks };
@@ -19,6 +19,11 @@ function atTop() {
     !premiseScope() && !A.inRegion?.();
 }
 
+function shownGeo() {
+  if (!A.DATA || A.PHONE || A.VIEW !== 'map' || groundSeen(A.DATA) !== 'picture') return null;
+  return marksGeo({ geo: picture.geo, region: picture.region, regionOpen: Boolean(A.inRegion?.()), premise: premiseScope() });
+}
+
 function worked(geo) {
   const ix = premiseIndex(A.DATA);
   const where = standsAt(A.DATA, ix);
@@ -28,7 +33,7 @@ function worked(geo) {
 
 function paint() {
   if (!layer) return;
-  const geo = atTop() ? picture.geo : null;
+  const geo = shownGeo();
   if (!geo) {
     if (layer.childElementCount) layer.replaceChildren();
     drawn = [];
@@ -120,6 +125,7 @@ for (const ev of ['atlas:data', 'atlas:premise', 'atlas:view', 'atlas:world', 'a
   addEventListener(ev, paint);
 }
 addEventListener('atlas:picture', () => {
+  if (A.inRegion?.()) { moved = true; return; }
   if (!moved && picture.geo && A.MAPW && atTop()) A.home?.(false);
 });
 addEventListener('resize', () => { if (drawn.length) { measureEdges(); placeNames(); } });
@@ -137,7 +143,10 @@ layer?.addEventListener('click', (e) => {
   const cl = document.body.classList;
   if (cl.contains('depths')) A.descend?.();
   else if (cl.contains('in-sky')) A.home?.(true);
-  if (!openOnWorld(b.dataset.site)) openPremise(b.dataset.site, { exact: true });
+  const id = b.dataset.site;
+  const go = () => { if (!openOnWorld(id)) openPremise(id, { exact: true }); };
+  if (A.inRegion?.()) Promise.resolve(A.leaveToMap?.()).then(go, go);
+  else go();
 });
 
 if (A.DATA) paint();

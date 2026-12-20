@@ -292,6 +292,13 @@ SECTIONS = {
             f("order", "int", min=-999, max=9999,
               help="Floors in building order (B1 = -1, 1, 2 …). Others list by name."),
             f("address", "text", help="A site's street address."),
+            f("country", "text", label="Country", pattern=r"^[A-Z]{2}$", like="MX",
+              help="A site's country, as its two-letter ISO 3166-1 code (`MX`). Admins only. "
+                   "Blank: worked out from where the site is on the map."),
+            f("state", "text", label="State", pattern=r"^[A-Z]{2}-[A-Z0-9]{1,3}$",
+              like="MX-BCN",
+              help="A site's state or province, as its ISO 3166-2 code (`MX-BCN`). Admins "
+                   "only. Blank: worked out from where the site is on the map."),
             f("lat", "number", label="Latitude", min=-90, max=90,
               help="A site's position on the world map. Admins only. Left blank with an "
                    "address, it is looked up on save if this Atlas has a lookup service "
@@ -908,6 +915,7 @@ HIDING = {
     "regions": {"id": "safe", "name": "safe", "map": "safe", "parent": "safe", "places": "pins"},
     "premises": {"id": "slug", "name": "words", "parent": "safe", "region": "safe",
                  "address": "words", "note": "words", "lat": "admin", "lon": "admin",
+                 "country": "admin", "state": "admin",
                  "foot_lat": "admin", "foot_lon": "admin", "foot_w": "admin", "foot_d": "admin",
                  "foot_turn": "admin"},
     "nodes": {
@@ -1098,6 +1106,8 @@ def _check_text(fld, value):
     if fld["type"] == "slug" and value and not _SLUG_RE.match(value):
         return (f"{name} {value!r} is not a valid id — lowercase letters, digits, "
                 "dot, dash and underscore only, starting with a letter or digit")
+    if fld.get("pattern") and value and not re.fullmatch(fld["pattern"], value):
+        return f"{name} {value!r} is not a code like {fld.get('like') or fld['pattern']}"
     return None
 
 

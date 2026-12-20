@@ -1,11 +1,13 @@
 
 import { STATIC, A, REDUCED, $, esc, canAdminWrite, DRAG_END } from './config.js';
-import { planFor, regionChanged, premiseBoxes, paintPremiseBoxes, useRegions, revealPlace, drawnPlansNow, planRooms, walkedByPremises, replaceHash, planInBuilding } from './premises.js';
+import { planFor, regionChanged, premiseBoxes, paintPremiseBoxes, useRegions, revealPlace, drawnPlansNow, planRooms, walkedByPremises, replaceHash, planInBuilding, premiseScope } from './premises.js';
 import * as M from './region-model.js';
-import { groundSeen } from './worldmap-model.js';
+import { geoSpot, groundSeen, worldSites } from './worldmap-model.js';
+import { premiseIndex, standsAt } from './premises-model.js';
 import { regionKey, describe } from './keys-model.js';
-import { chosenStyle, ownLook, refreshStyle, styleName } from './table.js';
+import { chosenStyle, lookAgain, ownLook, refreshStyle, styleName } from './table.js';
 import { picture } from './picture-state.js';
+import { regionPicture } from './picture-sites-model.js';
 
 const stage = $('stage');
 const framesEl = $('region-frames');
@@ -15,7 +17,7 @@ const crumbs = lens.querySelector('.rl-crumbs');
 const locator = lens.querySelector('.rl-locator');
 const locImg = locator.querySelector('img');
 const locBox = locator.querySelector('.rl-loc-box');
-const hint = lens.querySelector('.rl-hint');
+const hint = document.querySelector('.rl-hint');
 const announce = $('region-announce');
 
 const MOVE_MS = REDUCED ? 0 : 440;
@@ -25,16 +27,25 @@ const LEAVE_ARM_MS = 2200;
 const QUIET_MS = 220;
 const PAD = 28;
 
-let withDrawn = { from: null, drawn: null, list: [] };
-const datasetRegions = () => {
-  const own = Array.isArray(A.DATA?.regions) ? A.DATA.regions : [];
-  const drawn = drawnPlansNow();
-  if (!drawn.length) return own;
-  if (withDrawn.from !== own || withDrawn.drawn !== drawn) withDrawn = { from: own, drawn, list: [...own, ...drawn] };
-  return withDrawn.list;
-};
+const NONE = Object.freeze([]);
+let withDrawn = { from: null, drawn: null, side: null, earth: NONE, fromFile: new Set(), list: [] };
 let styleRegions = new Map();
 let realmArt = null;
+const ownFile = () => (realmArt && styleRegions.get(realmArt)) || NONE;
+const datasetRegions = () => {
+  const own = Array.isArray(A.DATA?.regions) ? A.DATA.regions : NONE;
+  const drawn = drawnPlansNow();
+  const side = ownFile();
+  if (withDrawn.from !== own || withDrawn.drawn !== drawn || withDrawn.side !== side) {
+    const earth = side.length ? M.geoRegions(side, [...own, ...drawn].map((r) => r?.id)) : NONE;
+    const same = withDrawn.from === own && withDrawn.drawn === drawn &&
+      earth.length === withDrawn.earth.length && earth.every((r, i) => r === withDrawn.earth[i]);
+    withDrawn = { from: own, drawn, side, earth, fromFile: new Set(earth.map((r) => r.id)),
+      list: same ? withDrawn.list : earth.length || drawn.length ? [...own, ...earth, ...drawn] : own };
+  }
+  return withDrawn.list;
+};
+const inOwnFile = (r) => !onOtherStyle() && (datasetRegions(), withDrawn.fromFile.has(r.id));
 const onOtherStyle = () => {
   const art = chosenStyle();
   return Boolean(art) && art !== realmArt;
@@ -130,6 +141,9 @@ let home = null;
 let busy = false;
 let leaveArmedAt = 0;
 let lastZoomAt = 0;
+let enterArmedAt = 0;
+let enterArmedFor = '';
+let lastZoomInAt = 0;
 const disarmed = new Set();
 
 async function loadMaps() {
@@ -137,10 +151,18 @@ async function loadMaps() {
     const r = await fetch('api/v2/maps', { cache: 'no-cache' });
     if (!r.ok) return;
     const { maps } = await r.json();
+    const had = datasetRegions();
     if (useMaps(maps)) {
       A.onStyleChange();
       followHash();
-    } else dispatchEvent(new CustomEvent('atlas:zoom-maps'));
+    } else {
+      if (datasetRegions() !== had) {
+        if (regions().some((x) => x.fold === true)) A.buildWorld();
+        else buildFrames();
+        followHash();
+      }
+      dispatchEvent(new CustomEvent('atlas:zoom-maps'));
+    }
   } catch {   }
 }
 
@@ -155,8 +177,9 @@ function useMaps(maps) {
   return true;
 }
 A.useMaps = (maps) => {
+  const had = datasetRegions();
   const drawn = useMaps(maps);
-  if (drawn) A.buildWorld();
+  if (drawn || datasetRegions() !== had) A.buildWorld();
   dispatchEvent(new CustomEvent('atlas:zoom-maps'));
 };
 
@@ -214,6 +237,7 @@ function paintFolds() {
 A.paintFolds = paintFolds;
 
 function buildFrames() {
+  if (!A.PHONE && regions().some(M.hasGoodGeo)) askPlaceKit();
   framesEl.innerHTML = '';
   for (const r of M.childrenOf(regions(), level?.id ?? null)) {
     if (r.standalone !== true && !walkedByPremises()) framesEl.appendChild(frameEl(r));
@@ -292,7 +316,8 @@ function onMainMove(userMove) {
   if (!userMove || !zoomingIn) return;
   settleTimer = setTimeout(() => {
     if (busy || document.body.classList.contains('scene-open') || A.editMode) return;
-    const pick = M.autoCandidate(regions().filter((r) => r.standalone !== true && !walkedByPremises()), here, viewOfMain(),
+    const walked = walkedByPremises();
+    const pick = M.autoCandidate(regions().filter((r) => M.opensByZoom(r, walked)), here, viewOfMain(),
       (id) => !disarmed.has(id));
     if (pick) enter(pick.id, { auto: true });
   }, SETTLE_MS);
@@ -372,6 +397,10 @@ function showHint(text, ms = 2600) {
   clearTimeout(hintTimer);
   hintTimer = setTimeout(() => hint.classList.remove('on'), ms);
 }
+function putHintAway() {
+  clearTimeout(hintTimer);
+  hint.classList.remove('on');
+}
 
 async function loadArt(url) {
   const img = new Image();
@@ -403,9 +432,12 @@ function wear(r, art) {
   A.sizeWorld(art.url, art.w, art.h);
   document.body.classList.add('region-open');
   document.body.classList.toggle('plan-drawn', Boolean(r.drawn));
+  picture.region = regionPicture(r, art.url);
+  lookAgain();
+  if (r.geo) tellAt(M.adminAtOf(r.id, r.parent));
   lens.hidden = false;
   lens.setAttribute('aria-label', `${r.name}, detailed map`);
-  writeHash(r.id);
+  if (M.linkHolds(regions(), r.id, groundNow())) writeHash(r.id);
   regionChanged(r.id, null);
   A.buildWorld();
   A.measureWorld();
@@ -418,18 +450,48 @@ function closeLens() {
   if (!level) return;
   const was = home;
   const left = level.id;
+  const toldHere = M.tellsTopOnLeave(regions(), level.id);
   level = null;
   home = null;
   A.levelPlaces = null;
   A.sizeWorld(was.src, was.w, was.h);
   document.body.classList.remove('region-open', 'plan-drawn');
+  picture.region = null;
+  lookAgain();
+  if (toldHere) tellAt(M.adminAtOf.top);
   lens.hidden = true;
+  putHintAway();
   writeHash(null);
   regionChanged(null, left);
   A.buildWorld();
   A.measureWorld();
 }
 A.leaveRegion = closeLens;
+
+function tellAt(detail) {
+  if (!detail || !A.DATA || groundSeen(A.DATA) !== 'picture') return;
+  dispatchEvent(new CustomEvent('atlas:admin-at', { detail: { ...detail } }));
+}
+function openWhenFree(id, tries = 0) {
+  if (busy) { if (tries < 40) setTimeout(() => openWhenFree(id, tries + 1), 120); return; }
+  goTo(id);
+}
+function leaveTopWhenFree(tries = 0) {
+  if (busy) { if (tries < 40) setTimeout(() => leaveTopWhenFree(tries + 1), 120); return; }
+  if (level && M.tellsTopOnLeave(regions(), level.id)) leaveTo(null, { home: true });
+}
+addEventListener('atlas:admin-stop', (e) => {
+  if (!A.DATA || groundSeen(A.DATA) !== 'picture' || premiseScope()) return;
+  const id = M.regionIdOf(e.detail?.key);
+  if (id) { if (regionById(id)) openWhenFree(id); return; }
+  if (e.detail?.key) return;
+  if (level && M.tellsTopOnLeave(regions(), level.id)) leaveTopWhenFree();
+});
+
+export function hasAdminRegion(key) {
+  const id = M.regionIdOf(key);
+  return Boolean(id && regionById(id));
+}
 
 export function openRegion(id) { return goTo(id || null); }
 export const regionOpen = () => level?.id || '';
@@ -519,6 +581,71 @@ A.regionFloor = () => {
   lastZoomAt = now;
   floorReached(gap > QUIET_MS);
 };
+
+
+let placeKit = null, placeAsked = false;
+function askPlaceKit() {
+  if (placeAsked) return;
+  placeAsked = true;
+  Promise.all([import('./admin.js'), import('./admin-model.js')])
+    .then(([a, m]) => { placeKit = { adminNow: a.adminNow, sitePlace: m.sitePlace }; return a.adminTable(); })
+    .catch(() => {   });
+}
+
+function sitesInWindow(geo) {
+  const table = placeKit?.adminNow();
+  if (!table || !A.DATA) return [];
+  const ix = premiseIndex(A.DATA);
+  const view = viewOfMain();
+  const out = [];
+  for (const s of worldSites(ix, standsAt(A.DATA, ix), A.DATA.nodes)) {
+    const at = geoSpot(geo, s.lat, s.lon);
+    if (!at || at.x < view.x || at.x > view.x + view.w || at.y < view.y || at.y > view.y + view.h) continue;
+    const place = placeKit.sitePlace(table, s);
+    out.push({ lat: s.lat, lon: s.lon, ids: [M.regionIdOf(place.country), M.regionIdOf(place.state)].filter(Boolean) });
+  }
+  return out;
+}
+
+function zoomInTarget(sx, sy) {
+  const children = M.childrenOf(regions(), level?.id ?? null).filter(M.hasGoodGeo);
+  if (!children.length) return null;
+  const geo = level ? level.geo : picture.geo;
+  const sw = A.MAPW * A.cam.k, sh = A.MAPH * A.cam.k;
+  const aim = sw > 0 && sh > 0 ? M.geoAt(geo, ((sx - A.cam.x) / sw) * 100, ((sy - A.cam.y) / sh) * 100) : null;
+  return aim ? M.geoZoomTarget(children, aim, sitesInWindow(geo)) : null;
+}
+
+function ceilingReached(sx, sy, fresh) {
+  const now = Date.now();
+  const armed = enterArmedAt && now - enterArmedAt < LEAVE_ARM_MS;
+  if (armed && !fresh) return;
+  const target = zoomInTarget(sx, sy);
+  if (!target) { enterArmedAt = 0; enterArmedFor = ''; return; }
+  if (armed && target.id === enterArmedFor) {
+    enterArmedAt = 0;
+    enterArmedFor = '';
+    putHintAway();
+    openWhenFree(target.id);
+    return;
+  }
+  enterArmedAt = now;
+  enterArmedFor = target.id;
+  showHint(`Zoom in again for ${target.name}`, LEAVE_ARM_MS);
+  say(`Zoom in again for ${target.name}.`);
+}
+
+function zoomingInAt(sx, sy) {
+  if (!regions().some(M.hasGoodGeo)) return;
+  if (busy || !A.cam || !A.MAPW || A.editMode || document.body.classList.contains('scene-open')) return;
+  if (!A.DATA || groundSeen(A.DATA) !== 'picture' || premiseScope()) return;
+  A.fitScale();
+  if (!(A.cam.k >= A.cam.max * 0.999)) return;
+  const now = Date.now();
+  const gap = now - lastZoomInAt;
+  lastZoomInAt = now;
+  ceilingReached(sx, sy, gap > QUIET_MS);
+}
 A.inRegion = () => Boolean(level);
 picture.regionBright = () => Boolean(level) && !level.drawn && MAPS_BY_NAME?.[level.map]?.bright === true;
 A.leaveToMap = () => leaveTo(null, { home: true });
@@ -545,6 +672,7 @@ addEventListener('keydown', (e) => {
 const mainZoomAt = A.zoomAt;
 A.zoomAt = (sx, sy, factor) => {
   if (level && factor < 1 && A.cam.k <= A.fitScale() * 1.001) { A.regionFloor(); return; }
+  if (factor > 1) zoomingInAt(sx, sy);
   mainZoomAt?.(sx, sy, factor);
 };
 
@@ -622,6 +750,7 @@ A.pinDrag = function pinDrag(e, mk, n) {
 };
 
 function writeHash(id) { replaceHash(M.hashWithRegion(location.hash, id)); }
+const groundNow = () => (A.DATA ? groundSeen(A.DATA) : 'picture');
 
 async function goTo(id) {
   if (!id) { if (level) await leaveTo(null); return; }
@@ -650,7 +779,9 @@ function followHash(tries = 0) {
     if (tries < 40) followTimer = setTimeout(() => followHash(tries + 1), 120);
     return;
   }
-  goTo(M.regionFromHash(location.hash));
+  const id = M.regionFromHash(location.hash);
+  if (id && !M.linkHolds(regions(), id, groundNow())) return;
+  goTo(id);
 }
 addEventListener('hashchange', () => followHash());
 
@@ -689,7 +820,7 @@ export const frameRegions = () => ({
   level: level ? { id: level.id, name: level.name } : null,
   list: [
     ...regions().filter((r) => (r.parent || null) === (level?.id ?? null) && r.standalone !== true
-      && [r.x, r.y, r.w, r.h].every(Number.isFinite))
+      && [r.x, r.y, r.w, r.h].every(Number.isFinite) && !inOwnFile(r))
       .map((r) => ({ key: `regions:${r.id}`, section: 'regions', id: r.id, name: r.name || r.id, x: r.x, y: r.y, w: r.w, h: r.h })),
     ...(level ? planRooms(level.id) : [])
       .map((r) => ({ key: `premises:${r.id}`, section: 'premises', id: r.id, name: r.name, x: r.x, y: r.y, w: r.w, h: r.h, auto: r.auto })),

@@ -268,7 +268,7 @@ export function autoCandidate(regions, parentId, view, armed = () => true) {
   let best = null;
   let bestCov = ENTER_AT;
   for (const r of childrenOf(regions, parentId)) {
-    if (r.auto === false || !armed(r.id)) continue;
+    if (r.auto === false || goodGeo(r.geo) || !armed(r.id)) continue;
     const cov = coverage(view, r);
     if (cov >= bestCov) { best = r; bestCov = cov; }
   }
@@ -386,3 +386,102 @@ export function hashWith(hash, key, id) {
 const HASH_KEY = 'region';
 export const regionFromHash = (hash) => hashGet(hash, HASH_KEY);
 export const hashWithRegion = (hash, id) => hashWith(hash, HASH_KEY, id);
+
+function goodGeo(g) {
+  if (!g || typeof g !== 'object' || Array.isArray(g)) return false;
+  const { west, east, north, south } = g;
+  const ok = (v, lim) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= lim;
+  return ok(west, 180) && ok(east, 180) && ok(north, 90) && ok(south, 90) && west < east && south < north;
+}
+
+export function geoRegions(sidecar, taken = []) {
+  const list = (Array.isArray(sidecar) ? sidecar : []).filter((r) => r && typeof r === 'object' && typeof r.id === 'string' && r.id);
+  const theirs = new Set(taken);
+  const byId = new Map();
+  for (const r of list) if (!byId.has(r.id)) byId.set(r.id, r);
+  const memo = new Map();
+  const ok = (r, seen) => {
+    if (memo.has(r.id)) return memo.get(r.id);
+    if (theirs.has(r.id) || seen.has(r.id)) return false;
+    seen.add(r.id);
+    const parent = r.parent ? byId.get(r.parent) : null;
+    const v = r.parent ? Boolean(parent) && ok(parent, seen) : goodGeo(r.geo);
+    memo.set(r.id, v);
+    return v;
+  };
+  return list.filter((r) => byId.get(r.id) === r && ok(r, new Set()));
+}
+
+export function opensByZoom(r, walked) {
+  if (!r || r.standalone === true) return false;
+  return !walked || goodGeo(r.geo);
+}
+
+const COUNTRY_KEY = /^[A-Za-z]{2}$/;
+const STATE_KEY = /^[A-Za-z]{2}-[A-Za-z0-9]{1,6}$/;
+
+export function regionIdOf(key) {
+  if (typeof key !== 'string') return '';
+  if (COUNTRY_KEY.test(key)) return `c-${key.toLowerCase()}`;
+  if (STATE_KEY.test(key)) return `s-${key.toLowerCase()}`;
+  return '';
+}
+
+export function adminAtOf(id, parentId = '') {
+  const top = adminAtOf.top;
+  const c = typeof id === 'string' ? /^c-([a-z]{2})$/.exec(id) : null;
+  if (c) { const key = c[1].toUpperCase(); return { ...top, key, country: key }; }
+  const s = typeof id === 'string' ? /^s-([a-z]{2})-([a-z0-9]{1,3})$/.exec(id) : null;
+  if (!s) return null;
+  const key = `${s[1]}-${s[2]}`.toUpperCase();
+  const up = typeof parentId === 'string' ? /^c-([a-z]{2})$/.exec(parentId) : null;
+  return { ...top, key, country: (up ? up[1] : s[1]).toUpperCase(), state: key };
+}
+adminAtOf.top = Object.freeze({ key: '', country: '', state: '', site: '', ground: 'picture' });
+
+export function tellsTopOnLeave(regions, levelId) {
+  return chainOf(regions, levelId).some((r) => r.geo);
+}
+
+export function linkHolds(regions, id, ground) {
+  if (ground === 'picture' || !id) return true;
+  if (chainOf(regions, id).length) return !tellsTopOnLeave(regions, id);
+  return !adminAtOf(id);
+}
+
+export const hasGoodGeo = (r) => Boolean(r) && goodGeo(r.geo);
+
+export function geoAt(geo, x, y) {
+  if (!goodGeo(geo) || !Number.isFinite(x) || !Number.isFinite(y)) return null;
+  if (x < 0 || x > 100 || y < 0 || y > 100) return null;
+  return { lat: geo.north - (y / 100) * (geo.north - geo.south), lon: geo.west + (x / 100) * (geo.east - geo.west) };
+}
+
+const RAD = Math.PI / 180;
+
+export function geoZoomTarget(children, aim, sites) {
+  if (!aim || !Number.isFinite(aim.lat) || !Number.isFinite(aim.lon)) return null;
+  const good = (Array.isArray(children) ? children : [])
+    .filter((r) => r && typeof r === 'object' && r.auto !== false && r.standalone !== true && goodGeo(r.geo));
+  if (!good.length) return null;
+  const k = Math.cos(aim.lat * RAD);
+  let nearest = null, best = Infinity;
+  for (const s of Array.isArray(sites) ? sites : []) {
+    if (!s || !Number.isFinite(s.lat) || !Number.isFinite(s.lon)) continue;
+    const d = Math.hypot(s.lat - aim.lat, (s.lon - aim.lon) * k);
+    if (d < best) { best = d; nearest = s; }
+  }
+  if (nearest) {
+    const ids = Array.isArray(nearest.ids) ? nearest.ids : [];
+    const hit = good.find((r) => ids.includes(r.id));
+    if (hit) return hit;
+  }
+  let pick = null, area = Infinity;
+  for (const r of good) {
+    const g = r.geo;
+    if (aim.lon < g.west || aim.lon > g.east || aim.lat < g.south || aim.lat > g.north) continue;
+    const a = (g.east - g.west) * (g.north - g.south);
+    if (a < area) { area = a; pick = r; }
+  }
+  return pick;
+}

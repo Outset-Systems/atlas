@@ -3,7 +3,9 @@ import { A, $, esc, mayEditMap, themeText } from './config.js';
 import { LEVELS, fromLocations, premiseIndex } from './premises-model.js';
 import {
   FIELDS, KIND_WORDS, LEVEL_WORDS, childLevel, kindChoices, kindSelected, parentsFor, premiseOps, problemOf, rowsOf, standsAlone,
+  countryChoices, stateChoices,
 } from './premises-edit-model.js';
+import { placeTable } from './premises.js';
 
 const WHY = 'Off here: it needs an admin, on an Atlas that takes changes.';
 const PLURAL = { site: 'sites', building: 'buildings', floor: 'floors', room: 'rooms', desk: 'desks' };
@@ -73,11 +75,40 @@ function fillKinds(level, chosen) {
   sel.value = kindSelected(opts, chosen);
 }
 
+let opened = { country: '', state: '' };
+function placePickers() {
+  if ($('med-prem-country') || !$('med-prem-kind-wrap')) return Boolean($('med-prem-country'));
+  $('med-prem-kind-wrap').insertAdjacentHTML('afterend',
+    '<label class="rel-add-field" id="med-prem-country-wrap" hidden><span>Country</span>' +
+    '<select id="med-prem-country" class="dir-input"></select></label>' +
+    '<label class="rel-add-field" id="med-prem-state-wrap" hidden><span>State or province</span>' +
+    '<select id="med-prem-state" class="dir-input"></select></label>');
+  $('med-prem-country').addEventListener('change', (e) => {
+    fillStates(e.target.value, e.target.value === opened.country ? opened.state : '');
+  });
+  return true;
+}
+function fillOptions(sel, opts, chosen) {
+  sel.innerHTML = opts.map((o) => `<option value="${esc(o.value)}">${esc(o.label)}</option>`).join('');
+  sel.value = kindSelected(opts, chosen);
+}
+function fillStates(country, chosen) {
+  fillOptions($('med-prem-state'), stateChoices(placeTable(), country, country === opened.country ? opened.state : ''), chosen);
+}
+function fillPlaces() {
+  if (!placeTable() || !placePickers()) return;
+  fillOptions($('med-prem-country'), countryChoices(placeTable(), opened.country), opened.country);
+  fillStates($('med-prem-country').value, opened.state);
+}
+const placesOffered = () => Boolean($('med-prem-country-wrap')) && !$('med-prem-country-wrap').hidden;
+
 function showFields(level) {
   const want = new Set(FIELDS[level] || []);
   $('med-prem-address-wrap').hidden = !want.has('address');
   $('med-prem-order-wrap').hidden = !want.has('order');
   $('med-prem-kind-wrap').hidden = !want.has('kind');
+  const places = want.has('country') && Boolean(placeTable()) && Boolean($('med-prem-country'));
+  for (const id of ['med-prem-country-wrap', 'med-prem-state-wrap']) if ($(id)) $(id).hidden = !places;
 }
 
 function say(text) { $('med-prem-say').textContent = text || ''; }
@@ -97,6 +128,8 @@ function openForm({ editing = '', level = 'site', parent = '' } = {}) {
   $('med-prem-order').value = was && Number.isFinite(was.order) ? String(was.order) : '';
   openedKind = was ? String(was.kind || '') : '';
   fillKinds(levelSel.value, openedKind);
+  opened = { country: was ? String(was.country || '') : '', state: was ? String(was.state || '') : '' };
+  fillPlaces();
   $('med-prem-found').textContent = was && was.level === 'site' && Number.isFinite(Number(was.lat)) && was.lat !== null && was.lat !== ''
     ? `On the 3D map at ${Number(was.lat).toFixed(4)}, ${Number(was.lon).toFixed(4)}. Find again to move it.`
     : 'Find gives it its place on the 3D map.';
@@ -126,6 +159,10 @@ function readForm() {
   if ((FIELDS[level] || []).includes('address')) out.address = $('med-prem-address').value;
   if ((FIELDS[level] || []).includes('order')) out.order = $('med-prem-order').value.trim();
   if ((FIELDS[level] || []).includes('kind')) out.kind = $('med-prem-kind').value;
+  if ((FIELDS[level] || []).includes('country') && placesOffered()) {
+    out.country = $('med-prem-country').value;
+    out.state = $('med-prem-state').value;
+  }
   if (level === 'site' && form?.located) { out.lat = form.located.lat; out.lon = form.located.lon; }
   return out;
 }
@@ -262,3 +299,8 @@ $('med-prem-edit')?.addEventListener('click', async () => {
   openDesk('premises');
 });
 addEventListener('atlas:data', () => { if ($('map-drawer')?.classList.contains('open')) drawPremises(); });
+addEventListener('atlas:admin-table', () => {
+  if (!form) return;
+  fillPlaces();
+  showFields($('med-prem-level').value);
+});

@@ -145,6 +145,30 @@
       "state": "healthy",
       "uptime_30d": 99.7
     },
+    "stuttgart-gateway": {
+      "state": "healthy",
+      "uptime_30d": 99.7
+    },
+    "stuttgart-switch": {
+      "state": "healthy",
+      "uptime_30d": 99.7
+    },
+    "stuttgart-box": {
+      "state": "healthy",
+      "uptime_30d": 99.7
+    },
+    "tulsa-gateway": {
+      "state": "healthy",
+      "uptime_30d": 99.7
+    },
+    "tulsa-switch": {
+      "state": "healthy",
+      "uptime_30d": 99.7
+    },
+    "tulsa-box": {
+      "state": "healthy",
+      "uptime_30d": 99.7
+    },
     "chi-fw-1": {
       "state": "healthy",
       "uptime_30d": 99.7
@@ -336,6 +360,18 @@
     "Edge tests": {
       "state": "healthy"
     },
+    "Stuttgart gateway": {
+      "state": "healthy"
+    },
+    "Drawing vault": {
+      "state": "healthy"
+    },
+    "Tulsa gateway": {
+      "state": "healthy"
+    },
+    "Repair tickets": {
+      "state": "healthy"
+    },
     "Chicago firewall": {
       "state": "healthy"
     },
@@ -380,7 +416,7 @@
     }
   },
   "metrics": {
-    "watchfires_up": 36,
-    "watchfires_total": 38
+    "watchfires_up": 40,
+    "watchfires_total": 42
   }
 }

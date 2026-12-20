@@ -27,6 +27,8 @@ export function worldSites(index, where, nodes, stateOf = () => null) {
       trouble: states.filter((s) => s === 'down' || s === 'degraded').length, unheard: states.filter((s) => s === 'unheard').length,
       worst: ['down', 'degraded'].find((s) => states.includes(s)) || '',
       kind: p.kind === 'datacenter' ? 'datacenter' : '',
+      ...(typeof p.country === 'string' ? { country: p.country } : {}),
+      ...(typeof p.state === 'string' ? { state: p.state } : {}),
     });
   }
   return out;
@@ -156,6 +158,53 @@ export function globeView(sites, vw, vh) {
   }
   const zoom = zoomAt(center[1]);
   return { center, zoom, margin: marginAt(center, zoom) };
+}
+
+
+export const frameBoxOk = (b) => Array.isArray(b) && b.length === 4 && b.every(Number.isFinite)
+  && b[0] < b[2] && b[1] <= b[3] && b[0] >= -180 && b[2] <= 180 && b[1] >= -90 && b[3] <= 90;
+
+export const FRAME_TOP_SLACK = 0.2;
+export function frameWheeledToTop({ frame = '', site = '', own = false, falling = false, sphere = NaN, globe = NaN } = {}) {
+  return Boolean(frame) && !site && own === true && falling === true
+    && Number.isFinite(sphere) && Number.isFinite(globe) && sphere <= globe + FRAME_TOP_SLACK;
+}
+
+export function frameView(box, vw, vh, pad = {}, maxZoom = 7) {
+  if (!frameBoxOk(box) || !(vw > 0) || !(vh > 0)) return null;
+  const [w, s, e, n] = box;
+  const { top = 0, right = 0, bottom = 0, left = 0 } = pad;
+  const roomW = Math.max(40, vw - left - right), roomH = Math.max(40, vh - top - bottom);
+  const want = { x: (left - right) / 2, y: (bottom - top) / 2 };
+  const edge = [];
+  const STEPS = 24;
+  for (let i = 0; i <= STEPS; i++) {
+    const t = i / STEPS;
+    edge.push([w + (e - w) * t, s], [w + (e - w) * t, n], [w, s + (n - s) * t], [e, s + (n - s) * t]);
+  }
+  const cam = 1.5 * vh;
+  let lon0 = (w + e) / 2, lat0 = (s + n) / 2, zoom = 3;
+  const clampLat = (v) => Math.max(-80, Math.min(80, v));
+  lat0 = clampLat(lat0);
+  for (let round = 0; round < 20; round++) {
+    const R = (512 * 2 ** zoom) / (2 * Math.PI * Math.cos(lat0 * RAD));
+    const sl0 = Math.sin(lat0 * RAD), cl0 = Math.cos(lat0 * RAD);
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const [lon, lat] of edge) {
+      const dl = (lon - lon0) * RAD, sl = Math.sin(lat * RAD), cl = Math.cos(lat * RAD);
+      const cosc = sl0 * sl + cl0 * cl * Math.cos(dl);
+      const k = cam / (cam + R * (1 - cosc));
+      const x = R * cl * Math.sin(dl) * k, y = R * (cl0 * sl - sl0 * cl * Math.cos(dl)) * k;
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+    }
+    const fit = Math.min(roomW / Math.max(1e-9, x1 - x0), roomH / Math.max(1e-9, y1 - y0));
+    const mx = (x0 + x1) / 2 - want.x / fit, my = (y0 + y1) / 2 - want.y / fit;
+    lon0 += (mx / (R * cl0)) / RAD;
+    lat0 = clampLat(lat0 + (my / R) / RAD);
+    zoom = Math.max(0, Math.min(maxZoom, zoom + Math.log2(fit)));
+  }
+  lon0 = ((lon0 + 540) % 360) - 180;
+  return { center: [lon0, lat0], zoom };
 }
 
 export const SWAY_PERIOD_S = 90;
