@@ -72,13 +72,15 @@ function drawStrip() {
   const state = M.onOff(b.status, t);
   const bits = M.statusBits(b.status, clock, t);
   const overN = Object.keys(M.overMap(b)).length;
+  const promNote = M.promTroubleNote(b.status, stamp, t);
+  const notes = promNote ? [...state.notes, promNote] : state.notes;
   el.strip.innerHTML = `
     <div class="al-status">
       <span class="al-onoff ${state.off ? 'al-is-off' : 'al-is-on'}">
         <span class="svc-health ${state.off ? '' : 'h-up'}" aria-hidden="true"></span>${esc(state.off ? t('alerts_off') : t('alerts_on'))}</span>
       ${bits.map((x, i) => `<span class="al-bit${i === 0 && list(b.status.hosts).length ? ' al-mono' : ''}${overN > 0 && i === bits.length - 1 ? ' al-warn' : ''}">${esc(x)}</span>`).join('')}
     </div>
-    ${state.notes.length && !state.off ? `<ul class="al-notes">${state.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}`;
+    ${notes.length && !state.off ? `<ul class="al-notes">${notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}`;
 }
 
 const SWITCHES = [

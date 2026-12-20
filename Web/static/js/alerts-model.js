@@ -90,16 +90,24 @@ export const ALERTS_TEXT = {
   alerts_rule_over: 'over limit',
   alerts_suspended: 'Suspended: what it watches is hidden from a viewer with no groups, so nothing about it is sent.',
   alerts_suspended_check: 'Suspended: this target has no built-in check Atlas records, so nothing is sent.',
+  alerts_suspended_prom: 'Suspended: Prometheus is not configured (ATLAS_PROM_URL is unset), so nothing is sent.',
+  alerts_suspended_addr: 'Suspended: this host has no address Prometheus can be asked about, so nothing is sent.',
   alerts_rule_now: 'When {target} goes {states}, send to {dest} at once.',
   alerts_rule_wait: 'When {target} goes {states} and stays for {wait}, send to {dest}.',
   alerts_f_watch: 'Watch',
   alerts_w_state: 'State change',
   alerts_w_ms: 'Response time',
   alerts_w_uptime: 'Uptime',
+  alerts_w_cpu: 'CPU',
+  alerts_w_ram: 'Memory',
+  alerts_w_disk: 'Disk',
   alerts_w_no_check: 'Needs a built-in check of its own. Add one in Check… to watch response time or uptime.',
   alerts_w_kuma: 'Watched by Kuma. Response time and uptime rules read Atlas\'s own built-in checks only.',
+  alerts_w_no_prom: 'CPU, memory and disk rules need Prometheus (set Prometheus URL in Settings › Data sources).',
+  alerts_w_no_addr: 'This host has no address or Prometheus instance to ask about.',
   alerts_f_limit_ms: 'Slower than (ms)',
   alerts_f_limit_uptime: 'Below (%)',
+  alerts_f_limit_pct: 'Above (%)',
   alerts_f_window: 'Over',
   alerts_win_24h: '24 hours',
   alerts_win_7d: '7 days',
@@ -108,16 +116,34 @@ export const ALERTS_TEXT = {
   alerts_rule_ms_now: 'When {target} is slower than {limit} ms, send to {dest} at once.',
   alerts_rule_ms_wait: 'When {target} is slower than {limit} ms and stays for {wait}, send to {dest}.',
   alerts_rule_uptime: 'When {target} has uptime below {limit}% over {window}, send to {dest}.',
+  alerts_rule_cpu_now: 'When {target} has CPU above {limit}%, send to {dest} at once.',
+  alerts_rule_cpu_wait: 'When {target} has CPU above {limit}% and stays for {wait}, send to {dest}.',
+  alerts_rule_ram_now: 'When {target} has memory above {limit}%, send to {dest} at once.',
+  alerts_rule_ram_wait: 'When {target} has memory above {limit}% and stays for {wait}, send to {dest}.',
+  alerts_rule_disk_now: 'When {target} has a disk above {limit}%, send to {dest} at once.',
+  alerts_rule_disk_wait: 'When {target} has a disk above {limit}% and stays for {wait}, send to {dest}.',
   alerts_check_resolution: 'This check asks every {every} seconds, and alerts look every {n} seconds.',
   alerts_check_short_wait: 'A wait shorter than the check\'s interval ({every} seconds) waits for at least two slow answers.',
   alerts_uptime_note: 'Checked once an hour from built-in check history. Needs a quarter of the window and 12 answered checks before it sends.',
+  alerts_cpu_resolution: 'Prometheus averages CPU over 5 minutes before the wait begins. Atlas looks every {n} seconds.',
+  alerts_cpu_resolution_off: 'Prometheus averages CPU over 5 minutes before the wait begins. Atlas measures a wait at the annals\' poll, which is off.',
+  alerts_prom_dup_note: 'If Alertmanager already sends CPU, memory or disk alerts, keep them in one place or you will get two messages.',
   alerts_need_limit_ms: 'The response time limit is a whole number of milliseconds from {min} to {max}.',
   alerts_need_limit_uptime: 'The uptime limit is a percentage above 0 and at most 100.',
+  alerts_need_limit_pct: 'The percentage limit is a number above 0 and below 100 (at most one decimal place).',
   alerts_need_window: 'Pick a window: 24 hours, 7 days, 30 days or 90 days.',
   alerts_over_ms: 'Over limit now: {value} ms (since {when}).',
   alerts_over_ms_nodate: 'Over limit now: {value} ms.',
   alerts_over_uptime: 'Over limit now: {value}% over {window} (since {when}).',
   alerts_over_uptime_nodate: 'Over limit now: {value}% over {window}.',
+  alerts_over_cpu: 'Over limit now: CPU {value}% (since {when}).',
+  alerts_over_cpu_nodate: 'Over limit now: CPU {value}%.',
+  alerts_over_ram: 'Over limit now: memory {value}% (since {when}).',
+  alerts_over_ram_nodate: 'Over limit now: memory {value}%.',
+  alerts_over_disk: 'Over limit now: disk {value}% (since {when}).',
+  alerts_over_disk_nodate: 'Over limit now: disk {value}%.',
+  alerts_prom_blind: 'Prometheus is not answering (since {when}); CPU, memory and disk rules are paused.',
+  alerts_prom_blind_nodate: 'Prometheus is not answering; CPU, memory and disk rules are paused.',
   alerts_status_over_one: '1 rule over limit',
   alerts_status_over_many: '{n} rules over limit',
   alerts_t_over: 'Over limit now',
@@ -285,6 +311,10 @@ export const ruleOn = (rule) => ((rule && rule.enabled) ?? true) === true;
 
 export const TARGETS = ['place', 'collection', 'network', 'service', 'rite'];
 export const READING_WINDOWS = ['24h', '7d', '30d', '90d'];
+export const PROM_MEASURES = ['cpu', 'ram', 'disk'];
+export const isPromMeasure = (m) => PROM_MEASURES.includes(m);
+export const DEFAULT_RULE_MINUTES = { state: 5, ms: 10, cpu: 15, ram: 15, disk: 5 };
+export const DEFAULT_PROM_LIMIT = { cpu: 90, ram: 90, disk: 85 };
 export const isReadingRule = (rule) => Boolean(rule && typeof rule === 'object' && rule.kind === 'reading');
 export const windowPhrase = (win, t = plainT) => (ALERTS_TEXT[`alerts_win_${win}`] ? t(`alerts_win_${win}`) : String(win || ''));
 
@@ -394,6 +424,10 @@ export function ruleSentence(rule, { data, destinations } = {}, t = plainT) {
       return t('alerts_rule_uptime', { target, limit, window: windowPhrase(r.window, t), dest });
     }
     const n = Number(r.for_minutes) || 0;
+    if (isPromMeasure(r.measure)) {
+      const key = n <= 0 ? `alerts_rule_${r.measure}_now` : `alerts_rule_${r.measure}_wait`;
+      return n <= 0 ? t(key, { target, limit, dest }) : t(key, { target, limit, wait: waitPhrase(n, t), dest });
+    }
     if (n <= 0) return t('alerts_rule_ms_now', { target, limit, dest });
     return t('alerts_rule_ms_wait', { target, limit, wait: waitPhrase(n, t), dest });
   }
@@ -484,22 +518,33 @@ export function checkRule(rule, { destinations, readingLimits } = {}, t = plainT
   const out = [];
   if (blank(r.name)) out.push({ field: 'name', text: t('alerts_need_name') });
   if (isReadingRule(r)) {
-    if (!['place', 'service'].includes(r.target?.kind) || blank(r.target?.id)) {
-      out.push({ field: 'target', text: t('alerts_need_target') });
-    }
-    if (r.measure === 'uptime') {
-      const n = blank(r.limit) ? NaN : Number(r.limit);
-      if (!Number.isFinite(n) || n <= 0 || n > 100 || Math.round(n * 100) / 100 !== n) {
-        out.push({ field: 'limit', text: t('alerts_need_limit_uptime') });
+    if (isPromMeasure(r.measure)) {
+      if (r.target?.kind !== 'place' || blank(r.target?.id)) {
+        out.push({ field: 'target', text: t('alerts_need_target') });
       }
-      if (!READING_WINDOWS.includes(r.window)) out.push({ field: 'window', text: t('alerts_need_window') });
-    } else {
-      const msMin = Number(readingLimits?.ms_min) || 10;
-      const msMax = Number(readingLimits?.ms_max) || 10000;
-      if (!wholeIn(r.limit, msMin, msMax)) {
-        out.push({ field: 'limit', text: t('alerts_need_limit_ms', { min: msMin, max: msMax }) });
+      const n = blank(r.limit) ? NaN : Number(r.limit);
+      if (!Number.isFinite(n) || n <= 0 || n >= 100 || Math.round(n * 10) / 10 !== n) {
+        out.push({ field: 'limit', text: t('alerts_need_limit_pct') });
       }
       if (!wholeIn(r.for_minutes ?? 0, 0, 1440)) out.push({ field: 'for_minutes', text: t('alerts_need_minutes') });
+    } else {
+      if (!['place', 'service'].includes(r.target?.kind) || blank(r.target?.id)) {
+        out.push({ field: 'target', text: t('alerts_need_target') });
+      }
+      if (r.measure === 'uptime') {
+        const n = blank(r.limit) ? NaN : Number(r.limit);
+        if (!Number.isFinite(n) || n <= 0 || n > 100 || Math.round(n * 100) / 100 !== n) {
+          out.push({ field: 'limit', text: t('alerts_need_limit_uptime') });
+        }
+        if (!READING_WINDOWS.includes(r.window)) out.push({ field: 'window', text: t('alerts_need_window') });
+      } else {
+        const msMin = Number(readingLimits?.ms_min) || 10;
+        const msMax = Number(readingLimits?.ms_max) || 10000;
+        if (!wholeIn(r.limit, msMin, msMax)) {
+          out.push({ field: 'limit', text: t('alerts_need_limit_ms', { min: msMin, max: msMax }) });
+        }
+        if (!wholeIn(r.for_minutes ?? 0, 0, 1440)) out.push({ field: 'for_minutes', text: t('alerts_need_minutes') });
+      }
     }
   } else {
     if (!TARGETS.includes(r.target?.kind) || blank(r.target?.id)) out.push({ field: 'target', text: t('alerts_need_target') });
@@ -545,6 +590,7 @@ export function slugFor(name, taken = [], fallback = 'alert') {
 
 const FIELD_WORDS = [
   [/sends to a destination|destination that does not exist/i, 'destination'],
+  [/no address Prometheus can be asked about|Prometheus is not configured|CPU, memory or disk rule watches|compare above a limit/i, 'watch'],
   [/target|cannot be alerted|reading rule watches|no built-in check/i, 'target'],
   [/sender address/i, 'from_addr'],
   [/recipient address/i, 'to_addr'],
@@ -553,7 +599,7 @@ const FIELD_WORDS = [
   [/secret/i, 'secret'],
   [/\bnote\b/i, 'note'],
   [/\bname\b/i, 'name'],
-  [/response time limit|uptime limit|percentage above|milliseconds from/i, 'limit'],
+  [/response time limit|uptime limit|percentage limit|percentage above|above 0 and below 100|milliseconds from/i, 'limit'],
   [/uptime window|24h, 7d/i, 'window'],
   [/measure|compares above|compares below/i, 'watch'],
   [/\bstates?\b/i, 'to'],
@@ -624,7 +670,19 @@ export function overLine(rule, entry, stampFn, t = plainT) {
     const window = windowPhrase(rule.window, t);
     return when ? t('alerts_over_uptime', { value, window, when }) : t('alerts_over_uptime_nodate', { value, window });
   }
+  if (isPromMeasure(rule?.measure)) {
+    const m = rule.measure;
+    return when ? t(`alerts_over_${m}`, { value, when }) : t(`alerts_over_${m}_nodate`, { value });
+  }
   return when ? t('alerts_over_ms', { value, when }) : t('alerts_over_ms_nodate', { value });
+}
+
+export function promTroubleNote(status, stampFn, t = plainT) {
+  const pt = status?.prom_trouble;
+  if (!pt || typeof pt !== 'object') return '';
+  const at = toMs(pt.since);
+  const when = at !== null && stampFn ? stampFn(at) : '';
+  return when ? t('alerts_prom_blind', { when }) : t('alerts_prom_blind_nodate');
 }
 
 export const pollRunning = (status) => Number(status?.poll_seconds) > 0 && status?.poll_running !== false;

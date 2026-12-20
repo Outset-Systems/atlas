@@ -1,12 +1,14 @@
 import logging
 import math
-import re
 import threading
 import time
 
 from flask import jsonify
 
 from context import atlas
+import prom_vitals
+from prom_vitals import (_CPU_Q, _DISK_Q, _FS_FILTER, _INST_OK, _RAM_Q,
+                         _prom_escape)
 from redaction import cleared, no_store, viewer_groups
 
 from . import bp
@@ -18,37 +20,19 @@ _STEP_S = 3600
 _CACHE_TTL_S = 120
 _TIMEOUT = 6
 
-_CPU_Q = ('100 * (1 - avg(rate(node_cpu_seconds_total'
-          '{{mode="idle",instance="{inst}"}}[15m])))')
-_RAM_Q = ('100 * (1 - node_memory_MemAvailable_bytes{{instance="{inst}"}}'
-          ' / node_memory_MemTotal_bytes{{instance="{inst}"}})')
-_FS_FILTER = (
-    'fstype!~"tmpfs|ramfs|devtmpfs|overlay|squashfs|nsfs|proc|sysfs|cgroup2?|'
-    'autofs|fuse\\\\..*|rpc_pipefs|tracefs|debugfs|pstore|mqueue|hugetlbfs",'
-    'mountpoint!~"/boot.*|/snap/.*|/var/lib/docker/.*|/run.*"'
-)
 _NET_FILTER = (
     'device!~"lo|veth.*|docker.*|br-.*|virbr.*|cni.*|flannel.*|cali.*|'
     'tailscale.*|wg.*|tun.*|tap.*"'
 )
-_DISK_Q = ('max(100 * (1 - node_filesystem_avail_bytes{{instance="{inst}",{fs}}}'
-           ' / node_filesystem_size_bytes{{instance="{inst}",{fs}}}))')
 _NET_IN_Q = 'sum(rate(node_network_receive_bytes_total{{instance="{inst}",{net}}}[15m]))'
 _NET_OUT_Q = 'sum(rate(node_network_transmit_bytes_total{{instance="{inst}",{net}}}[15m]))'
-
-_INST_OK = re.compile(r"^[0-9A-Za-z._\-:]+\Z")
-
-
-def _prom_escape(value: str) -> str:
-    return value.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
 
 _cache_lock = threading.Lock()
 _cache: dict = {}
 
 
 def _prom_url() -> str:
-    import integrations
-    return integrations.get("ATLAS_PROM_URL").rstrip("/")
+    return prom_vitals.prom_url()
 
 
 def _range_query(base, query, start, end, step):
@@ -109,17 +93,11 @@ def vitals(node_id):
         hit = _cache.get(node_id)
         if hit and hit[0] > now:
             return no_store(jsonify(hit[1]))
-    raw_inst = node.get("prom_instance")
-    if raw_inst is not None and not isinstance(raw_inst, str):
-        return jsonify({"error": "this host's address is not askable"}), 404
-    inst = raw_inst.strip() if isinstance(raw_inst, str) else ""
-    if not inst:
-        ip = str(node.get("ip") or "").split("/")[0].strip()
-        if not ip or ip == "—":
-            return jsonify({"error": "this host has no address to ask about"}), 404
-        inst = f"{ip}:9100"
-    if not _INST_OK.match(inst):
-        return jsonify({"error": "this host's address is not askable"}), 404
+    inst, why = prom_vitals.instance_for(node)
+    if inst is None:
+        msg = ("this host has no address to ask about"
+               if why == "no_address" else "this host's address is not askable")
+        return jsonify({"error": msg}), 404
 
     q_inst = _prom_escape(inst)
     start, end = int(now) - _WINDOW_S, int(now)

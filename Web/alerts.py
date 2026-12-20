@@ -21,8 +21,10 @@ TARGET_KINDS = ("place", "collection", "network", "service", "rite")
 OLD_TARGET_KINDS = {"set": "collection"}
 
 RULE_KINDS = ("state", "reading")
-READING_MEASURES = ("ms", "uptime")
-READING_OPS = {"ms": "gt", "uptime": "lt"}
+PROM_MEASURES = ("cpu", "ram", "disk")
+READING_MEASURES = ("ms", "uptime", *PROM_MEASURES)
+DWELL_MEASURES = ("ms", *PROM_MEASURES)
+READING_OPS = {"ms": "gt", "uptime": "lt", "cpu": "gt", "ram": "gt", "disk": "gt"}
 READING_TARGETS = ("place", "service")
 READING_WINDOWS = ("24h", "7d", "30d", "90d")
 UPTIME_WINDOW_DAYS = {"24h": 1, "7d": 7, "30d": 30, "90d": 90}
@@ -145,7 +147,7 @@ def normalize(doc):
             kept["kind"] = "reading"
             kept["note"] = kept["note"] if kept["note"] is not None else ""
             kept["enabled"] = True if kept["enabled"] is None else kept["enabled"]
-            if kept["measure"] == "ms":
+            if kept["measure"] in DWELL_MEASURES:
                 kept["for_minutes"] = 0 if r.get("for_minutes") is None else r.get("for_minutes")
             elif kept["measure"] == "uptime":
                 kept["window"] = r.get("window")
@@ -274,9 +276,17 @@ def _recorded_check_keys(view):
 def suspended_reasons(doc, data):
     view = public_view(data)
     visible = _visible_all(view)
+    places = visible[0]
     rules = doc.get("rules") or []
-    has_reading = any(isinstance(r, dict) and _rule_kind(r) == "reading" for r in rules)
-    checks = _recorded_check_keys(view) if has_reading else set()
+    has_check_reading = any(isinstance(r, dict) and _rule_kind(r) == "reading"
+                            and r.get("measure") not in PROM_MEASURES for r in rules)
+    has_prom_reading = any(isinstance(r, dict) and _rule_kind(r) == "reading"
+                           and r.get("measure") in PROM_MEASURES for r in rules)
+    checks = _recorded_check_keys(view) if has_check_reading else set()
+    prom_ok = False
+    if has_prom_reading:
+        import prom_vitals
+        prom_ok = bool(prom_vitals.prom_url())
     out = {}
     for r in rules:
         if not isinstance(r, dict) or not rule_on(r):
@@ -288,7 +298,12 @@ def suspended_reasons(doc, data):
         elif _rule_kind(r) == "reading":
             tkind = target_kind(target.get("kind")) if isinstance(target, dict) else None
             tid = target.get("id") if isinstance(target, dict) else None
-            if (tkind, tid) not in checks:
+            if r.get("measure") in PROM_MEASURES:
+                if not prom_ok:
+                    out[rid] = "no_prometheus"
+                elif tkind != "place" or prom_vitals.instance_for(places.get(tid))[0] is None:
+                    out[rid] = "no_address"
+            elif (tkind, tid) not in checks:
                 out[rid] = "no_check"
     return out
 
@@ -330,10 +345,18 @@ def validate(doc, data):
 
     view = public_view(data)
     visible = _visible_all(view)
-    has_reading = any(isinstance(r, dict) and _rule_kind(r) == "reading" for r in rules)
-    checks = _recorded_check_keys(view) if has_reading else set()
-    ms_max = ms_limit_max() if has_reading else 0
-    stored, stored_reading, stored_enabled = {}, {}, {}
+    places = visible[0]
+    has_check_reading = any(isinstance(r, dict) and _rule_kind(r) == "reading"
+                            and r.get("measure") not in PROM_MEASURES for r in rules)
+    has_prom_reading = any(isinstance(r, dict) and _rule_kind(r) == "reading"
+                           and r.get("measure") in PROM_MEASURES for r in rules)
+    checks = _recorded_check_keys(view) if has_check_reading else set()
+    ms_max = ms_limit_max() if has_check_reading else 0
+    prom_ok = False
+    if has_prom_reading:
+        import prom_vitals
+        prom_ok = bool(prom_vitals.prom_url())
+    stored, stored_reading, stored_prom, stored_enabled = {}, {}, {}, {}
     for r in read()[0].get("rules") or []:
         if not isinstance(r, dict):
             continue
@@ -343,6 +366,8 @@ def validate(doc, data):
             stored[r["id"]] = pair
             if _rule_kind(r) == "reading":
                 stored_reading[r["id"]] = pair
+                if r.get("measure") in PROM_MEASURES:
+                    stored_prom[r["id"]] = (*pair, r.get("measure"))
         if isinstance(r.get("id"), str) and "enabled" in r:
             stored_enabled[r["id"]] = r["enabled"]
     rule_ids = set()
@@ -371,41 +396,65 @@ def validate(doc, data):
         elif rkind == "reading":
             tkind = target_kind(target.get("kind")) if isinstance(target, dict) else None
             tid = target.get("id") if isinstance(target, dict) else None
-            if not (isinstance(target, dict) and tkind in READING_TARGETS
-                    and isinstance(tid, str) and tid):
-                problems.append(f"rule {label}: a reading rule watches one host or one service "
-                                "with a built-in check")
-            elif not _target_in(target, visible) and (
-                    not isinstance(rid, str) or stored.get(rid) != (tkind, tid)):
-                problems.append(f"rule {label}: that {_kind_word(tkind)} cannot be alerted on. It is "
-                                "not on the map, or a viewer with no access groups cannot see it, "
-                                "and a message about it could not be sent without naming it")
-            elif _target_in(target, visible) and (tkind, tid) not in checks and (
-                    not isinstance(rid, str) or stored_reading.get(rid) != (tkind, tid)):
-                problems.append(f"rule {label}: that {_kind_word(tkind)} has no built-in check "
-                                "Atlas records (shadow checks beside Kuma are not recorded)")
             measure = r.get("measure")
-            if measure not in READING_MEASURES:
-                problems.append(f"rule {label}: its measure must be ms or uptime")
-            elif measure == "ms":
-                if r.get("op") != READING_OPS["ms"]:
-                    problems.append(f"rule {label}: response time compares above a limit")
-                if not _int_in(r.get("limit"), MS_LIMIT_MIN, ms_max):
-                    problems.append(f"rule {label}: the response time limit is a whole number of "
-                                    f"milliseconds from {MS_LIMIT_MIN} to {ms_max}")
+            if measure in PROM_MEASURES:
+                same_prom = isinstance(rid, str) and stored_prom.get(rid) == (tkind, tid, measure)
+                if not (isinstance(target, dict) and tkind == "place" and isinstance(tid, str) and tid):
+                    problems.append(f"rule {label}: a CPU, memory or disk rule watches one host")
+                elif not _target_in(target, visible) and (
+                        not isinstance(rid, str) or stored.get(rid) != (tkind, tid)):
+                    problems.append(f"rule {label}: that {_kind_word(tkind)} cannot be alerted on. It is "
+                                    "not on the map, or a viewer with no access groups cannot see it, "
+                                    "and a message about it could not be sent without naming it")
+                elif _target_in(target, visible) and not prom_ok and not same_prom:
+                    problems.append(f"rule {label}: Prometheus is not configured (ATLAS_PROM_URL is unset)")
+                elif _target_in(target, visible) and prom_vitals.instance_for(places.get(tid))[0] is None and not same_prom:
+                    problems.append(f"rule {label}: that host has no address Prometheus can be asked about")
+                if r.get("op") != READING_OPS[measure]:
+                    problems.append(f"rule {label}: CPU, memory and disk compare above a limit")
+                lim = r.get("limit")
+                if not (isinstance(lim, (int, float)) and not isinstance(lim, bool)
+                        and math.isfinite(lim) and 0 < lim < 100 and round(lim, 1) == lim):
+                    problems.append(f"rule {label}: the percentage limit is a number above 0 and "
+                                    "below 100 (at most one decimal place)")
                 if not _int_in(r.get("for_minutes"), 0, MAX_FOR_MINUTES):
                     problems.append(f"rule {label}: how long it must stay is a whole number of "
                                     f"minutes from 0 to {MAX_FOR_MINUTES}")
             else:
-                if r.get("op") != READING_OPS["uptime"]:
-                    problems.append(f"rule {label}: uptime compares below a limit")
-                lim = r.get("limit")
-                if not (isinstance(lim, (int, float)) and not isinstance(lim, bool)
-                        and math.isfinite(lim) and 0 < lim <= 100 and round(lim, 2) == lim):
-                    problems.append(f"rule {label}: the uptime limit is a percentage above 0 and "
-                                    "at most 100 (at most two decimal places)")
-                if not (isinstance(r.get("window"), str) and r["window"] in READING_WINDOWS):
-                    problems.append(f"rule {label}: the uptime window must be 24h, 7d, 30d or 90d")
+                if not (isinstance(target, dict) and tkind in READING_TARGETS
+                        and isinstance(tid, str) and tid):
+                    problems.append(f"rule {label}: a reading rule watches one host or one service "
+                                    "with a built-in check")
+                elif not _target_in(target, visible) and (
+                        not isinstance(rid, str) or stored.get(rid) != (tkind, tid)):
+                    problems.append(f"rule {label}: that {_kind_word(tkind)} cannot be alerted on. It is "
+                                    "not on the map, or a viewer with no access groups cannot see it, "
+                                    "and a message about it could not be sent without naming it")
+                elif _target_in(target, visible) and (tkind, tid) not in checks and (
+                        not isinstance(rid, str) or stored_reading.get(rid) != (tkind, tid)):
+                    problems.append(f"rule {label}: that {_kind_word(tkind)} has no built-in check "
+                                    "Atlas records (shadow checks beside Kuma are not recorded)")
+                if measure not in READING_MEASURES:
+                    problems.append(f"rule {label}: its measure must be ms, uptime, cpu, ram or disk")
+                elif measure == "ms":
+                    if r.get("op") != READING_OPS["ms"]:
+                        problems.append(f"rule {label}: response time compares above a limit")
+                    if not _int_in(r.get("limit"), MS_LIMIT_MIN, ms_max):
+                        problems.append(f"rule {label}: the response time limit is a whole number of "
+                                        f"milliseconds from {MS_LIMIT_MIN} to {ms_max}")
+                    if not _int_in(r.get("for_minutes"), 0, MAX_FOR_MINUTES):
+                        problems.append(f"rule {label}: how long it must stay is a whole number of "
+                                        f"minutes from 0 to {MAX_FOR_MINUTES}")
+                else:
+                    if r.get("op") != READING_OPS["uptime"]:
+                        problems.append(f"rule {label}: uptime compares below a limit")
+                    lim = r.get("limit")
+                    if not (isinstance(lim, (int, float)) and not isinstance(lim, bool)
+                            and math.isfinite(lim) and 0 < lim <= 100 and round(lim, 2) == lim):
+                        problems.append(f"rule {label}: the uptime limit is a percentage above 0 and "
+                                        "at most 100 (at most two decimal places)")
+                    if not (isinstance(r.get("window"), str) and r["window"] in READING_WINDOWS):
+                        problems.append(f"rule {label}: the uptime window must be 24h, 7d, 30d or 90d")
         else:
             if not (isinstance(target, dict) and target_kind(target.get("kind")) in TARGET_KINDS
                     and isinstance(target.get("id"), str) and target["id"]):
@@ -481,7 +530,7 @@ def _reading_sig(rule):
     measure = rule.get("measure")
     op = rule.get("op")
     limit = rule.get("limit")
-    if measure == "ms":
+    if measure in DWELL_MEASURES:
         extra = f"{int(rule.get('for_minutes') or 0)}|"
     else:
         extra = f"|{rule.get('window') or ''}"
@@ -494,7 +543,8 @@ def _valid_reading_rule(r, dests, ms_max):
             and isinstance(r.get("destination"), str) and r["destination"] in dests):
         return False
     target = r.get("target")
-    if not (isinstance(target, dict) and target_kind(target.get("kind")) in READING_TARGETS
+    tkind = target_kind(target.get("kind")) if isinstance(target, dict) else None
+    if not (isinstance(target, dict) and tkind in READING_TARGETS
             and isinstance(target.get("id"), str) and target["id"]):
         return False
     measure = r.get("measure")
@@ -509,6 +559,13 @@ def _valid_reading_rule(r, dests, ms_max):
                 and isinstance(lim, (int, float)) and not isinstance(lim, bool)
                 and math.isfinite(lim) and 0 < lim <= 100 and round(lim, 2) == lim
                 and isinstance(r.get("window"), str) and r["window"] in READING_WINDOWS)
+    if measure in PROM_MEASURES:
+        lim = r.get("limit")
+        return (tkind == "place" and r.get("op") == READING_OPS[measure]
+                and isinstance(lim, (int, float)) and not isinstance(lim, bool)
+                and math.isfinite(lim) and 0 < lim < 100 and round(lim, 1) == lim
+                and _int_in(r.get("for_minutes") if r.get("for_minutes") is not None else 0,
+                            0, MAX_FOR_MINUTES))
     return False
 
 
@@ -604,6 +661,12 @@ def _state_shape(raw):
             clean = _valid_reading_state(v)
             if clean is not None:
                 readings[k] = clean
+    raw_pt = raw.get("prom_trouble")
+    prom_trouble_clean = (
+        {"since": raw_pt["since"], "why": raw_pt["why"]}
+        if isinstance(raw_pt, dict) and isinstance(raw_pt.get("since"), str)
+        and raw_pt.get("why") in ("unreachable", "error") else None
+    )
     return {
         "seq": seq if isinstance(seq, int) and not isinstance(seq, bool) else None,
         "timers": [t for t in raw["timers"] if _valid_timer(t)]
@@ -623,6 +686,7 @@ def _state_shape(raw):
         "certs_seen": [k for k in raw["certs_seen"] if isinstance(k, str)]
         if isinstance(raw.get("certs_seen"), list) else None,
         "readings": readings,
+        "prom_trouble": prom_trouble_clean,
     }
 
 
@@ -631,6 +695,10 @@ _STATE = JsonStore(lambda: settings.ALERTS_STATE_PATH, _state_shape)
 
 def last_tick():
     return _STATE.load()["last_tick"]
+
+
+def prom_trouble():
+    return _STATE.load()["prom_trouble"]
 
 
 def _matches(rule, place_id, places, collections):
@@ -833,6 +901,25 @@ def compose_reading(rule, transition, value, view, services, at=None, answered=N
             title = f"{subject} response time is back within {lim_i} ms ({val_i} ms)"
             lines.append(f"Response time: {val_i} ms (limit {lim_i} ms){when_tail}.")
             tags = ["recovered", *extra_tags]
+    elif measure in PROM_MEASURES:
+        val_str = _pct_text(round(float(value), 1))
+        lim_str = _pct_text(limit)
+        for_m = int(rule.get("for_minutes") or 0)
+        stayed = f", stayed over for {_wait_words(for_m)}" if for_m > 0 else ""
+        prom_words = {
+            "cpu": ("CPU is high", "CPU is back within", "CPU", "cpu"),
+            "ram": ("memory is high", "memory is back within", "Memory", "memory"),
+            "disk": ("disk is nearly full", "disk is back within", "Fullest local filesystem", "disk"),
+        }
+        over_phrase, back_phrase, body_label, tag = prom_words[measure]
+        if transition == "crossed":
+            title = f"{subject} {over_phrase} ({val_str})"
+            lines.append(f"{body_label}: {val_str} (limit {lim_str}{stayed}){when_tail}.")
+            tags = [tag, *extra_tags]
+        else:
+            title = f"{subject} {back_phrase} {lim_str} ({val_str})"
+            lines.append(f"{body_label}: {val_str} (limit {lim_str}){when_tail}.")
+            tags = ["recovered", tag, *extra_tags]
     else:
         val_str = _pct_text(value)
         lim_str = _pct_text(limit)
@@ -1211,28 +1298,88 @@ def _idle():
         with exclusive(lock_for(settings.ALERTS_STATE_PATH), timeout=LOCK_WAIT):
             state = _STATE.load()
             seq = events.current_seq()
-            if state["seq"] == seq and not state["timers"] and not state["readings"]:
+            if (state["seq"] == seq and not state["timers"]
+                    and not state["readings"] and state["prom_trouble"] is None):
                 return
-            state["seq"], state["timers"], state["readings"] = seq, [], {}
+            state["seq"], state["timers"], state["readings"], state["prom_trouble"] = seq, [], {}, None
             _STATE.save(state)
     except LockTimeout:
         pass
+
+
+def _prom_reading_targets(doc, view, dests):
+    import demofigures
+    if demofigures.enabled() or settings.bundled_shown():
+        return {}
+    raw = [r for r in doc.get("rules") or []
+           if isinstance(r, dict) and rule_on(r) and _rule_kind(r) == "reading"
+           and r.get("measure") in PROM_MEASURES]
+    if not raw:
+        return {}
+    import prom_vitals
+    if not prom_vitals.prom_url():
+        return {}
+    places = _visible_targets(view)[0]
+    out = {}
+    for r in raw:
+        if not _valid_reading_rule(r, dests, 0):
+            continue
+        tid = r["target"]["id"]
+        node = places.get(tid)
+        if node is None:
+            continue
+        inst, _ = prom_vitals.instance_for(node)
+        if inst is not None:
+            out[r["id"]] = (r, inst)
+    return out
+
+
+def _fetch_prom_readings(prom_targets, now=None):
+    if not prom_targets:
+        return None
+    by_measure = {}
+    for r, inst in prom_targets.values():
+        by_measure.setdefault(r["measure"], []).append(inst)
+    try:
+        import prom_vitals
+        return prom_vitals.fetch_instant(
+            by_measure,
+            now_fn=(lambda: now) if now is not None else None,
+        )
+    except Exception as e:
+        log.warning("alerts: Prometheus reading fetch failed: %s", type(e).__name__)
+        return ({m: None for m in by_measure}, "error")
 
 
 def tick(feed, data, now=None, ctx=None):
     if not settings.alerts_on():
         _idle()
         return {"skipped": "off"}
+    explicit_now = now is not None
     now = time.time() if now is None else now
-    doc, _ = read()
+    doc, doc_stamp = read()
+    view = public_view(data)
+    dests = {d["id"]: d for d in doc["destinations"] if isinstance(d.get("id"), str)}
+    try:
+        prom_targets = _prom_reading_targets(doc, view, dests)
+    except Exception:
+        log.warning("alerts: could not list the Prometheus reading rules", exc_info=True)
+        prom_targets = {}
+    prom_fetched = _fetch_prom_readings(prom_targets, now=now if explicit_now else None)
     run = None
     try:
         with exclusive(lock_for(settings.ALERTS_STATE_PATH), timeout=LOCK_WAIT):
+            if prom_fetched is not None:
+                latest_doc, latest_stamp = read()
+                if latest_stamp != doc_stamp:
+                    doc = latest_doc
+                    dests = {d["id"]: d for d in doc["destinations"] if isinstance(d.get("id"), str)}
+                    prom_targets = _prom_reading_targets(doc, view, dests)
             state = _STATE.load()
-            dests = {d["id"]: d for d in doc["destinations"] if isinstance(d.get("id"), str)}
             run = _Run(state, dests, hidden_pattern(data), now, hidden_slug_pattern(data))
             try:
-                _tick_locked(run, doc, feed, data, now, ctx)
+                _tick_locked(run, doc, feed, data, now, ctx,
+                             prom_targets=prom_targets, prom_fetched=prom_fetched, view=view)
                 state["last_tick"] = iso_utc(now)
             finally:
                 _cap_timers(state["timers"])
@@ -1261,7 +1408,7 @@ def _write_after(run):
                 log.warning("alerts: could not note a send on the annals: %s", type(e).__name__, exc_info=True)
 
 
-def _tick_locked(run, doc, feed, data, now, ctx):
+def _tick_locked(run, doc, feed, data, now, ctx, prom_targets=None, prom_fetched=None, view=None):
     import events
     from dependencies import declared_edges
 
@@ -1280,7 +1427,8 @@ def _tick_locked(run, doc, feed, data, now, ctx):
                  if isinstance(e, dict) and isinstance(e.get("id"), int) and not isinstance(e.get("id"), bool)]
         seq = max([state["seq"]] + [e["id"] for e in fresh])
 
-    view = public_view(data)
+    if view is None:
+        view = public_view(data)
     pfeed = public_feed(feed, data, ctx)
     places, collections, _ = _visible_targets(view)
     services = _visible_services(view)
@@ -1608,7 +1756,8 @@ def _tick_locked(run, doc, feed, data, now, ctx):
         if message:
             run.deliver("certificate", dest, message, [], timers=[timer])
 
-    _judge_readings(run, doc, view, data, services, nodes, under, svc_states, svc_under, now)
+    _judge_readings(run, doc, view, data, services, nodes, under, svc_states, svc_under, now,
+                    prom_targets=prom_targets, prom_fetched=prom_fetched)
 
     digest = doc["digest"]
     local = time.localtime(now)
@@ -1655,23 +1804,15 @@ def _drop_reading_timers(timers, rid, transition=None):
         and (transition is None or t.get("transition") == transition))]
 
 
-def _judge_ms_rule(rule, rec, target_obj, checks_store, factor, suppressed, parent_down, now, sig,
-                   readings, timers, pending_sends):
+def _judge_dwell_reading(rule, rec, val, heard, suppressed, now, sig, readings, timers, pending_sends):
     rid = rule["id"]
-    if suppressed or parent_down:
+    if suppressed or val is None or heard is None:
         if rec is not None:
             rec["since"], rec["streak"] = None, 0
         return
-    import watch
-    reading = watch.latest_reading(checks_store, target_obj, now, factor=factor)
-    if reading["status"] != "ok":
-        if rec is not None:
-            rec["since"], rec["streak"] = None, 0
-        return
-    val, heard = reading["ms"], reading["heard"]
     if rec is not None and rec.get("last_heard") is not None and heard <= rec["last_heard"]:
         return
-    is_over = val > int(rule["limit"])
+    is_over = val > float(rule["limit"])
     if rec is None:
         readings[rid] = {
             "status": "over" if is_over else "ok",
@@ -1716,6 +1857,20 @@ def _judge_ms_rule(rule, rec, target_obj, checks_store, factor, suppressed, pare
             _drop_reading_timers(timers, rid, "crossed")
             if was_told:
                 pending_sends.append((rule, "recovered", val, None, iso_utc(now), sig))
+
+
+def _judge_ms_rule(rule, rec, target_obj, checks_store, factor, suppressed, parent_down, now, sig,
+                   readings, timers, pending_sends):
+    if suppressed or parent_down:
+        _judge_dwell_reading(rule, rec, None, None, True, now, sig, readings, timers, pending_sends)
+        return
+    import watch
+    reading = watch.latest_reading(checks_store, target_obj, now, factor=factor)
+    if reading["status"] != "ok":
+        _judge_dwell_reading(rule, rec, None, None, False, now, sig, readings, timers, pending_sends)
+        return
+    _judge_dwell_reading(rule, rec, reading["ms"], reading["heard"], False, now, sig,
+                         readings, timers, pending_sends)
 
 
 def _judge_uptime_rule(rule, rec, row, current_hour, now, sig, readings, timers, pending_sends):
@@ -1768,30 +1923,43 @@ def _judge_uptime_rule(rule, rec, row, current_hour, now, sig, readings, timers,
                 pending_sends.append((rule, "recovered", val, answered, iso_utc(now), sig))
 
 
-def _judge_readings(run, doc, view, data, services, nodes, under, svc_states, svc_under, now):
+def _judge_readings(run, doc, view, data, services, nodes, under, svc_states, svc_under, now,
+                    prom_targets=None, prom_fetched=None):
     state, dests = run.state, run.dests
     raw_reading = [r for r in doc["rules"] if isinstance(r, dict) and rule_on(r) and _rule_kind(r) == "reading"]
     if not raw_reading:
         state["readings"] = {}
+        state["prom_trouble"] = None
         state["timers"][:] = [t for t in state["timers"] if t.get("kind") != "reading"]
         return
     import demofigures
     if demofigures.enabled() or settings.bundled_shown():
         return
 
-    import watch
-    ms_max = ms_limit_max()
+    has_check_reading = any(r.get("measure") not in PROM_MEASURES for r in raw_reading)
+    ms_max = ms_limit_max() if has_check_reading else 0
     valid = [r for r in raw_reading if _valid_reading_rule(r, dests, ms_max)]
-    view_targets = {(t.kind, t.key): t for t in watch.targets(view)
-                    if t.kind not in watch.SHADOW_KINDS and t.kind in READING_TARGETS}
+    view_targets = {}
+    if has_check_reading:
+        import watch
+        view_targets = {(t.kind, t.key): t for t in watch.targets(view)
+                        if t.kind not in watch.SHADOW_KINDS and t.kind in READING_TARGETS}
+    if prom_targets is None:
+        prom_targets = _prom_reading_targets(doc, view, dests)
+
     active = {}
     sigs = {}
     for r in valid:
-        target = r["target"]
-        pair = (target_kind(target["kind"]), target["id"])
-        if pair in view_targets:
-            active[r["id"]] = r
-            sigs[r["id"]] = _reading_sig(r)
+        if r["measure"] in PROM_MEASURES:
+            if r["id"] in prom_targets:
+                active[r["id"]] = r
+                sigs[r["id"]] = _reading_sig(r)
+        else:
+            target = r["target"]
+            pair = (target_kind(target["kind"]), target["id"])
+            if pair in view_targets:
+                active[r["id"]] = r
+                sigs[r["id"]] = _reading_sig(r)
 
     readings = state["readings"]
     for rid in list(readings):
@@ -1806,14 +1974,30 @@ def _judge_readings(run, doc, view, data, services, nodes, under, svc_states, sv
         if r is None or t.get("sig") != sigs[rid] or t.get("destination") != r["destination"]:
             state["timers"].remove(t)
 
+    if not prom_targets:
+        state["prom_trouble"] = None
+    elif prom_fetched is not None:
+        _, prom_trouble_now = prom_fetched
+        if prom_trouble_now in ("unreachable", "error"):
+            if state["prom_trouble"] is None:
+                state["prom_trouble"] = {"since": iso_utc(now), "why": prom_trouble_now}
+                log.warning("alerts: Prometheus readings are blind (%s)", prom_trouble_now)
+            else:
+                state["prom_trouble"] = {"since": state["prom_trouble"]["since"], "why": prom_trouble_now}
+        elif state["prom_trouble"] is not None:
+            log.info("alerts: Prometheus readings answered again")
+            state["prom_trouble"] = None
+
     if not active:
         return
 
     ms_rules = [r for r in active.values() if r["measure"] == "ms"]
     uptime_rules = [r for r in active.values() if r["measure"] == "uptime"]
+    prom_rules = [r for r in active.values() if r["measure"] in PROM_MEASURES]
     pending_sends = []
 
     if ms_rules:
+        import watch
         factor = watch.stretch(watch.targets(clean_data(data)))
         checks_store = watch.load()
         for r in ms_rules:
@@ -1863,6 +2047,24 @@ def _judge_readings(run, doc, view, data, services, nodes, under, svc_states, sv
                     except Exception:
                         log.warning("alerts: skipped reading rule %s it could not judge", rid, exc_info=True)
 
+    if prom_rules:
+        prom_data = prom_fetched[0] if isinstance(prom_fetched, tuple) else {}
+        for r in prom_rules:
+            rid = r["id"]
+            try:
+                _, inst = prom_targets[rid]
+                tid = r["target"]["id"]
+                pinfo = nodes.get(tid) if isinstance(nodes.get(tid), dict) else {}
+                suppressed = (_reading_suppressed(r, nodes, under, svc_states, svc_under, services)
+                              or pinfo.get("state") == "down")
+                entry = prom_data.get(r["measure"]) if isinstance(prom_data, dict) else None
+                val = entry["values"].get(inst) if isinstance(entry, dict) else None
+                heard = entry["heard"] if isinstance(entry, dict) and val is not None else None
+                _judge_dwell_reading(r, readings.get(rid), val, heard, suppressed, now,
+                                     sigs[rid], readings, state["timers"], pending_sends)
+            except Exception:
+                log.warning("alerts: skipped reading rule %s it could not judge", rid, exc_info=True)
+
     for t in list(state["timers"]):
         if t.get("kind") != "reading":
             continue
@@ -1880,6 +2082,10 @@ def _judge_readings(run, doc, view, data, services, nodes, under, svc_states, sv
             continue
         if _reading_suppressed(r, nodes, under, svc_states, svc_under, services):
             continue
+        if r["measure"] in PROM_MEASURES:
+            pinfo = nodes.get(r["target"]["id"]) if isinstance(nodes.get(r["target"]["id"]), dict) else {}
+            if pinfo.get("state") == "down":
+                continue
         state["timers"].remove(t)
         dest = dests[r["destination"]]
         try:

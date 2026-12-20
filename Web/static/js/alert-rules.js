@@ -126,6 +126,12 @@ export function draw() {
   if (S.form?.el) host.querySelector('.al-slot')?.append(S.form.el);
 }
 
+const SUSPENDED_KEYS = {
+  no_check: 'alerts_suspended_check',
+  no_prometheus: 'alerts_suspended_prom',
+  no_address: 'alerts_suspended_addr',
+};
+
 function ruleHTML(r) {
   const b = body();
   const on = M.ruleOn(r);
@@ -149,7 +155,7 @@ function ruleHTML(r) {
       <p class="al-sentence">${esc(M.ruleSentence(r, { data: A.DATA, destinations: b.doc.destinations }, t))}</p>
       ${over ? `<p class="al-warn al-note">${esc(M.overLine(r, over, stamp, t))}</p>` : ''}
       ${r.note ? `<p class="al-quiet al-note">${esc(r.note)}</p>` : ''}
-      ${held ? `<p class="al-warn al-note">${esc(t(heldWhy === 'no_check' ? 'alerts_suspended_check' : 'alerts_suspended'))}</p>` : ''}
+      ${held ? `<p class="al-warn al-note">${esc(t(SUSPENDED_KEYS[heldWhy] || 'alerts_suspended'))}</p>` : ''}
     </li>`;
 }
 
@@ -205,16 +211,29 @@ function checkEveryOf(target) {
   return typeof raw === 'number' && Number.isFinite(raw) ? Math.min(3600, Math.max(20, Math.trunc(raw))) : 60;
 }
 
+function hasHostAddress(id) {
+  const node = list(A.DATA?.nodes).find((n) => n && n.id === id);
+  if (!node) return false;
+  if (typeof node.prom_instance === 'string' && node.prom_instance.trim()) return true;
+  const ip = typeof node.ip === 'string' ? node.ip.trim() : '';
+  return Boolean(ip && ip !== '—');
+}
+
 function ruleForm(was) {
   const b = body();
   const doc = b.doc;
   const target = { ...S.target };
-  const canRead = (target.kind === 'place' || target.kind === 'service') && b.supports?.reading !== false;
+  const isPlace = target.kind === 'place';
+  const canRead = (isPlace || target.kind === 'service') && b.supports?.reading !== false;
   const hasCheck = canRead && hasRecordedCheck(target.kind, A.DATA, target.id);
   const nonShadowData = A.DATA && typeof A.DATA === 'object'
     ? { ...A.DATA, meta: { ...(A.DATA.meta || {}), shadow_kuma: false } } : A.DATA;
   const kumaOnly = canRead && !hasCheck && checkAsk(target.kind, nonShadowData, target.id) === 'kuma';
-  const initMode = M.isReadingRule(was) ? (was.measure === 'uptime' ? 'uptime' : 'ms') : 'state';
+  const hasProm = b.supports?.prometheus === true;
+  const hasAddr = isPlace && hasHostAddress(target.id);
+  const canProm = canRead && isPlace && hasProm && hasAddr;
+  const initMode = M.isReadingRule(was)
+    ? (was.measure === 'uptime' || M.isPromMeasure(was.measure) ? was.measure : 'ms') : 'state';
   const limits = b.reading_limits || {};
   const msMin = Number(limits.ms_min) || 10;
   const msMax = Number(limits.ms_max) || 10000;
@@ -225,18 +244,25 @@ function ruleForm(was) {
   const note = input('text', was.note || '', 'dsk-input al-wide');
   note.maxLength = 300;
 
-  const watchSel = select([
+  const watchOpts = [
     ['state', t('alerts_w_state')],
     ['ms', t('alerts_w_ms')],
     ['uptime', t('alerts_w_uptime')],
-  ], initMode);
-  if (!hasCheck) {
-    for (const opt of watchSel.options) {
-      if ((opt.value === 'ms' || opt.value === 'uptime') && opt.value !== initMode) opt.disabled = true;
-    }
+    ...(isPlace ? [
+      ['cpu', t('alerts_w_cpu')],
+      ['ram', t('alerts_w_ram')],
+      ['disk', t('alerts_w_disk')],
+    ] : []),
+  ];
+  const watchSel = select(watchOpts, initMode);
+  for (const opt of watchSel.options) {
+    if ((opt.value === 'ms' || opt.value === 'uptime') && !hasCheck && opt.value !== initMode) opt.disabled = true;
+    if (M.isPromMeasure(opt.value) && !canProm && opt.value !== initMode) opt.disabled = true;
   }
-  const watchHint = canRead && !hasCheck ? t(kumaOnly ? 'alerts_w_kuma' : 'alerts_w_no_check') : '';
-  const watchField = canRead ? field('watch', t('alerts_f_watch'), watchSel, watchHint) : null;
+  const hints = [];
+  if (canRead && !hasCheck) hints.push(t(kumaOnly ? 'alerts_w_kuma' : 'alerts_w_no_check'));
+  if (canRead && isPlace && !canProm) hints.push(t(!hasProm ? 'alerts_w_no_prom' : 'alerts_w_no_addr'));
+  const watchField = canRead ? field('watch', t('alerts_f_watch'), watchSel, hints.join(' ')) : null;
 
   const states = document.createElement('div');
   states.className = 'al-states';
@@ -260,7 +286,8 @@ function ruleForm(was) {
   statesProblem.dataset.for = 'to';
   statesField.append(legend, states, statesProblem);
 
-  const minutes = input('number', String(was.for_minutes ?? (initMode === 'ms' ? 10 : 5)), 'dsk-input dsk-mono al-num');
+  const defaultMin = M.DEFAULT_RULE_MINUTES[initMode] ?? 5;
+  const minutes = input('number', String(was.for_minutes ?? defaultMin), 'dsk-input dsk-mono al-num');
   minutes.min = '0';
   minutes.max = '1440';
   minutes.step = '1';
@@ -277,6 +304,14 @@ function ruleForm(was) {
   limitUp.max = '100';
   limitUp.step = 'any';
   const limitUpField = field('limit', t('alerts_f_limit_uptime'), limitUp);
+
+  const initPct = M.isPromMeasure(initMode) && was.limit !== undefined
+    ? was.limit : (M.DEFAULT_PROM_LIMIT[initMode] ?? 90);
+  const limitPct = input('number', String(initPct), 'dsk-input dsk-mono al-num');
+  limitPct.min = '0.1';
+  limitPct.max = '99.9';
+  limitPct.step = 'any';
+  const limitPctField = field('limit', t('alerts_f_limit_pct'), limitPct);
 
   const winSel = select(M.READING_WINDOWS.map((w) => [w, M.windowPhrase(w, t)]),
     initMode === 'uptime' && was.window ? was.window : '7d');
@@ -296,17 +331,31 @@ function ruleForm(was) {
   const syncMode = () => {
     const mode = modeOf();
     if (mode !== lastMode) {
-      if (mode === 'ms' && !was.id && minutes.value === '5') minutes.value = '10';
-      if (mode === 'state' && !was.id && minutes.value === '10') minutes.value = '5';
+      if (!was.id) {
+        const prevMin = M.DEFAULT_RULE_MINUTES[lastMode];
+        const nextMin = M.DEFAULT_RULE_MINUTES[mode];
+        if (nextMin !== undefined && (prevMin === undefined || minutes.value === String(prevMin))) {
+          minutes.value = String(nextMin);
+        }
+        if (M.isPromMeasure(mode)) {
+          const prevPct = M.DEFAULT_PROM_LIMIT[lastMode];
+          if (prevPct === undefined || limitPct.value === String(prevPct)) {
+            limitPct.value = String(M.DEFAULT_PROM_LIMIT[mode]);
+          }
+        }
+      }
       lastMode = mode;
     }
+    const isProm = M.isPromMeasure(mode);
     statesField.hidden = mode !== 'state';
     minutesField.hidden = mode === 'uptime';
     limitMsField.hidden = mode !== 'ms';
     limitUpField.hidden = mode !== 'uptime';
+    limitPctField.hidden = !isProm;
     winField.hidden = mode !== 'uptime';
     limitMsField.querySelector('.al-problem').dataset.for = mode === 'ms' ? 'limit' : 'limit_hidden';
     limitUpField.querySelector('.al-problem').dataset.for = mode === 'uptime' ? 'limit' : 'limit_hidden';
+    limitPctField.querySelector('.al-problem').dataset.for = isProm ? 'limit' : 'limit_hidden';
   };
 
   const read = () => {
@@ -339,6 +388,16 @@ function ruleForm(was) {
         window: winSel.value,
       };
     }
+    if (M.isPromMeasure(mode)) {
+      return {
+        ...base,
+        kind: 'reading',
+        measure: mode,
+        op: 'gt',
+        limit: limitPct.value === '' ? '' : Number(limitPct.value),
+        for_minutes: minutes.value === '' ? '' : Number(minutes.value),
+      };
+    }
     return {
       ...base,
       to: [...states.querySelectorAll('input:checked')].map((x) => x.value),
@@ -358,6 +417,12 @@ function ruleForm(was) {
       const mins = Number(cur.for_minutes) || 0;
       resolution.textContent = mins > 0 && mins * 60 < every
         ? `${poll} ${t('alerts_check_short_wait', { every })}` : poll;
+    } else if (mode === 'cpu') {
+      const poll = M.pollRunning(b.status) ? t('alerts_cpu_resolution', { n: Number(b.status.poll_seconds) }) : t('alerts_cpu_resolution_off');
+      resolution.textContent = `${poll} ${t('alerts_prom_dup_note')}`;
+    } else if (mode === 'ram' || mode === 'disk') {
+      const poll = M.pollRunning(b.status) ? t('alerts_resolution', { n: Number(b.status.poll_seconds) }) : t('alerts_resolution_off');
+      resolution.textContent = `${poll} ${t('alerts_prom_dup_note')}`;
     } else {
       resolution.textContent = M.pollRunning(b.status) ? t('alerts_resolution', { n: Number(b.status.poll_seconds) }) : t('alerts_resolution_off');
     }
@@ -371,6 +436,7 @@ function ruleForm(was) {
     statesField,
     limitMsField,
     limitUpField,
+    limitPctField,
     winField,
     minutesField,
     field('destination', t('alerts_f_dest'), dest),

@@ -56,6 +56,7 @@ def _status(doc, data):
         "suspended": alerts.suspended(doc, data),
         "suspended_why": alerts.suspended_reasons(doc, data),
         "over": alerts.over_limit(doc, data),
+        "prom_trouble": alerts.prom_trouble(),
         "held": alerts.held_places(data),
     }
 
@@ -66,13 +67,15 @@ def _off():
 
 @admin_bp.route("/alerts")
 def alerts_read():
+    import prom_vitals
     import senders
     doc, stamp = alerts.read()
     data = _data()
     return jsonify({"doc": alerts.for_reading(doc), "stamp": stamp,
                     "status": _status(doc, data), "states": sorted(NODE_STATES),
                     "kinds": senders.declarations(),
-                    "supports": {"uncharted": True, "reading": True},
+                    "supports": {"uncharted": True, "reading": True,
+                                 "prometheus": bool(prom_vitals.prom_url())},
                     "reading_limits": {"ms_min": alerts.MS_LIMIT_MIN, "ms_max": alerts.ms_limit_max()}})
 
 
