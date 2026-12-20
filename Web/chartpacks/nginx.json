@@ -1,0 +1,53 @@
+{
+  "id": "nginx",
+  "version": 1,
+  "title": "nginx (stub_status)",
+  "for": "nginx scraped by nginx-prometheus-exporter, which reads the stub_status page.",
+  "note": "Metric names are as nginx-prometheus-exporter's README gives them (read 2026-12-20). stub_status has no status codes, so there is no chart by status class. Not yet run against a live one by Atlas's authors: if a chart stays empty, compare its metric names with what your exporter serves.",
+  "charts": [
+    {
+      "key": "nginx.requests",
+      "title": "nginx requests per second",
+      "kind": "series",
+      "unit": "count",
+      "source": "prom",
+      "window": "21d",
+      "limit": 12,
+      "queries": [
+        [
+          "sum by (instance) (rate(nginx_http_requests_total[$__ri]))",
+          "{{instance}}"
+        ]
+      ]
+    },
+    {
+      "key": "nginx.connections",
+      "title": "nginx active connections",
+      "kind": "series",
+      "unit": "count",
+      "source": "prom",
+      "window": "21d",
+      "limit": 12,
+      "queries": [
+        [
+          "sum by (instance) (nginx_connections_active)",
+          "{{instance}}"
+        ]
+      ]
+    },
+    {
+      "key": "nginx.up",
+      "title": "nginx instances answering",
+      "kind": "stat",
+      "unit": "count",
+      "source": "prom",
+      "window": "21d",
+      "queries": [
+        [
+          "sum(nginx_up) or vector(0)",
+          "up"
+        ]
+      ]
+    }
+  ]
+}

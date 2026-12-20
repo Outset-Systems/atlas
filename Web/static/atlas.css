@@ -3943,6 +3943,14 @@ body.constellation .mk.active .mk-dot { opacity: 0.35; }
 .chron-range[aria-pressed="true"] { background: rgba(var(--gilt-rgb), 0.18); border-color: var(--gilt); }
 .src-tests { flex-wrap: wrap; gap: 6px; }
 .acct-note em { font-style: normal; color: var(--text-dim); }
+.cp-box { margin-top: 0.9rem; }
+.cp-list { list-style: none; margin: 0.5rem 0 0; padding: 0; }
+.cp-row { padding: 0.4rem 0; border-top: 1px solid var(--ink-line); font-family: 'Alegreya Sans', sans-serif; font-size: 0.8rem; color: var(--text); line-height: 1.45; }
+.cp-row em { font-style: normal; color: var(--text-dim); }
+.cp-row code { color: var(--text-dim); }
+.cp-off { opacity: 0.6; }
+.cp-for, .cp-charts { color: var(--text-dim); font-size: 0.75rem; margin-top: 0.1rem; }
+.cp-bad { color: var(--sem-warn); }
 .dep-list { display: flex; flex-direction: column; gap: 2px; max-height: 42vh; overflow: auto; }
 .dep-row { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto; gap: 8px; align-items: baseline;
   padding: 3px 4px; border-bottom: 1px solid rgba(var(--gilt-rgb), 0.1); font-size: 0.78rem; }

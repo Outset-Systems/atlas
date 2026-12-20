@@ -1,0 +1,30 @@
+{
+  "id": "hosts",
+  "version": 1,
+  "title": "Hosts (node-exporter)",
+  "for": "Linux hosts scraped by node-exporter.",
+  "fragments": {
+    "net_dev": "device!~\"lo|veth.*|br.*|docker.*|virbr.*|tap.*\""
+  },
+  "charts": [
+    {
+      "key": "hosts.net",
+      "title": "Network traffic by host",
+      "kind": "series",
+      "unit": "bps",
+      "source": "prom",
+      "window": "21d",
+      "grafana": [
+        "example",
+        74
+      ],
+      "order": 7,
+      "queries": [
+        [
+          "sum by (instance) (rate(node_network_receive_bytes_total{<<net_dev>>}[$__ri]) + rate(node_network_transmit_bytes_total{<<net_dev>>}[$__ri])) * 8",
+          "{{instance}}"
+        ]
+      ]
+    }
+  ]
+}

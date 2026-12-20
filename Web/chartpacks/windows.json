@@ -1,0 +1,69 @@
+{
+  "id": "windows",
+  "version": 1,
+  "title": "Windows hosts (windows_exporter)",
+  "for": "Windows machines scraped by windows_exporter.",
+  "note": "Metric names are as windows_exporter's collector pages give them (read 2026-12-20). The CPU counter is asked under both its present name and the one older releases used. Not yet run against a live one by Atlas's authors: if a chart stays empty, compare its metric names with what your exporter serves.",
+  "charts": [
+    {
+      "key": "windows.cpu",
+      "title": "CPU by Windows host",
+      "kind": "series",
+      "unit": "pct",
+      "source": "prom",
+      "window": "21d",
+      "limit": 12,
+      "queries": [
+        [
+          "100 * (1 - avg by (instance) (rate({__name__=~\"windows_cpu_time_seconds_total|windows_cpu_time_total\",mode=\"idle\"}[$__ri])))",
+          "{{instance}}"
+        ]
+      ]
+    },
+    {
+      "key": "windows.memory",
+      "title": "Memory in use by Windows host",
+      "kind": "series",
+      "unit": "pct",
+      "source": "prom",
+      "window": "21d",
+      "limit": 12,
+      "queries": [
+        [
+          "100 * (1 - windows_memory_available_bytes / windows_memory_physical_total_bytes)",
+          "{{instance}}"
+        ]
+      ]
+    },
+    {
+      "key": "windows.disk",
+      "title": "Fullest volume by Windows host",
+      "kind": "series",
+      "unit": "pct",
+      "source": "prom",
+      "window": "21d",
+      "limit": 12,
+      "queries": [
+        [
+          "max by (instance) (100 * (1 - windows_logical_disk_free_bytes / windows_logical_disk_size_bytes))",
+          "{{instance}}"
+        ]
+      ]
+    },
+    {
+      "key": "windows.net",
+      "title": "Network traffic by Windows host",
+      "kind": "series",
+      "unit": "bps",
+      "source": "prom",
+      "window": "21d",
+      "limit": 12,
+      "queries": [
+        [
+          "sum by (instance) (rate(windows_net_bytes_received_total[$__ri]) + rate(windows_net_bytes_sent_total[$__ri])) * 8",
+          "{{instance}}"
+        ]
+      ]
+    }
+  ]
+}

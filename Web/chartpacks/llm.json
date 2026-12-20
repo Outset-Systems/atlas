@@ -1,0 +1,50 @@
+{
+  "id": "llm",
+  "version": 1,
+  "title": "Language-model calls in your logs",
+  "for": "Apps that log one line per model call; the containers and the tag are ATLAS_LLM_CONTAINERS and ATLAS_LLM_LOG_TAG.",
+  "charts": [
+    {
+      "key": "llm.calls",
+      "title": "LLM calls — ok vs fallback",
+      "kind": "bars",
+      "unit": "count",
+      "source": "loki",
+      "window": "21d",
+      "grafana": [
+        "example",
+        4
+      ],
+      "order": 2,
+      "queries": [
+        [
+          "sum(count_over_time(<<llm_stream>> |~ \"<<llm_tag>> ok\" [$__step]))",
+          "ok"
+        ],
+        [
+          "sum(count_over_time(<<llm_stream>> |= \"<<llm_tag>> FALLBACK\" [$__step]))",
+          "fallback"
+        ]
+      ]
+    },
+    {
+      "key": "llm.apps",
+      "title": "LLM calls per app",
+      "kind": "series",
+      "unit": "count",
+      "source": "loki",
+      "window": "21d",
+      "grafana": [
+        "example",
+        5
+      ],
+      "order": 3,
+      "queries": [
+        [
+          "sum by (container) (count_over_time(<<llm_stream>> |~ \"<<llm_tag>> (ok|FALLBACK)\" [$__step]))",
+          "{{container}}"
+        ]
+      ]
+    }
+  ]
+}

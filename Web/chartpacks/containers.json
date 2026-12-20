@@ -1,0 +1,48 @@
+{
+  "id": "containers",
+  "version": 1,
+  "title": "Containers (cAdvisor)",
+  "for": "Docker hosts scraped by cAdvisor.",
+  "charts": [
+    {
+      "key": "containers.cpu",
+      "title": "CPU by container",
+      "kind": "series",
+      "unit": "pct",
+      "source": "prom",
+      "window": "21d",
+      "limit": 12,
+      "grafana": [
+        "example",
+        15
+      ],
+      "order": 0,
+      "queries": [
+        [
+          "sum by (name) (rate(container_cpu_usage_seconds_total{name!=\"\"}[$__ri])) * 100",
+          "{{name}}"
+        ]
+      ]
+    },
+    {
+      "key": "containers.mem",
+      "title": "Memory by container",
+      "kind": "series",
+      "unit": "bytes",
+      "source": "prom",
+      "window": "21d",
+      "limit": 12,
+      "grafana": [
+        "example",
+        9
+      ],
+      "order": 1,
+      "queries": [
+        [
+          "sum by (name) (container_memory_rss{name!=\"\"})",
+          "{{name}}"
+        ]
+      ]
+    }
+  ]
+}

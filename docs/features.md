@@ -119,7 +119,10 @@ Every picture is in [the README](../README.md); every setting is in
   rollups (`checks-history.db`) to draw a 30-day uptime bar and answer-time
   line on host cards and service panes: it asks only what is on the map, so it
   still never scans. Prometheus and Loki fill the cards' vitals (CPU, memory,
-  disk and network) and charts, a UniFi controller can say what is connected
+  disk and network) and charts. Charts come in packs, one per kind of stack
+  (Traefik, CrowdSec, nginx, Caddy, switch ports, Windows hosts and more), and
+  you can write a pack of your own as a file: see [Chart packs](chart-packs.md).
+  A UniFi controller can say what is connected
   right now, and Uptime Kuma can still drive the markers if you run it. A
   source that goes down only removes its markers; the map keeps working.
 - **Alerts.** Per host, service, scheduled job, network or collection, to

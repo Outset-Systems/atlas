@@ -41,7 +41,7 @@ def _kept_from_viewer(spec):
 
 
 def _index_entry(key, spec, demo=None):
-    uid, panel = spec["grafana"]
+    uid, panel = spec["grafana"] or (None, None)
     if demo is not None:
         available = key in demo
     else:
@@ -52,6 +52,7 @@ def _index_entry(key, spec, demo=None):
         "grafana": {"uid": uid, "panel": panel},
         "max_window": _cap_for(spec),
         "available": available,
+        "pack": spec.get("pack"),
     }
 
 

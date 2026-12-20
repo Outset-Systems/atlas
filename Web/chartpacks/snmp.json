@@ -1,0 +1,68 @@
+{
+  "id": "snmp",
+  "version": 1,
+  "title": "Switch ports (snmp_exporter)",
+  "for": "Switches, routers and other SNMP devices scraped by snmp_exporter with its if_mib module.",
+  "note": "The counters are IF-MIB's own names (ifHCInOctets, ifHCOutOctets, ifInErrors, ifOutErrors, ifHighSpeed, ifOperStatus) and the port label is ifName, as snmp_exporter's if_mib module is commonly set up. Atlas's authors could not confirm these against snmp_exporter's documentation or a live device: if a chart stays empty, compare them with what your exporter serves. Port names are shown to every reader, as host names are. A port counts as down whether or not anything is plugged into it.",
+  "charts": [
+    {
+      "key": "snmp.traffic",
+      "title": "Traffic by port (busiest)",
+      "kind": "series",
+      "unit": "bps",
+      "source": "prom",
+      "window": "24h",
+      "limit": 12,
+      "queries": [
+        [
+          "sum by (instance, ifName) (rate(ifHCInOctets[$__ri]) + rate(ifHCOutOctets[$__ri])) * 8",
+          "{{instance}} {{ifName}}"
+        ]
+      ]
+    },
+    {
+      "key": "snmp.errors",
+      "title": "Port errors (in and out)",
+      "kind": "bars",
+      "unit": "count",
+      "source": "prom",
+      "window": "7d",
+      "limit": 12,
+      "queries": [
+        [
+          "sum by (instance, ifName) (increase(ifInErrors[$__step]) + increase(ifOutErrors[$__step]))",
+          "{{instance}} {{ifName}}"
+        ]
+      ]
+    },
+    {
+      "key": "snmp.speed",
+      "title": "Link speed of ports that are up (Mbit/s)",
+      "kind": "table",
+      "unit": "count",
+      "source": "prom",
+      "window": "24h",
+      "limit": 50,
+      "queries": [
+        [
+          "max by (instance, ifName) (max_over_time(ifHighSpeed[$__range]) and on (instance, ifIndex) (ifOperStatus == 1))",
+          "{{instance}} {{ifName}}"
+        ]
+      ]
+    },
+    {
+      "key": "snmp.down",
+      "title": "Ports that are down, by device",
+      "kind": "stat",
+      "unit": "count",
+      "source": "prom",
+      "window": "21d",
+      "queries": [
+        [
+          "count by (instance) (ifOperStatus == 2)",
+          "{{instance}}"
+        ]
+      ]
+    }
+  ]
+}

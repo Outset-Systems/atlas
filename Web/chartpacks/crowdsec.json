@@ -1,0 +1,148 @@
+{
+  "id": "crowdsec",
+  "version": 1,
+  "title": "CrowdSec",
+  "for": "A CrowdSec engine scraped by Prometheus.",
+  "charts": [
+    {
+      "key": "edge.bans",
+      "title": "Active decisions, by origin",
+      "kind": "series",
+      "unit": "count",
+      "source": "prom",
+      "window": "21d",
+      "admin": true,
+      "grafana": [
+        "example",
+        6
+      ],
+      "order": 5,
+      "queries": [
+        [
+          "sum by (origin) (cs_active_decisions)",
+          "{{origin}}"
+        ]
+      ]
+    },
+    {
+      "key": "edge.detections",
+      "title": "Scenario overflows (detections)",
+      "kind": "bars",
+      "unit": "count",
+      "source": "prom",
+      "window": "21d",
+      "limit": 12,
+      "admin": true,
+      "grafana": [
+        "example",
+        5
+      ],
+      "order": 6,
+      "queries": [
+        [
+          "sum by (name) (increase(cs_bucket_overflowed_total[$__step]))",
+          "{{name}}"
+        ]
+      ]
+    },
+    {
+      "key": "edge.scenarios",
+      "title": "Decisions by scenario",
+      "kind": "series",
+      "unit": "count",
+      "source": "prom",
+      "window": "21d",
+      "limit": 10,
+      "admin": true,
+      "grafana": [
+        "example",
+        32
+      ],
+      "order": 14,
+      "queries": [
+        [
+          "sum by (reason) (cs_active_decisions)",
+          "{{reason}}"
+        ]
+      ]
+    },
+    {
+      "key": "edge.active_bans",
+      "title": "Active bans",
+      "kind": "stat",
+      "unit": "count",
+      "source": "prom",
+      "window": "21d",
+      "admin": true,
+      "grafana": [
+        "example",
+        1
+      ],
+      "order": 15,
+      "queries": [
+        [
+          "sum(cs_active_decisions) or vector(0)",
+          "bans"
+        ]
+      ]
+    },
+    {
+      "key": "edge.alerts",
+      "title": "Alerts by LAPI host",
+      "kind": "stat",
+      "unit": "count",
+      "source": "prom",
+      "window": "21d",
+      "admin": true,
+      "grafana": [
+        "example",
+        2
+      ],
+      "order": 16,
+      "queries": [
+        [
+          "sum by (host) (cs_alerts)",
+          "{{host}}"
+        ]
+      ]
+    },
+    {
+      "key": "edge.bouncer",
+      "title": "Bouncer queries / min",
+      "kind": "stat",
+      "unit": "count",
+      "source": "prom",
+      "window": "21d",
+      "grafana": [
+        "example",
+        3
+      ],
+      "order": 17,
+      "queries": [
+        [
+          "sum(rate(cs_lapi_bouncer_requests_total[$__ri])) * 60",
+          "req/min"
+        ]
+      ]
+    },
+    {
+      "key": "edge.parsed",
+      "title": "Log lines parsed / s",
+      "kind": "stat",
+      "unit": "count",
+      "source": "prom",
+      "window": "21d",
+      "grafana": [
+        "example",
+        4
+      ],
+      "order": 18,
+      "queries": [
+        [
+          "sum(rate(cs_parser_hits_total[$__ri]))",
+          "lines/s"
+        ]
+      ]
+    }
+  ]
+}

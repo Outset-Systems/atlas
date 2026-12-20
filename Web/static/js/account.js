@@ -596,6 +596,29 @@ const SRC_FIELDS = [
 ];
 const SRC_TESTS = [['prometheus', 'Prometheus'], ['loki', 'Loki'], ['kuma', 'Kuma'], ['decoys', themeText('decoy_source', 'Decoy feed')]];
 
+function chartPacksHTML(cp) {
+  if (!cp || !Array.isArray(cp.packs)) return '';
+  const row = (p) => {
+    const charts = (p.charts || []).map((c) => `${esc(c.title)}${c.admin ? ' <em>(admins)</em>' : ''}`).join(' · ');
+    const needs = (p.needs || []).map((n) => (n === 'loki' ? 'Loki' : 'Prometheus')).join(' and ');
+    return `<li class="cp-row${p.on ? '' : ' cp-off'}">
+      <div><b>${esc(p.title)}</b> <code>${esc(p.id)}</code>
+        <em>${p.on ? 'on' : 'off'}${p.origin === 'yours' ? ' · your own' : ''}${needs ? ` · needs ${esc(needs)}` : ''}</em></div>
+      ${p.for ? `<div class="cp-for">${esc(p.for)}</div>` : ''}
+      <div class="cp-charts">${charts}</div>
+    </li>`;
+  };
+  const bad = (cp.problems || []).map((x) =>
+    `<li class="cp-row cp-bad"><b>${esc(x.file)}</b> was left out: ${esc(x.why)}.</li>`).join('');
+  return `<div class="cp-box">
+    <div class="acct-note"><b>Chart packs.</b> Each pack is a file of charts for one kind of stack.
+      Which of Atlas's own are on is the deployment setting <code>${esc(cp.setting || 'ATLAS_CHART_PACKS')}</code>
+      (ids, comma separated, or <code>all</code>). Your own packs go in the <code>chartpacks</code> folder of the data
+      directory. Packs are read when Atlas starts.</div>
+    <ul class="cp-list">${bad}${cp.packs.map(row).join('')}</ul>
+  </div>`;
+}
+
 async function renderSources(pending = readIntegrations()) {
   const el = $('sp-integrations');
   if (!el) return;
@@ -603,6 +626,7 @@ async function renderSources(pending = readIntegrations()) {
   if (el.hidden) return;
   const cfg = await pending;
   if (!cfg) { el.hidden = true; return; }
+  const packs = await getJSON('api/v2/admin/chart-packs').catch(() => null);
   const rows = settingsRows(SRC_FIELDS, cfg, 'key');
   const hub = cfg.hub || {};
   const state = (hub.enabled || []).length
@@ -621,6 +645,7 @@ async function renderSources(pending = readIntegrations()) {
        <button class="sp-btn sp-btn-go" id="src-save">Save</button>
      </div>
      <div class="dir-result" id="src-result"></div>
+     ${chartPacksHTML(packs)}
      </div>`;
   for (const b of el.querySelectorAll('[data-test]')) b.addEventListener('click', () => testSource(b.dataset.test, b));
   $('src-save')?.addEventListener('click', saveSources);

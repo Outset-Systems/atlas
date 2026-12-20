@@ -1,0 +1,46 @@
+{
+  "id": "caddy",
+  "version": 1,
+  "title": "Caddy",
+  "for": "Caddy with its own metrics switched on, scraped by Prometheus.",
+  "note": "Metric and label names are as Caddy's metrics page gives them (read 2026-12-20): the status code is a label of caddy_http_request_duration_seconds, not of caddy_http_requests_total. Not yet run against a live one by Atlas's authors: if a chart stays empty, compare its metric names with what your exporter serves.",
+  "charts": [
+    {
+      "key": "caddy.status",
+      "title": "Caddy requests by status class",
+      "kind": "series",
+      "unit": "count",
+      "source": "prom",
+      "window": "21d",
+      "queries": [
+        [
+          "sum(increase(caddy_http_request_duration_seconds_count{code=~\"2..|3..\"}[$__step]))",
+          "2xx/3xx"
+        ],
+        [
+          "sum(increase(caddy_http_request_duration_seconds_count{code=~\"4..\"}[$__step]))",
+          "4xx"
+        ],
+        [
+          "sum(increase(caddy_http_request_duration_seconds_count{code=~\"5..\"}[$__step]))",
+          "5xx"
+        ]
+      ]
+    },
+    {
+      "key": "caddy.servers",
+      "title": "Caddy requests by server",
+      "kind": "series",
+      "unit": "count",
+      "source": "prom",
+      "window": "21d",
+      "limit": 12,
+      "queries": [
+        [
+          "sum by (server) (increase(caddy_http_requests_total[$__step]))",
+          "{{server}}"
+        ]
+      ]
+    }
+  ]
+}

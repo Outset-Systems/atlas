@@ -1,0 +1,48 @@
+{
+  "id": "ssh",
+  "version": 1,
+  "title": "SSH sign-ins (Loki)",
+  "for": "sshd's lines from the hosts' auth logs, in Loki under job=\"auth\".",
+  "charts": [
+    {
+      "key": "edge.ssh_denied",
+      "title": "Failed SSH auth by host",
+      "kind": "bars",
+      "unit": "count",
+      "source": "loki",
+      "window": "21d",
+      "admin": true,
+      "grafana": [
+        "example",
+        11
+      ],
+      "order": 12,
+      "queries": [
+        [
+          "sum by (host) (count_over_time(<<ssh_refused>> [$__step]))",
+          "{{host}}"
+        ]
+      ]
+    },
+    {
+      "key": "edge.ssh_granted",
+      "title": "Accepted SSH logins by host",
+      "kind": "bars",
+      "unit": "count",
+      "source": "loki",
+      "window": "21d",
+      "admin": true,
+      "grafana": [
+        "example",
+        12
+      ],
+      "order": 13,
+      "queries": [
+        [
+          "sum by (host) (count_over_time(<<ssh_accepted>> [$__step]))",
+          "{{host}}"
+        ]
+      ]
+    }
+  ]
+}

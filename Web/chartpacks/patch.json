@@ -1,0 +1,27 @@
+{
+  "id": "patch",
+  "version": 1,
+  "title": "Patch survey",
+  "for": "Hosts that publish pending upgrades through node-exporter's textfile collector.",
+  "charts": [
+    {
+      "key": "patch.pending",
+      "title": "Pending upgrades by host",
+      "kind": "series",
+      "unit": "count",
+      "source": "prom",
+      "window": "21d",
+      "grafana": [
+        "example",
+        4
+      ],
+      "order": 4,
+      "queries": [
+        [
+          "apt_upgrades_pending",
+          "{{host}}"
+        ]
+      ]
+    }
+  ]
+}

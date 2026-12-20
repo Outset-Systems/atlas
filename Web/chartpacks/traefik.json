@@ -1,0 +1,100 @@
+{
+  "id": "traefik",
+  "version": 1,
+  "title": "Traefik access log (Loki)",
+  "for": "Traefik's access log in the common format, in Loki under job=\"traefik\".",
+  "fragments": {
+    "traefik_line": "{job=\"traefik\"} | pattern `<ip> - <_> [<_>] \"<method> <path> <_>\" <status> <size> <_> <_> <_> \"<router>\" <rest>`"
+  },
+  "charts": [
+    {
+      "key": "edge.status",
+      "title": "Public requests by status class",
+      "kind": "series",
+      "unit": "count",
+      "source": "loki",
+      "window": "21d",
+      "grafana": [
+        "example",
+        7
+      ],
+      "order": 8,
+      "queries": [
+        [
+          "sum(count_over_time(<<traefik_line>> | status=~\"2..|3..\" [$__step]))",
+          "2xx/3xx"
+        ],
+        [
+          "sum(count_over_time(<<traefik_line>> | status=~\"4..\" [$__step]))",
+          "4xx"
+        ],
+        [
+          "sum(count_over_time(<<traefik_line>> | status=~\"5..\" [$__step]))",
+          "5xx"
+        ]
+      ]
+    },
+    {
+      "key": "edge.routers",
+      "title": "Public requests by router",
+      "kind": "series",
+      "unit": "count",
+      "source": "loki",
+      "window": "21d",
+      "grafana": [
+        "example",
+        8
+      ],
+      "order": 9,
+      "queries": [
+        [
+          "sum by (router) (count_over_time(<<traefik_line>> [$__step]))",
+          "{{router}}"
+        ]
+      ]
+    },
+    {
+      "key": "edge.top_clients",
+      "title": "Top client IPs",
+      "kind": "table",
+      "unit": "count",
+      "source": "loki",
+      "window": "21d",
+      "limit": 10,
+      "admin": true,
+      "grafana": [
+        "example",
+        9
+      ],
+      "order": 10,
+      "queries": [
+        [
+          "topk(10, sum by (ip) (count_over_time({job=\"traefik\"} | pattern `<ip> - <rest>` [$__range])))",
+          "{{ip}}"
+        ]
+      ]
+    },
+    {
+      "key": "edge.top_probes",
+      "title": "Top 403/404 paths (probes)",
+      "kind": "table",
+      "unit": "count",
+      "source": "loki",
+      "window": "24h",
+      "max_window": "24h",
+      "limit": 10,
+      "admin": true,
+      "grafana": [
+        "example",
+        10
+      ],
+      "order": 11,
+      "queries": [
+        [
+          "topk(10, sum by (path, status) (count_over_time(<<traefik_line>> | status=~\"40[34]\" [$__range])))",
+          "{{status}} {{path}}"
+        ]
+      ]
+    }
+  ]
+}

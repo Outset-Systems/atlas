@@ -80,6 +80,19 @@ _PROBE_FIELDS = {"prometheus": ("ATLAS_PROM_URL", None),
                  "decoys": ("ATLAS_DECOYS_URL", "ATLAS_DECOYS_KEY")}
 
 
+def _chart_packs():
+    import chart_catalogue
+    import chart_packs
+    out = chart_packs.summary(chart_catalogue.PACKS)
+    out["setting"] = "ATLAS_CHART_PACKS"
+    return out
+
+
+@admin_bp.route("/chart-packs")
+def chart_packs_get():
+    return jsonify(_chart_packs())
+
+
 @admin_bp.route("/integrations")
 def integrations_get():
     import integrations
