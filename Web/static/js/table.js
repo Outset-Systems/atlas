@@ -1,6 +1,7 @@
 
 import { STATIC, A, CFG, $, esc, canAdminWrite, getJSON, mayEditMap } from './config.js';
 import { say, setStyleWords } from './words.js';
+import { picture } from './picture-state.js';
 
 const WALLPAPER_KEY = 'atlas-wallpaper';
 const TILT_KEY = 'atlas-tilt';
@@ -30,10 +31,91 @@ const store = (v) => {
 const veilTitle = document.querySelector('.veil-title');
 const realmName = { tab: document.title, veil: veilTitle?.textContent || '' };
 
-let ownBright = false;
+let own = { bright: false, geo: null, night: null };
 export function ownLook(m) {
-  ownBright = m?.bright === true;
-  if (!stored()) document.body.classList.toggle('style-bright', ownBright);
+  own = { bright: m?.bright === true, geo: m?.geo || null, night: m?.night || null };
+  look(stored());
+}
+
+const ownSrc = $('map-base')?.getAttribute('src') || '';
+let pending = null;
+const picking = () => Boolean(pending && !pending.signal.aborted);
+const artUrl = (url) => (url ? String(url).replace(/^static\/(?:~[^/]+\/)?map\//, `${STATIC}map/`) : '');
+const sameArt = (a, b) => Boolean(a && b) && new URL(a, location.href).href === new URL(b, location.href).href;
+const dark = () => document.documentElement.dataset.scheme === 'dark';
+const refused = new Set();
+let swapping = 0;
+let geoWas = 'null';
+
+function shownPicture(style) {
+  return style
+    ? { day: artUrl(style.url), night: artUrl(style.night), bright: style.bright === true, geo: style.geo || null }
+    : { day: ownSrc, night: artUrl(own.night), bright: own.bright, geo: own.geo };
+}
+
+function look(style) {
+  const base = $('map-base');
+  const p = shownPicture(style);
+  picture.geo = p.geo;
+  const geoNow = JSON.stringify(p.geo);
+  if (geoNow !== geoWas) { geoWas = geoNow; dispatchEvent(new CustomEvent('atlas:picture')); }
+  const onNight = Boolean(p.night) && sameArt(base?.src, p.night);
+  const inRegion = Boolean(A.inRegion?.());
+  const planInk = inRegion && (p.night || p.geo) ? Boolean(picture.regionBright?.()) : null;
+  document.body.classList.toggle('style-bright', planInk ?? (p.bright && (inRegion || !onNight)));
+  if (!base || !p.night || picking() || inRegion) return;
+  if (!onNight && !sameArt(base.src, p.day)) return;
+  const want = dark() && !refused.has(p.night) ? p.night : p.day;
+  if (refused.has(want) || sameArt(base.src, want)) return;
+  if (!A.MAPW && !(base.complete && base.naturalWidth)) { waitForBase(base); return; }
+  swapTo(base, want);
+}
+
+let baseWait = false;
+function waitForBase(base) {
+  if (baseWait) return;
+  baseWait = true;
+  const again = () => { baseWait = false; look(stored()); };
+  base.addEventListener('load', again, { once: true });
+  base.addEventListener('error', () => { baseWait = false; }, { once: true });
+}
+
+function swapTo(base, url) {
+  const token = ++swapping;
+  const img = new Image();
+  img.onload = () => {
+    if (token !== swapping || picking() || A.inRegion?.()) return;
+    const now = shownPicture(stored());
+    const shown = sameArt(base.src, now.day) || sameArt(base.src, now.night);
+    const want = dark() && !refused.has(now.night) ? now.night : now.day;
+    if (!shown || !sameArt(url, want)) return;
+    const w = A.MAPW || (base.complete ? base.naturalWidth : 0);
+    const h = A.MAPH || (base.complete ? base.naturalHeight : 0);
+    if (!w || !h) { waitForBase(base); return; }
+    if (img.naturalWidth !== w || img.naturalHeight !== h) {
+      refused.add(url);
+      look(stored());
+      return;
+    }
+    base.src = url;
+    look(stored());
+  };
+  img.onerror = () => {
+    if (token !== swapping) return;
+    refused.add(url);
+    look(stored());
+  };
+  img.src = url;
+}
+
+if (typeof MutationObserver === 'function') {
+  new MutationObserver(() => look(stored()))
+    .observe(document.documentElement, { attributes: true, attributeFilter: ['data-scheme'] });
+  let regionWas = false;
+  new MutationObserver(() => {
+    const now = document.body.classList.contains('region-open');
+    if (now !== regionWas) { regionWas = now; look(stored()); }
+  }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 }
 
 function wear(style) {
@@ -43,7 +125,7 @@ function wear(style) {
   A.styleArt = style?.name || null;
   A.styleLabel = style?.label || null;
   document.body.classList.toggle('on-style', Boolean(style));
-  document.body.classList.toggle('style-bright', style ? style.bright === true : ownBright);
+  look(style);
   setStyleWords(style?.words);
   document.body.classList.toggle('tripwire-eye', (style ? style.tripwire : CFG.THEME?.tripwire) === 'eye');
   const label = style?.label;
@@ -55,14 +137,15 @@ const styleOf = (m) => ({
   name: m.name, url: m.url, theme: m.theme || null,
   label: m.label || null, bright: m.bright === true, places: m.places || {}, zones: m.zones || {},
   words: m.words || {}, tripwire: m.tripwire || 'bird', logos: m.logos || {},
+  geo: m.geo || null, night: m.night || null,
 });
 
 export function refreshStyle(m) {
   const had = stored();
   if (!m || !had || m.name !== had.name) return;
   const now = styleOf(m);
-  if (JSON.stringify([had.label, had.bright, had.places, had.zones, had.words, had.tripwire, had.logos]) ===
-      JSON.stringify([now.label, now.bright, now.places, now.zones, now.words, now.tripwire, now.logos])) return;
+  if (JSON.stringify([had.label, had.bright, had.places, had.zones, had.words, had.tripwire, had.logos, had.geo ?? null, had.night ?? null]) ===
+      JSON.stringify([now.label, now.bright, now.places, now.zones, now.words, now.tripwire, now.logos, now.geo, now.night])) return;
   store({ ...had, ...now });
   wear(now);
   A.buildWorld?.();
@@ -84,7 +167,8 @@ const mapBase = $('map-base');
   wear(pick);
   if (!mapBase || !pick?.url) { if (pick?.theme) applyTheme(pick.theme); return; }
   mapBase.dataset.realmSrc = mapBase.src;
-  mapBase.src = pick.url.replace(/^static\/(?:~[^/]+\/)?map\//, `${STATIC}map/`);
+  mapBase.src = artUrl(pick.url);
+  look(pick);
   applyTheme(pick.theme || null);
   mapBase.addEventListener('error', () => {
     store(null);
@@ -348,9 +432,8 @@ function buildProvisioners(holder) {
   q.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') runSurvey(); });
 }
 
-let pending = null;
-
 function pick(m) {
+  swapping++;
   A.leaveRegion?.();
   if (m.default && !CFG.DEFAULT_STYLE) { store(null); applyTheme(null); }
   else { store(styleOf(m)); applyTheme(m.theme || null); }
@@ -364,6 +447,7 @@ function pick(m) {
     mapBase.addEventListener('load', () => {
       done.abort();
       if (mapBase.naturalWidth === A.MAPW && mapBase.naturalHeight === A.MAPH) {
+        look(stored());
         A.buildWorld?.();
         A.onStyleChange?.();
         A.showToast?.('The table is redressed.');
@@ -377,6 +461,7 @@ function pick(m) {
     }, { signal });
     mapBase.src = target;
   } else {
+    look(stored());
     A.showToast?.(m.default ? 'The map’s own backdrop stands.' : 'The table is redressed.');
   }
   buildTable();

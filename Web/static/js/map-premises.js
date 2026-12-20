@@ -2,16 +2,11 @@
 import { A, $, esc, mayEditMap, themeText } from './config.js';
 import { LEVELS, fromLocations, premiseIndex } from './premises-model.js';
 import {
-  FIELDS, LEVEL_WORDS, childLevel, parentsFor, premiseOps, problemOf, rowsOf, standsAlone,
+  FIELDS, KIND_WORDS, LEVEL_WORDS, childLevel, kindChoices, kindSelected, parentsFor, premiseOps, problemOf, rowsOf, standsAlone,
 } from './premises-edit-model.js';
 
 const WHY = 'Off here: it needs an admin, on an Atlas that takes changes.';
 const PLURAL = { site: 'sites', building: 'buildings', floor: 'floors', room: 'rooms', desk: 'desks' };
-const KIND_WORDS = {
-  '': 'None', office: 'Office', cubicle: 'Cubicle', conference: 'Conference room', idf: 'IDF (wiring closet)',
-  mdf: 'MDF (main wiring room)', 'server-room': 'Server room', print: 'Print room', storage: 'Storage', other: 'Other',
-};
-const KINDS = Object.keys(KIND_WORDS);
 
 const can = mayEditMap;
 const editor = () => import('./editor/index.js').then((m) => m.Editor);
@@ -70,6 +65,14 @@ function fillParents(level, chosen) {
   }
 }
 
+let openedKind = '';
+function fillKinds(level, chosen) {
+  const sel = $('med-prem-kind');
+  const opts = kindChoices(level, openedKind);
+  sel.innerHTML = opts.map((o) => `<option value="${esc(o.value)}">${esc(o.label)}</option>`).join('');
+  sel.value = kindSelected(opts, chosen);
+}
+
 function showFields(level) {
   const want = new Set(FIELDS[level] || []);
   $('med-prem-address-wrap').hidden = !want.has('address');
@@ -89,11 +92,11 @@ function openForm({ editing = '', level = 'site', parent = '' } = {}) {
   const offered = was ? LEVELS : (parent ? levelsInside(parent) : ['site', ...LEVELS.slice(1)]);
   levelSel.innerHTML = offered.map((l) => `<option value="${l}">${LEVEL_WORDS[l]}</option>`).join('');
   levelSel.value = offered.includes(lvl) ? lvl : offered[0];
-  $('med-prem-kind').innerHTML = KINDS.map((k) => `<option value="${k}">${esc(KIND_WORDS[k])}</option>`).join('');
   $('med-prem-name').value = was ? String(was.name || '') : '';
   $('med-prem-address').value = was ? String(was.address || '') : '';
   $('med-prem-order').value = was && Number.isFinite(was.order) ? String(was.order) : '';
-  $('med-prem-kind').value = was && KINDS.includes(was.kind) ? was.kind : '';
+  openedKind = was ? String(was.kind || '') : '';
+  fillKinds(levelSel.value, openedKind);
   $('med-prem-found').textContent = was && was.level === 'site' && Number.isFinite(Number(was.lat)) && was.lat !== null && was.lat !== ''
     ? `On the 3D map at ${Number(was.lat).toFixed(4)}, ${Number(was.lon).toFixed(4)}. Find again to move it.`
     : 'Find gives it its place on the 3D map.';
@@ -211,6 +214,7 @@ $('med-prem-level')?.addEventListener('change', () => {
   const level = $('med-prem-level').value;
   say('');
   fillParents(level, $('med-prem-parent').value);
+  fillKinds(level, $('med-prem-kind').value);
   showFields(level);
 });
 $('med-prem-save')?.addEventListener('click', save);

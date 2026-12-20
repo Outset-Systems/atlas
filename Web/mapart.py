@@ -170,6 +170,31 @@ def _style_words(raw):
     return out
 
 
+_GEO_RANGE = {"west": 180, "east": 180, "north": 90, "south": 90}
+
+
+def _style_geo(raw):
+    if not isinstance(raw, dict):
+        return None
+    edges = {}
+    for key, limit in _GEO_RANGE.items():
+        v = raw.get(key)
+        if not isinstance(v, (int, float)) or isinstance(v, bool) or not math.isfinite(v) or abs(v) > limit:
+            return None
+        edges[key] = float(v)
+    if not (edges["west"] < edges["east"] and edges["south"] < edges["north"]):
+        return None
+    return edges
+
+
+def _style_night(raw, directory, render):
+    safe = safe_name(raw) if isinstance(raw, str) else None
+    if (not safe or _sidecar_name(safe) == _sidecar_name(render)
+            or not os.path.isfile(os.path.join(directory, safe))):
+        return None
+    return safe
+
+
 def _sidecar_name(render):
     return render.rsplit(".", 1)[0] + STYLE_SUFFIX
 
@@ -186,32 +211,54 @@ def _read_sidecar(path):
     return raw
 
 
+def _sidecar_dir(safe):
+    filename = _sidecar_name(safe)
+    return next((d for d in (BUNDLED_DIR, *_unbundled_dirs())
+                 if os.path.isfile(os.path.join(d, filename))), None)
+
+
+def night_url(name, night=None):
+    safe = safe_name(name)
+    night = (night or style(name).get("night")) if safe else None
+    if not night:
+        return None
+    return url_of(night, _sidecar_dir(safe) == BUNDLED_DIR)
+
+
 def style(name):
     safe = safe_name(name)
-    if not safe:
+    directory = _sidecar_dir(safe) if safe else None
+    if not directory:
         return {}
     filename = _sidecar_name(safe)
-    for directory in (BUNDLED_DIR, *_unbundled_dirs()):
-        path = os.path.join(directory, filename)
-        if not os.path.isfile(path):
-            continue
-        try:
-            raw = _read_sidecar(path)
-        except (OSError, ValueError) as e:
-            log.warning("map style %s is unreadable: %s", filename, e)
-            return {}
-        found = raw.get("regions") if isinstance(raw.get("regions"), list) else []
-        regions = [r for r in map(_style_region, found[:MAX_STYLE_REGIONS]) if r]
-        if len(regions) != len(found):
-            log.warning("map style %s: kept %d of %d regions", filename, len(regions), len(found))
-        return {"label": str(raw.get("label") or "").strip(), "regions": regions,
-                "bright": raw.get("bright") is True,
-                "words": _style_words(raw.get("words")),
-                "tripwire": "eye" if raw.get("tripwire") == "eye" else "bird",
-                "places": _style_points(raw.get("places")),
-                "zones": _style_points(raw.get("zones")),
-                "logos": _style_logos(raw.get("logos"))}
-    return {}
+    path = os.path.join(directory, filename)
+    try:
+        raw = _read_sidecar(path)
+    except (OSError, ValueError) as e:
+        log.warning("map style %s is unreadable: %s", filename, e)
+        return {}
+    found = raw.get("regions") if isinstance(raw.get("regions"), list) else []
+    regions = [r for r in map(_style_region, found[:MAX_STYLE_REGIONS]) if r]
+    if len(regions) != len(found):
+        log.warning("map style %s: kept %d of %d regions", filename, len(regions), len(found))
+    out = {"label": str(raw.get("label") or "").strip(), "regions": regions,
+           "bright": raw.get("bright") is True,
+           "words": _style_words(raw.get("words")),
+           "tripwire": "eye" if raw.get("tripwire") == "eye" else "bird",
+           "places": _style_points(raw.get("places")),
+           "zones": _style_points(raw.get("zones")),
+           "logos": _style_logos(raw.get("logos"))}
+    geo = _style_geo(raw.get("geo"))
+    if geo:
+        out["geo"] = geo
+    elif "geo" in raw:
+        log.warning("map style %s: its geo is not four edges inside the world, so it is ignored", filename)
+    night = _style_night(raw.get("night"), directory, safe)
+    if night:
+        out["night"] = night
+    elif "night" in raw:
+        log.warning("map style %s: its night picture is not a file beside it, so it is ignored", filename)
+    return out
 
 
 def save_layout(name, body):
@@ -266,9 +313,9 @@ def _region_art(directory):
         names = os.listdir(directory)
     except OSError:
         return set()
-    return {region["map"]
-            for name in names if name.endswith(STYLE_SUFFIX)
-            for region in style(name[:-len(STYLE_SUFFIX)] + ".webp").get("regions", [])}
+    styles = [style(name[:-len(STYLE_SUFFIX)] + ".webp") for name in names if name.endswith(STYLE_SUFFIX)]
+    return ({region["map"] for found in styles for region in found.get("regions", [])}
+            | {found["night"] for found in styles if found.get("night")})
 
 
 def available():

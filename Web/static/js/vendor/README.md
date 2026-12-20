@@ -56,3 +56,21 @@ Loaded lazily, the first time the world map opens. The worker is given as a same
 
 To upgrade: replace the three MapLibre files from one version together, then open the world map
 with a tile file set and check that streets, buildings and names still draw.
+
+
+## Natural Earth land and country lines (static/geo/)
+
+The globe's land and country lines (`static/js/worldmap-ground.js`), made on 2026-12-19
+by `tools/build-world-land.py` from Natural Earth vector data (public domain, no
+attribution required; naturalearthdata.com), fetched from
+`raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/`. The land
+is `ne_50m_land` (a 110m coast can stand up to about 10 km off, which puts a coastal site
+in the sea); the country lines are `ne_110m_admin_0_boundary_lines_land`. Both are rounded to
+2 decimals, no properties:
+
+    python -I tools/build-world-land.py <ne-dir> Web/static/geo
+
+| File | sha256 |
+|---|---|
+| `world-land.json` (1,016,081 bytes) | `d304811dcab9eef6b1abc1454055813391c53e2b70dd5145ebccdd8654dac415` |
+| `world-borders.json` (69,679 bytes) | `80cf8dbb825905920461558d64dd72e6b8aaf8250be230eb562ae921258f28ec` |

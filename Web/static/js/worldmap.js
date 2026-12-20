@@ -6,7 +6,7 @@ import { SHOWN_LAYERS, devicesShown } from './rail-model.js';
 import { headlineOf, lineage, premiseIndex, showsByCollection, standsAt, under } from './premises-model.js';
 import { openPremise, premiseScope, sheetFor, siteInBand, standAt, standHome, standIn } from './premises.js';
 import {
-  HOME_SITE, blockHead, boxFromCorners, buildingItems, coreGroups, degreeLabel, fitSites, footprintFields, footprintOf, footprintRing, groundSeen, impliedSite,
+  HOME_SITE, blockHead, boxFromCorners, buildingItems, coreGroups, degreeLabel, fitSites, footprintFields, footprintOf, footprintRing, globeApplies, greatArc, groundSeen, impliedSite,
   SITE_VIEW, labelSides, realBlocks, siteBlocks, siteBounds, siteCore, siteLinks, sitesWithout, spotsInBox, spotsInShape, treeFitted, wanSpot, worldSites,
 } from './worldmap-model.js';
 import { serviceEntries } from './world-model.js';
@@ -22,7 +22,7 @@ try { localStorage.removeItem('atlas.world'); } catch {   }
 
 const DOT = { down: 'h-down', degraded: 'h-degraded' };
 const dotFor = (state) => (state && DOT[state] ? `<span class="svc-health ${DOT[state]}" aria-hidden="true"></span>` : '');
-function siteWhat(s) {
+export function siteWhat(s) {
   const what = [`${s.count} ${s.count === 1 ? 'host' : 'hosts'}`];
   if (s.buildings > 1) what.unshift(`${s.buildings} buildings`);
   if (s.trouble) what.push(`${s.trouble} in trouble`);
@@ -49,6 +49,9 @@ let groundFailed = false;
 let groundLate = false;
 const GROUND_WAIT_MS = 6000;
 let netOn = false;
+let globeLinksOff = false;
+const atGlobeStop = () => Boolean(ground && !layer?.hidden && ground.atGlobe());
+const linksShown = () => (atGlobeStop() ? !globeLinksOff : netOn);
 let inHome = false;
 let cardHere = false;
 function showCard(n) { cardHere = true; A.openCard?.(n); }
@@ -352,6 +355,8 @@ function startGround() {
     tilesUrl: document.body.dataset.worldTiles === '1'
       ? `world-tiles${document.body.dataset.worldTilesV ? `?v=${encodeURIComponent(document.body.dataset.worldTilesV)}` : ''}` : '',
     overture: Boolean(document.body.dataset.worldBuildings),
+    landUrl: new URL('../geo/world-land.json', import.meta.url).href,
+    bordersUrl: new URL('../geo/world-borders.json', import.meta.url).href,
     on: {
       open: (id) => {
         if (id === HOME_SITE) { enterHome(); return; }
@@ -450,7 +455,23 @@ async function putAtSite(btn) {
   }
 }
 
+let painting = false, paintAgain = false;
+let paintCapped = false;
 function paint() {
+  if (painting) { paintAgain = true; return; }
+  for (let round = 0; round < 4; round++) {
+    paintAgain = false;
+    painting = true;
+    try { paintOnce(); } finally { painting = false; }
+    if (!paintAgain) return;
+  }
+  if (!paintCapped) {
+    paintCapped = true;
+    console.warn('worldmap: four paints in a row each asked for another; the map is left as the last one drew it');
+  }
+}
+
+function paintOnce() {
   if (!layer) return;
   const { ix, where } = tree();
   const real = ix.size ? worldSites(ix, where, A.DATA?.nodes, heardOf) : [];
@@ -518,7 +539,7 @@ function paint() {
   const marks = sites.map((s) => {
     const p = at.get(s.id);
     const what = siteWhat(s);
-    return `<button type="button" class="wm-site wm-${side.get(s.id)}${s.worst ? ` wm-${s.worst}` : ''}" data-site="${esc(s.id)}"` +
+    return `<button type="button" class="wm-site wm-${side.get(s.id)}${s.worst ? ` wm-${s.worst}` : ''}${s.kind === 'datacenter' ? ' wm-dc' : ''}" data-site="${esc(s.id)}"` +
       ` style="left:${p.x.toFixed(1)}px;top:${p.y.toFixed(1)}px"` +
       ` title="${esc(s.address || s.name)}" aria-expanded="${fanned === s.id}"` +
       ` aria-label="${esc(`${s.name}: ${what.join(', ')}. ${fanned === s.id ? 'Press to open it.' : 'Press to see what it shows first.'}`)}">` +
@@ -539,7 +560,8 @@ function paint() {
     : missing
       ? `<p class="wm-note">${missing} ${missing === 1 ? 'site has' : 'sites have'} no coordinates yet, and ${missing === 1 ? 'is' : 'are'} not drawn here. ` +
         'Find them under Premises, in the Index.</p>' : '');
-  const joined = netOn ? siteLinks(ix, where, A.DATA?.routes, sites) : [];
+  const globe = globeApplies(sites);
+  const joined = linksShown() ? siteLinks(ix, where, A.DATA?.routes, sites) : [];
   const emptyNote = emptySiteNote(sites);
   const linkLines = joined.map((l) => {
     const a = at.get(l.a), b = at.get(l.b);
@@ -568,7 +590,7 @@ function paint() {
         watch: s.implied ? '' : siteWatch(watch, ix, where, s.id),
         kev: !s.implied && siteKev(ix, where, s.id),
         direct: Boolean(s.implied), blocks: s.implied ? [] : blocksOf(ix, s), frame: siteFrame(s, sites) };
-    }), siteBounds(sites));
+    }), siteBounds(sites), { globe });
     if (wantSite) {
       const to = wantSite; wantSite = '';
       if (ground.at() !== to && sites.some((x) => x.id === to)) { ground.toSite(to); return; }
@@ -582,7 +604,8 @@ function paint() {
     ground.core(spec, pressTree, { still: waited });
     if (inside && spec?.box && boxed !== inside) { boxed = inside; ground.toBox(spec.box); }
     const spot = new Map(sites.map((s) => [s.id, [s.lon, s.lat]]));
-    ground.links(joined.map((l) => [spot.get(l.a), spot.get(l.b)]).filter((l) => l[0] && l[1]));
+    ground.links(joined.map((l) => [spot.get(l.a), spot.get(l.b)]).filter((l) => l[0] && l[1])
+      .map(([a, b]) => (globe ? greatArc(a, b) : [a, b])));
   }
   paintFoot();
   paintPick();
@@ -679,14 +702,15 @@ addEventListener('atlas:find-node', (e) => {
 addEventListener('atlas:watch', () => paint());
 addEventListener('atlas:kev', () => paint());
 addEventListener('atlas:devices', () => paint());
-addEventListener('atlas:world-net', () => { netOn = !netOn; paint(); dispatchEvent(new CustomEvent('atlas:world', { detail: { open: !layer.hidden } })); });
+addEventListener('atlas:world-net', () => { if (atGlobeStop()) globeLinksOff = !globeLinksOff; else netOn = !netOn; paint(); dispatchEvent(new CustomEvent('atlas:world', { detail: { open: !layer.hidden } })); });
 let turnOn = false;
 function dressColumn(turning) {
   if (turning !== undefined) turnOn = turning;
   const world = Boolean(layer && !layer.hidden);
   const net = $('btn-net'), rot = $('btn-rotate');
-  net?.classList.toggle('lit', world ? netOn : Boolean(A.netOn?.()));
-  net?.setAttribute('title', world ? 'Show the links between sites' : 'Show the network layer (N)');
+  net?.classList.toggle('lit', world ? linksShown() : Boolean(A.netOn?.()));
+  net?.setAttribute('title', !world ? 'Show the network layer (N)'
+    : atGlobeStop() && linksShown() ? 'Hide the links between sites' : 'Show the links between sites');
   rot?.classList.toggle('lit', world && turnOn);
   for (const id of ['btn-zoom-in', 'btn-zoom-out', 'btn-rotate', 'btn-fit']) { const b = $(id); if (b) b.disabled = world && !ground; }
   rot?.setAttribute('aria-pressed', String(world && turnOn));

@@ -206,6 +206,8 @@ export const NODES_TEXT = {
   nodes_menu_remove: 'Remove…',
   nodes_menu_seen: '{state} · {watched} {by}',
   nodes_add_place: 'Add a host',
+  nodes_sla: 'Uptime report',
+  nodes_sla_title: 'Every built-in check against a target, to print or download as CSV',
   nodes_n_places: '{n} hosts',
   nodes_more_cards: 'Show {n} more ({left} left)',
   nodes_svc_open: 'Show the services of {name}',

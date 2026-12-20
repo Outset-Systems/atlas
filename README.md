@@ -25,8 +25,9 @@ health from the monitoring you already run, or from Atlas's own checks.
 | ![Nodes](docs/img/nodes.png) **Nodes: every host, its state and its checks** | ![Guided setup](docs/img/setup.png) **Guided setup in six steps, read-only connections** | ![Hardware](docs/img/racks.png) **Hardware: racks in 2D and 3D** |
 | ![Addresses](docs/img/addresses.png) **Addresses on real CIDR maths** | ![Calendar](docs/img/calendar.png) **A calendar that notices a missed job** | ![Tripwires](docs/img/tripwires.png) **Tripwires that light up when touched** |
 
-Every name and address in these pictures is invented: they are the Fernhill
-Workshop, the demo lab that ships with Atlas.
+Every name and address in these pictures is invented: they are Fernhill, an
+invented company on nine sites and three continents, the demo lab that ships
+with Atlas.
 
 > **Status: v0.2, in development.** It works and is in daily use. Expect rough
 > edges and breaking changes between 0.x versions. Bug reports are very

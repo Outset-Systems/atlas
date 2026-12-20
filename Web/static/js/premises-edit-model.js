@@ -3,12 +3,29 @@ import { LEVELS, premiseIndex } from './premises-model.js';
 import { clean } from './locations-model.js';
 
 export const FIELDS = Object.freeze({
-  site: ['address'],
+  site: ['address', 'kind'],
   building: [],
   floor: ['order'],
   room: ['kind'],
   desk: ['kind'],
 });
+
+export const KIND_WORDS = Object.freeze({
+  '': 'None', office: 'Office', cubicle: 'Cubicle', conference: 'Conference room', idf: 'IDF (wiring closet)',
+  mdf: 'MDF (main wiring room)', 'server-room': 'Server room', print: 'Print room', storage: 'Storage',
+  datacenter: 'Data centre', other: 'Other',
+});
+
+export function kindChoices(level, stored = '') {
+  const out = level === 'site'
+    ? [{ value: '', label: 'Office or other' }, { value: 'datacenter', label: KIND_WORDS.datacenter }]
+    : Object.keys(KIND_WORDS).filter((k) => k !== 'datacenter').map((k) => ({ value: k, label: KIND_WORDS[k] }));
+  const have = String(stored || '');
+  if (have && !out.some((o) => o.value === have)) out.push({ value: have, label: KIND_WORDS[have] || have });
+  return out;
+}
+
+export const kindSelected = (choices, now) => (choices.some((o) => o.value === now) ? now : '');
 
 export const LEVEL_WORDS = Object.freeze({
   site: 'Site', building: 'Building', floor: 'Floor', room: 'Room', desk: 'Desk',

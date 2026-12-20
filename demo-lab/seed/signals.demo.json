@@ -69,6 +69,10 @@
       "state": "healthy",
       "uptime_30d": 99.7
     },
+    "dc-switch": {
+      "state": "healthy",
+      "uptime_30d": 99.7
+    },
     "yard-gateway": {
       "state": "healthy",
       "uptime_30d": 99.7
@@ -92,6 +96,162 @@
     "showroom-box": {
       "state": "healthy",
       "uptime_30d": 99.7
+    },
+    "mexicali-gateway": {
+      "state": "healthy",
+      "uptime_30d": 99.7
+    },
+    "mexicali-switch": {
+      "state": "healthy",
+      "uptime_30d": 99.7
+    },
+    "mexicali-box": {
+      "state": "healthy",
+      "uptime_30d": 99.7
+    },
+    "stlouis-gateway": {
+      "state": "healthy",
+      "uptime_30d": 99.7
+    },
+    "stlouis-switch": {
+      "state": "healthy",
+      "uptime_30d": 99.7
+    },
+    "stlouis-box": {
+      "state": "healthy",
+      "uptime_30d": 99.7
+    },
+    "valencia-gateway": {
+      "state": "healthy",
+      "uptime_30d": 99.7
+    },
+    "valencia-switch": {
+      "state": "healthy",
+      "uptime_30d": 99.7
+    },
+    "valencia-box": {
+      "state": "healthy",
+      "uptime_30d": 99.7
+    },
+    "curitiba-gateway": {
+      "state": "degraded",
+      "uptime_30d": 97.2
+    },
+    "curitiba-switch": {
+      "state": "healthy",
+      "uptime_30d": 99.7
+    },
+    "curitiba-box": {
+      "state": "healthy",
+      "uptime_30d": 99.7
+    },
+    "chi-fw-1": {
+      "state": "healthy",
+      "uptime_30d": 99.7
+    },
+    "chi-fw-2": {
+      "state": "healthy",
+      "uptime_30d": 99.7
+    },
+    "chi-core-1": {
+      "state": "healthy",
+      "uptime_30d": 99.7
+    },
+    "chi-core-2": {
+      "state": "healthy",
+      "uptime_30d": 99.7
+    },
+    "chi-hv-1": {
+      "state": "healthy",
+      "uptime_30d": 99.7
+    },
+    "chi-hv-2": {
+      "state": "healthy",
+      "uptime_30d": 99.7
+    },
+    "chi-hv-3": {
+      "state": "healthy",
+      "uptime_30d": 99.7
+    },
+    "chi-san": {
+      "state": "healthy",
+      "uptime_30d": 99.7
+    },
+    "chi-vault": {
+      "state": "healthy",
+      "uptime_30d": 99.7
+    },
+    "identity": {
+      "state": "healthy",
+      "uptime_30d": 99.7
+    },
+    "erp": {
+      "state": "healthy",
+      "uptime_30d": 99.7
+    },
+    "orders": {
+      "state": "healthy",
+      "uptime_30d": 99.7
+    },
+    "warehouse": {
+      "state": "healthy",
+      "uptime_30d": 99.7
+    },
+    "build": {
+      "state": "healthy",
+      "uptime_30d": 99.7
+    },
+    "watch": {
+      "state": "healthy",
+      "uptime_30d": 99.7
+    },
+    "dal-fw-1": {
+      "state": "healthy",
+      "uptime_30d": 99.7
+    },
+    "dal-fw-2": {
+      "state": "healthy",
+      "uptime_30d": 99.7
+    },
+    "dal-core-1": {
+      "state": "healthy",
+      "uptime_30d": 99.7
+    },
+    "dal-core-2": {
+      "state": "healthy",
+      "uptime_30d": 99.7
+    },
+    "dal-hv-1": {
+      "state": "healthy",
+      "uptime_30d": 99.7
+    },
+    "dal-hv-2": {
+      "state": "healthy",
+      "uptime_30d": 99.7
+    },
+    "dal-san": {
+      "state": "healthy",
+      "uptime_30d": 99.7
+    },
+    "dal-vault": {
+      "state": "healthy",
+      "uptime_30d": 99.7
+    },
+    "identity-dr": {
+      "state": "maintenance",
+      "uptime_30d": 99.9
+    },
+    "erp-dr": {
+      "state": "maintenance",
+      "uptime_30d": 99.9
+    },
+    "orders-dr": {
+      "state": "maintenance",
+      "uptime_30d": 99.9
+    },
+    "warehouse-dr": {
+      "state": "maintenance",
+      "uptime_30d": 99.9
     },
     "internet": {
       "state": "healthy"
@@ -151,6 +311,66 @@
     },
     "Stock": {
       "state": "healthy"
+    },
+    "Mexicali gateway": {
+      "state": "healthy"
+    },
+    "Work orders": {
+      "state": "healthy"
+    },
+    "St. Louis gateway": {
+      "state": "healthy"
+    },
+    "Dock schedule": {
+      "state": "healthy"
+    },
+    "Valencia gateway": {
+      "state": "healthy"
+    },
+    "Samples": {
+      "state": "healthy"
+    },
+    "Curitiba gateway": {
+      "state": "degraded"
+    },
+    "Edge tests": {
+      "state": "healthy"
+    },
+    "Chicago firewall": {
+      "state": "healthy"
+    },
+    "Chicago storage": {
+      "state": "healthy"
+    },
+    "Chicago vault": {
+      "state": "healthy"
+    },
+    "Identity": {
+      "state": "healthy"
+    },
+    "ERP": {
+      "state": "healthy"
+    },
+    "Orders": {
+      "state": "healthy"
+    },
+    "Warehouse": {
+      "state": "healthy"
+    },
+    "Build": {
+      "state": "healthy"
+    },
+    "Watch": {
+      "state": "healthy"
+    },
+    "Texas firewall": {
+      "state": "healthy"
+    },
+    "Texas storage": {
+      "state": "healthy"
+    },
+    "Texas vault": {
+      "state": "healthy"
     }
   },
   "stones": {
@@ -160,7 +380,7 @@
     }
   },
   "metrics": {
-    "watchfires_up": 17,
-    "watchfires_total": 18
+    "watchfires_up": 36,
+    "watchfires_total": 38
   }
 }

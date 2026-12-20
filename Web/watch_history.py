@@ -261,3 +261,40 @@ def uptime_summary(ckeys_by_days, now=None, path=None):
     except (sqlite3.Error, OSError) as e:
         log.debug("watch_history: could not summarize %s (%s)", where, type(e).__name__)
         return None
+
+
+def window_totals(ckeys, days, now=None, path=None):
+    where = path_of(path)
+    if not os.path.exists(where) or not os.path.getsize(where):
+        return None
+    if days not in ALLOWED_DAYS:
+        return {}
+    keys = sorted({k for k in ckeys if isinstance(k, str) and k})
+    if not keys:
+        return {}
+    ts = time.time() if now is None else float(now)
+    end_h = hour_floor(ts)
+    start_h = end_h - (int(days) * 24 - 1) * 3600
+    out = {}
+    try:
+        with _db(where) as conn:
+            for i in range(0, len(keys), 400):
+                part = keys[i:i + 400]
+                marks = ",".join("?" for _ in part)
+                cur = conn.execute(
+                    "SELECT ckey, SUM(healthy) AS healthy, SUM(degraded) AS degraded, "
+                    "SUM(down) AS down, SUM(unasked) AS unasked, SUM(ms_count) AS ms_count, "
+                    "SUM(ms_sum) AS ms_sum, MAX(ms_max) AS ms_max, "
+                    "SUM(CASE WHEN healthy + degraded + down > 0 THEN 1 ELSE 0 END) AS hours, "
+                    "MIN(CASE WHEN healthy + degraded + down > 0 THEN hour END) AS first "
+                    f"FROM check_hours WHERE ckey IN ({marks}) AND hour >= ? AND hour <= ? "
+                    "GROUP BY ckey",
+                    (*part, start_h, end_h))
+                for row in cur.fetchall():
+                    out[row["ckey"]] = {k: (int(row[k]) if row[k] is not None else None)
+                                        for k in ("healthy", "degraded", "down", "unasked",
+                                                  "ms_count", "ms_sum", "ms_max", "hours", "first")}
+        return out
+    except (sqlite3.Error, OSError) as e:
+        log.debug("watch_history: could not total %s (%s)", where, type(e).__name__)
+        return None

@@ -1,8 +1,8 @@
 {
   "meta": {
-    "title": "Fernhill Workshop Atlas",
+    "title": "Fernhill Atlas",
     "surveyed": "2026-11-22",
-    "art": "demo-lab render (build.py), label-free",
+    "art": "Natural Earth shaded relief (public domain), drawn as raised paper, by day and by night",
     "map_image": "demo-lab.webp",
     "tribute": {
       "total_gb": 24,
@@ -21,6 +21,7 @@
       "net_hue": "#7FB0C4",
       "label_x": 26.0,
       "label_y": 14.0,
+      "hide_label": true,
       "lore": "The front desk, the paperwork and the machine that runs the members' tools."
     },
     {
@@ -32,6 +33,7 @@
       "net_hue": "#C9A554",
       "label_x": 74.0,
       "label_y": 14.0,
+      "hide_label": true,
       "lore": "Benches, the laser cutter and the second small server. Dusty, so everything is fanless."
     },
     {
@@ -72,7 +74,7 @@
     },
     {
       "id": "yard",
-      "name": "Timber yard",
+      "name": "Tacoma mill",
       "vlan": 150,
       "subnet": "172.28.150.0/24",
       "hue": "#A88F6A",
@@ -84,7 +86,7 @@
     },
     {
       "id": "showroom",
-      "name": "Showroom",
+      "name": "Montréal showroom",
       "vlan": 160,
       "subnet": "172.28.160.0/24",
       "hue": "#9A8FC0",
@@ -92,7 +94,79 @@
       "label_x": 90.0,
       "label_y": 50.0,
       "hide_label": true,
-      "lore": "The shopfront in town. A till, a screen in the window and a printer for receipts."
+      "lore": "The shopfront downtown. A till, a screen in the window and a printer for receipts."
+    },
+    {
+      "id": "mexicali",
+      "name": "Mexicali plant",
+      "vlan": 170,
+      "subnet": "172.28.170.0/24",
+      "hue": "#C49A52",
+      "net_hue": "#C49A52",
+      "label_x": 17.9,
+      "label_y": 36.2,
+      "hide_label": true,
+      "lore": "Frames are welded and chairs are assembled here. The network keeps out of the way."
+    },
+    {
+      "id": "stlouis",
+      "name": "St. Louis",
+      "vlan": 171,
+      "subnet": "172.28.171.0/24",
+      "hue": "#7A9B6E",
+      "net_hue": "#7A9B6E",
+      "label_x": 24.9,
+      "label_y": 32.0,
+      "hide_label": true,
+      "lore": "Sales for the middle of the country and a warehouse that empties by Friday."
+    },
+    {
+      "id": "valencia",
+      "name": "Valencia",
+      "vlan": 172,
+      "subnet": "172.28.172.0/24",
+      "hue": "#D9C08A",
+      "net_hue": "#D9C08A",
+      "label_x": 49.9,
+      "label_y": 31.4,
+      "hide_label": true,
+      "lore": "The European office: designers, a sample library and a long lunch."
+    },
+    {
+      "id": "curitiba",
+      "name": "Curitiba plant",
+      "vlan": 173,
+      "subnet": "172.28.173.0/24",
+      "hue": "#9A7FB0",
+      "net_hue": "#9A7FB0",
+      "label_x": 36.3,
+      "label_y": 77.1,
+      "hide_label": true,
+      "lore": "Where the planes and chisels are ground, set and tried on a pine offcut."
+    },
+    {
+      "id": "core",
+      "name": "Core",
+      "vlan": 180,
+      "subnet": "172.28.180.0/24",
+      "hue": "#8A9BA8",
+      "net_hue": "#8A9BA8",
+      "label_x": 25.6,
+      "label_y": 29.6,
+      "hide_label": true,
+      "lore": "One rented rack in Chicago with everything the company cannot work without."
+    },
+    {
+      "id": "dr",
+      "name": "DR",
+      "vlan": 181,
+      "subnet": "172.28.181.0/24",
+      "hue": "#7FB0C4",
+      "net_hue": "#7FB0C4",
+      "label_x": 23.1,
+      "label_y": 36.0,
+      "hide_label": true,
+      "lore": "The same again in Texas, a quarter of an hour behind, and quiet unless Chicago is not."
     }
   ],
   "premises": [
@@ -101,20 +175,20 @@
       "name": "Fernhill HQ",
       "level": "site",
       "address": "12 Example Lane",
-      "lat": 64.1466,
-      "lon": -21.9426,
-      "note": "Headquarters: the office in the main building, the workshop in the annex, and where the other two sites call home."
+      "lat": 38.415342,
+      "lon": -122.743079,
+      "note": "Where the workshop began and the company still is: the head office, the studio and workshop where it all started, and the distribution centre that ships what the plants make."
     },
     {
       "id": "fh-main",
-      "name": "Main building",
+      "name": "Head Office",
       "level": "building",
       "parent": "fernhill",
-      "foot_lat": 64.146073,
-      "foot_lon": -21.941936,
-      "foot_w": 68.2,
-      "foot_d": 10.2,
-      "foot_turn": 0
+      "foot_lat": 38.415386,
+      "foot_lon": -122.742906,
+      "foot_w": 51.9,
+      "foot_d": 77.4,
+      "foot_turn": 84
     },
     {
       "id": "fh-ground",
@@ -192,13 +266,18 @@
     },
     {
       "id": "fh-annex",
-      "name": "Annex",
+      "name": "Studio & Workshop",
       "level": "building",
-      "parent": "fernhill"
+      "parent": "fernhill",
+      "foot_lat": 38.415551,
+      "foot_lon": -122.740851,
+      "foot_w": 30.6,
+      "foot_d": 60.7,
+      "foot_turn": 85
     },
     {
       "id": "fh-annex-floor",
-      "name": "Annex floor",
+      "name": "Workshop floor",
       "level": "floor",
       "parent": "fh-annex"
     },
@@ -217,19 +296,69 @@
       "parent": "fh-annex-floor"
     },
     {
+      "id": "fh-dc",
+      "name": "Distribution Centre",
+      "level": "building",
+      "parent": "fernhill",
+      "foot_lat": 38.415457,
+      "foot_lon": -122.744037,
+      "foot_w": 90.1,
+      "foot_d": 69.0,
+      "foot_turn": 85
+    },
+    {
+      "id": "fh-dc-floor",
+      "name": "Distribution floor",
+      "level": "floor",
+      "parent": "fh-dc"
+    },
+    {
+      "id": "fh-dc-dock",
+      "name": "Loading dock",
+      "level": "room",
+      "kind": "other",
+      "parent": "fh-dc-floor"
+    },
+    {
+      "id": "fh-dc-racking",
+      "name": "Pallet racking",
+      "level": "room",
+      "kind": "storage",
+      "parent": "fh-dc-floor"
+    },
+    {
+      "id": "fh-dc-office",
+      "name": "Dispatch office",
+      "level": "room",
+      "kind": "office",
+      "parent": "fh-dc-floor"
+    },
+    {
+      "id": "fh-dc-idf",
+      "name": "DC comms room",
+      "level": "room",
+      "kind": "idf",
+      "parent": "fh-dc-floor"
+    },
+    {
       "id": "fh-yard",
-      "name": "Fernhill Timber Yard",
+      "name": "Fernhill Tacoma Mill",
       "level": "site",
       "address": "3 Sample Quay",
-      "lat": 64.1502,
-      "lon": -21.944,
-      "note": "Where the timber seasons: an office, a warehouse bay, a lumber shed and the loading yard."
+      "lat": 47.265636,
+      "lon": -122.406333,
+      "note": "Where the timber is milled and seasons: an office, a warehouse bay, a lumber shed and the loading yard, by the water."
     },
     {
       "id": "fh-yard-main",
       "name": "Yard building",
       "level": "building",
-      "parent": "fh-yard"
+      "parent": "fh-yard",
+      "foot_lat": 47.265686,
+      "foot_lon": -122.406447,
+      "foot_w": 81.0,
+      "foot_d": 65.2,
+      "foot_turn": 43
     },
     {
       "id": "fh-yard-floor",
@@ -284,18 +413,23 @@
     },
     {
       "id": "fh-showroom",
-      "name": "Fernhill Showroom",
+      "name": "Fernhill Montréal",
       "level": "site",
       "address": "40 Placeholder Street",
-      "lat": 64.14409,
-      "lon": -21.93423,
-      "note": "A shopfront in town: one floor of timber, a back office and a stockroom."
+      "lat": 45.499534,
+      "lon": -73.557388,
+      "note": "The showroom downtown: one floor of furniture, a back office and a stockroom."
     },
     {
       "id": "fh-show-shop",
       "name": "Shopfront",
       "level": "building",
-      "parent": "fh-showroom"
+      "parent": "fh-showroom",
+      "foot_lat": 45.499557,
+      "foot_lon": -73.557411,
+      "foot_w": 36.6,
+      "foot_d": 22.5,
+      "foot_turn": 34
     },
     {
       "id": "fh-show-ground",
@@ -348,6 +482,283 @@
       "y": 11.0,
       "w": 6.4,
       "h": 15.0
+    },
+    {
+      "id": "fh-mexicali",
+      "name": "Fernhill Mexicali Plant",
+      "level": "site",
+      "address": "210 Example Industrial Avenue",
+      "lat": 32.6225,
+      "lon": -115.401688,
+      "note": "Where the chairs and tables are welded, assembled and boxed: a plant floor and its office."
+    },
+    {
+      "id": "fh-mx-main",
+      "name": "Plant",
+      "level": "building",
+      "parent": "fh-mexicali",
+      "foot_lat": 32.622666,
+      "foot_lon": -115.401698,
+      "foot_w": 64.8,
+      "foot_d": 101.1,
+      "foot_turn": 1
+    },
+    {
+      "id": "fh-mx-floor",
+      "name": "Main floor",
+      "level": "floor",
+      "parent": "fh-mx-main"
+    },
+    {
+      "id": "fh-mx-office",
+      "name": "Plant office",
+      "level": "room",
+      "kind": "office",
+      "parent": "fh-mx-floor"
+    },
+    {
+      "id": "fh-mx-meeting",
+      "name": "Conference room",
+      "level": "room",
+      "kind": "conference",
+      "parent": "fh-mx-floor"
+    },
+    {
+      "id": "fh-mx-idf",
+      "name": "IDF",
+      "level": "room",
+      "kind": "idf",
+      "parent": "fh-mx-floor"
+    },
+    {
+      "id": "fh-mx-plant",
+      "name": "Assembly floor",
+      "level": "room",
+      "kind": "other",
+      "parent": "fh-mx-floor"
+    },
+    {
+      "id": "fh-stlouis",
+      "name": "Fernhill St. Louis",
+      "level": "site",
+      "address": "77 Sample Levee Road",
+      "lat": 38.637787,
+      "lon": -90.205691,
+      "note": "Sales for the middle of the country, and the warehouse that keeps its dealers stocked."
+    },
+    {
+      "id": "fh-stl-main",
+      "name": "Warehouse & offices",
+      "level": "building",
+      "parent": "fh-stlouis",
+      "foot_lat": 38.637787,
+      "foot_lon": -90.205691,
+      "foot_w": 85.4,
+      "foot_d": 42.9,
+      "foot_turn": 15
+    },
+    {
+      "id": "fh-stl-floor",
+      "name": "Main floor",
+      "level": "floor",
+      "parent": "fh-stl-main"
+    },
+    {
+      "id": "fh-stl-office",
+      "name": "Open office",
+      "level": "room",
+      "kind": "office",
+      "parent": "fh-stl-floor"
+    },
+    {
+      "id": "fh-stl-meeting",
+      "name": "Conference room",
+      "level": "room",
+      "kind": "conference",
+      "parent": "fh-stl-floor"
+    },
+    {
+      "id": "fh-stl-idf",
+      "name": "IDF",
+      "level": "room",
+      "kind": "idf",
+      "parent": "fh-stl-floor"
+    },
+    {
+      "id": "fh-stl-warehouse",
+      "name": "Warehouse",
+      "level": "room",
+      "kind": "storage",
+      "parent": "fh-stl-floor"
+    },
+    {
+      "id": "fh-valencia",
+      "name": "Fernhill Valencia",
+      "level": "site",
+      "address": "8 Carrer de l'Exemple",
+      "lat": 39.461944,
+      "lon": -0.34093,
+      "note": "The European office: the designers, the sample library and the people who sell to dealers from Lisbon to Warsaw."
+    },
+    {
+      "id": "fh-vlc-main",
+      "name": "Studio",
+      "level": "building",
+      "parent": "fh-valencia",
+      "foot_lat": 39.461944,
+      "foot_lon": -0.34093,
+      "foot_w": 33.2,
+      "foot_d": 73.7,
+      "foot_turn": 21
+    },
+    {
+      "id": "fh-vlc-floor",
+      "name": "Main floor",
+      "level": "floor",
+      "parent": "fh-vlc-main"
+    },
+    {
+      "id": "fh-vlc-office",
+      "name": "Design studio",
+      "level": "room",
+      "kind": "office",
+      "parent": "fh-vlc-floor"
+    },
+    {
+      "id": "fh-vlc-meeting",
+      "name": "Conference room",
+      "level": "room",
+      "kind": "conference",
+      "parent": "fh-vlc-floor"
+    },
+    {
+      "id": "fh-vlc-idf",
+      "name": "IDF",
+      "level": "room",
+      "kind": "idf",
+      "parent": "fh-vlc-floor"
+    },
+    {
+      "id": "fh-curitiba",
+      "name": "Fernhill Curitiba",
+      "level": "site",
+      "address": "150 Rua Exemplo",
+      "lat": -25.44895,
+      "lon": -49.226519,
+      "note": "Where the hand tools are made: planes, chisels and marking gauges, ground and tried before they ship."
+    },
+    {
+      "id": "fh-cwb-main",
+      "name": "Plant",
+      "level": "building",
+      "parent": "fh-curitiba",
+      "foot_lat": -25.448962,
+      "foot_lon": -49.226507,
+      "foot_w": 66.5,
+      "foot_d": 42.4,
+      "foot_turn": 48
+    },
+    {
+      "id": "fh-cwb-floor",
+      "name": "Main floor",
+      "level": "floor",
+      "parent": "fh-cwb-main"
+    },
+    {
+      "id": "fh-cwb-office",
+      "name": "Plant office",
+      "level": "room",
+      "kind": "office",
+      "parent": "fh-cwb-floor"
+    },
+    {
+      "id": "fh-cwb-meeting",
+      "name": "Conference room",
+      "level": "room",
+      "kind": "conference",
+      "parent": "fh-cwb-floor"
+    },
+    {
+      "id": "fh-cwb-idf",
+      "name": "IDF",
+      "level": "room",
+      "kind": "idf",
+      "parent": "fh-cwb-floor"
+    },
+    {
+      "id": "fh-cwb-plant",
+      "name": "Grinding floor",
+      "level": "room",
+      "kind": "other",
+      "parent": "fh-cwb-floor"
+    },
+    {
+      "id": "fh-chicago",
+      "name": "Chicago Colo",
+      "level": "site",
+      "kind": "datacenter",
+      "address": "Cage 14, 500 Placeholder Parkway",
+      "lat": 42.003331,
+      "lon": -87.971561,
+      "note": "One rack in a rented cage: the firewalls every office tunnels to, and the systems the company runs on."
+    },
+    {
+      "id": "fh-chi-hall",
+      "name": "Data hall",
+      "level": "building",
+      "parent": "fh-chicago",
+      "foot_lat": 42.003331,
+      "foot_lon": -87.971561,
+      "foot_w": 86.4,
+      "foot_d": 87.7,
+      "foot_turn": 89
+    },
+    {
+      "id": "fh-chi-floor",
+      "name": "Hall floor",
+      "level": "floor",
+      "parent": "fh-chi-hall"
+    },
+    {
+      "id": "fh-chi-cage",
+      "name": "Cage 14",
+      "level": "room",
+      "kind": "server-room",
+      "parent": "fh-chi-floor"
+    },
+    {
+      "id": "fh-dallas",
+      "name": "Texas DR",
+      "level": "site",
+      "kind": "datacenter",
+      "address": "Cage 3, 90 Sample Crossing",
+      "lat": 32.956539,
+      "lon": -96.711426,
+      "note": "Two racks in a smaller cage: a warm copy of Chicago, a quarter of an hour behind it."
+    },
+    {
+      "id": "fh-dal-hall",
+      "name": "Data hall",
+      "level": "building",
+      "parent": "fh-dallas",
+      "foot_lat": 32.956533,
+      "foot_lon": -96.711024,
+      "foot_w": 118.8,
+      "foot_d": 40.1,
+      "foot_turn": 0
+    },
+    {
+      "id": "fh-dal-floor",
+      "name": "Hall floor",
+      "level": "floor",
+      "parent": "fh-dal-hall"
+    },
+    {
+      "id": "fh-dal-cage",
+      "name": "Cage 3",
+      "level": "room",
+      "kind": "server-room",
+      "parent": "fh-dal-floor"
     }
   ],
   "nodes": [
@@ -358,8 +769,6 @@
       "zone": "office",
       "shape": "diamond",
       "spark": true,
-      "x": 38.0,
-      "y": 38.0,
       "ip": "172.28.110.1",
       "location": "Comms closet",
       "role": "Router + firewall",
@@ -378,7 +787,8 @@
       "reaches": [
         "office-switch",
         "shop-switch",
-        "internet"
+        "internet",
+        "chi-fw-1"
       ],
       "accounts": [
         {
@@ -391,7 +801,9 @@
           "note": "Two committee members share the safe's key to it."
         }
       ],
-      "device": "router"
+      "device": "router",
+      "x": 15.82,
+      "y": 33.11
     },
     {
       "id": "office-switch",
@@ -399,8 +811,6 @@
       "kind": "network",
       "zone": "office",
       "shape": "triangle",
-      "x": 24.0,
-      "y": 36.0,
       "ip": "172.28.110.3",
       "role": "Switch · 8 ports",
       "lore": "Under the front desk, behind the biscuits.",
@@ -417,7 +827,9 @@
       "reaches": [
         "router"
       ],
-      "device": "switch"
+      "device": "switch",
+      "x": 15.78,
+      "y": 31.33
     },
     {
       "id": "mini-a",
@@ -425,8 +837,6 @@
       "kind": "physical",
       "zone": "office",
       "spark": true,
-      "x": 28.0,
-      "y": 24.0,
       "ip": "172.28.110.11",
       "role": "Small server · three guests",
       "lore": "A refurbished office PC that became the office.",
@@ -471,7 +881,9 @@
           "note": "Sends snapshots to the backup box."
         }
       ],
-      "device": "server"
+      "device": "server",
+      "x": 15.66,
+      "y": 32.36
     },
     {
       "id": "files",
@@ -480,8 +892,6 @@
       "zone": "office",
       "parent": "mini-a",
       "spark": true,
-      "x": 18.0,
-      "y": 18.0,
       "ip": "172.28.110.42",
       "role": "Shared files",
       "lore": "Drawings, cut files, minutes of meetings nobody reads twice.",
@@ -500,7 +910,9 @@
       "reaches": [
         "router",
         "backup-box"
-      ]
+      ],
+      "x": 16.22,
+      "y": 33.17
     },
     {
       "id": "wiki",
@@ -509,8 +921,6 @@
       "zone": "office",
       "parent": "mini-a",
       "spark": true,
-      "x": 34.0,
-      "y": 14.0,
       "ip": "172.28.110.47",
       "role": "Handbook + inductions",
       "lore": "How every machine is used safely, and who has been shown.",
@@ -536,7 +946,9 @@
       ],
       "reaches": [
         "router"
-      ]
+      ],
+      "x": 16.71,
+      "y": 33.1
     },
     {
       "id": "bookings",
@@ -545,8 +957,6 @@
       "zone": "office",
       "parent": "mini-a",
       "spark": true,
-      "x": 14.0,
-      "y": 28.0,
       "ip": "172.28.110.53",
       "role": "Machine bookings",
       "lore": "Settles arguments about the laser cutter before they start.",
@@ -565,7 +975,9 @@
       "reaches": [
         "router",
         "door"
-      ]
+      ],
+      "x": 16.14,
+      "y": 32.89
     },
     {
       "id": "shop-switch",
@@ -573,8 +985,6 @@
       "kind": "network",
       "zone": "workshop",
       "shape": "triangle",
-      "x": 64.0,
-      "y": 36.0,
       "ip": "172.28.120.3",
       "role": "Switch · 16 ports",
       "lore": "On the wall, above the sawdust line.",
@@ -591,7 +1001,9 @@
       "reaches": [
         "router"
       ],
-      "device": "switch"
+      "device": "switch",
+      "x": 16.24,
+      "y": 31.33
     },
     {
       "id": "mini-b",
@@ -599,8 +1011,6 @@
       "kind": "physical",
       "zone": "workshop",
       "spark": true,
-      "x": 74.0,
-      "y": 26.0,
       "ip": "172.28.120.17",
       "role": "Small server · two guests",
       "lore": "Watches everything, so it lives in the other room.",
@@ -626,7 +1036,9 @@
         "router",
         "backup-box"
       ],
-      "device": "server"
+      "device": "server",
+      "x": 15.69,
+      "y": 31.11
     },
     {
       "id": "status",
@@ -635,8 +1047,6 @@
       "zone": "workshop",
       "parent": "mini-b",
       "spark": true,
-      "x": 66.0,
-      "y": 18.0,
       "ip": "172.28.120.64",
       "role": "Monitoring",
       "lore": "Says what is broken before a member has to.",
@@ -664,7 +1074,9 @@
         "router",
         "mini-a",
         "web-box"
-      ]
+      ],
+      "x": 15.38,
+      "y": 32.44
     },
     {
       "id": "automation",
@@ -673,8 +1085,6 @@
       "zone": "workshop",
       "parent": "mini-b",
       "spark": true,
-      "x": 84.0,
-      "y": 20.0,
       "ip": "172.28.120.71",
       "role": "Automations + captions",
       "lore": "Turns the extractor on with the laser, and captions the induction videos.",
@@ -694,7 +1104,9 @@
         "router",
         "printers",
         "door"
-      ]
+      ],
+      "x": 17.0,
+      "y": 31.1
     },
     {
       "id": "backup-box",
@@ -702,8 +1114,6 @@
       "kind": "physical",
       "zone": "workshop",
       "spark": true,
-      "x": 82.0,
-      "y": 38.0,
       "ip": "172.28.120.88",
       "role": "Backups · 6 TB mirrored",
       "lore": "Two drives, one job, a padlock.",
@@ -724,7 +1134,9 @@
         "router",
         "cold-copy"
       ],
-      "device": "storage"
+      "device": "storage",
+      "x": 15.63,
+      "y": 33.25
     },
     {
       "id": "laser-pc",
@@ -732,8 +1144,6 @@
       "kind": "physical",
       "zone": "workshop",
       "spark": true,
-      "x": 66.0,
-      "y": 28.0,
       "ip": "172.28.120.93",
       "role": "Runs the laser cutter",
       "lore": "Does one thing. Please do not check your email on it.",
@@ -746,7 +1156,9 @@
       "reaches": [
         "router"
       ],
-      "device": "desktop"
+      "device": "desktop",
+      "x": 15.01,
+      "y": 32.23
     },
     {
       "id": "printers",
@@ -754,8 +1166,6 @@
       "kind": "physical",
       "zone": "machines",
       "spark": true,
-      "x": 72.0,
-      "y": 72.0,
       "ip": "172.28.130.24",
       "role": "Four 3D printers",
       "lore": "One controller, four printers, and a drawer of failed boats.",
@@ -777,15 +1187,15 @@
       "reaches": [
         "router"
       ],
-      "device": "printer"
+      "device": "printer",
+      "x": 16.87,
+      "y": 31.3
     },
     {
       "id": "door",
       "name": "DOOR",
       "kind": "physical",
       "zone": "machines",
-      "x": 84.0,
-      "y": 78.0,
       "ip": "172.28.130.58",
       "role": "Door controller",
       "lore": "Opens for a booking and a fob, never for one alone.",
@@ -795,7 +1205,9 @@
       "reaches": [
         "router"
       ],
-      "device": "iot"
+      "device": "iot",
+      "x": 15.06,
+      "y": 32.11
     },
     {
       "id": "members-ap",
@@ -803,8 +1215,6 @@
       "kind": "network",
       "zone": "members",
       "spark": true,
-      "x": 22.0,
-      "y": 70.0,
       "ip": "172.28.140.4",
       "role": "Access point",
       "lore": "The password is on the kettle.",
@@ -814,15 +1224,15 @@
       "reaches": [
         "router"
       ],
-      "device": "ap"
+      "device": "ap",
+      "x": 16.73,
+      "y": 32.93
     },
     {
       "id": "kiosk",
       "name": "KIOSK",
       "kind": "physical",
       "zone": "members",
-      "x": 14.0,
-      "y": 76.0,
       "ip": "172.28.140.90",
       "role": "Sign-in tablet",
       "lore": "Who is in the building, for the fire register.",
@@ -832,7 +1242,9 @@
       "reaches": [
         "router"
       ],
-      "device": "kiosk"
+      "device": "kiosk",
+      "x": 15.81,
+      "y": 32.42
     },
     {
       "id": "web-box",
@@ -840,11 +1252,11 @@
       "kind": "vm",
       "zone": "hosted",
       "spark": true,
-      "x": 50.0,
-      "y": 80.0,
+      "x": 54.0,
+      "y": 92.0,
       "ip": "203.0.113.80",
       "role": "Rented server · public site",
-      "lore": "The public's whole view of the workshop. Nothing on it can call home.",
+      "lore": "The public's whole view of Fernhill. Nothing on it can call home.",
       "hw": "Ubuntu 24.04 · 1 vCPU · 2 GB · Caddy + CrowdSec",
       "links": [
         {
@@ -922,13 +1334,13 @@
       "kind": "physical",
       "zone": "workshop",
       "planned": true,
-      "x": 76.0,
-      "y": 12.0,
       "ip": "172.28.120.118",
       "role": "Planned · spare server",
       "lore": "Waiting on the next donation.",
       "hw": "planned",
-      "links": []
+      "links": [],
+      "x": 16.34,
+      "y": 31.0
     },
     {
       "id": "internet",
@@ -937,7 +1349,7 @@
       "zone": "hosted",
       "hue": "#B8C4D6",
       "x": 50.0,
-      "y": 62.0,
+      "y": 92.0,
       "ip": "—",
       "role": "The internet",
       "lore": "Everything past the router.",
@@ -949,8 +1361,6 @@
       "name": "STAFF LAPTOP 1",
       "kind": "physical",
       "zone": "office",
-      "x": 30.0,
-      "y": 30.0,
       "ip": "172.28.110.151",
       "role": "Laptop",
       "device": "laptop",
@@ -958,15 +1368,15 @@
       "serial": "FH-L-0001",
       "unmanaged": true,
       "lore": "The bookings laptop. It goes home on Fridays.",
-      "links": []
+      "links": [],
+      "x": 16.01,
+      "y": 32.17
     },
     {
       "id": "staff-laptop-2",
       "name": "STAFF LAPTOP 2",
       "kind": "physical",
       "zone": "office",
-      "x": 31.0,
-      "y": 31.0,
       "ip": "172.28.110.152",
       "role": "Laptop",
       "device": "laptop",
@@ -974,15 +1384,15 @@
       "serial": "FH-L-0002",
       "unmanaged": true,
       "lore": "The accounts laptop.",
-      "links": []
+      "links": [],
+      "x": 15.17,
+      "y": 31.17
     },
     {
       "id": "office-printer",
       "name": "OFFICE PRINTER",
       "kind": "physical",
       "zone": "machines",
-      "x": 32.0,
-      "y": 40.0,
       "ip": "172.28.130.40",
       "role": "Printer · scans to the files",
       "device": "mfp",
@@ -991,43 +1401,43 @@
       "links": [],
       "reaches": [
         "router"
-      ]
+      ],
+      "x": 15.38,
+      "y": 32.94
     },
     {
       "id": "meeting-screen",
       "name": "MEETING SCREEN",
       "kind": "physical",
       "zone": "office",
-      "x": 34.0,
-      "y": 32.0,
       "ip": "172.28.110.160",
       "role": "Display",
       "device": "display",
       "premise": "fh-meeting",
       "lore": "Shows whatever the last person left on it.",
-      "links": []
+      "links": [],
+      "x": 15.48,
+      "y": 32.9
     },
     {
       "id": "meeting-codec",
       "name": "MEETING CODEC",
       "kind": "physical",
       "zone": "office",
-      "x": 35.0,
-      "y": 33.0,
       "ip": "172.28.110.161",
       "role": "Room system · camera and speakerphone",
       "device": "room-system",
       "premise": "fh-meeting",
       "lore": "Mutes itself, often.",
-      "links": []
+      "links": [],
+      "x": 15.21,
+      "y": 32.48
     },
     {
       "id": "store-camera",
       "name": "STORE CAMERA",
       "kind": "physical",
       "zone": "machines",
-      "x": 80.0,
-      "y": 60.0,
       "ip": "172.28.130.77",
       "role": "Camera",
       "device": "camera",
@@ -1036,7 +1446,96 @@
       "links": [],
       "reaches": [
         "router"
-      ]
+      ],
+      "x": 14.76,
+      "y": 31.22
+    },
+    {
+      "id": "dc-switch",
+      "name": "DC SWITCH",
+      "kind": "network",
+      "zone": "office",
+      "shape": "triangle",
+      "ip": "172.28.110.5",
+      "device": "switch",
+      "premise": "fh-dc-idf",
+      "role": "Switch · 16 ports",
+      "lore": "Fed from the comms closet across the car park, on a fibre nobody may dig near.",
+      "hw": "TP-Link SG2218P · PoE",
+      "links": [],
+      "reaches": [
+        "router"
+      ],
+      "x": 16.33,
+      "y": 32.23
+    },
+    {
+      "id": "dc-ap",
+      "name": "DC WI-FI",
+      "kind": "network",
+      "zone": "office",
+      "ip": "172.28.110.6",
+      "device": "ap",
+      "premise": "fh-dc-racking",
+      "role": "Access point",
+      "lore": "High in the racking, for the scanners.",
+      "hw": "OpenWrt 24.10 · Wi-Fi 6",
+      "links": [],
+      "reaches": [
+        "dc-switch"
+      ],
+      "x": 16.9,
+      "y": 32.95
+    },
+    {
+      "id": "dc-laptop",
+      "name": "DISPATCH LAPTOP",
+      "kind": "physical",
+      "zone": "office",
+      "ip": "172.28.110.153",
+      "role": "Laptop",
+      "device": "laptop",
+      "premise": "fh-dc-office",
+      "serial": "FH-L-0003",
+      "unmanaged": true,
+      "lore": "Books the trucks, and knows which drivers are early.",
+      "links": [],
+      "x": 16.76,
+      "y": 32.5
+    },
+    {
+      "id": "dc-labels",
+      "name": "DOCK LABEL PRINTER",
+      "kind": "physical",
+      "zone": "machines",
+      "ip": "172.28.130.41",
+      "role": "Printer · shipping labels",
+      "device": "printer",
+      "premise": "fh-dc-dock",
+      "lore": "A label for every pallet that leaves.",
+      "links": [],
+      "reaches": [
+        "router"
+      ],
+      "x": 16.54,
+      "y": 32.48
+    },
+    {
+      "id": "dc-camera",
+      "name": "DOCK CAMERA",
+      "kind": "physical",
+      "zone": "machines",
+      "ip": "172.28.130.78",
+      "role": "Camera",
+      "device": "camera",
+      "premise": "fh-dc-dock",
+      "lore": "Counts the pallets out.",
+      "links": [],
+      "reaches": [
+        "router"
+      ],
+      "x": 15.4,
+      "y": 31.01
     },
     {
       "id": "yard-gateway",
@@ -1044,13 +1543,11 @@
       "kind": "network",
       "zone": "yard",
       "shape": "diamond",
-      "x": 8.0,
-      "y": 54.0,
       "ip": "172.28.150.1",
       "device": "router",
       "premise": "fh-yard-bay",
-      "role": "Router · tunnel to headquarters",
-      "lore": "The yard's only way home. When it drops, the gate log waits and catches up.",
+      "role": "Router · tunnel to the Chicago core",
+      "lore": "The mill's only way to Chicago. When it drops, the gate log waits and catches up.",
       "hw": "MikroTik hEX S · 256 MB",
       "links": [
         {
@@ -1064,8 +1561,10 @@
       ],
       "reaches": [
         "yard-switch",
-        "router"
-      ]
+        "chi-fw-1"
+      ],
+      "x": 15.94,
+      "y": 25.0
     },
     {
       "id": "yard-switch",
@@ -1073,8 +1572,6 @@
       "kind": "network",
       "zone": "yard",
       "shape": "triangle",
-      "x": 8.0,
-      "y": 63.0,
       "ip": "172.28.150.2",
       "device": "switch",
       "premise": "fh-yard-bay",
@@ -1084,15 +1581,15 @@
       "links": [],
       "reaches": [
         "yard-gateway"
-      ]
+      ],
+      "x": 17.2,
+      "y": 26.16
     },
     {
       "id": "yard-box",
       "name": "YARD BOX",
       "kind": "physical",
       "zone": "yard",
-      "x": 15.0,
-      "y": 58.0,
       "ip": "172.28.150.10",
       "device": "server",
       "premise": "fh-yard-bay",
@@ -1113,50 +1610,52 @@
       ],
       "reaches": [
         "yard-switch"
-      ]
+      ],
+      "x": 16.92,
+      "y": 25.72
     },
     {
       "id": "yard-camera",
       "name": "GATE CAMERA",
       "kind": "physical",
       "zone": "yard",
-      "x": 10.0,
-      "y": 68.0,
       "ip": "172.28.150.50",
       "role": "Camera",
       "device": "camera",
       "premise": "fh-yard-loading",
       "lore": "Counts the lorries in and out.",
-      "links": []
+      "links": [],
+      "x": 16.38,
+      "y": 26.01
     },
     {
       "id": "yard-laptop",
       "name": "YARD LAPTOP",
       "kind": "physical",
       "zone": "yard",
-      "x": 11.0,
-      "y": 69.0,
       "ip": "172.28.150.51",
       "role": "Laptop",
       "device": "laptop",
       "premise": "fh-yard-office",
       "lore": "Lives in a drawer with the moisture meter.",
       "links": [],
-      "unmanaged": true
+      "unmanaged": true,
+      "x": 15.21,
+      "y": 25.26
     },
     {
       "id": "yard-printer",
       "name": "LABEL PRINTER",
       "kind": "physical",
       "zone": "yard",
-      "x": 12.0,
-      "y": 70.0,
       "ip": "172.28.150.52",
       "role": "Printer · stack labels",
       "device": "printer",
       "premise": "fh-yard-bay",
       "lore": "Prints a label for every stack.",
-      "links": []
+      "links": [],
+      "x": 15.92,
+      "y": 25.32
     },
     {
       "id": "showroom-gateway",
@@ -1164,13 +1663,11 @@
       "kind": "network",
       "zone": "showroom",
       "shape": "diamond",
-      "x": 84.0,
-      "y": 54.0,
       "ip": "172.28.160.1",
       "device": "router",
       "premise": "fh-show-closet",
-      "role": "Router · tunnel to headquarters",
-      "lore": "The showroom's tunnel to headquarters. The till needs it for stock, not for sales.",
+      "role": "Router · tunnel to the Chicago core",
+      "lore": "The showroom's tunnel to Chicago. The till needs it for stock, not for sales.",
       "hw": "MikroTik hEX S · 256 MB",
       "links": [
         {
@@ -1184,8 +1681,10 @@
       ],
       "reaches": [
         "showroom-switch",
-        "router"
-      ]
+        "chi-fw-1"
+      ],
+      "x": 28.82,
+      "y": 26.93
     },
     {
       "id": "showroom-switch",
@@ -1193,8 +1692,6 @@
       "kind": "network",
       "zone": "showroom",
       "shape": "triangle",
-      "x": 84.0,
-      "y": 63.0,
       "ip": "172.28.160.2",
       "device": "switch",
       "premise": "fh-show-closet",
@@ -1204,15 +1701,15 @@
       "links": [],
       "reaches": [
         "showroom-gateway"
-      ]
+      ],
+      "x": 29.32,
+      "y": 26.29
     },
     {
       "id": "showroom-box",
       "name": "SHOP BOX",
       "kind": "physical",
       "zone": "showroom",
-      "x": 91.0,
-      "y": 58.0,
       "ip": "172.28.160.10",
       "device": "server",
       "premise": "fh-show-closet",
@@ -1233,64 +1730,1590 @@
       ],
       "reaches": [
         "showroom-switch"
-      ]
+      ],
+      "x": 28.55,
+      "y": 27.47
     },
     {
       "id": "showroom-till",
       "name": "TILL",
       "kind": "physical",
       "zone": "showroom",
-      "x": 86.0,
-      "y": 68.0,
       "ip": "172.28.160.50",
       "role": "Kiosk · point of sale",
       "device": "kiosk",
       "premise": "fh-show-sales",
       "lore": "Rings up chairs.",
-      "links": []
+      "links": [],
+      "x": 29.36,
+      "y": 26.66
     },
     {
       "id": "showroom-receipts",
       "name": "RECEIPT PRINTER",
       "kind": "physical",
       "zone": "showroom",
-      "x": 87.0,
-      "y": 69.0,
       "ip": "172.28.160.51",
       "role": "Printer",
       "device": "printer",
       "premise": "fh-show-sales",
       "lore": "Jams on Saturdays.",
-      "links": []
+      "links": [],
+      "x": 30.09,
+      "y": 28.15
     },
     {
       "id": "showroom-window",
       "name": "WINDOW SCREEN",
       "kind": "physical",
       "zone": "showroom",
-      "x": 88.0,
-      "y": 70.0,
       "ip": "172.28.160.52",
       "role": "Display",
       "device": "display",
       "premise": "fh-show-sales",
       "lore": "Loops the workshop's film to the street.",
-      "links": []
+      "links": [],
+      "x": 30.7,
+      "y": 26.28
     },
     {
       "id": "showroom-laptop",
       "name": "SHOWROOM LAPTOP",
       "kind": "physical",
       "zone": "showroom",
-      "x": 89.0,
-      "y": 71.0,
       "ip": "172.28.160.53",
       "role": "Laptop",
       "device": "laptop",
       "premise": "fh-show-back",
       "lore": "In the back office, for orders and tea.",
       "links": [],
-      "unmanaged": true
+      "unmanaged": true,
+      "x": 29.42,
+      "y": 26.41
+    },
+    {
+      "id": "mexicali-gateway",
+      "name": "MEXICALI GATEWAY",
+      "kind": "network",
+      "zone": "mexicali",
+      "shape": "diamond",
+      "ip": "172.28.170.1",
+      "device": "router",
+      "premise": "fh-mx-idf",
+      "role": "Router · tunnel to Chicago",
+      "lore": "Mexicali's tunnel to Chicago. When it drops the line keeps building and the orders wait.",
+      "hw": "MikroTik RB5009 · 1 GB",
+      "links": [
+        {
+          "label": "Router",
+          "url": "https://172.28.170.1",
+          "desc": "Its tunnel to Chicago and its leases.",
+          "hue": "#8ec07c",
+          "kuma": "Mexicali gateway",
+          "require_group": "atlas-admins"
+        }
+      ],
+      "reaches": [
+        "mexicali-switch",
+        "chi-fw-1"
+      ],
+      "x": 18.2,
+      "y": 37.11
+    },
+    {
+      "id": "mexicali-switch",
+      "name": "MEXICALI SWITCH",
+      "kind": "network",
+      "zone": "mexicali",
+      "shape": "triangle",
+      "ip": "172.28.170.2",
+      "device": "switch",
+      "premise": "fh-mx-idf",
+      "role": "Switch · 16 ports",
+      "lore": "In the IDF, on the wall nearest the office, away from the welders.",
+      "hw": "TP-Link SG2218P · PoE",
+      "links": [],
+      "reaches": [
+        "mexicali-gateway"
+      ],
+      "x": 17.93,
+      "y": 37.2
+    },
+    {
+      "id": "mexicali-ap",
+      "name": "MEXICALI WI-FI",
+      "kind": "network",
+      "zone": "mexicali",
+      "ip": "172.28.170.3",
+      "device": "ap",
+      "premise": "fh-mx-office",
+      "role": "Access point",
+      "lore": "Above the office door. It reaches the first two stations and no further.",
+      "hw": "OpenWrt 24.10 · Wi-Fi 6",
+      "links": [],
+      "reaches": [
+        "mexicali-switch"
+      ],
+      "x": 17.78,
+      "y": 36.82
+    },
+    {
+      "id": "mexicali-box",
+      "name": "MEXICALI BOX",
+      "kind": "physical",
+      "zone": "mexicali",
+      "ip": "172.28.170.10",
+      "device": "server",
+      "premise": "fh-mx-idf",
+      "role": "Small server · work orders",
+      "lore": "Prints the day's work orders at six, before anyone asks.",
+      "hw": "Mini PC · 4 cores · 16 GB",
+      "ram_gb": 16,
+      "cpu_cores": 4,
+      "cpu_threads": 8,
+      "links": [
+        {
+          "label": "Work orders",
+          "url": "https://172.28.170.10",
+          "desc": "What the line builds today, and in what order.",
+          "hue": "#83a598",
+          "kuma": "Work orders"
+        }
+      ],
+      "reaches": [
+        "mexicali-switch"
+      ],
+      "x": 16.84,
+      "y": 37.37
+    },
+    {
+      "id": "mexicali-printer",
+      "name": "MEXICALI PRINTER",
+      "kind": "physical",
+      "zone": "mexicali",
+      "ip": "172.28.170.50",
+      "role": "Printer · scans to the files",
+      "device": "mfp",
+      "premise": "fh-mx-office",
+      "lore": "Prints the shipping papers in triplicate.",
+      "links": [],
+      "x": 18.12,
+      "y": 36.8
+    },
+    {
+      "id": "mexicali-screen",
+      "name": "MEXICALI SCREEN",
+      "kind": "physical",
+      "zone": "mexicali",
+      "ip": "172.28.170.51",
+      "role": "Display",
+      "device": "display",
+      "premise": "fh-mx-meeting",
+      "lore": "Shows the line's numbers when nobody is presenting.",
+      "links": [],
+      "x": 18.48,
+      "y": 37.25
+    },
+    {
+      "id": "mexicali-codec",
+      "name": "MEXICALI CODEC",
+      "kind": "physical",
+      "zone": "mexicali",
+      "ip": "172.28.170.52",
+      "role": "Room system · camera and speakerphone",
+      "device": "room-system",
+      "premise": "fh-mx-meeting",
+      "lore": "Calls Santa Rosa every Monday at eight.",
+      "links": [],
+      "x": 18.02,
+      "y": 37.31
+    },
+    {
+      "id": "mexicali-laptop-1",
+      "name": "MEXICALI LAPTOP 1",
+      "kind": "physical",
+      "zone": "mexicali",
+      "ip": "172.28.170.53",
+      "role": "Laptop",
+      "device": "laptop",
+      "premise": "fh-mx-office",
+      "lore": "The plant manager's.",
+      "links": [],
+      "unmanaged": true,
+      "x": 17.42,
+      "y": 36.33
+    },
+    {
+      "id": "mexicali-laptop-2",
+      "name": "MEXICALI LAPTOP 2",
+      "kind": "physical",
+      "zone": "mexicali",
+      "ip": "172.28.170.54",
+      "role": "Laptop",
+      "device": "laptop",
+      "premise": "fh-mx-office",
+      "lore": "The planner's, with a spreadsheet older than the plant.",
+      "links": [],
+      "unmanaged": true,
+      "x": 18.01,
+      "y": 36.07
+    },
+    {
+      "id": "mexicali-camera",
+      "name": "MEXICALI CAMERA",
+      "kind": "physical",
+      "zone": "mexicali",
+      "ip": "172.28.170.55",
+      "role": "Camera",
+      "device": "camera",
+      "premise": "fh-mx-plant",
+      "lore": "Watches the dock doors from the end of the line.",
+      "links": [],
+      "x": 18.1,
+      "y": 35.18
+    },
+    {
+      "id": "mexicali-line-1",
+      "name": "MEXICALI LINE 1",
+      "kind": "physical",
+      "zone": "mexicali",
+      "ip": "172.28.170.56",
+      "role": "Line PC",
+      "device": "desktop",
+      "premise": "fh-mx-plant",
+      "lore": "At the first welding station: shows the drawing for the frame on the jig.",
+      "links": [],
+      "x": 18.15,
+      "y": 35.06
+    },
+    {
+      "id": "mexicali-line-2",
+      "name": "MEXICALI LINE 2",
+      "kind": "physical",
+      "zone": "mexicali",
+      "ip": "172.28.170.57",
+      "role": "Line PC",
+      "device": "desktop",
+      "premise": "fh-mx-plant",
+      "lore": "At packing: says which box, and how much foam.",
+      "links": [],
+      "x": 17.74,
+      "y": 36.87
+    },
+    {
+      "id": "mexicali-labels",
+      "name": "MEXICALI LABELS",
+      "kind": "physical",
+      "zone": "mexicali",
+      "ip": "172.28.170.58",
+      "role": "Printer · carton labels",
+      "device": "printer",
+      "premise": "fh-mx-plant",
+      "lore": "A label for every carton, with its order on it.",
+      "links": [],
+      "x": 17.62,
+      "y": 35.81
+    },
+    {
+      "id": "stlouis-gateway",
+      "name": "ST. LOUIS GATEWAY",
+      "kind": "network",
+      "zone": "stlouis",
+      "shape": "diamond",
+      "ip": "172.28.171.1",
+      "device": "router",
+      "premise": "fh-stl-idf",
+      "role": "Router · tunnel to Chicago",
+      "lore": "The St. Louis tunnel to Chicago. The dock schedule lives here, so a slow line never holds a truck.",
+      "hw": "MikroTik RB5009 · 1 GB",
+      "links": [
+        {
+          "label": "Router",
+          "url": "https://172.28.171.1",
+          "desc": "Its tunnel to Chicago and its leases.",
+          "hue": "#8ec07c",
+          "kuma": "St. Louis gateway",
+          "require_group": "atlas-admins"
+        }
+      ],
+      "reaches": [
+        "stlouis-switch",
+        "chi-fw-1"
+      ],
+      "x": 24.83,
+      "y": 32.46
+    },
+    {
+      "id": "stlouis-switch",
+      "name": "ST. LOUIS SWITCH",
+      "kind": "network",
+      "zone": "stlouis",
+      "shape": "triangle",
+      "ip": "172.28.171.2",
+      "device": "switch",
+      "premise": "fh-stl-idf",
+      "role": "Switch · 16 ports",
+      "lore": "Half its ports run out to the warehouse.",
+      "hw": "TP-Link SG2218P · PoE",
+      "links": [],
+      "reaches": [
+        "stlouis-gateway"
+      ],
+      "x": 25.6,
+      "y": 31.25
+    },
+    {
+      "id": "stlouis-ap",
+      "name": "ST. LOUIS WI-FI",
+      "kind": "network",
+      "zone": "stlouis",
+      "ip": "172.28.171.3",
+      "device": "ap",
+      "premise": "fh-stl-office",
+      "role": "Access point",
+      "lore": "In the office. The warehouse makes do with the scanners' own radio.",
+      "hw": "OpenWrt 24.10 · Wi-Fi 6",
+      "links": [],
+      "reaches": [
+        "stlouis-switch"
+      ],
+      "x": 25.37,
+      "y": 32.72
+    },
+    {
+      "id": "stlouis-box",
+      "name": "ST. LOUIS BOX",
+      "kind": "physical",
+      "zone": "stlouis",
+      "ip": "172.28.171.10",
+      "device": "server",
+      "premise": "fh-stl-idf",
+      "role": "Small server · dock schedule",
+      "lore": "Keeps the dock schedule, and a day of orders in case Chicago is slow.",
+      "hw": "Mini PC · 4 cores · 16 GB",
+      "ram_gb": 16,
+      "cpu_cores": 4,
+      "cpu_threads": 8,
+      "links": [
+        {
+          "label": "Dock schedule",
+          "url": "https://172.28.171.10",
+          "desc": "Which truck backs into which door, and when.",
+          "hue": "#83a598",
+          "kuma": "Dock schedule"
+        }
+      ],
+      "reaches": [
+        "stlouis-switch"
+      ],
+      "x": 24.41,
+      "y": 31.37
+    },
+    {
+      "id": "stlouis-printer",
+      "name": "ST. LOUIS PRINTER",
+      "kind": "physical",
+      "zone": "stlouis",
+      "ip": "172.28.171.50",
+      "role": "Printer · scans to the files",
+      "device": "mfp",
+      "premise": "fh-stl-office",
+      "lore": "Prints the pick lists.",
+      "links": [],
+      "x": 24.87,
+      "y": 31.21
+    },
+    {
+      "id": "stlouis-screen",
+      "name": "ST. LOUIS SCREEN",
+      "kind": "physical",
+      "zone": "stlouis",
+      "ip": "172.28.171.51",
+      "role": "Display",
+      "device": "display",
+      "premise": "fh-stl-meeting",
+      "lore": "Dealers' video calls, mostly.",
+      "links": [],
+      "x": 25.64,
+      "y": 31.15
+    },
+    {
+      "id": "stlouis-codec",
+      "name": "ST. LOUIS CODEC",
+      "kind": "physical",
+      "zone": "stlouis",
+      "ip": "172.28.171.52",
+      "role": "Room system · camera and speakerphone",
+      "device": "room-system",
+      "premise": "fh-stl-meeting",
+      "lore": "Its camera points at the samples on the shelf behind the table.",
+      "links": [],
+      "x": 23.91,
+      "y": 32.48
+    },
+    {
+      "id": "stlouis-laptop-1",
+      "name": "ST. LOUIS LAPTOP 1",
+      "kind": "physical",
+      "zone": "stlouis",
+      "ip": "172.28.171.53",
+      "role": "Laptop",
+      "device": "laptop",
+      "premise": "fh-stl-office",
+      "lore": "A dealer manager's. It has been to every state in the region.",
+      "links": [],
+      "unmanaged": true,
+      "x": 26.03,
+      "y": 32.8
+    },
+    {
+      "id": "stlouis-laptop-2",
+      "name": "ST. LOUIS LAPTOP 2",
+      "kind": "physical",
+      "zone": "stlouis",
+      "ip": "172.28.171.54",
+      "role": "Laptop",
+      "device": "laptop",
+      "premise": "fh-stl-office",
+      "lore": "Another dealer manager's.",
+      "links": [],
+      "unmanaged": true,
+      "x": 24.76,
+      "y": 31.5
+    },
+    {
+      "id": "stlouis-laptop-3",
+      "name": "ST. LOUIS LAPTOP 3",
+      "kind": "physical",
+      "zone": "stlouis",
+      "ip": "172.28.171.55",
+      "role": "Laptop",
+      "device": "laptop",
+      "premise": "fh-stl-office",
+      "lore": "The warehouse lead's, kept in the office.",
+      "links": [],
+      "unmanaged": true,
+      "x": 26.06,
+      "y": 30.92
+    },
+    {
+      "id": "stlouis-camera",
+      "name": "ST. LOUIS CAMERA",
+      "kind": "physical",
+      "zone": "stlouis",
+      "ip": "172.28.171.56",
+      "role": "Camera",
+      "device": "camera",
+      "premise": "fh-stl-warehouse",
+      "lore": "Watches the dock doors and the clock above them.",
+      "links": [],
+      "x": 24.74,
+      "y": 32.09
+    },
+    {
+      "id": "valencia-gateway",
+      "name": "VALENCIA GATEWAY",
+      "kind": "network",
+      "zone": "valencia",
+      "shape": "diamond",
+      "ip": "172.28.172.1",
+      "device": "router",
+      "premise": "fh-vlc-idf",
+      "role": "Router · tunnel to Chicago",
+      "lore": "Valencia's tunnel to Chicago, under an ocean. Slower than it looks on the map.",
+      "hw": "MikroTik RB5009 · 1 GB",
+      "links": [
+        {
+          "label": "Router",
+          "url": "https://172.28.172.1",
+          "desc": "Its tunnel to Chicago and its leases.",
+          "hue": "#8ec07c",
+          "kuma": "Valencia gateway",
+          "require_group": "atlas-admins"
+        }
+      ],
+      "reaches": [
+        "valencia-switch",
+        "chi-fw-1"
+      ],
+      "x": 49.08,
+      "y": 31.14
+    },
+    {
+      "id": "valencia-switch",
+      "name": "VALENCIA SWITCH",
+      "kind": "network",
+      "zone": "valencia",
+      "shape": "triangle",
+      "ip": "172.28.172.2",
+      "device": "switch",
+      "premise": "fh-vlc-idf",
+      "role": "Switch · 16 ports",
+      "lore": "Under the sample shelves, which is why it runs warm.",
+      "hw": "TP-Link SG2218P · PoE",
+      "links": [],
+      "reaches": [
+        "valencia-gateway"
+      ],
+      "x": 48.81,
+      "y": 31.38
+    },
+    {
+      "id": "valencia-ap",
+      "name": "VALENCIA WI-FI",
+      "kind": "network",
+      "zone": "valencia",
+      "ip": "172.28.172.3",
+      "device": "ap",
+      "premise": "fh-vlc-office",
+      "role": "Access point",
+      "lore": "On the studio ceiling, between two lamps.",
+      "hw": "OpenWrt 24.10 · Wi-Fi 6",
+      "links": [],
+      "reaches": [
+        "valencia-switch"
+      ],
+      "x": 49.77,
+      "y": 30.31
+    },
+    {
+      "id": "valencia-box",
+      "name": "VALENCIA BOX",
+      "kind": "physical",
+      "zone": "valencia",
+      "ip": "172.28.172.10",
+      "device": "server",
+      "premise": "fh-vlc-idf",
+      "role": "Small server · the sample library",
+      "lore": "Keeps the sample library's catalogue. The samples are in a cupboard.",
+      "hw": "Mini PC · 4 cores · 16 GB",
+      "ram_gb": 16,
+      "cpu_cores": 4,
+      "cpu_threads": 8,
+      "links": [
+        {
+          "label": "Samples",
+          "url": "https://172.28.172.10",
+          "desc": "Every swatch and finish, and who has borrowed it.",
+          "hue": "#83a598",
+          "kuma": "Samples"
+        }
+      ],
+      "reaches": [
+        "valencia-switch"
+      ],
+      "x": 50.26,
+      "y": 31.41
+    },
+    {
+      "id": "valencia-printer",
+      "name": "VALENCIA PRINTER",
+      "kind": "physical",
+      "zone": "valencia",
+      "ip": "172.28.172.50",
+      "role": "Printer · scans to the files",
+      "device": "mfp",
+      "premise": "fh-vlc-office",
+      "lore": "Prints drawings at A1 when somebody insists.",
+      "links": [],
+      "x": 50.28,
+      "y": 32.05
+    },
+    {
+      "id": "valencia-screen",
+      "name": "VALENCIA SCREEN",
+      "kind": "physical",
+      "zone": "valencia",
+      "ip": "172.28.172.51",
+      "role": "Display",
+      "device": "display",
+      "premise": "fh-vlc-meeting",
+      "lore": "Shows renderings to people who would rather sit in the chair.",
+      "links": [],
+      "x": 48.92,
+      "y": 31.39
+    },
+    {
+      "id": "valencia-codec",
+      "name": "VALENCIA CODEC",
+      "kind": "physical",
+      "zone": "valencia",
+      "ip": "172.28.172.52",
+      "role": "Room system · camera and speakerphone",
+      "device": "room-system",
+      "premise": "fh-vlc-meeting",
+      "lore": "Calls Santa Rosa at five in the afternoon, which is eight in the morning there.",
+      "links": [],
+      "x": 50.65,
+      "y": 31.86
+    },
+    {
+      "id": "valencia-laptop-1",
+      "name": "VALENCIA LAPTOP 1",
+      "kind": "physical",
+      "zone": "valencia",
+      "ip": "172.28.172.53",
+      "role": "Laptop",
+      "device": "laptop",
+      "premise": "fh-vlc-office",
+      "lore": "A designer's. The fans run all day.",
+      "links": [],
+      "unmanaged": true,
+      "x": 49.83,
+      "y": 31.91
+    },
+    {
+      "id": "valencia-laptop-2",
+      "name": "VALENCIA LAPTOP 2",
+      "kind": "physical",
+      "zone": "valencia",
+      "ip": "172.28.172.54",
+      "role": "Laptop",
+      "device": "laptop",
+      "premise": "fh-vlc-office",
+      "lore": "Another designer's.",
+      "links": [],
+      "unmanaged": true,
+      "x": 48.72,
+      "y": 30.54
+    },
+    {
+      "id": "valencia-laptop-3",
+      "name": "VALENCIA LAPTOP 3",
+      "kind": "physical",
+      "zone": "valencia",
+      "ip": "172.28.172.55",
+      "role": "Laptop",
+      "device": "laptop",
+      "premise": "fh-vlc-office",
+      "lore": "Sales for Europe. It lives in a bag.",
+      "links": [],
+      "unmanaged": true,
+      "x": 50.23,
+      "y": 30.84
+    },
+    {
+      "id": "valencia-camera",
+      "name": "VALENCIA CAMERA",
+      "kind": "physical",
+      "zone": "valencia",
+      "ip": "172.28.172.56",
+      "role": "Camera",
+      "device": "camera",
+      "premise": "fh-vlc-office",
+      "lore": "Watches the street door.",
+      "links": [],
+      "x": 49.88,
+      "y": 31.44
+    },
+    {
+      "id": "curitiba-gateway",
+      "name": "CURITIBA GATEWAY",
+      "kind": "network",
+      "zone": "curitiba",
+      "shape": "diamond",
+      "ip": "172.28.173.1",
+      "device": "router",
+      "premise": "fh-cwb-idf",
+      "role": "Router · tunnel to Chicago",
+      "lore": "Curitiba's tunnel to Chicago, the longest. Flaky since the provider moved a cable.",
+      "hw": "MikroTik RB5009 · 1 GB",
+      "links": [
+        {
+          "label": "Router",
+          "url": "https://172.28.173.1",
+          "desc": "Its tunnel to Chicago and its leases.",
+          "hue": "#8ec07c",
+          "kuma": "Curitiba gateway",
+          "require_group": "atlas-admins"
+        }
+      ],
+      "reaches": [
+        "curitiba-switch",
+        "chi-fw-1"
+      ],
+      "x": 35.15,
+      "y": 76.12
+    },
+    {
+      "id": "curitiba-switch",
+      "name": "CURITIBA SWITCH",
+      "kind": "network",
+      "zone": "curitiba",
+      "shape": "triangle",
+      "ip": "172.28.173.2",
+      "device": "switch",
+      "premise": "fh-cwb-idf",
+      "role": "Switch · 16 ports",
+      "lore": "In the IDF, behind a door that keeps out the grinding dust.",
+      "hw": "TP-Link SG2218P · PoE",
+      "links": [],
+      "reaches": [
+        "curitiba-gateway"
+      ],
+      "x": 35.69,
+      "y": 75.96
+    },
+    {
+      "id": "curitiba-ap",
+      "name": "CURITIBA WI-FI",
+      "kind": "network",
+      "zone": "curitiba",
+      "ip": "172.28.173.3",
+      "device": "ap",
+      "premise": "fh-cwb-office",
+      "role": "Access point",
+      "lore": "Over the plant office. The grinding floor is wired.",
+      "hw": "OpenWrt 24.10 · Wi-Fi 6",
+      "links": [],
+      "reaches": [
+        "curitiba-switch"
+      ],
+      "x": 35.14,
+      "y": 78.04
+    },
+    {
+      "id": "curitiba-box",
+      "name": "CURITIBA BOX",
+      "kind": "physical",
+      "zone": "curitiba",
+      "ip": "172.28.173.10",
+      "device": "server",
+      "premise": "fh-cwb-idf",
+      "role": "Small server · edge tests",
+      "lore": "Logs every batch's edge test, and keeps the log when the tunnel drops.",
+      "hw": "Mini PC · 4 cores · 16 GB",
+      "ram_gb": 16,
+      "cpu_cores": 4,
+      "cpu_threads": 8,
+      "links": [
+        {
+          "label": "Edge tests",
+          "url": "https://172.28.173.10",
+          "desc": "Each batch of chisels and plane irons: how hard, and how sharp.",
+          "hue": "#83a598",
+          "kuma": "Edge tests"
+        }
+      ],
+      "reaches": [
+        "curitiba-switch"
+      ],
+      "x": 36.69,
+      "y": 77.86
+    },
+    {
+      "id": "curitiba-printer",
+      "name": "CURITIBA PRINTER",
+      "kind": "physical",
+      "zone": "curitiba",
+      "ip": "172.28.173.50",
+      "role": "Printer · scans to the files",
+      "device": "mfp",
+      "premise": "fh-cwb-office",
+      "lore": "Prints the batch sheets.",
+      "links": [],
+      "x": 36.82,
+      "y": 76.22
+    },
+    {
+      "id": "curitiba-screen",
+      "name": "CURITIBA SCREEN",
+      "kind": "physical",
+      "zone": "curitiba",
+      "ip": "172.28.173.51",
+      "role": "Display",
+      "device": "display",
+      "premise": "fh-cwb-meeting",
+      "lore": "Shows batch numbers between meetings.",
+      "links": [],
+      "x": 36.52,
+      "y": 77.32
+    },
+    {
+      "id": "curitiba-codec",
+      "name": "CURITIBA CODEC",
+      "kind": "physical",
+      "zone": "curitiba",
+      "ip": "172.28.173.52",
+      "role": "Room system · camera and speakerphone",
+      "device": "room-system",
+      "premise": "fh-cwb-meeting",
+      "lore": "Calls Mexicali more than Santa Rosa.",
+      "links": [],
+      "x": 36.99,
+      "y": 76.26
+    },
+    {
+      "id": "curitiba-laptop-1",
+      "name": "CURITIBA LAPTOP 1",
+      "kind": "physical",
+      "zone": "curitiba",
+      "ip": "172.28.173.53",
+      "role": "Laptop",
+      "device": "laptop",
+      "premise": "fh-cwb-office",
+      "lore": "The plant manager's.",
+      "links": [],
+      "unmanaged": true,
+      "x": 36.22,
+      "y": 76.29
+    },
+    {
+      "id": "curitiba-laptop-2",
+      "name": "CURITIBA LAPTOP 2",
+      "kind": "physical",
+      "zone": "curitiba",
+      "ip": "172.28.173.54",
+      "role": "Laptop",
+      "device": "laptop",
+      "premise": "fh-cwb-office",
+      "lore": "Quality's, with a photograph of every rejected chisel.",
+      "links": [],
+      "unmanaged": true,
+      "x": 35.27,
+      "y": 76.46
+    },
+    {
+      "id": "curitiba-camera",
+      "name": "CURITIBA CAMERA",
+      "kind": "physical",
+      "zone": "curitiba",
+      "ip": "172.28.173.55",
+      "role": "Camera",
+      "device": "camera",
+      "premise": "fh-cwb-plant",
+      "lore": "Watches the grinding floor from the office window.",
+      "links": [],
+      "x": 35.19,
+      "y": 76.68
+    },
+    {
+      "id": "curitiba-line-1",
+      "name": "CURITIBA LINE 1",
+      "kind": "physical",
+      "zone": "curitiba",
+      "ip": "172.28.173.56",
+      "role": "Line PC",
+      "device": "desktop",
+      "premise": "fh-cwb-plant",
+      "lore": "At the grinding line: the angle and the wheel for each batch.",
+      "links": [],
+      "x": 36.29,
+      "y": 77.97
+    },
+    {
+      "id": "curitiba-line-2",
+      "name": "CURITIBA LINE 2",
+      "kind": "physical",
+      "zone": "curitiba",
+      "ip": "172.28.173.57",
+      "role": "Line PC",
+      "device": "desktop",
+      "premise": "fh-cwb-plant",
+      "lore": "At the test bench: a plane iron, a pine offcut and a counter.",
+      "links": [],
+      "x": 36.17,
+      "y": 77.07
+    },
+    {
+      "id": "curitiba-labels",
+      "name": "CURITIBA LABELS",
+      "kind": "physical",
+      "zone": "curitiba",
+      "ip": "172.28.173.58",
+      "role": "Printer · carton labels",
+      "device": "printer",
+      "premise": "fh-cwb-plant",
+      "lore": "A label for every box of chisels.",
+      "links": [],
+      "x": 36.29,
+      "y": 77.02
+    },
+    {
+      "id": "chi-fw-1",
+      "name": "CHI FW 1",
+      "kind": "network",
+      "zone": "core",
+      "shape": "diamond",
+      "ip": "172.28.180.1",
+      "device": "firewall",
+      "premise": "fh-chi-cage",
+      "role": "Firewall · every office's tunnel ends here",
+      "lore": "Seven tunnels in, one out to Texas, and a rule for each.",
+      "hw": "1U firewall · 10 GbE",
+      "links": [
+        {
+          "label": "Firewall",
+          "url": "https://172.28.180.1",
+          "desc": "Tunnels, rules and the pair's state.",
+          "hue": "#8ec07c",
+          "kuma": "Chicago firewall",
+          "require_group": "atlas-admins"
+        }
+      ],
+      "reaches": [
+        "chi-core-1",
+        "internet",
+        "dal-fw-1"
+      ],
+      "x": 24.81,
+      "y": 29.61
+    },
+    {
+      "id": "chi-fw-2",
+      "name": "CHI FW 2",
+      "kind": "network",
+      "zone": "core",
+      "shape": "diamond",
+      "ip": "172.28.180.2",
+      "device": "firewall",
+      "premise": "fh-chi-cage",
+      "role": "Firewall · the pair's standby",
+      "lore": "Has taken over twice, both times during an update, both times on purpose.",
+      "hw": "1U firewall · 10 GbE",
+      "links": [],
+      "reaches": [
+        "chi-fw-1"
+      ],
+      "x": 24.44,
+      "y": 29.73
+    },
+    {
+      "id": "chi-core-1",
+      "name": "CHI CORE 1",
+      "kind": "network",
+      "zone": "core",
+      "shape": "triangle",
+      "ip": "172.28.180.3",
+      "device": "switch",
+      "premise": "fh-chi-cage",
+      "role": "Core switch · 48 ports",
+      "lore": "Every hypervisor has a cable into each core. This one carries them on a quiet day.",
+      "hw": "1U switch · 48× 25 GbE",
+      "links": [],
+      "reaches": [
+        "chi-fw-1"
+      ],
+      "x": 25.76,
+      "y": 29.48
+    },
+    {
+      "id": "chi-core-2",
+      "name": "CHI CORE 2",
+      "kind": "network",
+      "zone": "core",
+      "shape": "triangle",
+      "ip": "172.28.180.4",
+      "device": "switch",
+      "premise": "fh-chi-cage",
+      "role": "Core switch · 48 ports",
+      "lore": "The other half of every pair of cables.",
+      "hw": "1U switch · 48× 25 GbE",
+      "links": [],
+      "reaches": [
+        "chi-fw-2"
+      ],
+      "x": 25.34,
+      "y": 29.93
+    },
+    {
+      "id": "chi-hv-1",
+      "name": "CHI HV 1",
+      "kind": "physical",
+      "zone": "core",
+      "ip": "172.28.180.11",
+      "device": "server",
+      "premise": "fh-chi-cage",
+      "role": "Hypervisor · two guests",
+      "lore": "Carries the two guests nobody may restart in the working day.",
+      "hw": "2U hypervisor · 32 cores · 256 GB",
+      "ram_gb": 256,
+      "ram_reserve_gb": 8,
+      "cpu_cores": 32,
+      "cpu_threads": 64,
+      "children": [
+        "identity",
+        "erp"
+      ],
+      "links": [
+        {
+          "label": "Chicago hypervisor 1",
+          "url": "https://172.28.180.11:8443",
+          "desc": "Guests and snapshots.",
+          "hue": "#8ec07c",
+          "require_group": "atlas-admins"
+        }
+      ],
+      "reaches": [
+        "chi-core-1",
+        "chi-core-2"
+      ],
+      "x": 26.28,
+      "y": 30.45
+    },
+    {
+      "id": "chi-hv-2",
+      "name": "CHI HV 2",
+      "kind": "physical",
+      "zone": "core",
+      "ip": "172.28.180.12",
+      "device": "server",
+      "premise": "fh-chi-cage",
+      "role": "Hypervisor · two guests",
+      "lore": "Carries orders and the warehouse, which talk to each other more than to anyone.",
+      "hw": "2U hypervisor · 32 cores · 256 GB",
+      "ram_gb": 256,
+      "ram_reserve_gb": 8,
+      "cpu_cores": 32,
+      "cpu_threads": 64,
+      "children": [
+        "orders",
+        "warehouse"
+      ],
+      "links": [
+        {
+          "label": "Chicago hypervisor 2",
+          "url": "https://172.28.180.12:8443",
+          "desc": "Guests and snapshots.",
+          "hue": "#8ec07c",
+          "require_group": "atlas-admins"
+        }
+      ],
+      "reaches": [
+        "chi-core-1",
+        "chi-core-2"
+      ],
+      "x": 26.65,
+      "y": 29.07
+    },
+    {
+      "id": "chi-hv-3",
+      "name": "CHI HV 3",
+      "kind": "physical",
+      "zone": "core",
+      "ip": "172.28.180.13",
+      "device": "server",
+      "premise": "fh-chi-cage",
+      "role": "Hypervisor · two guests",
+      "lore": "Carries the build server, which wants all of it at night, and the watch, which wants a little all the time.",
+      "hw": "2U hypervisor · 32 cores · 256 GB",
+      "ram_gb": 256,
+      "ram_reserve_gb": 8,
+      "cpu_cores": 32,
+      "cpu_threads": 64,
+      "children": [
+        "build",
+        "watch"
+      ],
+      "links": [
+        {
+          "label": "Chicago hypervisor 3",
+          "url": "https://172.28.180.13:8443",
+          "desc": "Guests and snapshots.",
+          "hue": "#8ec07c",
+          "require_group": "atlas-admins"
+        }
+      ],
+      "reaches": [
+        "chi-core-1",
+        "chi-core-2"
+      ],
+      "x": 25.39,
+      "y": 29.25
+    },
+    {
+      "id": "chi-san",
+      "name": "CHI SAN",
+      "kind": "physical",
+      "zone": "core",
+      "ip": "172.28.180.20",
+      "device": "storage",
+      "premise": "fh-chi-cage",
+      "role": "Storage · 24 bays",
+      "lore": "Every guest's disks, sent to Texas every fifteen minutes.",
+      "hw": "storage shelf · 24 bays",
+      "links": [
+        {
+          "label": "Storage",
+          "url": "https://172.28.180.20",
+          "desc": "Volumes, snapshots and replication.",
+          "hue": "#8ec07c",
+          "kuma": "Chicago storage",
+          "require_group": "atlas-admins"
+        }
+      ],
+      "reaches": [
+        "chi-core-2",
+        "dal-san"
+      ],
+      "x": 26.73,
+      "y": 30.42
+    },
+    {
+      "id": "chi-vault",
+      "name": "CHI VAULT",
+      "kind": "physical",
+      "zone": "core",
+      "ip": "172.28.180.21",
+      "device": "storage",
+      "premise": "fh-chi-cage",
+      "role": "Backup appliance · 90 days",
+      "lore": "Ninety nights of everything, each one sent to Texas before breakfast.",
+      "hw": "2U backup appliance · 12 bays",
+      "links": [
+        {
+          "label": "Vault",
+          "url": "https://172.28.180.21",
+          "desc": "What was kept, and what went to Texas.",
+          "hue": "#8ec07c",
+          "kuma": "Chicago vault",
+          "require_group": "atlas-admins"
+        }
+      ],
+      "reaches": [
+        "chi-core-2",
+        "dal-vault"
+      ],
+      "x": 25.34,
+      "y": 29.21
+    },
+    {
+      "id": "identity",
+      "name": "IDENTITY",
+      "kind": "vm",
+      "zone": "core",
+      "parent": "chi-hv-1",
+      "premise": "fh-chi-cage",
+      "ip": "172.28.180.41",
+      "role": "Directory + sign-in",
+      "lore": "Every account at nine sites, and why a new starter can sign in on day one.",
+      "hw": "Linux · 4 vCPU · 16 GB",
+      "links": [
+        {
+          "label": "Identity",
+          "url": "https://id.home.example",
+          "desc": "Sign-in and accounts.",
+          "hue": "#8ec07c",
+          "kuma": "Identity"
+        }
+      ],
+      "reaches": [
+        "chi-core-1"
+      ],
+      "x": 24.64,
+      "y": 30.03
+    },
+    {
+      "id": "erp",
+      "name": "ERP",
+      "kind": "vm",
+      "zone": "core",
+      "parent": "chi-hv-1",
+      "premise": "fh-chi-cage",
+      "ip": "172.28.180.42",
+      "role": "Finance + planning",
+      "lore": "The books, the bills of materials, and the month-end everyone dreads.",
+      "hw": "Linux · 16 vCPU · 96 GB · PostgreSQL",
+      "links": [
+        {
+          "label": "ERP",
+          "url": "https://erp.home.example",
+          "desc": "The books and the plans.",
+          "hue": "#8ec07c",
+          "kuma": "ERP"
+        }
+      ],
+      "reaches": [
+        "chi-core-1"
+      ],
+      "x": 25.0,
+      "y": 30.58
+    },
+    {
+      "id": "orders",
+      "name": "ORDERS",
+      "kind": "vm",
+      "zone": "core",
+      "parent": "chi-hv-2",
+      "premise": "fh-chi-cage",
+      "ip": "172.28.180.43",
+      "role": "Dealer orders",
+      "lore": "Every chair a dealer has asked for, from the quote to the truck.",
+      "hw": "Linux · 8 vCPU · 48 GB",
+      "links": [
+        {
+          "label": "Orders",
+          "url": "https://orders.home.example",
+          "desc": "Quotes, orders and deliveries.",
+          "hue": "#8ec07c",
+          "kuma": "Orders"
+        }
+      ],
+      "reaches": [
+        "chi-core-1"
+      ],
+      "x": 25.78,
+      "y": 29.2
+    },
+    {
+      "id": "warehouse",
+      "name": "WAREHOUSE",
+      "kind": "vm",
+      "zone": "core",
+      "parent": "chi-hv-2",
+      "premise": "fh-chi-cage",
+      "ip": "172.28.180.44",
+      "role": "Stock in three warehouses",
+      "lore": "Knows what is on every shelf in Santa Rosa, Tacoma and St. Louis, give or take a pallet.",
+      "hw": "Linux · 8 vCPU · 32 GB",
+      "links": [
+        {
+          "label": "Warehouse",
+          "url": "https://wms.home.example",
+          "desc": "Stock, picks and transfers.",
+          "hue": "#8ec07c",
+          "kuma": "Warehouse"
+        }
+      ],
+      "reaches": [
+        "chi-core-1"
+      ],
+      "x": 25.06,
+      "y": 28.87
+    },
+    {
+      "id": "build",
+      "name": "BUILD",
+      "kind": "vm",
+      "zone": "core",
+      "parent": "chi-hv-3",
+      "premise": "fh-chi-cage",
+      "ip": "172.28.180.45",
+      "role": "Build server · machine programs",
+      "lore": "Turns the designers' drawings into programs for the plants' CNC machines, overnight.",
+      "hw": "Linux · 16 vCPU · 64 GB",
+      "links": [
+        {
+          "label": "Build",
+          "url": "https://build.home.example",
+          "desc": "Jobs, and the programs they made.",
+          "hue": "#8ec07c",
+          "kuma": "Build"
+        }
+      ],
+      "reaches": [
+        "chi-core-1"
+      ],
+      "x": 25.57,
+      "y": 29.48
+    },
+    {
+      "id": "watch",
+      "name": "WATCH",
+      "kind": "vm",
+      "zone": "core",
+      "parent": "chi-hv-3",
+      "premise": "fh-chi-cage",
+      "ip": "172.28.180.46",
+      "role": "Monitoring · every site",
+      "lore": "Asks every office, every minute, whether it is still there.",
+      "hw": "Linux · 4 vCPU · 24 GB",
+      "links": [
+        {
+          "label": "Watch",
+          "url": "https://watch.home.example",
+          "desc": "Up or down, for every site.",
+          "hue": "#8ec07c",
+          "kuma": "Watch"
+        }
+      ],
+      "reaches": [
+        "chi-core-1"
+      ],
+      "x": 24.75,
+      "y": 28.78
+    },
+    {
+      "id": "dal-fw-1",
+      "name": "DAL FW 1",
+      "kind": "network",
+      "zone": "dr",
+      "shape": "diamond",
+      "ip": "172.28.181.1",
+      "device": "firewall",
+      "premise": "fh-dal-cage",
+      "role": "Firewall · one tunnel, to Chicago",
+      "lore": "Answers to Chicago and to nobody else, until the day it has to answer to everyone.",
+      "hw": "1U firewall · 10 GbE",
+      "links": [
+        {
+          "label": "Firewall",
+          "url": "https://172.28.181.1",
+          "desc": "Tunnels, rules and the pair's state.",
+          "hue": "#8ec07c",
+          "kuma": "Texas firewall",
+          "require_group": "atlas-admins"
+        }
+      ],
+      "reaches": [
+        "dal-core-1",
+        "chi-fw-1"
+      ],
+      "x": 24.2,
+      "y": 35.6
+    },
+    {
+      "id": "dal-fw-2",
+      "name": "DAL FW 2",
+      "kind": "network",
+      "zone": "dr",
+      "shape": "diamond",
+      "ip": "172.28.181.2",
+      "device": "firewall",
+      "premise": "fh-dal-cage",
+      "role": "Firewall · the pair's standby",
+      "lore": "Its pair, as in Chicago.",
+      "hw": "1U firewall · 10 GbE",
+      "links": [],
+      "reaches": [
+        "dal-fw-1"
+      ],
+      "x": 23.87,
+      "y": 36.78
+    },
+    {
+      "id": "dal-core-1",
+      "name": "DAL CORE 1",
+      "kind": "network",
+      "zone": "dr",
+      "shape": "triangle",
+      "ip": "172.28.181.3",
+      "device": "switch",
+      "premise": "fh-dal-cage",
+      "role": "Core switch · 48 ports",
+      "lore": "Cabled port for port as Chicago's, so the runbook reads the same.",
+      "hw": "1U switch · 48× 25 GbE",
+      "links": [],
+      "reaches": [
+        "dal-fw-1"
+      ],
+      "x": 23.96,
+      "y": 36.72
+    },
+    {
+      "id": "dal-core-2",
+      "name": "DAL CORE 2",
+      "kind": "network",
+      "zone": "dr",
+      "shape": "triangle",
+      "ip": "172.28.181.4",
+      "device": "switch",
+      "premise": "fh-dal-cage",
+      "role": "Core switch · 48 ports",
+      "lore": "The other half of every pair of cables.",
+      "hw": "1U switch · 48× 25 GbE",
+      "links": [],
+      "reaches": [
+        "dal-fw-2"
+      ],
+      "x": 23.49,
+      "y": 36.24
+    },
+    {
+      "id": "dal-hv-1",
+      "name": "DAL HV 1",
+      "kind": "physical",
+      "zone": "dr",
+      "ip": "172.28.181.11",
+      "device": "server",
+      "premise": "fh-dal-cage",
+      "role": "Hypervisor · two standby guests",
+      "lore": "Carries the copies of identity and ERP, started and waiting.",
+      "hw": "2U hypervisor · 32 cores · 256 GB",
+      "ram_gb": 256,
+      "ram_reserve_gb": 8,
+      "cpu_cores": 32,
+      "cpu_threads": 64,
+      "children": [
+        "identity-dr",
+        "erp-dr"
+      ],
+      "links": [
+        {
+          "label": "Texas hypervisor 1",
+          "url": "https://172.28.181.11:8443",
+          "desc": "Guests and snapshots.",
+          "hue": "#8ec07c",
+          "require_group": "atlas-admins"
+        }
+      ],
+      "reaches": [
+        "dal-core-1",
+        "dal-core-2"
+      ],
+      "x": 23.61,
+      "y": 37.15
+    },
+    {
+      "id": "dal-hv-2",
+      "name": "DAL HV 2",
+      "kind": "physical",
+      "zone": "dr",
+      "ip": "172.28.181.12",
+      "device": "server",
+      "premise": "fh-dal-cage",
+      "role": "Hypervisor · two standby guests",
+      "lore": "Carries the copies of orders and the warehouse.",
+      "hw": "2U hypervisor · 32 cores · 256 GB",
+      "ram_gb": 256,
+      "ram_reserve_gb": 8,
+      "cpu_cores": 32,
+      "cpu_threads": 64,
+      "children": [
+        "orders-dr",
+        "warehouse-dr"
+      ],
+      "links": [
+        {
+          "label": "Texas hypervisor 2",
+          "url": "https://172.28.181.12:8443",
+          "desc": "Guests and snapshots.",
+          "hue": "#8ec07c",
+          "require_group": "atlas-admins"
+        }
+      ],
+      "reaches": [
+        "dal-core-1",
+        "dal-core-2"
+      ],
+      "x": 22.87,
+      "y": 36.52
+    },
+    {
+      "id": "dal-san",
+      "name": "DAL SAN",
+      "kind": "physical",
+      "zone": "dr",
+      "ip": "172.28.181.20",
+      "device": "storage",
+      "premise": "fh-dal-cage",
+      "role": "Storage · Chicago's replica",
+      "lore": "Takes Chicago's volumes every fifteen minutes, and says so.",
+      "hw": "storage shelf · 24 bays",
+      "links": [
+        {
+          "label": "Storage",
+          "url": "https://172.28.181.20",
+          "desc": "Volumes, snapshots and replication.",
+          "hue": "#8ec07c",
+          "kuma": "Texas storage",
+          "require_group": "atlas-admins"
+        }
+      ],
+      "reaches": [
+        "dal-core-2"
+      ],
+      "x": 23.13,
+      "y": 36.58
+    },
+    {
+      "id": "dal-vault",
+      "name": "DAL VAULT",
+      "kind": "physical",
+      "zone": "dr",
+      "ip": "172.28.181.21",
+      "device": "storage",
+      "premise": "fh-dal-cage",
+      "role": "Backup appliance · the second copy",
+      "lore": "The second copy of every backup, two states away.",
+      "hw": "2U backup appliance · 12 bays",
+      "links": [
+        {
+          "label": "Vault",
+          "url": "https://172.28.181.21",
+          "desc": "What arrived from Chicago, and when.",
+          "hue": "#8ec07c",
+          "kuma": "Texas vault",
+          "require_group": "atlas-admins"
+        }
+      ],
+      "reaches": [
+        "dal-core-2"
+      ],
+      "x": 22.91,
+      "y": 36.51
+    },
+    {
+      "id": "identity-dr",
+      "name": "IDENTITY DR",
+      "kind": "vm",
+      "zone": "dr",
+      "parent": "dal-hv-1",
+      "premise": "fh-dal-cage",
+      "ip": "172.28.181.41",
+      "role": "Standby copy of identity",
+      "lore": "Signs nobody in until Chicago stops answering.",
+      "hw": "Linux · 4 vCPU · 16 GB",
+      "links": [],
+      "reaches": [
+        "dal-core-1"
+      ],
+      "x": 23.23,
+      "y": 36.07
+    },
+    {
+      "id": "erp-dr",
+      "name": "ERP DR",
+      "kind": "vm",
+      "zone": "dr",
+      "parent": "dal-hv-1",
+      "premise": "fh-dal-cage",
+      "ip": "172.28.181.42",
+      "role": "Standby copy of ERP",
+      "lore": "A quarter of an hour behind the books, which accounts finds reassuring.",
+      "hw": "Linux · 16 vCPU · 96 GB · PostgreSQL",
+      "links": [],
+      "reaches": [
+        "dal-core-1"
+      ],
+      "x": 22.3,
+      "y": 35.58
+    },
+    {
+      "id": "orders-dr",
+      "name": "ORDERS DR",
+      "kind": "vm",
+      "zone": "dr",
+      "parent": "dal-hv-2",
+      "premise": "fh-dal-cage",
+      "ip": "172.28.181.43",
+      "role": "Standby copy of orders",
+      "lore": "Takes no orders and keeps every one.",
+      "hw": "Linux · 8 vCPU · 48 GB",
+      "links": [],
+      "reaches": [
+        "dal-core-1"
+      ],
+      "x": 22.26,
+      "y": 35.6
+    },
+    {
+      "id": "warehouse-dr",
+      "name": "WAREHOUSE DR",
+      "kind": "vm",
+      "zone": "dr",
+      "parent": "dal-hv-2",
+      "premise": "fh-dal-cage",
+      "ip": "172.28.181.44",
+      "role": "Standby copy of the warehouse",
+      "lore": "Knows where every pallet was fifteen minutes ago.",
+      "hw": "Linux · 8 vCPU · 32 GB",
+      "links": [],
+      "reaches": [
+        "dal-core-1"
+      ],
+      "x": 23.66,
+      "y": 36.99
     }
   ],
   "routes": [
@@ -1401,7 +3424,22 @@
     },
     {
       "from": "router",
-      "to": "yard-gateway",
+      "to": "chi-fw-1",
+      "kind": "edge"
+    },
+    {
+      "from": "router",
+      "to": "dc-switch",
+      "kind": "vlan"
+    },
+    {
+      "from": "dc-switch",
+      "to": "dc-ap",
+      "kind": "vlan"
+    },
+    {
+      "from": "yard-gateway",
+      "to": "chi-fw-1",
       "kind": "edge"
     },
     {
@@ -1415,8 +3453,8 @@
       "kind": "vlan"
     },
     {
-      "from": "router",
-      "to": "showroom-gateway",
+      "from": "showroom-gateway",
+      "to": "chi-fw-1",
       "kind": "edge"
     },
     {
@@ -1428,6 +3466,221 @@
       "from": "showroom-switch",
       "to": "showroom-box",
       "kind": "vlan"
+    },
+    {
+      "from": "mexicali-gateway",
+      "to": "chi-fw-1",
+      "kind": "edge"
+    },
+    {
+      "from": "mexicali-gateway",
+      "to": "mexicali-switch",
+      "kind": "vlan"
+    },
+    {
+      "from": "mexicali-switch",
+      "to": "mexicali-box",
+      "kind": "vlan"
+    },
+    {
+      "from": "mexicali-switch",
+      "to": "mexicali-ap",
+      "kind": "vlan"
+    },
+    {
+      "from": "stlouis-gateway",
+      "to": "chi-fw-1",
+      "kind": "edge"
+    },
+    {
+      "from": "stlouis-gateway",
+      "to": "stlouis-switch",
+      "kind": "vlan"
+    },
+    {
+      "from": "stlouis-switch",
+      "to": "stlouis-box",
+      "kind": "vlan"
+    },
+    {
+      "from": "stlouis-switch",
+      "to": "stlouis-ap",
+      "kind": "vlan"
+    },
+    {
+      "from": "valencia-gateway",
+      "to": "chi-fw-1",
+      "kind": "edge"
+    },
+    {
+      "from": "valencia-gateway",
+      "to": "valencia-switch",
+      "kind": "vlan"
+    },
+    {
+      "from": "valencia-switch",
+      "to": "valencia-box",
+      "kind": "vlan"
+    },
+    {
+      "from": "valencia-switch",
+      "to": "valencia-ap",
+      "kind": "vlan"
+    },
+    {
+      "from": "curitiba-gateway",
+      "to": "chi-fw-1",
+      "kind": "edge"
+    },
+    {
+      "from": "curitiba-gateway",
+      "to": "curitiba-switch",
+      "kind": "vlan"
+    },
+    {
+      "from": "curitiba-switch",
+      "to": "curitiba-box",
+      "kind": "vlan"
+    },
+    {
+      "from": "curitiba-switch",
+      "to": "curitiba-ap",
+      "kind": "vlan"
+    },
+    {
+      "from": "chi-fw-1",
+      "to": "chi-core-1",
+      "kind": "vlan"
+    },
+    {
+      "from": "chi-fw-2",
+      "to": "chi-core-2",
+      "kind": "vlan"
+    },
+    {
+      "from": "chi-core-2",
+      "to": "chi-san",
+      "kind": "vlan"
+    },
+    {
+      "from": "chi-core-2",
+      "to": "chi-vault",
+      "kind": "vlan"
+    },
+    {
+      "from": "chi-core-1",
+      "to": "chi-hv-1",
+      "kind": "vlan"
+    },
+    {
+      "from": "chi-core-1",
+      "to": "chi-hv-2",
+      "kind": "vlan"
+    },
+    {
+      "from": "chi-core-1",
+      "to": "chi-hv-3",
+      "kind": "vlan"
+    },
+    {
+      "from": "chi-core-1",
+      "to": "identity",
+      "kind": "vlan"
+    },
+    {
+      "from": "chi-core-1",
+      "to": "erp",
+      "kind": "vlan"
+    },
+    {
+      "from": "chi-core-1",
+      "to": "orders",
+      "kind": "vlan"
+    },
+    {
+      "from": "chi-core-1",
+      "to": "warehouse",
+      "kind": "vlan"
+    },
+    {
+      "from": "chi-core-1",
+      "to": "build",
+      "kind": "vlan"
+    },
+    {
+      "from": "chi-core-1",
+      "to": "watch",
+      "kind": "vlan"
+    },
+    {
+      "from": "dal-fw-1",
+      "to": "dal-core-1",
+      "kind": "vlan"
+    },
+    {
+      "from": "dal-fw-2",
+      "to": "dal-core-2",
+      "kind": "vlan"
+    },
+    {
+      "from": "dal-core-2",
+      "to": "dal-san",
+      "kind": "vlan"
+    },
+    {
+      "from": "dal-core-2",
+      "to": "dal-vault",
+      "kind": "vlan"
+    },
+    {
+      "from": "dal-core-1",
+      "to": "dal-hv-1",
+      "kind": "vlan"
+    },
+    {
+      "from": "dal-core-1",
+      "to": "dal-hv-2",
+      "kind": "vlan"
+    },
+    {
+      "from": "dal-core-1",
+      "to": "identity-dr",
+      "kind": "vlan"
+    },
+    {
+      "from": "dal-core-1",
+      "to": "erp-dr",
+      "kind": "vlan"
+    },
+    {
+      "from": "dal-core-1",
+      "to": "orders-dr",
+      "kind": "vlan"
+    },
+    {
+      "from": "dal-core-1",
+      "to": "warehouse-dr",
+      "kind": "vlan"
+    },
+    {
+      "from": "chi-fw-1",
+      "to": "internet",
+      "kind": "wan"
+    },
+    {
+      "from": "chi-fw-1",
+      "to": "dal-fw-1",
+      "kind": "edge"
+    },
+    {
+      "from": "chi-san",
+      "to": "dal-san",
+      "kind": "wan"
+    },
+    {
+      "from": "chi-vault",
+      "to": "dal-vault",
+      "kind": "wan"
     }
   ],
   "cables": [
@@ -1613,6 +3866,24 @@
       "id": "rack-showroom",
       "name": "Closet rack",
       "premise": "fh-show-closet"
+    },
+    {
+      "id": "rack-chi-a",
+      "name": "Rack A",
+      "premise": "fh-chi-cage",
+      "units": 42
+    },
+    {
+      "id": "rack-dal-a",
+      "name": "Rack A",
+      "premise": "fh-dal-cage",
+      "units": 42
+    },
+    {
+      "id": "rack-dal-b",
+      "name": "Rack B",
+      "premise": "fh-dal-cage",
+      "units": 42
     }
   ],
   "rack": [
@@ -1727,6 +3998,166 @@
       "name": "Shop Box",
       "node": "showroom-box",
       "desc": "On the floor shelf, behind a grille."
+    },
+    {
+      "rack": "rack-chi-a",
+      "u": "U42",
+      "size": 1,
+      "name": "Chicago Firewall 1",
+      "node": "chi-fw-1",
+      "desc": "Takes every office's tunnel."
+    },
+    {
+      "rack": "rack-chi-a",
+      "u": "U41",
+      "size": 1,
+      "name": "Chicago Firewall 2",
+      "node": "chi-fw-2",
+      "desc": "Takes them when the first one will not."
+    },
+    {
+      "rack": "rack-chi-a",
+      "u": "U40",
+      "size": 1,
+      "name": "Chicago Core 1",
+      "node": "chi-core-1",
+      "desc": "Twenty-five gigabit to everything below."
+    },
+    {
+      "rack": "rack-chi-a",
+      "u": "U39",
+      "size": 1,
+      "name": "Chicago Core 2",
+      "node": "chi-core-2",
+      "desc": "Its pair, cabled the other way round."
+    },
+    {
+      "rack": "rack-chi-a",
+      "u": "U38",
+      "size": 1,
+      "name": "Patch Panel",
+      "node": "",
+      "desc": "The cross-connects, labelled at both ends."
+    },
+    {
+      "rack": "rack-chi-a",
+      "u": "U33–34",
+      "size": 2,
+      "name": "Chicago Hypervisor 1",
+      "node": "chi-hv-1",
+      "desc": "Identity and ERP."
+    },
+    {
+      "rack": "rack-chi-a",
+      "u": "U31–32",
+      "size": 2,
+      "name": "Chicago Hypervisor 2",
+      "node": "chi-hv-2",
+      "desc": "Orders and the warehouse."
+    },
+    {
+      "rack": "rack-chi-a",
+      "u": "U29–30",
+      "size": 2,
+      "name": "Chicago Hypervisor 3",
+      "node": "chi-hv-3",
+      "desc": "The build server and the watch."
+    },
+    {
+      "rack": "rack-chi-a",
+      "u": "U21–24",
+      "size": 4,
+      "name": "Chicago Storage",
+      "node": "chi-san",
+      "desc": "Twenty-four bays, twenty filled."
+    },
+    {
+      "rack": "rack-chi-a",
+      "u": "U17–18",
+      "size": 2,
+      "name": "Chicago Vault",
+      "node": "chi-vault",
+      "desc": "Backups, kept for ninety days."
+    },
+    {
+      "rack": "rack-dal-a",
+      "u": "U42",
+      "size": 1,
+      "name": "Texas Firewall 1",
+      "node": "dal-fw-1",
+      "desc": "One tunnel, to Chicago."
+    },
+    {
+      "rack": "rack-dal-a",
+      "u": "U41",
+      "size": 1,
+      "name": "Texas Firewall 2",
+      "node": "dal-fw-2",
+      "desc": "Its pair."
+    },
+    {
+      "rack": "rack-dal-a",
+      "u": "U40",
+      "size": 1,
+      "name": "Texas Core 1",
+      "node": "dal-core-1",
+      "desc": "As in Chicago, port for port."
+    },
+    {
+      "rack": "rack-dal-a",
+      "u": "U39",
+      "size": 1,
+      "name": "Texas Core 2",
+      "node": "dal-core-2",
+      "desc": "Its pair."
+    },
+    {
+      "rack": "rack-dal-a",
+      "u": "U38",
+      "size": 1,
+      "name": "Patch Panel",
+      "node": "",
+      "desc": "Two cables cross to Rack B."
+    },
+    {
+      "rack": "rack-dal-a",
+      "u": "U33–34",
+      "size": 2,
+      "name": "Texas Hypervisor 1",
+      "node": "dal-hv-1",
+      "desc": "Identity and ERP, waiting."
+    },
+    {
+      "rack": "rack-dal-a",
+      "u": "U31–32",
+      "size": 2,
+      "name": "Texas Hypervisor 2",
+      "node": "dal-hv-2",
+      "desc": "Orders and the warehouse, waiting."
+    },
+    {
+      "rack": "rack-dal-b",
+      "u": "U38",
+      "size": 1,
+      "name": "Patch Panel",
+      "node": "",
+      "desc": "From Rack A."
+    },
+    {
+      "rack": "rack-dal-b",
+      "u": "U21–24",
+      "size": 4,
+      "name": "Texas Storage",
+      "node": "dal-san",
+      "desc": "Chicago's storage, fifteen minutes behind."
+    },
+    {
+      "rack": "rack-dal-b",
+      "u": "U17–18",
+      "size": 2,
+      "name": "Texas Vault",
+      "node": "dal-vault",
+      "desc": "A second copy of the backups."
     }
   ],
   "vms": [
@@ -1770,6 +4201,87 @@
       "demand_gb": 3.4,
       "state": "on",
       "dynamic": "3–7"
+    },
+    {
+      "id": "identity",
+      "host": "chi-hv-1",
+      "vcpu": 4,
+      "ram_gb": 16,
+      "demand_gb": 9.5,
+      "state": "on"
+    },
+    {
+      "id": "erp",
+      "host": "chi-hv-1",
+      "vcpu": 16,
+      "ram_gb": 96,
+      "demand_gb": 71.0,
+      "state": "on"
+    },
+    {
+      "id": "orders",
+      "host": "chi-hv-2",
+      "vcpu": 8,
+      "ram_gb": 48,
+      "demand_gb": 30.2,
+      "state": "on"
+    },
+    {
+      "id": "warehouse",
+      "host": "chi-hv-2",
+      "vcpu": 8,
+      "ram_gb": 32,
+      "demand_gb": 18.4,
+      "state": "on"
+    },
+    {
+      "id": "build",
+      "host": "chi-hv-3",
+      "vcpu": 16,
+      "ram_gb": 64,
+      "demand_gb": 22.0,
+      "state": "on",
+      "dynamic": "16–64"
+    },
+    {
+      "id": "watch",
+      "host": "chi-hv-3",
+      "vcpu": 4,
+      "ram_gb": 24,
+      "demand_gb": 15.1,
+      "state": "on"
+    },
+    {
+      "id": "identity-dr",
+      "host": "dal-hv-1",
+      "vcpu": 4,
+      "ram_gb": 16,
+      "demand_gb": 4.2,
+      "state": "on"
+    },
+    {
+      "id": "erp-dr",
+      "host": "dal-hv-1",
+      "vcpu": 16,
+      "ram_gb": 96,
+      "demand_gb": 12.5,
+      "state": "on"
+    },
+    {
+      "id": "orders-dr",
+      "host": "dal-hv-2",
+      "vcpu": 8,
+      "ram_gb": 48,
+      "demand_gb": 6.0,
+      "state": "on"
+    },
+    {
+      "id": "warehouse-dr",
+      "host": "dal-hv-2",
+      "vcpu": 8,
+      "ram_gb": 32,
+      "demand_gb": 4.8,
+      "state": "on"
     }
   ],
   "signals": {
@@ -1790,7 +4302,27 @@
       "Yard gateway": "yard-gateway",
       "Gate log": "yard-box",
       "Showroom gateway": "showroom-gateway",
-      "Stock": "showroom-box"
+      "Stock": "showroom-box",
+      "Mexicali gateway": "mexicali-gateway",
+      "Work orders": "mexicali-box",
+      "St. Louis gateway": "stlouis-gateway",
+      "Dock schedule": "stlouis-box",
+      "Valencia gateway": "valencia-gateway",
+      "Samples": "valencia-box",
+      "Curitiba gateway": "curitiba-gateway",
+      "Edge tests": "curitiba-box",
+      "Chicago firewall": "chi-fw-1",
+      "Chicago storage": "chi-san",
+      "Chicago vault": "chi-vault",
+      "Identity": "identity",
+      "ERP": "erp",
+      "Orders": "orders",
+      "Warehouse": "warehouse",
+      "Build": "build",
+      "Watch": "watch",
+      "Texas firewall": "dal-fw-1",
+      "Texas storage": "dal-san",
+      "Texas vault": "dal-vault"
     },
     "drift_ignore": [
       "cold-copy",
@@ -2058,7 +4590,7 @@
     {
       "name": "*.home.example",
       "exposure": "internal",
-      "note": "Ours, and only from inside the workshop."
+      "note": "Ours, and only from inside our own sites."
     },
     {
       "name": "www.home.example",
@@ -2072,16 +4604,6 @@
     }
   ],
   "regions": [
-    {
-      "id": "workshop-floor",
-      "name": "Workshop floor",
-      "map": "demo-lab-server-room.webp",
-      "x": 56.0,
-      "y": 8.0,
-      "w": 36.0,
-      "h": 36.0,
-      "auto": true
-    },
     {
       "id": "plan-hq-ground",
       "name": "Ground floor",

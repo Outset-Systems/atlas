@@ -33,7 +33,7 @@ def _todo(now):
                 if p["exploited"]:
                     items.append(f"Upgrade {p['package']} on {h['hostname'].replace('-', ' ').upper()}: "
                                  f"{p['exploited'][0]['id']} is on the KEV list.")
-    items += ["Move PRINT FARM onto the newer firmware.", "Remove the fob of the member who moved away."]
+    items += ["Move PRINT FARM onto the newer firmware.", "Remove the fob of the colleague who moved away."]
     return "".join(f"{i}. {t}\n" for i, t in enumerate(items, start=1))
 
 
@@ -46,7 +46,7 @@ def security(now=None):
 _An invented report for the demo lab. Nothing here describes a real network._
 
 - week of {week}
-- compiled for the Fernhill Workshop committee when this page was opened
+- compiled for Fernhill IT operations when this page was opened
 - the weather at WEB BOX: ordinary
 
 ## The hosted box
@@ -60,16 +60,16 @@ CrowdSec on WEB BOX read 640,000 log lines and raised 73 alerts.
 
 27 addresses are banned now. No ban was lifted by hand.
 
-## The building
+## Our sites
 
-- members' Wi-Fi tried to reach a machine 4 times and was refused each time
-- the decoy share on MINI B was touched once, by a committee member's scanner
+- staff Wi-Fi tried to reach a machine 4 times and was refused each time
+- the decoy share on MINI B was touched once, by a staff member's scanner
 - every door opening matched a booking and a fob
 
 ## Exposed services
 
 Two names answer from the internet: the website and the newsletter, both on
-WEB BOX. The building publishes nothing.
+WEB BOX. Fernhill publishes nothing.
 
 {_flaws(now)}
 ## Backups

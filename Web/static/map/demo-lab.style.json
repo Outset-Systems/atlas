@@ -1,0 +1,11 @@
+{
+  "label": "Fernhill",
+  "bright": true,
+  "geo": {
+    "west": -180,
+    "east": 180,
+    "north": 84,
+    "south": -58
+  },
+  "night": "demo-lab-dark.webp"
+}

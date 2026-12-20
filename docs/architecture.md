@@ -65,6 +65,7 @@ Web/                  the app (this is what the image runs)
   mcp_tools.py        the tools an AI agent may call (the endpoint is api/v2/mcp.py)
   openapi.py          builds the OpenAPI document for what a token can read
   chart_catalogue.py  the chart windows, and the catalogue the chart packs make
+  sla_report.py       the uptime report: the sums, the CSV and the page that prints
   chart_packs.py      reads the chart packs (chartpacks/ and the data directory's) and refuses a bad one
 relay/                optional push agent that runs on another machine
 demo-lab/             the invented demo lab

@@ -53,7 +53,7 @@ PREFIX_ROLES = ["prefix", "container", "reserved"]
 RANGE_KINDS = ["dhcp", "reserved"]
 PREMISE_LEVELS = ["site", "building", "floor", "room", "desk"]
 PREMISE_KINDS = ["", "office", "cubicle", "conference", "idf", "mdf", "server-room",
-                 "print", "storage", "other"]
+                 "print", "storage", "datacenter", "other"]
 DEVICE_KINDS = ["", "server", "switch", "router", "firewall", "ap", "storage", "laptop",
                 "desktop", "kiosk", "printer", "scanner", "mfp", "phone", "display",
                 "room-system", "camera", "iot", "other"]
@@ -279,7 +279,7 @@ SECTIONS = {
             f("parent", "ref", ref="premises", label="Inside",
               help="Blank only for a site. Otherwise a premise of a broader level."),
             f("kind", "select", options=PREMISE_KINDS, default="",
-              help="For a room or a desk: a conference room, a cubicle, an IDF …"),
+              help="What a room or a desk is (a conference room, a cubicle, an IDF …), or a site that is a data centre."),
             f("region", "ref", ref="regions", label="Plan",
               help="The zoom map that is this premise's plan (a site plan, a floor plan)."),
             f("x", "percent", label="Left",

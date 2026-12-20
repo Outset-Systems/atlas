@@ -1150,3 +1150,15 @@ icon's shape, in the host's own colour, and its card shows the icon. An emblem a
 
 `"bright": true` tells the Atlas the picture is a light one. Names then sit on a dark plate, and the
 picture dims while the network layer is up or a host is split into its services.
+
+`"geo": {"west": -180, "east": 180, "north": 84, "south": -58}` says the picture is a map of the
+world and where on earth its edges are, in degrees: west and east from -180 to 180, south and
+north from -90 to 90, west less than east and south less than north. The picture must be drawn
+plate carree (equal steps of longitude and latitude) between those edges. A picture with `geo`
+gets its sites marked on the 2D map where they are, from each site's latitude and longitude,
+instead of where a host is dragged. Anything less than four such numbers is no `geo` at all.
+
+`"night": "my-map-dark.webp"` names the picture to show instead under a dark scheme. It is a file
+name, not a path: the night picture sits beside the style file and its day picture, in the same
+folder, and must be the same size in pixels as the day picture; one of another size is not shown
+and the day picture stays. The night picture is not offered as a backdrop of its own.

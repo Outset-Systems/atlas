@@ -346,6 +346,12 @@ def _schemas():
                 "logos": _ANY_OBJECT,
                 "words": _ANY_OBJECT,
                 "tripwire": {"type": "string"},
+                "geo": {"type": ["object", "null"], "description": (
+                    "Where on earth the picture's edges are (`west`, `east`, `north`, `south`, degrees), "
+                    "so sites are marked on it where they are; null for a picture that is not of the world."),
+                    "properties": {k: {"type": "number"} for k in ("west", "east", "north", "south")}},
+                "night": {"type": ["string", "null"], "description": (
+                    "Where its picture for a dark scheme is served, the same size; null when it has none.")},
             }}}}},
         "Signals": {
             "type": "object", "additionalProperties": True,

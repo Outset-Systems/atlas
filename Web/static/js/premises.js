@@ -467,6 +467,13 @@ export function premiseList() {
 }
 addEventListener('atlas:premise-pick', (e) => openPremise(String(e.detail?.id || '')));
 
+export function openOnWorld(id) {
+  if (crumbDoes({ level: tree().ix.byId.get(id)?.level, seen: groundSeen(A.DATA) }) !== 'world') return false;
+  dispatchEvent(new CustomEvent('atlas:see-ground', { detail: { ground: 'world' } }));
+  openPremise(id, { exact: true });
+  return true;
+}
+
 bar?.addEventListener('click', (e) => {
   if (e.target.closest('.pm-open')) {
     menuOpen = !menuOpen;
@@ -501,11 +508,7 @@ bar?.addEventListener('click', (e) => {
   const row = e.target.closest('[data-premise]');
   if (!row) return;
   const crumb = row.classList.contains('rl-crumb');
-  if (crumb && crumbDoes({ level: tree().ix.byId.get(row.dataset.premise)?.level, seen: groundSeen(A.DATA) }) === 'world') {
-    dispatchEvent(new CustomEvent('atlas:see-ground', { detail: { ground: 'world' } }));
-    openPremise(row.dataset.premise, { exact: true });
-    return;
-  }
+  if (crumb && openOnWorld(row.dataset.premise)) return;
   if (crumb && !dispatchEvent(new CustomEvent('atlas:site-crumb', { cancelable: true, detail: { id: row.dataset.premise } }))) return;
   openPremise(row.dataset.premise, { exact: crumb });
 });

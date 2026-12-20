@@ -26,9 +26,183 @@ export function worldSites(index, where, nodes, stateOf = () => null) {
       buildings: (index.children.get(p.id) || []).filter((c) => c.level === 'building').length,
       trouble: states.filter((s) => s === 'down' || s === 'degraded').length, unheard: states.filter((s) => s === 'unheard').length,
       worst: ['down', 'degraded'].find((s) => states.includes(s)) || '',
+      kind: p.kind === 'datacenter' ? 'datacenter' : '',
     });
   }
   return out;
+}
+
+const EARTH_KM = 6371;
+const RAD = Math.PI / 180;
+const unit = (lat, lon) => {
+  const la = lat * RAD, lo = lon * RAD;
+  return [Math.cos(la) * Math.cos(lo), Math.cos(la) * Math.sin(lo), Math.sin(la)];
+};
+export function spreadKm(sites) {
+  const list = (Array.isArray(sites) ? sites : []).filter((s) => s && Number.isFinite(s.lat) && Number.isFinite(s.lon));
+  let best = 0;
+  for (let i = 0; i < list.length; i++) {
+    const a = unit(list[i].lat, list[i].lon);
+    for (let j = i + 1; j < list.length; j++) {
+      const b = unit(list[j].lat, list[j].lon);
+      const dot = Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]));
+      best = Math.max(best, Math.acos(dot) * EARTH_KM);
+    }
+  }
+  return best;
+}
+export const GLOBE_MIN_KM = 500;
+export const globeApplies = (sites) => spreadKm(sites) > GLOBE_MIN_KM;
+
+export function greatArc(a, b, steps = 48) {
+  const va = unit(a[1], a[0]), vb = unit(b[1], b[0]);
+  const dot = Math.max(-1, Math.min(1, va[0] * vb[0] + va[1] * vb[1] + va[2] * vb[2]));
+  const ang = Math.acos(dot);
+  if (ang < 1e-9 || Math.PI - ang < 1e-9) return [a, b];
+  const sin = Math.sin(ang);
+  const out = [[a[0], a[1]]];
+  for (let i = 1; i <= steps; i++) {
+    const t = i / steps, ka = Math.sin((1 - t) * ang) / sin, kb = Math.sin(t * ang) / sin;
+    const x = ka * va[0] + kb * vb[0], y = ka * va[1] + kb * vb[1], z = ka * va[2] + kb * vb[2];
+    let lon = Math.atan2(y, x) / RAD;
+    const prev = out[i - 1][0];
+    while (lon - prev > 180) lon -= 360;
+    while (lon - prev < -180) lon += 360;
+    out.push([lon, Math.asin(Math.max(-1, Math.min(1, z))) / RAD]);
+  }
+  return out;
+}
+
+const CAP_EXACT = 40;
+const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const norm3 = (v) => { const l = Math.hypot(v[0], v[1], v[2]); return l > 1e-12 ? [v[0] / l, v[1] / l, v[2] / l] : null; };
+function smallestCap(vs) {
+  const pts = [];
+  for (const v of vs) if (!pts.some((q) => dot3(q, v) > 1 - 1e-15)) pts.push(v);
+  if (!pts.length) return null;
+  const holds = (c, cos) => pts.every((v) => dot3(c, v) >= cos - 1e-12);
+  let best = null;
+  const offer = (c) => {
+    if (!c) return;
+    const cos = Math.min(...pts.map((v) => dot3(c, v)));
+    if (cos > 1e-9 && (!best || cos > best.cos) && holds(c, cos)) best = { c, cos };
+  };
+  if (pts.length === 1) return { c: pts[0], cos: 1 };
+  if (pts.length > CAP_EXACT) {
+    let c = norm3(pts.reduce((m, v) => [m[0] + v[0], m[1] + v[1], m[2] + v[2]], [0, 0, 0]));
+    if (!c) return null;
+    for (let k = 1; k <= 2000; k++) {
+      let far = pts[0];
+      for (const v of pts) if (dot3(c, v) < dot3(c, far)) far = v;
+      const t = 1 / (k + 1);
+      c = norm3([c[0] + (far[0] - c[0]) * t, c[1] + (far[1] - c[1]) * t, c[2] + (far[2] - c[2]) * t]) || c;
+    }
+    offer(c);
+    return best;
+  }
+  for (let i = 0; i < pts.length; i++) {
+    for (let j = i + 1; j < pts.length; j++) {
+      const a = pts[i], b = pts[j];
+      offer(norm3([a[0] + b[0], a[1] + b[1], a[2] + b[2]]));
+      for (let k = j + 1; k < pts.length; k++) {
+        const q = pts[k];
+        const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], w = [q[0] - a[0], q[1] - a[1], q[2] - a[2]];
+        const n = norm3([u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]);
+        if (n) { offer(n); offer([-n[0], -n[1], -n[2]]); }
+      }
+    }
+  }
+  return best;
+}
+
+export function globeMargin(sites, center, zoom, vh) {
+  const list = (Array.isArray(sites) ? sites : []).filter((s) => s && Number.isFinite(s.lat) && Number.isFinite(s.lon));
+  const [lon, lat] = center;
+  const cam = 1.5 * vh, drawn = (512 * 2 ** zoom) / (2 * Math.PI * Math.cos(lat * RAD));
+  const face = Math.acos(drawn / (drawn + cam)) / RAD;
+  const c = unit(lat, lon);
+  const farthest = list.reduce((m, s) => Math.max(m, Math.acos(Math.max(-1, Math.min(1, dot3(c, unit(s.lat, s.lon))))) / RAD), 0);
+  return face - farthest;
+}
+
+export function globeView(sites, vw, vh) {
+  const list = (Array.isArray(sites) ? sites : []).filter((s) => s && Number.isFinite(s.lat) && Number.isFinite(s.lon));
+  const want = (Math.min(vw, vh) * 0.82) / 2, cam = 1.5 * vh;
+  const radius = (want * want) / cam + Math.sqrt((want ** 4) / (cam * cam) + want * want);
+  const zoomAt = (lat) => {
+    const zoom = Math.log2((radius * 2 * Math.PI * Math.cos(lat * RAD)) / 512);
+    return Math.max(0.6, Math.min(3, Number.isFinite(zoom) ? zoom : 0.6));
+  };
+  const marginAt = (center, zoom) => globeMargin(list, center, zoom, vh);
+  let center;
+  const cap = list.length ? smallestCap(list.map((s) => unit(s.lat, s.lon))) : null;
+  if (cap) {
+    const lat = Math.asin(Math.max(-1, Math.min(1, cap.c[2]))) / RAD;
+    center = [Math.atan2(cap.c[1], cap.c[0]) / RAD, lat];
+    const held = [center[0], Math.max(-50, Math.min(50, lat))];
+    const unfloored = Math.log2((radius * 2 * Math.PI * Math.cos(lat * RAD)) / 512) >= 0.6;
+    if (held[1] !== lat && (!unfloored || marginAt(held, zoomAt(held[1])) >= 10)) center = held;
+  } else {
+    let x = 0, y = 0, z = 0;
+    for (const s of list) { const v = unit(s.lat, s.lon); x += v[0]; y += v[1]; z += v[2]; }
+    const n = list.length || 1;
+    x /= n; y /= n; z /= n;
+    if (!list.length) center = [0, 20];
+    else if (Math.hypot(x, y, z) < 0.05) center = [list[0].lon, 20];
+    else {
+      const lat = Math.asin(z / Math.hypot(x, y, z)) / RAD;
+      center = [Math.atan2(y, x) / RAD, Math.max(-50, Math.min(50, lat))];
+    }
+  }
+  const zoom = zoomAt(center[1]);
+  return { center, zoom, margin: marginAt(center, zoom) };
+}
+
+export const SWAY_PERIOD_S = 90;
+export function swayAmplitude(margin) {
+  const a = Math.min(20, Math.max(0, margin - 6));
+  return Number.isFinite(a) && a >= 2 ? a : 0;
+}
+export function swayLon(lon0, amplitude, t) {
+  const lon = lon0 + amplitude * Math.sin((2 * Math.PI * t) / SWAY_PERIOD_S);
+  return ((lon + 540) % 360) - 180;
+}
+
+const NAME_GAP = 23;
+export function globeNames(points, vw, { right = vw, left = 0 } = {}) {
+  const list = (Array.isArray(points) ? points : []).filter((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y));
+  const sides = new Map(labelSides(list).map((s) => [s.id, s.side]));
+  const sideOf = (p) => {
+    const w = p.w || 0;
+    const overRight = Math.max(0, p.x + NAME_GAP + w - right), overLeft = Math.max(0, left - (p.x - NAME_GAP - w));
+    const want = sides.get(p.id) === 'left' || overRight > 0 ? 'left' : 'right';
+    if (want === 'left' && overLeft > 0) return overRight < overLeft ? 'right' : 'left';
+    return want;
+  };
+  const order = [...list].sort((a, b) => (b.weight || 0) - (a.weight || 0) ||
+    String(a.name ?? a.id).localeCompare(String(b.name ?? b.id)));
+  const placed = [], out = new Map();
+  const hits = (a, q) => a.l < q.r && q.l < a.r && a.t < q.b && q.t < a.b;
+  const rings = list.map((p) => ({ id: p.id, l: p.x - 11, r: p.x + 11, t: p.y - 11, b: p.y + 11 }));
+  for (const p of order) {
+    const side = sideOf(p);
+    const w = p.w || 0, h = p.h || 0;
+    const box = side === 'left'
+      ? { l: p.x - NAME_GAP - w, r: p.x - NAME_GAP, t: p.y - h / 2, b: p.y + h / 2 }
+      : { l: p.x + NAME_GAP, r: p.x + NAME_GAP + w, t: p.y - h / 2, b: p.y + h / 2 };
+    const shown = !placed.some((q) => hits(box, q)) && !rings.some((q) => q.id !== p.id && hits(box, q));
+    if (shown) placed.push(box);
+    out.set(p.id, { id: p.id, side, shown });
+  }
+  return list.map((p) => out.get(p.id));
+}
+
+export function geoSpot(geo, lat, lon) {
+  if (!geo || ![geo.west, geo.east, geo.north, geo.south].every((v) => typeof v === 'number' && Number.isFinite(v))) return null;
+  if (!(geo.west < geo.east) || !(geo.south < geo.north)) return null;
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+  if (lon < geo.west || lon > geo.east || lat < geo.south || lat > geo.north) return null;
+  return { x: ((lon - geo.west) / (geo.east - geo.west)) * 100, y: ((geo.north - lat) / (geo.north - geo.south)) * 100 };
 }
 
 

@@ -106,6 +106,80 @@ def check_history_read(key):
     return no_store(make_response(jsonify(payload)))
 
 
+BAD_TARGET = {"error": "target is a percentage above 0 and at most 100, with two decimals at most"}
+BAD_FORMAT = {"error": "format is json or csv"}
+
+
+def uptime_report(days, target):
+    import sla_report
+    data, _, _ = atlas().dataset()
+    groups = viewer_groups()
+    hidden = hidden_node_ids(data, groups)
+    monitors = visible_monitors(data, groups)
+    nodes = {n["id"]: n for n in data.get("nodes") or [] if isinstance(n, dict) and n.get("id")}
+    things = []
+    for t in watch.targets(data):
+        if t.kind in watch.SHADOW_KINDS or not _visible(data, t, groups, hidden, monitors):
+            continue
+        node = nodes.get(t.place) or {}
+        host = str(node.get("name") or t.place)
+        if t.kind == authority.PLACE:
+            things.append({"kind": "host", "name": host, "host": "", "key": t.key,
+                           "ckey": t.ckey, "every": t.every})
+            continue
+        label = next((str(link.get("label") or "") for link in (node.get("links") or [])
+                      if isinstance(link, dict) and service_key(t.place, link) == t.key), "")
+        things.append({"kind": "service", "name": label or t.key, "host": host, "key": t.key,
+                       "ckey": t.ckey, "every": t.every})
+    now = time.time()
+    if demofigures.enabled():
+        since = watch_history.hour_floor(now) - (days * 24 - 1) * 3600
+        totals = {th["ckey"]: sla_report.totals_from_hours(
+            demofigures.check_history(th["ckey"], days, int(now)).get("hours"), since) for th in things}
+    else:
+        totals = watch_history.window_totals([th["ckey"] for th in things], days, now=now)
+    meta = data.get("meta") if isinstance(data.get("meta"), dict) else {}
+    return sla_report.build(things, totals, days, target, now=now,
+                            title=str(meta.get("title") or ""), kept=totals is not None)
+
+
+def uptime_report_args():
+    import sla_report
+    try:
+        days = int(request.args.get("days", str(sla_report.DEFAULT_DAYS)))
+    except (TypeError, ValueError):
+        return None, None, BAD_DAYS
+    if days not in watch_history.ALLOWED_DAYS:
+        return None, None, BAD_DAYS
+    target = sla_report.target_of(request.args.get("target", str(sla_report.DEFAULT_TARGET)))
+    if target is None:
+        return None, None, BAD_TARGET
+    return days, target, None
+
+
+@bp.route("/reports/uptime")
+def uptime_report_read():
+    import sla_report
+    days, target, problem = uptime_report_args()
+    if problem:
+        return no_store(make_response(jsonify(problem), 400))
+    fmt = request.args.get("format", "json")
+    if fmt not in ("json", "csv"):
+        return no_store(make_response(jsonify(BAD_FORMAT), 400))
+    try:
+        report = uptime_report(days, target)
+    except (OSError, ValueError) as e:
+        log.error("v2 uptime report: lab data unreadable: %s", type(e).__name__)
+        return no_store(make_response(jsonify(UNREADABLE), 500))
+    if fmt == "json":
+        return no_store(jsonify(report))
+    resp = make_response(("\ufeff" + sla_report.to_csv(report)).encode("utf-8"))
+    resp.headers["Content-Type"] = "text/csv; charset=utf-8"
+    resp.headers["Content-Disposition"] = f'attachment; filename="{sla_report.filename(report)}"'
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    return no_store(resp)
+
+
 @bp.route("/checks/<path:key>")
 def check_read(key):
     try:

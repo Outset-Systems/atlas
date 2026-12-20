@@ -32,6 +32,7 @@ import './regions.js';
 import './premises.js';
 import { applyOverrides } from './places.js';
 import './worldmap.js';
+import './picture-sites.js';
 import './map-editor.js';
 import './map-look.js';
 import './location-set.js';

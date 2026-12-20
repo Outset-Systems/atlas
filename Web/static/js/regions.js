@@ -5,6 +5,7 @@ import * as M from './region-model.js';
 import { groundSeen } from './worldmap-model.js';
 import { regionKey, describe } from './keys-model.js';
 import { chosenStyle, ownLook, refreshStyle, styleName } from './table.js';
+import { picture } from './picture-state.js';
 
 const stage = $('stage');
 const framesEl = $('region-frames');
@@ -519,6 +520,7 @@ A.regionFloor = () => {
   floorReached(gap > QUIET_MS);
 };
 A.inRegion = () => Boolean(level);
+picture.regionBright = () => Boolean(level) && !level.drawn && MAPS_BY_NAME?.[level.map]?.bright === true;
 A.leaveToMap = () => leaveTo(null, { home: true });
 
 locator.addEventListener('click', () => leaveOne());

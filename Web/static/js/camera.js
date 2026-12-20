@@ -4,6 +4,7 @@ import { unproject } from './project.js';
 import * as model from './camera-model.js';
 import { mapKey, describe } from './keys-model.js';
 import { groundSeen } from './worldmap-model.js';
+import { picture } from './picture-state.js';
 
 const viewport = $('viewport');
 const stage = $('stage');
@@ -104,7 +105,8 @@ function placesMidX() {
 }
 
 function home(gliding = true) {
-  adopt(model.homeTarget(view(), placesMidX()));
+  const mid = placesMidX();
+  adopt(model.homeTarget(view(), picture.homeFocusX ? picture.homeFocusX(mid) : mid));
   apply(gliding);
 }
 A.home = home;

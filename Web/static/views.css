@@ -174,6 +174,7 @@ body.phone .nv-rail { display: none; }
 .nv-name-cell > .nv-row-more { margin-left: auto; }
 .nv-table:has(.nv-dx, .nv-asked) .nv-name-cell > .nv-row-more { margin-left: 0; }
 .nv-add-place { margin-left: 10px; }
+.nv-sla { margin-left: 10px; text-decoration: none; display: inline-block; }
 .nv-now.nv-mode-long { color: var(--sem-warn); font-weight: 600; }
 .nv-menu {
   position: fixed; z-index: 60; min-width: 230px; max-width: 320px;

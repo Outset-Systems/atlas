@@ -118,7 +118,13 @@ Every picture is in [the README](../README.md); every setting is in
   and when a certificate runs out), each on its own interval, keeping hourly
   rollups (`checks-history.db`) to draw a 30-day uptime bar and answer-time
   line on host cards and service panes: it asks only what is on the map, so it
-  still never scans. Prometheus and Loki fill the cards' vitals (CPU, memory,
+  still never scans. The **uptime report** (NODES, "Uptime report") sets every
+  built-in check you may see against a target over 24 hours, 7, 30 or 90 days:
+  what met it, what missed, failed answers and an estimate of time down. It
+  prints (and so saves as a PDF) and downloads as CSV. A verdict waits for the
+  same history an uptime alert rule does (12 answers across a quarter of the
+  window), maintenance windows are not taken out, and a service watched only
+  by another monitor is not in it, because Atlas keeps no history for it. Prometheus and Loki fill the cards' vitals (CPU, memory,
   disk and network) and charts. Charts come in packs, one per kind of stack
   (Traefik, CrowdSec, nginx, Caddy, switch ports, Windows hosts and more), and
   you can write a pack of your own as a file: see [Chart packs](chart-packs.md).

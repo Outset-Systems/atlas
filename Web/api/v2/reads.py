@@ -76,6 +76,8 @@ def maps_for_viewer():
             "places": mine(sidecar.get("places")),
             "zones": sidecar.get("zones") or {},
             "logos": mine(sidecar.get("logos")),
+            "geo": sidecar.get("geo"),
+            "night": mapart.night_url(name, sidecar["night"]) if sidecar.get("night") else None,
             "zoom": name in zoomed and name != default,
         })
     return out

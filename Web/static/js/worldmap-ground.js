@@ -1,6 +1,6 @@
 
 import { REDUCED, esc } from './config.js';
-import { BLOCK_MAX_M, SITE_VIEW, blockHead, blockUnsure, findBuildings, inRing, ownFilters, reachRing, tilesNeeded } from './worldmap-model.js';
+import { BLOCK_MAX_M, SITE_VIEW, blockHead, blockUnsure, findBuildings, globeMargin, globeNames, globeView, inRing, ownFilters, reachRing, swayAmplitude, swayLon, SWAY_PERIOD_S, tilesNeeded } from './worldmap-model.js';
 
 const BASE = new URL('./vendor/maplibre/', import.meta.url).href;
 const PICK_ZOOM = 18;
@@ -128,7 +128,26 @@ const LABEL_FACE = 'Alegreya Sans';
 
 const { zoom: SITE_ZOOM, pitch: SITE_PITCH, bearing: SITE_BEARING } = SITE_VIEW;
 
-export async function mountGround(host, { tilesUrl = '', overture = false, on = {} } = {}) {
+
+const GRATICULE = (() => {
+  const run = (from, to) => Array.from({ length: (to - from) / 5 + 1 }, (_, i) => from + i * 5);
+  const meridians = run(-180, 150).filter((lon) => lon % 30 === 0).map((lon) => run(-90, 90).map((lat) => [lon, lat]));
+  const parallels = [-60, -30, 0, 30, 60].map((lat) => run(-180, 180).map((lon) => [lon, lat]));
+  return { type: 'FeatureCollection', features: [...meridians, ...parallels].map((line) => (
+    { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: line } })) };
+})();
+
+function tint(colour, a) {
+  const m = /^#([0-9a-f]{6})$/i.exec(colour);
+  if (!m) return colour;
+  const n = parseInt(m[1], 16);
+  return `rgba(${n >> 16}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
+}
+
+const SWAY_REST_MS = 20000;
+const SWAY_STEP_MS = 33;
+
+export async function mountGround(host, { tilesUrl = '', overture = false, landUrl = '', bordersUrl = '', on = {} } = {}) {
   let m;
   try {
     m = await library();
@@ -249,6 +268,197 @@ export async function mountGround(host, { tilesUrl = '', overture = false, on = 
     return { w, h };
   }
 
+  let globeWanted = false, globeOn = false, globeAdded = false, globeStop = false, globeZoom = null;
+  let globeFloored = false;
+  const GLOBE_LAYERS = ['land', 'coast', 'borders', 'graticule'];
+  const fade = (top) => (tilesUrl ? ['interpolate', ['linear'], ['zoom'], 7, top, 10, 0] : top);
+  const meet = (far, near) => (tilesUrl ? ['interpolate', ['linear'], ['zoom'], 7, far, 10, near] : far);
+  function readInk() {
+    const abyss = token('--abyss', '#0D0B07'), surface = token('--surface', '#16120D');
+    const raised = token('--surface-2', '#1E1912'), line = token('--ink-line', '#3A342A');
+    const soft = token('--ink-soft', '#57503F');
+    return { abyss, line, soft, sea: meet(surface, abyss), land: meet(raised, surface) };
+  }
+  function addGlobeLayers() {
+    globeInk = readInk();
+    const { line, soft } = globeInk;
+    const below = tilesUrl && map.getLayer('earth') ? 'earth' : 'own';
+    if (landUrl) map.addSource('land', { type: 'geojson', data: landUrl });
+    if (bordersUrl) map.addSource('borders', { type: 'geojson', data: bordersUrl });
+    map.addSource('graticule', { type: 'geojson', data: GRATICULE });
+    const layers = [
+      ...(landUrl ? [
+        { id: 'land', type: 'fill', source: 'land', paint: { 'fill-color': globeInk.land } },
+        { id: 'coast', type: 'line', source: 'land', paint: { 'line-color': soft, 'line-width': 0.8, 'line-opacity': fade(1) } },
+      ] : []),
+      ...(bordersUrl ? [
+        { id: 'borders', type: 'line', source: 'borders', paint: { 'line-color': line, 'line-width': 0.6, 'line-opacity': fade(1) } },
+      ] : []),
+      { id: 'graticule', type: 'line', source: 'graticule', paint: { 'line-color': line, 'line-width': 0.4,
+        'line-opacity': ['interpolate', ['linear'], ['zoom'], 7, 0.6, 10, 0] } },
+    ];
+    for (const l of layers) map.addLayer(l, below);
+  }
+  let globeInk = null;
+  function inkGlobe() {
+    globeInk = readInk();
+    const ink = globeInk;
+    if (map.getLayer('land')) map.setPaintProperty('land', 'fill-color', ink.land);
+    if (map.getLayer('coast')) map.setPaintProperty('coast', 'line-color', ink.soft);
+    for (const id of ['borders', 'graticule']) if (map.getLayer(id)) map.setPaintProperty(id, 'line-color', ink.line);
+    map.setPaintProperty('ground', 'background-color', ink.sea);
+    map.setSky(skyFor());
+    tilesUnder(true);
+  }
+  function skyFor() {
+    const dim = token('--text-dim', '#8A8069');
+    const far = (c) => ['interpolate', ['linear'], ['zoom'], 4, c, 6, 'transparent'];
+    return { 'sky-color': far(tint(dim, 0.28)), 'horizon-color': far(tint(dim, 0.42)), 'fog-color': 'transparent',
+      'fog-ground-blend': 1, 'atmosphere-blend': 0 };
+  }
+  const TILE_FADE = { earth: 'fill-opacity', water: 'fill-opacity', roads: 'line-opacity', 'place-names': 'text-opacity' };
+  const TILE_TONE = { earth: 'land', water: 'sea' };
+  let tileInk = null;
+  function tilesUnder(on) {
+    for (const [id, prop] of Object.entries(TILE_FADE)) {
+      if (map.getLayer(id)) map.setPaintProperty(id, prop, on ? ['interpolate', ['linear'], ['zoom'], 7, 0, 10, 1] : undefined);
+    }
+    if (!tilesUrl || (!on && !tileInk)) return;
+    tileInk ??= Object.fromEntries(Object.keys(TILE_TONE).map((id) => [id, map.getPaintProperty(id, 'fill-color')]));
+    for (const [id, ink] of Object.entries(TILE_TONE)) {
+      if (map.getLayer(id)) map.setPaintProperty(id, 'fill-color', on ? globeInk[ink] : tileInk[id]);
+    }
+  }
+  function setGlobe(on) {
+    on = Boolean(on);
+    if (on === globeOn) return;
+    globeOn = on;
+    if (on && !globeAdded) { addGlobeLayers(); globeAdded = true; }
+    else if (on) inkGlobe();
+    map.setProjection({ type: on ? 'globe' : 'mercator' });
+    for (const id of GLOBE_LAYERS) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
+    map.setPaintProperty('ground', 'background-color', on ? globeInk.sea : token('--abyss', '#0D0B07'));
+    map.setSky(on ? skyFor() : undefined);
+    tilesUnder(on);
+    host.classList.toggle('wm-globe-on', on);
+    if (!on) { globeStop = false; host.classList.remove('wm-globe'); stopSway(); clearNames(); }
+  }
+  const schemeWatch = typeof MutationObserver === 'function' ? new MutationObserver(() => { if (globeOn) inkGlobe(); }) : null;
+  schemeWatch?.observe(document.documentElement, { attributes: true, attributeFilter: ['data-scheme'] });
+
+  let swayFrame = 0, swayLast = 0, swayRest = 0, swayFrom = 0, swayPhase = 0;
+  let swayA = 0, swayLon0 = 0, swayLat0 = 0;
+  const atGlobe = () => globeStop && !at;
+  const lat0 = (zoom, lat) => zoom - Math.log2(Math.cos(lat * Math.PI / 180));
+  const sphereZoom = () => lat0(map.getZoom(), map.getCenter().lat);
+  const atStop = () => atGlobe() && globeZoom != null && sphereZoom() <= globeZoom + 0.05;
+  function startSway() {
+    if (REDUCED || swayFrame || !atStop() || document.hidden) return;
+    clearTimeout(swayRest); swayRest = 0;
+    const c = map.getCenter();
+    const off = ((c.lng - swayLon0 + 540) % 360) - 180;
+    if (Math.abs(off) > swayA || Math.abs(c.lat - swayLat0) > 0.01) {
+      swayLon0 = c.lng; swayLat0 = c.lat; swayPhase = 0;
+      swayA = swayAmplitude(globeMargin(sites, [c.lng, c.lat], map.getZoom(), host.clientHeight));
+    } else swayPhase = swayA ? Math.asin(off / swayA) / (2 * Math.PI) * SWAY_PERIOD_S * 1000 : 0;
+    if (!swayA) return;
+    swayFrom = performance.now() - swayPhase;
+    swayLast = 0;
+    const tick = (now) => {
+      swayFrame = 0;
+      if (!atStop() || document.hidden) return;
+      if (!host.clientWidth || map.isMoving()) { rest(); return; }
+      if (now - swayLast >= SWAY_STEP_MS) {
+        swayLast = now;
+        framing = true;
+        try { map.jumpTo({ center: [swayLon(swayLon0, swayA, (now - swayFrom) / 1000), map.getCenter().lat] }); } finally { framing = false; }
+        nameSoon(now);
+      }
+      swayFrame = requestAnimationFrame(tick);
+    };
+    swayFrame = requestAnimationFrame(tick);
+  }
+  function stopSway() {
+    if (swayFrame) cancelAnimationFrame(swayFrame);
+    swayFrame = 0;
+    clearTimeout(swayRest); swayRest = 0;
+  }
+  function rest() {
+    stopSway();
+    if (REDUCED || !atGlobe()) return;
+    swayRest = setTimeout(() => { swayRest = 0; startSway(); }, SWAY_REST_MS);
+  }
+  const touched = () => { if (swayFrame || swayRest) rest(); };
+
+  const NAME_CLASSES = ['wm-name-left', 'wm-name-off'];
+  let namedAt = null, namedWhen = 0;
+  function clearNames() {
+    for (const mk of marks.values()) mk.getElement().classList.remove(...NAME_CLASSES);
+    namedAt = null;
+  }
+  function nameGlobe() {
+    if (!atGlobe()) return;
+    const box = host.getBoundingClientRect();
+    const column = document.querySelector('.zoom-stack');
+    const right = (column?.offsetWidth ? column.getBoundingClientRect().left : box.right) - box.left - 8;
+    const rail = document.getElementById('scenes-list');
+    const left = (rail?.offsetWidth ? rail.getBoundingClientRect().right : box.left) - box.left + 8;
+    for (const mk of marks.values()) mk.getElement().classList.remove(...NAME_CLASSES);
+    const points = [];
+    for (const s of sites) {
+      const el = marks.get(s.id)?.getElement();
+      if (!el) continue;
+      const name = el.querySelector('.wm-name');
+      if (!name || el.classList.contains('maplibregl-marker-covered')) continue;
+      const p = map.project([s.lon, s.lat]);
+      points.push({ id: s.id, name: s.name, x: p.x, y: p.y, w: name.offsetWidth, h: name.offsetHeight, weight: s.count || 0 });
+    }
+    for (const n of globeNames(points, box.width, { right, left })) {
+      const el = marks.get(n.id)?.getElement();
+      el?.classList.toggle('wm-name-left', n.side === 'left');
+      el?.classList.toggle('wm-name-off', !n.shown);
+    }
+    namedAt = points[0] ? { id: points[0].id, x: points[0].x, y: points[0].y } : null;
+    namedWhen = performance.now();
+  }
+  function nameSoon(now) {
+    if (now - namedWhen < 250) return;
+    const s = namedAt && sites.find((x) => x.id === namedAt.id);
+    if (s) {
+      const p = map.project([s.lon, s.lat]);
+      if (Math.hypot(p.x - namedAt.x, p.y - namedAt.y) < 4) return;
+    }
+    nameGlobe();
+  }
+  map.on('moveend', () => {
+    if (framing || !atGlobe()) return;
+    nameGlobe();
+    if (!swayFrame && !swayRest && atStop()) rest();
+  });
+  const SWAY_STOPS = ['pointerdown', 'wheel', 'keydown', 'touchstart', 'focusin'];
+  for (const ev of SWAY_STOPS) host.addEventListener(ev, touched, { passive: true, capture: true });
+  const onShown = () => { if (document.hidden) stopSway(); else rest(); };
+  document.addEventListener('visibilitychange', onShown);
+
+  function toGlobe(jump) {
+    const { w, h } = room();
+    const view = globeView(sites, w, h);
+    globeStop = true; globeZoom = lat0(view.zoom, view.center[1]);
+    swayA = swayAmplitude(view.margin); swayLon0 = view.center[0]; swayLat0 = view.center[1];
+    host.classList.add('wm-globe');
+    stopSway();
+    map.setMinZoom(0);
+    const to = { center: view.center, zoom: view.zoom, pitch: 0, bearing: 0 };
+    if (REDUCED || jump) map.jumpTo(to); else map.flyTo({ ...to, duration: 1100, essential: true });
+    const settle = () => {
+      if (!atGlobe()) return;
+      map.setMinZoom(Math.max(0, lat0(Math.min(map.getZoom(), view.zoom), view.center[1]) - 0.3));
+      globeFloored = true;
+      if (host.classList.contains('wm-ready')) startSway(); else map.once('idle', () => requestAnimationFrame(startSway));
+    };
+    if (map.isMoving()) map.once('moveend', settle); else settle();
+  }
+
   function toAll(jump = false) {
     at = '';
     frameKey = '';
@@ -258,7 +468,8 @@ export async function mountGround(host, { tilesUrl = '', overture = false, on = 
     for (const l of labels) l.remove();
     labels = [];
     if (!host.clientWidth || !host.clientHeight) blind = true;
-    if (bounds) {
+    if (globeWanted && sites.length) toGlobe(jump);
+    else if (bounds) {
       const { w, h } = room();
       const padding = { top: Math.min(170, h * 0.25), bottom: Math.min(120, h * 0.18),
         left: Math.min(160, w * 0.15), right: Math.min(300, w * 0.28) };
@@ -269,6 +480,7 @@ export async function mountGround(host, { tilesUrl = '', overture = false, on = 
       const floor = () => { if (!at) map.setMinZoom(Math.max(0, Math.min(map.getZoom(), framed) - 0.75)); };
       if (framed !== undefined) { if (map.isMoving()) map.once('moveend', floor); else floor(); }
     }
+    else if (globeFloored) { map.setMinZoom(0); globeFloored = false; }
     on.stop?.('');
   }
 
@@ -276,6 +488,7 @@ export async function mountGround(host, { tilesUrl = '', overture = false, on = 
     const s = sites.find((x) => x.id === id);
     if (!s) return;
     at = id;
+    globeStop = false; host.classList.remove('wm-globe'); stopSway(); clearNames();
     host.classList.add('wm-at-site');
     for (const [sid, mk] of marks) mk.getElement().classList.toggle('wm-here', sid === id);
     frameKey = s.frame ? JSON.stringify(s.frame) : '';
@@ -477,9 +690,13 @@ export async function mountGround(host, { tilesUrl = '', overture = false, on = 
     zoomBy(dir) { map.easeTo({ zoom: map.getZoom() + (dir > 0 ? 1 : -1), duration: REDUCED ? 0 : 300, essential: true }); },
     shown(id, on) { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'); },
     turn(want = !turning) { if (!drawing) setTurning(want); return turning; },
-    update(list, nextBounds) {
+    atGlobe,
+    update(list, nextBounds, { globe = false } = {}) {
       const moved = JSON.stringify(nextBounds) !== JSON.stringify(bounds);
       sites = list; bounds = nextBounds;
+      const turned = Boolean(globe) !== globeWanted;
+      globeWanted = Boolean(globe);
+      setGlobe(globeWanted);
       const seen = new Set();
       for (const s of list) {
         seen.add(s.id);
@@ -498,7 +715,9 @@ export async function mountGround(host, { tilesUrl = '', overture = false, on = 
           marks.set(s.id, mk);
         }
         const el = mk.getElement();
-        el.className = `wm-site wm-pin${s.worst ? ` wm-${s.worst}` : ''}${s.id === at ? ' wm-here' : ''}`;
+        const covered = el.classList.contains('maplibregl-marker-covered');
+        el.className = `wm-site wm-pin${s.worst ? ` wm-${s.worst}` : ''}${s.kind === 'datacenter' ? ' wm-dc' : ''}${s.id === at ? ' wm-here' : ''}`;
+        if (covered) el.classList.add('maplibregl-marker-covered');
         el.title = s.address || s.name;
         if (s.watch) el.dataset.watch = s.watch; else delete el.dataset.watch;
         if (s.kev) el.dataset.kev = '1'; else delete el.dataset.kev;
@@ -511,7 +730,7 @@ export async function mountGround(host, { tilesUrl = '', overture = false, on = 
       const gone = Boolean(at) && !seen.has(at);
       if (gone) toAll();
       if (at) nameBlocks(sites.find((x) => x.id === at));
-      if (!at && !gone && (moved || first)) {
+      if (!at && !gone && (moved || first || turned)) {
         const jump = first;
         first = false;
         const one = sites.length === 1 && !sites[0].direct;
@@ -519,6 +738,7 @@ export async function mountGround(host, { tilesUrl = '', overture = false, on = 
         if (jump) map.once('idle', () => host.classList.add('wm-ready'));
       }
       paintOwn();
+      if (atGlobe()) nameGlobe();
     },
     draft(ring) {
       map.getSource('draft')?.setData({ type: 'FeatureCollection',
@@ -712,6 +932,13 @@ export async function mountGround(host, { tilesUrl = '', overture = false, on = 
       if (!at && !fresh) toAll(stale);
       else if (at && stale) toSite(at);
     },
-    destroy() { hideCore(); for (const l of labels) l.remove(); for (const mk of marks.values()) mk.remove(); map.remove(); },
+    destroy() {
+      globeStop = false;
+      stopSway();
+      schemeWatch?.disconnect();
+      for (const ev of SWAY_STOPS) host.removeEventListener(ev, touched, { capture: true });
+      document.removeEventListener('visibilitychange', onShown);
+      hideCore(); for (const l of labels) l.remove(); for (const mk of marks.values()) mk.remove(); map.remove();
+    },
   };
 }

@@ -750,9 +750,10 @@
                     "server-room",
                     "print",
                     "storage",
+                    "datacenter",
                     "other"
                   ],
-                  "description": "For a room or a desk: a conference room, a cubicle, an IDF …"
+                  "description": "What a room or a desk is (a conference room, a cubicle, an IDF …), or a site that is a data centre."
                 },
                 "region": {
                   "type": "string",
@@ -1979,6 +1980,34 @@
                 },
                 "tripwire": {
                   "type": "string"
+                },
+                "geo": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "description": "Where on earth the picture's edges are (`west`, `east`, `north`, `south`, degrees), so sites are marked on it where they are; null for a picture that is not of the world.",
+                  "properties": {
+                    "west": {
+                      "type": "number"
+                    },
+                    "east": {
+                      "type": "number"
+                    },
+                    "north": {
+                      "type": "number"
+                    },
+                    "south": {
+                      "type": "number"
+                    }
+                  }
+                },
+                "night": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Where its picture for a dark scheme is served, the same size; null when it has none."
                 }
               }
             }

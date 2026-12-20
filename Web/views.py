@@ -159,6 +159,34 @@ def _demo_report(name):
     return demoreports.uptime(redact_for_groups(raw)[0], feed)
 
 
+@bp.route("/report/sla")
+def report_sla():
+    from urllib.parse import urlencode
+
+    import sla_report
+    from api.v2 import checks
+    days, target, problem = checks.uptime_report_args()
+    if problem:
+        days, target = sla_report.DEFAULT_DAYS, sla_report.DEFAULT_TARGET
+    try:
+        made = checks.uptime_report(days, target)
+    except (OSError, ValueError):
+        resp = make_response("<!doctype html><meta charset='utf-8'><title>Uptime report</title>"
+                             "<p>The report could not read the map.</p>", 500)
+        resp.headers["Cache-Control"] = "no-store"
+        return resp
+
+    def link(days=days, target=target, fmt=None):
+        query = urlencode({"days": days, "target": f"{target:g}"})
+        if fmt == "csv":
+            return f"../api/v2/reports/uptime?{query}&format=csv"
+        return f"sla?{query}"
+
+    resp = make_response(sla_report.to_html(made, link))
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
 @bp.route("/report/<name>")
 def report(name):
     status = 200

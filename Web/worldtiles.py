@@ -171,7 +171,10 @@ def _held(path):
         return None
 
 
-def cut(data, out, *, source=None):
+def cut(data, out, *, source=None, half_km=HALF_KM):
+    if not (isinstance(half_km, (int, float)) and not isinstance(half_km, bool) and 0 < half_km <= HALF_KM):
+        raise TilesError(f"The streets are cut from just past a site to {HALF_KM} km round each site; "
+                         f"{half_km!r} km is not in that range.")
     from pmtiles.tile import zxy_to_tileid
 
     points = points_of(data)
@@ -179,7 +182,7 @@ def cut(data, out, *, source=None):
         raise TilesError("No site stands on the map yet. Build map stands one first.")
     left_out = max(0, len(points) - MAX_SITES)
     points = points[:MAX_SITES]
-    want = {zxy_to_tileid(*zxy) for zxy in wanted(points)}
+    want = {zxy_to_tileid(*zxy) for zxy in wanted(points, half_km)}
 
     if not _one_at_a_time.acquire(blocking=False):
         raise TilesError("Streets are already being fetched. Try again in a minute.")
@@ -187,14 +190,14 @@ def cut(data, out, *, source=None):
         import filelock
         try:
             with filelock.exclusive(out + ".lock", timeout=2):
-                return _cut_locked(points, left_out, want, out, source)
+                return _cut_locked(points, left_out, want, out, source, half_km)
         except filelock.LockTimeout as e:
             raise TilesError("Streets are already being fetched. Try again in a minute.") from e
     finally:
         _one_at_a_time.release()
 
 
-def _cut_locked(points, left_out, want, out, source):
+def _cut_locked(points, left_out, want, out, source, half_km=HALF_KM):
     from pmtiles.reader import Reader
     from pmtiles.tile import tileid_to_zxy
 
@@ -266,8 +269,9 @@ def _cut_locked(points, left_out, want, out, source):
         raise TilesError("The streets round every site would make too big a file. "
                          "Fewer sites, or the operator's own tile file (ATLAS_WORLD_TILES).")
 
-    if fetched or swapped or not held or _bounds_of(header) != _e7(bounds(points)):
-        _write(out, header, dict(metadata, **{"atlas:build": key, "atlas:buildings": buildings}), have, points)
+    if fetched or swapped or not held or _bounds_of(header) != _e7(bounds(points, half_km)):
+        _write(out, header, dict(metadata, **{"atlas:build": key, "atlas:buildings": buildings}), have, points,
+               half_km)
     log.info("worldtiles: %d sites, %d tiles (%d fetched), %d bytes, build %s, buildings %s (%s put in)",
              len(points), len(have), fetched, size, key, buildings or "none", houses)
     return {"sites": len(points), "left_out": left_out, "tiles": len(have),
@@ -304,9 +308,9 @@ def _bounds_of(header):
     return (h.get("min_lat_e7"), h.get("min_lon_e7"), h.get("max_lat_e7"), h.get("max_lon_e7"))
 
 
-def _write(out, header, metadata, tiles, points):
+def _write(out, header, metadata, tiles, points, half_km=HALF_KM):
     from pmtiles.writer import Writer
-    s, w, n, e = _e7(bounds(points))
+    s, w, n, e = _e7(bounds(points, half_km))
     _id, lat, lon = points[-1]
     head = {
         "tile_type": header["tile_type"],
