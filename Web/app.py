@@ -60,17 +60,43 @@ def _warn_about_posture(writable):
     )
 
 
+def _repair_empty_session_key(key_file):
+    import secrets as _secrets
+    from filelock import LockTimeout, exclusive, lock_for
+    from jsonio import _replace_with_retry
+    tmp = f"{key_file}.{os.getpid()}.tmp"
+    try:
+        with exclusive(lock_for(key_file)):
+            with open(key_file, encoding="utf-8") as f:
+                key = f.read().strip()
+            if key:
+                return key
+            key = _secrets.token_hex(32)
+            with os.fdopen(os.open(tmp, os.O_CREAT | os.O_TRUNC | os.O_WRONLY, 0o600),
+                           "w", encoding="utf-8") as f:
+                f.write(key)
+            _replace_with_retry(tmp, key_file)
+    except (OSError, LockTimeout) as e:
+        log.warning("the empty session key file at %s could not be repaired: %s", key_file, e)
+        return None
+    log.warning("the session key file at %s was empty and has been written again; "
+                "everybody signs in once more", key_file)
+    return key
+
+
 def _generated_session_key(key_file):
     import secrets as _secrets
     import time as _time
 
     deadline = _time.monotonic() + 2.5
+    empty = False
     while _time.monotonic() < deadline:
         try:
             with open(key_file, encoding="utf-8") as f:
                 key = f.read().strip()
             if key:
                 return key
+            empty = True
             _time.sleep(0.05)
             continue
         except FileNotFoundError:
@@ -93,6 +119,10 @@ def _generated_session_key(key_file):
             except OSError:
                 pass
         return candidate
+    if empty:
+        repaired = _repair_empty_session_key(key_file)
+        if repaired:
+            return repaired
     log.error("could not establish a stable session key at %s — sessions will "
               "not survive a restart", key_file)
     return _secrets.token_hex(32)

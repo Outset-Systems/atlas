@@ -124,12 +124,38 @@ _NOT_WORDS = frozenset({"id", "kind", "zone", "ip", "mac", "parent", "origin", "
 def _marked(node, row, keys=None):
     if not provenance.unchecked(node):
         return row
-    names = keys if keys is not None else [k for k, v in row.items()
-                                           if isinstance(v, str) and k not in _NOT_WORDS]
-    moved = {k: row.pop(k) for k in names if isinstance(row.get(k), str) and row[k]}
+    names = keys if keys is not None else [k for k, v in row.items() if k == "monitors"
+                                           or (isinstance(v, str) and k not in _NOT_WORDS)]
+    return _moved(row, names)
+
+
+def _moved(row, names):
+    moved = {k: row.pop(k) for k in names if isinstance(row.get(k), (str, list)) and row[k]}
     if moved:
         row[IMPORTED] = moved
     return row
+
+
+def _unchecked_services(data):
+    said, known = set(), set()
+    for node in data.get("nodes") or []:
+        if not isinstance(node, dict):
+            continue
+        links = node.get("links") if isinstance(node.get("links"), list) else []
+        monitors = node.get("monitors") if isinstance(node.get("monitors"), list) else []
+        (said if provenance.unchecked(node) else known).update(
+            [service_key(node.get("id"), link) for link in links if isinstance(link, dict)]
+            + [m for m in monitors if isinstance(m, str)])
+    return said - known
+
+
+def _unchecked_zones(data):
+    checked, waiting = set(), set()
+    for node in data.get("nodes") or []:
+        if isinstance(node, dict) and isinstance(node.get("zone"), str):
+            (waiting if provenance.unchecked(node) else checked).add(node["zone"])
+    return {z["id"]: z["name"] for z in data.get("zones") or []
+            if isinstance(z, dict) and z.get("name") and z.get("id") in waiting - checked}
 
 
 def _map():
@@ -182,7 +208,13 @@ def _state(entry):
 
 
 def overview(_args):
-    out = realm_overview.summary(_map(), _feed())
+    data = _map()
+    out = realm_overview.summary(data, _feed())
+    named = _unchecked_zones(data)
+    if named:
+        out["zones"] = [z.get("id") if z.get("id") in named else z.get("name") or z.get("id")
+                        for z in data.get("zones") or []]
+        out[IMPORTED] = {"zones": named}
     withheld = _withheld()
     if withheld:
         out["withheld"] = withheld
@@ -249,8 +281,14 @@ def health(_args):
     services = bad(feed.get("services"))
     if cloud_view.active():
         services = cloud_view.services(services, _map())
-    return {"places": bad(feed.get("nodes")), "services": services,
-            "sources": feed.get("sources") or {}, "maintenance": feed.get("maintenance") or []}
+    out = {"places": bad(feed.get("nodes")), "services": services,
+           "sources": feed.get("sources") or {}, "maintenance": feed.get("maintenance") or []}
+    named = {} if cloud_view.active() else {
+        k: services[k] for k in sorted(_unchecked_services(_map()) & set(services))}
+    if named:
+        out["services"] = {k: v for k, v in services.items() if k not in named}
+        out[IMPORTED] = {"services": named}
+    return out
 
 
 def recent_events(args):
@@ -266,8 +304,15 @@ def recent_events(args):
     rows = tripwires.listing_without_trips(limit=_limit(args), visible=visible,
                                            visible_services=services, visible_rites=rites)
     by_id = {n.get("id"): n for n in data.get("nodes") or []}
-    return {"events": [_marked(by_id.get(r.get("target")) or {}, dict(r), ("name",))
-                       if r.get("kind") == "node" else r for r in rows]}
+    odd = _unchecked_services(data)
+
+    def told(r):
+        if r.get("kind") == "node":
+            return _marked(by_id.get(r.get("target")) or {}, dict(r), ("name",))
+        if r.get("kind") == "service" and r.get("target") in odd:
+            return _moved(dict(r), ("target", "name"))
+        return r
+    return {"events": [told(r) for r in rows]}
 
 
 def _brief(node, feed):

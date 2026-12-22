@@ -10,7 +10,7 @@ import { sceneShell, nodeDetail } from './scene-shell.js';
 import { folds, keepFocus } from './fold.js';
 import { opensAtFirst, tripsLoud } from './fold-model.js';
 import {
-  byFamily, expiryNote, legacySources, listening, roster, tripLine, ago, turnedAway,
+  byFamily, expiryNote, legacySources, listening, roster, tripLine, ago, turnedAway, readOutcome, unreadHead,
 } from './tripwire-model.js';
 
 let root, listEl, headEl;
@@ -28,17 +28,18 @@ const word = {
 const plural = () => themeText('stones', 'Tripwires');
 
 let notAdmin = false;
+export let tripwiresUnread = false;
 A.loadTripwires = async function loadTripwires() {
   if (notAdmin) return null;
+  let outcome = 'failed';
   try {
-    const r = await fetch('api/v2/tripwires', { cache: 'no-store' });
-    if (r.status === 401 || r.status === 403) { notAdmin = true; return null; }
-    if (!r.ok) return A.tripwires || null;
-    A.tripwires = await r.json();
-    return A.tripwires;
-  } catch {
-    return A.tripwires || null;
-  }
+    const r = await fetch('api/v2/tripwires', { cache: 'no-store', signal: AbortSignal.timeout(20000) });
+    outcome = readOutcome(r.status);
+    if (outcome === 'ok') A.tripwires = await r.json();
+  } catch { outcome = 'failed'; }
+  if (outcome === 'not-admin') { notAdmin = true; A.tripwires = null; }
+  tripwiresUnread = outcome === 'failed';
+  return A.tripwires || null;
 };
 
 function rowHTML(t) {
@@ -95,8 +96,14 @@ function sourceLine(name, s) {
 }
 
 function headHTML(rows, sources, counts) {
-  const { verdict, lost, waiting, silent } = listening(sources);
   const lit = rows.filter((r) => r.voice === 'speaking').length;
+  const failed = unreadHead(tripwiresUnread, Boolean(A.tripwires));
+  if (failed) {
+    return `<div class="gs-head gs-head-lost">
+      <span class="gs-verdict${lit ? ' gs-verdict-loud' : ''}">${lit ? `${lit} ${esc(plural().toUpperCase())} ${esc(word.speaking())} · ` : ''}${esc(failed.verdict)}</span>
+      <span class="gs-verdict-sub">${esc(failed.sub)}</span></div>`;
+  }
+  const { verdict, lost, waiting, silent } = listening(sources);
   const srcs = `<span class="gs-sources">${sourceLine('decoys', sources.decoys)}${sourceLine('webhook', sources.webhook)}</span>`;
   if (verdict === 'unset') {
     return `<div class="gs-head gs-head-dark">
@@ -301,7 +308,7 @@ function paint() {
   const sources = ov?.sources || legacySources(A.signalsSources);
   if (headEl) headEl.innerHTML = headHTML(rows, sources, ov?.counts);
   const stateEl = $('gs-state');
-  if (stateEl) stateEl.innerHTML = stateHTML(tripwiresState(ov));
+  if (stateEl) stateEl.innerHTML = stateHTML(tripwiresState(ov, Date.now(), tripwiresUnread));
   const fam = byFamily(rows);
   const kinds = ['honeypot', 'token'].filter((k) => fam[k].length);
   const sections = kinds.length + (Array.isArray(ov?.unmatched) && ov.unmatched.length ? 1 : 0);

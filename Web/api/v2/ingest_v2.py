@@ -40,7 +40,7 @@ def _gate():
 
 @ingest_bp.route("/signals", methods=["POST"])
 def ingest_signals():
-    from engines.base import _coerce_feed
+    from engines.base import _coerce_feed, sound
     from sqlalchemy import select
     from store import session_scope
     from store.models import SignalSnapshot, Site
@@ -48,7 +48,7 @@ def ingest_signals():
     payload, err = ingest.body()
     if err:
         return err
-    feed = _coerce_feed({k: v for k, v in payload.items() if k != "site"})
+    feed = sound(_coerce_feed({k: v for k, v in payload.items() if k != "site"}))
     if not any(feed.get(k) for k in ("nodes", "services", "metrics")):
         return jsonify({"error": "no recognisable signal data (nodes/services/metrics)"}), 422
 

@@ -583,4 +583,5 @@ The release suite is not part of this tree (see
 python -m compileall -q Web relay docs
 node tools/check-boot.mjs Web/static/js    # the boot calls and every A.x( resolve
 node tools/check-links.mjs Web/static/js   # every named import is an export
+python tools/check-packages.py             # no known flaw in the locked packages
 ```

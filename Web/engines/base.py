@@ -1,4 +1,5 @@
 import logging
+import math
 import time
 
 log = logging.getLogger("atlas.live.signals")
@@ -78,7 +79,7 @@ class _Adapter:
             self.trouble = "refused"
             return {}
         try:
-            out = self._fetch() or {}
+            out = sound(self._fetch() or {})
             self.trouble = None
             if mark:
                 kept.answered(self.name)
@@ -120,6 +121,29 @@ def monitor_map(data):
     return out
 
 
+def _finite(value):
+    def said(v):
+        return not isinstance(v, float) or math.isfinite(v)
+    if isinstance(value, dict):
+        return {k: _finite(v) for k, v in value.items() if said(v)}
+    if isinstance(value, (list, tuple)):
+        return [_finite(v) for v in value if said(v)]
+    return value
+
+
+def sound(feed):
+    feed = _finite(feed)
+    for section in ("nodes", "services", "stones"):
+        entries = feed.get(section)
+        if not isinstance(entries, dict):
+            continue
+        for key, info in entries.items():
+            if isinstance(info, dict):
+                entries[key] = {k: v for k, v in info.items()
+                                if k not in ("state", "cause", "via") or isinstance(v, str)}
+    return feed
+
+
 def _states_only(section, valid):
     clean = {}
     for key, info in section.items():
@@ -127,7 +151,7 @@ def _states_only(section, valid):
             continue
         state = info.get("state")
         entry = {k: v for k, v in info.items() if k != "state"}
-        if state in valid:
+        if isinstance(state, str) and state in valid:
             entry["state"] = state
         clean[key] = entry
     return clean

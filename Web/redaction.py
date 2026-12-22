@@ -4,6 +4,7 @@ import re
 from flask import request
 
 import hub_auth.auth as auth
+import hiding
 import schema
 from hub_auth.auth import verify_token
 
@@ -96,13 +97,7 @@ def bare_url(value):
     if not m:
         return value
     scheme, rest = m.groups()
-    cut = min((i for i in (rest.find("?"), rest.find("#")) if i != -1), default=len(rest))
-    rest = rest[:cut]
-    authority, slash, path = rest.partition("/")
-    if "@" not in authority and "@" in path and not authority.startswith("[") \
-            and re.search(r":(?!\d*$)", authority):
-        authority, slash, path = rest.split("@", 1)[1].partition("/")
-    return f"{scheme}://{authority.rsplit('@', 1)[-1]}{slash}{path}"
+    return f"{scheme}://" + re.split(r"[?#]", schema.past_credentials(rest)[1], maxsplit=1)[0]
 
 
 def bare_urls(value):
@@ -336,6 +331,12 @@ def _scrub_wiring(d, whole, hidden):
         d["cables"] = [c for c in d["cables"] if (_stub_ends(c) or set()) <= left]
 
 
+def _link_says(link, names, slugs):
+    return isinstance(link, dict) and any(
+        part in link and _names_hidden(link[part], kind, names, slugs)
+        for part, kind in _wordy("nodes")[1].get("links", ()))
+
+
 def _words_pass(d, names, slugs, hidden_keys):
     for key in schema.SECTIONS:
         value = d.get(key)
@@ -377,10 +378,7 @@ def _words_pass(d, names, slugs, hidden_keys):
                     if not isinstance(items, list):
                         continue
                     if key == "nodes" and field == "links":
-                        entry[field] = [item for item in items if not (
-                            isinstance(item, dict)
-                            and any(part in item and _names_hidden(item[part], kind, names, slugs)
-                                    for part, kind in subs))]
+                        entry[field] = [item for item in items if not _link_says(item, names, slugs)]
                         continue
                     for item in items:
                         if isinstance(item, dict):
@@ -444,6 +442,9 @@ def hidden_node_ids(data, groups):
     return out
 
 
+slug, _slug_worthy = hiding.slug, hiding._slug_worthy
+
+
 def hidden_words(data, groups):
     if sees_everything(groups):
         return None
@@ -455,67 +456,7 @@ def hidden_words(data, groups):
                       if w and str(w).strip() not in schema.NONE_MARKS}
     if not words:
         return None
-    edge = r"[^\W_]"
-    return re.compile(rf"(?<!{edge})(?:" + "|".join(map(re.escape, sorted(words)))
-                      + rf")(?!{edge})", re.IGNORECASE)
-
-
-_LIST_MARKS = re.compile(r"[\n,;:()\[\]]")
-
-
-def slug(text, lists=False):
-    import unicodedata
-    plain = unicodedata.normalize("NFKD", str(text or "").lower())
-    plain = "".join(ch for ch in plain if unicodedata.category(ch)[0] != "M")
-    if not lists:
-        return re.sub(r"[^a-z0-9]+", "-", plain).strip("-")
-    return re.sub(r"[^a-z0-9]+", lambda m: "~" if _LIST_MARKS.search(m.group()) else "-",
-                  plain).strip("-~")
-
-
-def _slug_worthy(word):
-    import unicodedata
-    symbol = False
-    word = _APOSTROPHES.sub("'", str(word))
-    for ch in word:
-        if slug(ch) or ch.isspace():
-            continue
-        if all(c.isascii() for c in unicodedata.normalize("NFKD", ch)):
-            continue
-        kind = unicodedata.category(ch)
-        if (kind[0] == "L" and not unicodedata.name(ch, "").startswith("LATIN")) or kind[0] == "N":
-            return False
-        if kind == "So":
-            symbol = True
-    s = slug(word)
-    if symbol and "-" not in s:
-        return False
-    return sum(ch.isalnum() for ch in s) >= 3 and any(ch.isalpha() for ch in s)
-
-
-_APOSTROPHES = re.compile(r"['\u2019\u02bc]")
-
-
-class HiddenSlugs:
-
-    def __init__(self, words):
-        bound = r"(?<![a-z0-9])(?:{})(?![a-z0-9])"
-        words = set(words) | {s for s in (_APOSTROPHES.sub("", w) for w in words)
-                              if _slug_worthy(s)}
-        ids = {slug(w) for w in words}
-        ids |= {s[:48].strip("-") for s in ids if len(s) > 48}
-        self._ids = re.compile(bound.format("|".join(map(re.escape, sorted(ids)))))
-        texts = {slug(w, lists=True) for w in words} | {slug(w) for w in words}
-        self._texts = re.compile(bound.format("|".join(map(re.escape, sorted(texts)))))
-
-    def in_id(self, text):
-        bare = _APOSTROPHES.sub("", str(text or ""))
-        return bool(self._ids.search(slug(text)) or self._ids.search(slug(bare)))
-
-    def in_text(self, text):
-        bare = _APOSTROPHES.sub("", str(text or ""))
-        return bool(self._texts.search(slug(text, lists=True))
-                    or self._texts.search(slug(bare, lists=True)))
+    return hiding.words_of(frozenset(words))
 
 
 def hidden_slugs(data, groups):
@@ -528,7 +469,7 @@ def hidden_slugs(data, groups):
             for w in (n.get("id"), n.get("name"), ip):
                 if w and str(w).strip() not in schema.NONE_MARKS and _slug_worthy(w):
                     words.add(str(w))
-    return HiddenSlugs(words) if words else None
+    return hiding.slugs_of(frozenset(words)) if words else None
 
 
 def visible_monitors(data, groups):
@@ -536,6 +477,7 @@ def visible_monitors(data, groups):
     from engines.places import service_key
     out = set()
     withheld = set()
+    names, slugs = hidden_words(data, groups), hidden_slugs(data, groups)
     for node in data.get("nodes", []):
         if not isinstance(node, dict) or not cleared(node, groups):
             continue
@@ -544,13 +486,15 @@ def visible_monitors(data, groups):
             if not isinstance(link, dict):
                 continue
             key = service_key(node.get("id"), link)
-            (out if link_cleared(link, groups) else withheld).add(key)
+            theirs = link_cleared(link, groups) and not _link_says(link, names, slugs)
+            (out if theirs else withheld).add(key)
     hidden = hidden_node_ids(data, groups)
     visible = {n.get("id") for n in data.get("nodes", [])
                if isinstance(n, dict) and isinstance(n.get("id"), str) and cleared(n, groups)}
     withheld -= out
     for monitor, node_id in monitor_map(data).items():
-        if monitor not in withheld and ((node_id in visible) if hidden else True):
+        if monitor not in withheld and ((node_id in visible) if hidden else True) \
+                and not _names_hidden(monitor, "words", names, slugs):
             out.add(monitor)
     return out
 
@@ -653,8 +597,9 @@ def redact(data, groups, token=False):
             if isinstance(c, dict) and "places" in c:
                 c["places"] = [p for p in schema.as_list(c["places"])
                                if isinstance(p, (str, int, float)) and p in visible_ids]
+    mine = visible_monitors(data, groups)
     if isinstance(d.get("collections"), list):
-        seen_keys = visible_monitors(data, groups)
+        seen_keys = mine
         for c in d["collections"]:
             if isinstance(c, dict) and "services" in c:
                 c["services"] = [k for k in schema.as_list(c["services"])
@@ -665,9 +610,13 @@ def redact(data, groups, token=False):
             if isinstance(port, dict):
                 port.pop("peer", None)
                 port.pop("note", None)
-    hidden_keys = visible_monitors(data, None) - visible_monitors(data, groups)
+    hidden_keys = visible_monitors(data, None) - mine
     if names or slugs or hidden_keys:
         _words_pass(d, names, slugs, hidden_keys)
+        block = d["signals"] if isinstance(d.get("signals"), dict) else {}
+        if isinstance(block.get("kuma"), dict):
+            block["kuma"] = {m: n for m, n in block["kuma"].items()
+                             if not _names_hidden(m, "words", names, slugs)}
         _drop_withheld_premises(d, data, names, slugs)
     for n in d["nodes"]:
         if n.get("links"):

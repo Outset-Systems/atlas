@@ -107,7 +107,7 @@ def events(rows, view, limit):
             row.update(target=target, name=rites[target] or target)
         else:
             continue
-        if event.get("cause") in names:
+        if isinstance(event.get("cause"), str) and event["cause"] in names:
             row["cause"] = event["cause"]
         if isinstance(event.get("ack"), dict):
             row["ack"] = {"at": event["ack"].get("at")}

@@ -155,6 +155,7 @@ function goStatic(note, feed = null) {
   A.paintFolds?.();
   A.paintTopology?.();
   A.paintDecoys?.();
+  A.refreshStonesScene?.();
   paintDrift(null);
   if (colophon) paintColophon(colophonLook({ silentNote: note, fallback: COLOPHON_DEFAULT }));
 }
@@ -192,6 +193,7 @@ async function poll() {
 
 function missedPoll() {
   A.signalsSources = null;
+  A.refreshStonesScene?.();
   if ((session.signedOut || ++misses >= CFG.SIGNALS_MAX_MISSES) && live) {
     goStatic(session.signedOut ? '— signed out —' : themeText('silent', '— the watch is silent —'));
     live = false;

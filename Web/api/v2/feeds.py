@@ -108,7 +108,8 @@ def _redact_feed(ctx, feed, groups, data=None):
     out["nodes"] = nodes
     if isinstance(feed.get("confirmed_by"), dict):
         out["confirmed_by"] = {k: v for k, v in feed["confirmed_by"].items()
-                               if k not in hidden and v != "deception"}
+                               if k not in hidden and (not below or k in on_map)
+                               and v != "deception"}
     out["unheard"] = {k: v for k, v in (feed.get("unheard") or {}).items()
                       if k not in hidden and (not below or k in on_map) and v != "deception"}
 
@@ -250,6 +251,17 @@ def rites_feed():
 
     heartbeats.sweep_dropped_files()
     rites = redact_for_groups(data)[0].get("rites") or []
+    status = job_status(data, rites)
+    out = []
+    for rite in rites:
+        if isinstance(rite, dict):
+            out.append({**rite, **status.get(heartbeats.key_for(rite), {})})
+    resp = make_response(jsonify({"rites": out}))
+    resp.headers["Cache-Control"] = "no-store"
+    return vary_on_viewer(resp)
+
+
+def job_status(data, rites):
     status = {row["key"]: row for row in heartbeats.status_for(rites)}
     import api_tokens
     if api_tokens.current():
@@ -264,13 +276,7 @@ def rites_feed():
                            for k in heartbeats.JOB_WORDS)
             status = {key: heartbeats.without_job_words(row) if says_hidden(row) else row
                       for key, row in status.items()}
-    out = []
-    for rite in rites:
-        if isinstance(rite, dict):
-            out.append({**rite, **status.get(heartbeats.key_for(rite), {})})
-    resp = make_response(jsonify({"rites": out}))
-    resp.headers["Cache-Control"] = "no-store"
-    return vary_on_viewer(resp)
+    return status
 
 
 @bp.route("/events")

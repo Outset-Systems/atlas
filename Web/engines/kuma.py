@@ -1,3 +1,5 @@
+import re
+
 from engines.base import (
     DEGRADED, DOWN, HEALTHY, MAINTENANCE, _Adapter, _TIMEOUT, _read_secret, _worse,
     monitor_map,
@@ -34,18 +36,30 @@ class KumaAdapter(_Adapter):
 _KUMA_STATE = {0: DOWN, 1: HEALTHY, 2: DEGRADED, 3: MAINTENANCE}
 
 
+_LABEL = re.compile(r'(\w+)="((?:[^"\\]|\\.)*)"')
+
+
+def _plain(value):
+    return re.sub(r"\\(.)", lambda m: "\n" if m[1] == "n" else m[1], value)
+
+
+def labels(head):
+    return {k: _plain(v) for k, v in _LABEL.findall(head)}
+
+
 def _parse_kuma_metrics(text, monitor_map):
     nodes, services = {}, {}
     for line in text.splitlines():
         if not line.startswith("monitor_status{"):
             continue
         try:
-            name = line.split('monitor_name="', 1)[1].split('"', 1)[0]
-            value = int(float(line.rsplit(" ", 1)[1]))
-        except (IndexError, ValueError):
+            head, _, value = line.rpartition(" ")
+            written, value = dict(_LABEL.findall(head))["monitor_name"], int(float(value))
+        except (KeyError, ValueError, OverflowError):
             continue
         state = {"state": _KUMA_STATE.get(value, DOWN)}
-        target = monitor_map.get(name)
+        name = _plain(written)
+        target = monitor_map.get(name) or monitor_map.get(written)
         if target is not None:
             prior = (nodes.get(target) or {}).get("state")
             nodes[target] = {"state": _worse(prior, state["state"])}

@@ -1,11 +1,12 @@
 import gzip
 import hashlib
 import os
+import posixpath
 import re
 from pathlib import Path
 from threading import Lock
 
-from flask import Flask, request
+from flask import Flask, abort, request
 
 import settings
 
@@ -80,6 +81,8 @@ def _compress(resp):
 
 class AtlasApp(Flask):
     def send_static_file(self, filename):
+        if posixpath.normpath(filename).rstrip(". ").lower().endswith(".style.json"):
+            abort(404)
         token, slash, name = filename.partition("/")
         if not token.startswith("~") or not slash:
             return super().send_static_file(filename)

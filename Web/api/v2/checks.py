@@ -10,8 +10,8 @@ import watch
 import watch_history
 from context import atlas
 from engines.places import service_key
-from redaction import (cleared, hidden_node_ids, link_cleared, no_store, sees_everything, viewer_groups,
-                       visible_monitors)
+from redaction import (cleared, hidden_node_ids, link_cleared, no_store, redact_for_groups,
+                       sees_everything, viewer_groups, visible_monitors)
 from security import is_admin
 
 from . import bp
@@ -116,7 +116,8 @@ def uptime_report(days, target):
     groups = viewer_groups()
     hidden = hidden_node_ids(data, groups)
     monitors = visible_monitors(data, groups)
-    nodes = {n["id"]: n for n in data.get("nodes") or [] if isinstance(n, dict) and n.get("id")}
+    nodes = {n["id"]: n for n in redact_for_groups(data)[0].get("nodes") or []
+             if isinstance(n, dict) and n.get("id")}
     things = []
     for t in watch.targets(data):
         if t.kind in watch.SHADOW_KINDS or not _visible(data, t, groups, hidden, monitors):

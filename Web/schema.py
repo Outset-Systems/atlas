@@ -1151,17 +1151,35 @@ def _check_url(fld, value):
     return None
 
 
+def past_credentials(rest):
+    authority = re.match(r"[^/?#]*", rest)[0]
+    after = rest[len(authority):]
+    if "@" in authority:
+        path = re.split(r"[?#]", after, maxsplit=1)[0]
+        doubt = "@" in (path if after.startswith("/") else after)
+        return True, "" if doubt else authority.rsplit("@", 1)[1] + after
+    if authority.startswith("[") or ":" not in authority or "@" not in after:
+        return False, rest
+    port = authority.split(":", 1)[1]
+    past = after.split("@", 1)[1]
+    host = re.match(r"[^/?#]*", past)[0]
+    tail = past[len(host):]
+    past = host.rsplit("@", 1)[-1] + tail
+    if "@" in (re.split(r"[?#]", tail, maxsplit=1)[0] if tail.startswith("/") else tail):
+        past = ""
+    if port and not (re.fullmatch(r"[0-9]{1,5}", port) and int(port) <= 65535):
+        return True, past
+    if after[0] == "/" and "@" not in re.split(r"[?#]", after, maxsplit=1)[0]:
+        return False, rest
+    return (None, "") if port else (True, past)
+
+
 def carries_credentials(value):
     if isinstance(value, str):
         text = value.strip()
         if not text.lower().startswith(("http://", "https://")):
             return False
-        rest = text.split("://", 1)[1].split("?", 1)[0].split("#", 1)[0]
-        authority, _, path = rest.partition("/")
-        if "@" in authority:
-            return True
-        return ("@" in path and not authority.startswith("[")
-                and re.search(r":(?!\d*$)", authority) is not None)
+        return past_credentials(text.split("://", 1)[1])[0] is True
     if isinstance(value, dict):
         return any(carries_credentials(v) for v in value.values())
     if isinstance(value, (list, tuple)):

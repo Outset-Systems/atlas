@@ -88,9 +88,15 @@ python -m compileall -q Web relay docs    # every file compiles
 node tools/check-boot.mjs Web/static/js   # the boot calls all resolve
 node tools/check-links.mjs Web/static/js  # every named import is an export
 python docs/env-coverage.py               # every env var read is documented
+python tools/check-packages.py            # no known flaw in the locked packages
 ```
 
-On every push and pull request CI runs the first, second and last of these,
+`check-packages` asks [osv.dev](https://osv.dev) about every package in
+`Web/requirements-lock.txt`, so it needs the network. It sends the package
+names and versions and nothing else. Exit 1 names a flaw; exit 2 means it
+could not check.
+
+On every push and pull request CI runs all of these but `check-links`,
 checks that every script parses (`node --check`), and boots the app
 read-only on the demo lab to see that it serves the map
 (`.github/workflows/tests.yml`). Run `check-links` yourself after moving an

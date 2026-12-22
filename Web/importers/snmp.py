@@ -545,26 +545,24 @@ def read_targets(targets_raw, creds, *, budget_s=SURVEY_BUDGET_S, targets=None,
                 **ckw,
             ) as client:
                 dev = read_device(client, lbl)
-            devices.append(dev)
-            status = "partial" if dev["partial"] else "answered"
-            row = {"target": lbl, "host": host, "port": port, "status": status,
-                   "key": device_key(dev), "error": ""}
-            outcomes.append(row)
-            if on_outcome:
-                on_outcome(row)
         except CredentialRefused as e:
             row = {"target": lbl, "host": host, "port": port, "status": "refused",
                    "key": "", "error": str(e)}
-            outcomes.append(row)
-            if on_outcome:
-                on_outcome(row)
         except (snmp_wire.SnmpTimeout, snmp_wire.SnmpRefusedAddress,
                 snmp_wire.SnmpMalformed, snmp_wire.SnmpError) as e:
             row = {"target": lbl, "host": host, "port": port, "status": "silent",
                    "key": "", "error": str(e)}
-            outcomes.append(row)
-            if on_outcome:
-                on_outcome(row)
+        except Exception as e:
+            row = {"target": lbl, "host": host, "port": port, "status": "silent",
+                   "key": "", "error": f"Its answer could not be read ({type(e).__name__})."}
+        else:
+            devices.append(dev)
+            status = "partial" if dev["partial"] else "answered"
+            row = {"target": lbl, "host": host, "port": port, "status": status,
+                   "key": device_key(dev), "error": ""}
+        outcomes.append(row)
+        if on_outcome:
+            on_outcome(row)
     return devices, outcomes
 
 

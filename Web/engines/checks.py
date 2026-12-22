@@ -13,9 +13,11 @@ def _check_url(value):
     raw = value.strip()
     if not raw.lower().startswith(("http://", "https://")):
         return None
-    import redaction
+    import schema
     from urllib.parse import urlsplit
-    url = redaction.bare_url(raw)
+    scheme, rest = raw.split("://", 1)
+    carries, past = schema.past_credentials(rest)
+    url = f"{scheme}://" + (rest if carries is None else past).split("?", 1)[0].split("#", 1)[0]
     try:
         if not urlsplit(url).hostname:
             return None

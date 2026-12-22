@@ -82,6 +82,9 @@ def saved(key):
             insecure(key, integrations.get))
 
 
+_ODD_ANSWER = (ValueError, AttributeError, TypeError, KeyError, OverflowError)
+
+
 def _with_monitors(rows, notes):
     url, creds, unverified = saved("kuma")
     url = url.rstrip("/")
@@ -90,7 +93,7 @@ def _with_monitors(rows, notes):
     from importers import review
     try:
         monitors = kuma.metrics(url, creds, not unverified)
-    except (_Refused, requests.exceptions.RequestException, ValueError) as e:
+    except (_Refused, requests.exceptions.RequestException, *_ODD_ANSWER) as e:
         why = str(e).rstrip(".") if isinstance(e, _Refused) else "it did not answer"
         return rows, notes + [f"Uptime Kuma is set up but did not list its monitors ({why}), "
                               "so no monitors come with this review."]
@@ -119,7 +122,7 @@ def _asking_detail(key, url, creds, ask):
         return False, "The certificate was not trusted. If it is self-signed, tick the box.", trouble_of(e)
     except requests.exceptions.RequestException as e:
         return False, f"Did not answer: {e.__class__.__name__}.", trouble_of(e)
-    except (ValueError, AttributeError, TypeError, KeyError) as e:
+    except _ODD_ANSWER as e:
         if relayed_here:
             return False, "The relay's last report could not be read. Wait for its next one.", trouble_of(e)
         return False, "It answered, but not in a way this Atlas understands. Is that the right URL?", trouble_of(e)

@@ -6,9 +6,10 @@ import time
 
 from flask import jsonify, request
 
+import api_tokens
 from chart_catalogue import CATALOGUE, WINDOWS, _LOKI_MAX_WINDOW
 from context import atlas
-from redaction import hidden_words, no_store, sees_everything, viewer_groups
+from redaction import clearance_key, hidden_node_ids, hidden_words, no_store, redact_for_groups, sees_everything, viewer_groups
 
 from . import bp
 from .vitals import _prom_url
@@ -129,6 +130,18 @@ def _name_for(legend, labels, ip_names):
     return ", ".join(f"{k}={v}" for k, v in sorted(labels.items())) or "value"
 
 
+_HOST_LABELS = frozenset({"instance", "host", "hostname", "node", "nodename"})
+_SPARE = 8
+
+
+def _of(legend, labels):
+    keys = _LEGEND_RE.findall(legend) if legend else list(labels)
+    if not keys:
+        return None
+    return ({k: str(labels.get(k) or "") for k in keys},
+            [str(labels[k]) for k in sorted(_HOST_LABELS & set(labels)) if k not in keys])
+
+
 def _series_from(result, legend, ip_names):
     out = []
     for item in result:
@@ -138,8 +151,9 @@ def _series_from(result, legend, ip_names):
                 pts.append([int(float(ts)), _float(val)])
             except (TypeError, ValueError):
                 continue
-        out.append({"name": _name_for(legend, item.get("metric", {}), ip_names),
-                    "points": pts})
+        labels = item.get("metric", {})
+        out.append({"name": _name_for(legend, labels, ip_names),
+                    "points": pts, "_of": _of(legend, labels)})
     return out
 
 
@@ -166,24 +180,85 @@ def _ip_names():
     return out
 
 
+def _plain_key(text):
+    return re.sub(r"[\W_]+", "-", str(text or "").casefold()).strip("-")
+
+
+_names_cache: dict = {}
+
+
+def _names_kept(data, key):
+    with _cache_lock:
+        known = _names_cache.get(key) if key[0] else None
+    if known is None:
+        known = _their_names(data)
+        with _cache_lock:
+            if len(_names_cache) >= 32:
+                _names_cache.clear()
+            _names_cache[key] = known
+    return known
+
+
+def _their_names(data):
+    said = []
+    for node in redact_for_groups(data)[0].get("nodes") or []:
+        if not isinstance(node, dict):
+            continue
+        said += [node.get("id"), node.get("name"), str(node.get("ip") or "").split("/")[0],
+                 node.get("prom_instance"), _portless(node.get("prom_instance"))]
+        for link in node.get("links") if isinstance(node.get("links"), list) else []:
+            if isinstance(link, dict):
+                said += [link.get("label"), link.get("container"), link.get("kuma")]
+    return {_plain_key(w) for w in said if isinstance(w, str)} - {""}
+
+
+def _is_theirs(value, theirs):
+    return any(_plain_key(v) in theirs for v in (value, _portless(value), value.split("@")[0]) if v)
+
+
+def _portless(text):
+    return re.sub(r":\d+$", "", text) if isinstance(text, str) else None
+
+
 def _for_viewer(payload):
+    most = payload.get("_limit")
+    parts = {part: [{k: v for k, v in row.items() if k != "_of"} for row in rows[:most]]
+             for part, rows in _cut(payload).items()}
+    return {**{k: v for k, v in payload.items() if k != "_limit"}, **parts}
+
+
+def _cut(payload):
+    parts = {part: payload[part] for part in ("series", "rows") if part in payload}
     groups = viewer_groups()
     if sees_everything(groups):
-        return payload
+        return parts
     try:
-        data, _, _ = atlas().dataset()
+        data, stamp, _ = atlas().dataset()
     except Exception:
-        return {**payload, "series": [], "rows": []}
+        return {"series": [], "rows": []}
     words = hidden_words(data, groups)
     if words is None:
-        return payload
-    clean = lambda row: not words.search(
-        " ".join([str(row.get("name") or ""), *map(str, (row.get("labels") or {}).values())]))
-    out = dict(payload)
-    for part in ("series", "rows"):
-        if part in out:
-            out[part] = [row for row in out[part] if clean(row)]
-    return out
+        return parts
+    gone = hidden_node_ids(data, groups)
+    hidden_at = {_plain_key(v) for n in data.get("nodes") or []
+                 if isinstance(n, dict) and isinstance(n.get("id"), str) and n["id"] in gone
+                 for v in (n.get("prom_instance"), _portless(n.get("prom_instance")))} - {""}
+    theirs = _names_kept(data, (stamp, clearance_key(groups, bool(api_tokens.current()))))
+
+    def keep(row):
+        if words.search(" ".join([str(row.get("name") or ""),
+                                  *map(str, (row.get("labels") or {}).values())])):
+            return False
+        said = row.get("_of")
+        if said is None:
+            return True
+        named_by, scraped_from = said
+        hosts = [v for k, v in named_by.items() if k in _HOST_LABELS]
+        if hosts:
+            return all(_is_theirs(v, theirs) for v in hosts)
+        return any(_is_theirs(v, theirs) for v in named_by.values()) and not any(
+            words.search(v) or _is_theirs(v, hidden_at) for v in scraped_from)
+    return {part: [row for row in rows if keep(row)] for part, rows in parts.items()}
 
 
 def _window_arg(spec):
@@ -232,9 +307,9 @@ def _table_rows(key, spec, base, deadline, window_s, step_s, end, ip_names):
                 continue
             labels = item.get("metric", {})
             rows.append({"name": _name_for(legend, labels, ip_names),
-                         "labels": labels, "value": val})
+                         "labels": labels, "value": val, "_of": _of(legend, labels)})
     rows.sort(key=lambda r: r["value"], reverse=True)
-    return rows[:spec.get("limit", 10)]
+    return rows[:spec.get("limit", 10) * _SPARE]
 
 
 def _series_for(key, spec, base, deadline, window_s, step_s, start, end, ip_names):
@@ -246,7 +321,7 @@ def _series_for(key, spec, base, deadline, window_s, step_s, start, end, ip_name
             _range_query(spec["source"], base, q, start, end, step_s),
             legend, ip_names))
     if "limit" in spec:
-        series = _trim(series, spec["limit"])
+        series = _trim(series, spec["limit"] * _SPARE)
     return series
 
 
@@ -302,9 +377,11 @@ def chart(key):
     outcome = "ok"
     try:
         if spec["kind"] == "table":
+            payload["_limit"] = spec.get("limit", 10)
             payload["rows"] = _table_rows(key, spec, base, deadline, window_s, step_s,
                                           end, ip_names)
         else:
+            payload["_limit"] = spec.get("limit")
             payload["series"] = _series_for(key, spec, base, deadline, window_s, step_s,
                                             start, end, ip_names)
     except BudgetExhausted as e:

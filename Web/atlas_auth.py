@@ -1,4 +1,5 @@
 import logging
+import secrets
 import time
 
 from flask import g, jsonify, redirect, request, session
@@ -6,6 +7,7 @@ from flask import g, jsonify, redirect, request, session
 from hub_auth import require_hub_or_standalone
 from hub_auth.auth import DEFAULT_EXEMPT
 
+import sessions
 import settings
 import trusted_proxy
 
@@ -98,7 +100,8 @@ def _session_account():
         import accounts
         acc = accounts.get_user(username)
         if (acc and acc.get("active")
-                and session.get("_epoch") == acc.get("session_epoch", 0)):
+                and session.get("_epoch") == acc.get("session_epoch", 0)
+                and not sessions.ended(session)):
             now = time.time()
             if (now - session.get("_seen", 0) <= settings.SESSION_IDLE_S
                     and now - session.get("_start", 0) <= settings.SESSION_ABS_S):
@@ -110,12 +113,50 @@ def _session_account():
 
 
 def establish_session(acc):
+    kept = _replace_session(acc["username"])
+    _seal(acc)
+    if kept:
+        session["_sid"] = kept
+
+
+def _replace_session(username):
+    sid = sessions.id_of(session)
+    if sid and username and username in (session.get("user"), session.get("_mfa_user")) \
+            and not sessions.ended(session):
+        session.clear()
+        return sid
+    if session.get("user"):
+        sessions.end(session)
+    session.clear()
+    return ""
+
+
+def _seal(acc):
     session.clear()
     session["user"] = acc["username"]
+    session["_sid"] = secrets.token_urlsafe(16)
     session["_epoch"] = int(acc.get("session_epoch") or 0)
     now = time.time()
     session["_start"] = now
     session["_seen"] = now
+
+
+def reseal_session(acc):
+    same = session.get("user") == acc["username"]
+    started, sid = (session.get("_start"), sessions.id_of(session)) if same else (None, "")
+    _seal(acc)
+    if started:
+        session["_start"] = started
+    if sid:
+        session["_sid"] = sid
+
+
+def audit_bounded(who, event, username="", ip="", detail=""):
+    import accounts
+    if accounts.throttled(None, who):
+        return
+    accounts.record_failure(None, who)
+    accounts.audit(event, username, ip, detail)
 
 
 MFA_SOURCES = ("local", "ldap", "oidc")
@@ -150,14 +191,16 @@ def finish_primary_login(acc, source, ip, idp_mfa=False, strong=False):
         accounts.audit("login_ok", username, ip, source)
         return "ok"
     if acc.get("mfa_enabled"):
-        session.clear()
+        kept = _replace_session(username)
+        if kept:
+            session["_sid"] = kept
         session["_mfa_user"] = username
         session["_mfa_started"] = time.time()
         return "mfa"
     if mfa_policy_applies(acc) and not idp_mfa:
         import passkeys
         if acc.get("source") == "local" and passkeys.counts_as_second_factor(acc):
-            session.clear()
+            _replace_session("")
             accounts.audit("login_refused", username, ip, source + ": passkey required")
             return "passkey"
         accounts.clear_failures(username)

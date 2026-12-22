@@ -63,8 +63,7 @@ def cadence_of(rite):
     return om.cadence("daily", at=hhmm, tz="UTC", days=days)
 
 
-def _blocks(rites):
-    verdicts = {row["key"]: row for row in heartbeats.status_for(rites)}
+def _blocks(rites, verdicts):
     out, seen = [], set()
     for rite in rites:
         if not isinstance(rite, dict):
@@ -103,20 +102,22 @@ def _auth():
 
 
 def build():
+    from .feeds import job_status
     ctx = atlas()
     try:
         data, _, _ = ctx.dataset()
         rites = redact_for_groups(data)[0].get("rites") or []
+        verdicts = job_status(data, rites)
     except (OSError, ValueError) as e:
         log.error("manifest: lab-data unreadable: %s", e)
-        rites = []
+        rites, verdicts = [], {}
     return om.manifest(
         settings.APP_KEY, settings.APP_BRAND, settings.APP_VERSION,
         card=om.card(lab_url=os.environ.get("ATLAS_LAB_URL", "").strip() or None,
                      production_url=os.environ.get("ATLAS_PRODUCTION_URL", "").strip() or None,
                      icon="map", accent_color=settings.ACCENT_COLOR),
         auth=_auth(),
-        schedule=om.schedule(tz="UTC", blocks=_blocks(rites), chains=[],
+        schedule=om.schedule(tz="UTC", blocks=_blocks(rites, verdicts), chains=[],
                              run_endpoint=None, toggle_endpoint=None,
                              now=dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")),
         lanes=[],

@@ -37,7 +37,8 @@ export function threatsState(body, now = Date.now()) {
   return line('●', 'LIVE', [reporting, `last heard ${age(newest(heard.map((h) => h.reported_at)), now)}`], 'off: ATLAS_THREATS');
 }
 
-export function tripwiresState(ov, now = Date.now()) {
+export function tripwiresState(ov, now = Date.now(), unread = false) {
+  if (unread) return line('◐', 'NOT READ', [ov ? 'showing the last answer' : 'no answer yet']);
   if (!ov) return null;
   const decoys = ov.sources?.decoys || {};
   const hook = ov.sources?.webhook || {};

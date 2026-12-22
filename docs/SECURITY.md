@@ -91,6 +91,23 @@ and the sites' coordinates are shown to admins only.
 
 ## Hardening log
 
+### 2026-12-21
+
+- **Signing out ends the session.** The cookie was the whole session, so a copy
+  of it went on working for up to 12 hours after its owner had signed out. The
+  server now keeps a list of the sessions that were signed out, and asks it on
+  every request. "Sign out everywhere" still ends every session of the account.
+- **A single sign-on session can no longer renew itself.** Changing one's own
+  password or second factor used to start the session's clock again.
+- **A forced enrolment is over once it is done.** A copy of its cookie could
+  add a second factor of its own for the rest of its 15 minutes.
+- **Views added since the redaction take the same cut.** The uptime report, the
+  live feed, a chart's series and the schedule could name a host its reader may
+  not see. While anything is hidden from a reader, a chart draws only the
+  series that are named after a host or a service of theirs.
+- **The map styles' files are no longer served.** They name hosts and where
+  they stand, and went out beside the pictures with no sign-in.
+
 ### 2026-12-17
 
 - **The idle sign-out works on an open tab.** The map asks for its live states

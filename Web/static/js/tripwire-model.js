@@ -33,6 +33,19 @@ export function listening(sources) {
   return { verdict: lost.length ? 'lost' : 'ok', on, lost, waiting, silent };
 }
 
+export function readOutcome(status) {
+  if (status >= 200 && status < 300) return 'ok';
+  return status === 403 ? 'not-admin' : 'failed';
+}
+
+export function unreadHead(unread, had) {
+  if (!unread) return null;
+  return { verdict: 'NOT READ',
+           sub: 'The tripwires could not be read just now, so the map cannot know whether one has been touched. '
+             + (had ? 'What is below is the last answer it got, and may be out of date.'
+                    : 'What is below is the chart and what the decoy feed says, without the webhook.') };
+}
+
 export function litCount(overview, feedStones) {
   const speaking = Object.entries(feedStones || {}).filter(([, s]) => s && s.state === 'speaking');
   if (!overview || !Array.isArray(overview.tripwires)) return speaking.length;

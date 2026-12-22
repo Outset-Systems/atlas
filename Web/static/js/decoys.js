@@ -2,6 +2,7 @@
 import { A, $, themeText } from './config.js';
 import { say } from './words.js';
 import { legacySources, listening, roster, watchByNode as watchModel } from './tripwire-model.js';
+import { tripwiresUnread } from './stones.js';
 
 let on = false;
 
@@ -25,8 +26,8 @@ function watchByNode() {
   const ov = A.tripwires || null;
   const rows = roster({ overview: ov, charted: A.DATA?.stones || [], live: A.signalsFeed?.stones || {} });
   const { verdict } = listening(ov?.sources || legacySources(A.signalsSources));
-  const lost = verdict !== 'ok';
-  return { ...watchModel(rows, lost), lost, waiting: verdict === 'waiting' };
+  const lost = verdict !== 'ok' || tripwiresUnread;
+  return { ...watchModel(rows, lost), lost, waiting: verdict === 'waiting' && !tripwiresUnread };
 }
 
 function paint() {
@@ -67,7 +68,7 @@ A.paintDecoys = function paintDecoys() {
   tellWorld(false);
   if (!on || Date.now() - lastLoad < 25000) return;
   lastLoad = Date.now();
-  A.loadTripwires?.().then((ov) => { if (ov && on) { paint(); tellWorld(false); } });
+  A.loadTripwires?.().then(() => { if (on) { paint(); tellWorld(false); } });
 };
 
 A.toggleDecoys = function toggleDecoys(force) {

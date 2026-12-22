@@ -104,7 +104,8 @@ def api_passkey_register_options():
     data = _body()
     refusal = _proof_refusal(acc, data, enrolling)
     if refusal:
-        accounts.audit("passkey_add_refused", acc["username"], ip)
+        atlas_auth.audit_bounded("passkey-add:" + acc["username"], "passkey_add_refused",
+                                 acc["username"], ip)
         return refusal
     if accounts.count_passkeys(acc["id"]) >= passkeys.MAX_PASSKEYS:
         return jsonify({"ok": False, "error":
@@ -132,7 +133,8 @@ def api_passkey_register_verify():
     try:
         checked = passkeys.verify_registration(_body().get("credential"), entry)
     except passkeys.Refused as exc:
-        accounts.audit("passkey_add_failed", acc["username"], ip, str(exc))
+        atlas_auth.audit_bounded("passkey-add:" + acc["username"], "passkey_add_failed",
+                                 acc["username"], ip, str(exc))
         return jsonify({"ok": False, "error": "That passkey could not be added."}), 400
     name = entry.get("name") or ""
     try:
@@ -145,7 +147,7 @@ def api_passkey_register_verify():
     accounts.audit("passkey_added", acc["username"], ip, name[:64])
     if enrolling:
         session.pop("_mfa_enroll", None)
-        atlas_auth.establish_session(accounts.get_user(acc["username"]))
+        atlas_auth.reseal_session(accounts.get_user(acc["username"]))
         accounts.touch_login(acc["username"])
     return jsonify({"ok": True})
 
@@ -190,7 +192,8 @@ def api_passkey_remove():
         return jsonify({"ok": False, "error": "No such passkey on this account."}), 404
     refusal = _proof_refusal(acc, data, False)
     if refusal:
-        accounts.audit("passkey_remove_refused", acc["username"], ip)
+        atlas_auth.audit_bounded("passkey-remove:" + acc["username"], "passkey_remove_refused",
+                                 acc["username"], ip)
         return refusal
     if len(keys) <= 1:
         if not acc.get("password_hash"):
@@ -201,9 +204,6 @@ def api_passkey_remove():
                             "This passkey is the account's second factor, and this Atlas "
                             "requires one (ATLAS_MFA_REQUIRED). Add another first."}), 403
     accounts.remove_passkey(acc["id"], wanted)
-    started = session.get("_start")
-    atlas_auth.establish_session(accounts.get_user(acc["username"]))
-    if started:
-        session["_start"] = started
+    atlas_auth.reseal_session(accounts.get_user(acc["username"]))
     accounts.audit("passkey_removed", acc["username"], ip, target["name"][:64])
     return jsonify({"ok": True})

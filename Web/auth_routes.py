@@ -101,11 +101,7 @@ def oidc_start():
 
 
 def _stranger_failed(ip, detail):
-    bucket = "sso-return:" + (ip or "?")
-    if accounts.throttled(None, bucket):
-        return
-    accounts.record_failure(None, bucket)
-    accounts.audit("login_fail", "", ip, detail)
+    atlas_auth.audit_bounded("sso-return:" + (ip or "?"), "login_fail", "", ip, detail)
 
 
 @bp.route("/auth/oidc/callback")
@@ -129,7 +125,10 @@ def oidc_callback():
         ident = oidc_backend.complete(request.args.get("code", ""), entry, _redirect_uri())
     except oidc_backend.LoginRefused as exc:
         log.warning("oidc: sign-in refused: %s", exc)
-        accounts.audit("login_fail", exc.username, ip, f"oidc: {exc}")
+        if exc.username:
+            accounts.audit("login_fail", exc.username, ip, f"oidc: {exc}")
+        else:
+            _stranger_failed(ip, f"oidc: {exc}")
         return _sso_failed("refused", nxt)
     except oidc_backend.ProviderError as exc:
         log.error("oidc: provider error: %s", exc)

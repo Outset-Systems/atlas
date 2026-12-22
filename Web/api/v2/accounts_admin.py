@@ -16,7 +16,8 @@ def _admin_proof(target):
         return _too_many()
     refusal = _reauth_refusal(me, _body())
     if refusal:
-        accounts.audit("admin_proof_refused", target, ip, "by " + me["username"])
+        atlas_auth.audit_bounded("admin-proof:" + me["username"], "admin_proof_refused",
+                                 target, ip, "by " + me["username"])
     return refusal
 
 
@@ -178,7 +179,7 @@ def api_user_reset_mfa(username):
             return refusal
     accounts.reset_second_factors(username)
     if username == me["username"]:
-        atlas_auth.establish_session(accounts.get_user(username))
+        atlas_auth.reseal_session(accounts.get_user(username))
     accounts.audit("mfa_reset", username, atlas_auth.client_ip(),
                    "by " + atlas_auth.current_user())
     return jsonify({"ok": True})
@@ -210,7 +211,8 @@ def api_user_password(username):
         return jsonify({"ok": False, "error": str(exc)}), 400
     refusal = _reauth_refusal(me, data)
     if refusal:
-        accounts.audit("user_password_refused", username, ip, "by " + me["username"])
+        atlas_auth.audit_bounded("user-password:" + me["username"], "user_password_refused",
+                                 username, ip, "by " + me["username"])
         return refusal
     try:
         gone = accounts.set_password(username, _text(data, "new"))

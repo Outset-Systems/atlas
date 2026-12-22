@@ -1,6 +1,7 @@
 from urllib.parse import urlsplit
 
 USER_AGENT = "atlas-netbox/1.0"
+MAX_PAGES = 5000
 
 
 class NetBoxError(RuntimeError):
@@ -43,6 +44,7 @@ class NetBoxClient:
     def paged(self, path, params=None):
         params = dict(params or {}, limit=200)
         page = self._get(path, params)
+        read = 1
         while True:
             if not isinstance(page, dict) or "results" not in page:
                 raise NetBoxError(f"GET {path}: unexpected shape")
@@ -50,12 +52,20 @@ class NetBoxClient:
             nxt = page.get("next")
             if not nxt:
                 return
-            if nxt.startswith(self.base):
-                nxt = nxt[len(self.base):]
-            else:
-                parts = urlsplit(nxt)
-                nxt = f"{parts.path}?{parts.query}"
-            page = self._get(nxt)
+            if read >= MAX_PAGES:
+                raise NetBoxError(f"GET {path}: more than {MAX_PAGES} pages")
+            page = self._get(self._next_path(path, nxt))
+            read += 1
+
+    def _next_path(self, path, nxt):
+        parts = urlsplit(nxt) if isinstance(nxt, str) else None
+        if parts is None or not parts.path.startswith("/"):
+            raise NetBoxError(f"GET {path}: a next link that is not a path")
+        ours = urlsplit(self.base).path
+        there = parts.path
+        if ours and there.startswith(ours + "/"):
+            there = there[len(ours):]
+        return f"{there}?{parts.query}"
 
 
 def fetch_snapshot(client, netbox_site=None):

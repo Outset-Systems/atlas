@@ -171,8 +171,6 @@ def _cascade_delete(data, section_key, entry_id):
                 kept.append(entry)
         if other_key in data:
             data[other_key] = kept
-    if section_key == "nodes":
-        _unpin(data, entry_id)
     return removed
 
 
@@ -297,12 +295,14 @@ def _apply_delete(data, op, s, entries):
     if index < 0:
         raise RejectedError(f"{section_key}: nothing to remove")
     entry = entries.pop(index)
-    label = _entry_label(section_key, entry, index)
-    note = ""
-    if op.get("cascade") and s["id_field"]:
+    label, note = _entry_label(section_key, entry, index), ""
+    gone = isinstance(entry, dict) and _find_index(data, section_key, entry.get(s["id_field"] or "")) < 0
+    if op.get("cascade") and s["id_field"] and gone:
         removed = _cascade_delete(data, section_key, entry.get(s["id_field"]))
         if removed:
             note = f" (and {len(removed)} thing{'s' if len(removed) != 1 else ''} that pointed at it)"
+    if section_key == "nodes" and gone:
+        _unpin(data, entry.get("id"))
     return f"removed {s['noun']} {label}{note}"
 
 

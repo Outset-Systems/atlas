@@ -51,6 +51,9 @@ jobs:
           EOF
       - name: Every environment variable is documented
         run: python docs/env-coverage.py
+      # asks osv.dev about every package in the lock; needs the network
+      - name: No known flaw in the locked packages
+        run: python tools/check-packages.py
 
   node:
     runs-on: ubuntu-latest

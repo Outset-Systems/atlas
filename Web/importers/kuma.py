@@ -1,12 +1,12 @@
-import re
 from urllib.parse import urlsplit
 
 import requests
 
+import engines.kuma as kuma_engine
+
 from . import review
 from .wire import TIMEOUT, Refused, ok, plural
 
-_LABEL = re.compile(r'(\w+)="((?:[^"\\]|\\.)*)"')
 _ABSENT = ("", "null", "undefined")
 
 
@@ -21,7 +21,7 @@ def parse_metrics(text):
         if not line.startswith("monitor_status{"):
             continue
         head, _, value = line.rpartition(" ")
-        labels = dict(_LABEL.findall(head))
+        labels = kuma_engine.labels(head)
         name = review.clean(_label(labels, "monitor_name"))
         if not name or name in seen:
             continue
@@ -32,7 +32,7 @@ def parse_metrics(text):
         host = review.clean(_label(labels, "monitor_hostname")) or (urlsplit(url).hostname or "")
         try:
             state = int(float(value))
-        except ValueError:
+        except (ValueError, OverflowError):
             state = None
         out.append({"name": name, "type": review.clean(_label(labels, "monitor_type")),
                     "url": url, "host": host, "port": review.clean(_label(labels, "monitor_port")),

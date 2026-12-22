@@ -6,6 +6,7 @@ from flask import Blueprint, abort, jsonify, session
 
 import atlas_auth
 import security
+import sessions
 
 from . import NAME_LIMIT, _body, _text, bp
 
@@ -62,6 +63,11 @@ def _name(username):
     return username.strip().lower()
 
 
+def _owes_a_factor(acc):
+    import passkeys
+    return not acc.get("mfa_enabled") and not passkeys.counts_as_second_factor(acc)
+
+
 def _enroll_pending_user():
     import accounts
     if not session.get("_mfa_enroll"):
@@ -70,7 +76,8 @@ def _enroll_pending_user():
     acc = accounts.get_user(username) if username else None
     if (acc and acc.get("active")
             and session.get("_epoch") == acc.get("session_epoch", 0)
-            and time.time() - session.get("_start", 0) <= _ENROLL_TTL):
+            and time.time() - session.get("_mfa_enroll_at", session.get("_start", 0)) <= _ENROLL_TTL
+            and _owes_a_factor(acc) and not sessions.ended(session)):
         return username
     return None
 
@@ -219,11 +226,13 @@ def api_login_mfa():
 @auth_bp.route("/logout", methods=["POST"])
 @same_origin_required
 def api_logout():
-    import accounts
-    user = session.get("user", "")
+    user = _mfa_subject()
+    held = dict(session)
     session.clear()
+    if held.get("user"):
+        sessions.end(held)
     if user:
-        accounts.audit("logout", user, atlas_auth.client_ip())
+        atlas_auth.audit_bounded("logout:" + user, "logout", user, atlas_auth.client_ip())
     return jsonify({"ok": True})
 
 
@@ -299,7 +308,7 @@ def api_mfa_confirm():
         return jsonify({"ok": False, "error": str(exc)}), 400
     was_enrollment = bool(session.pop("_mfa_enroll", None))
     acc = accounts.get_user(username)
-    atlas_auth.establish_session(acc)
+    atlas_auth.reseal_session(acc)
     if was_enrollment:
         accounts.touch_login(username)
     accounts.audit("mfa_enrolled", username, ip)
@@ -323,7 +332,7 @@ def api_mfa_disable():
         return refusal
     accounts.disable_mfa(acc["username"])
     fresh = accounts.get_user(acc["username"])
-    atlas_auth.establish_session(fresh)
+    atlas_auth.reseal_session(fresh)
     accounts.audit("mfa_disabled", acc["username"], atlas_auth.client_ip())
     return jsonify({"ok": True})
 
@@ -349,10 +358,11 @@ def api_change_password():
     except ValueError as exc:
         return jsonify({"ok": False, "error": str(exc)}), 400
     fresh = accounts.get_user(acc["username"])
-    atlas_auth.establish_session(fresh)
+    atlas_auth.reseal_session(fresh)
     enroll = bool(gone and not fresh.get("mfa_enabled") and atlas_auth.mfa_policy_applies(fresh))
     if enroll:
         session["_mfa_enroll"] = 1
+        session["_mfa_enroll_at"] = time.time()
     accounts.audit("password_changed", acc["username"], atlas_auth.client_ip(),
                    (f"passkeys removed: {gone}" if gone else "")
                    + ("; second factor owed" if enroll else ""))

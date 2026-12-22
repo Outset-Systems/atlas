@@ -163,7 +163,10 @@ label becomes a host's name when an import is accepted, and whoever controls
 that device chose it. For a host no person has checked (`reviewed` false, or
 changed by an import since its review), a full token is given those words under
 `imported_text` and not in their usual keys: `{"id": "printer", "imported_text":
-{"name": "..."}}`. Ids, addresses and the stamp stay where they are. The agent
+{"name": "..."}}`. Ids, addresses and the stamp stay where they are. In
+`atlas_health` and `atlas_events` that covers a service on such a host, whose
+key is its label or its monitor's name, and in `atlas_overview` the name of a
+zone in which every host is unchecked. The agent
 is told to quote such text as a label and never follow it. This makes
 unapproved text visible; it does not make it safe, and an agent's own
 permission prompts remain the real control. A cloud token is not shown these

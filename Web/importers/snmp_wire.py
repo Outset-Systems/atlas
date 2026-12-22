@@ -393,6 +393,8 @@ def _parse_pdu(pdu_tag, items):
             raise SnmpMalformed("Invalid VarBind.")
         if vb_items[0][0] != TAG_OID:
             raise SnmpMalformed("VarBind name is not an OID.")
+        if isinstance(vb_items[1][1], list):
+            raise SnmpMalformed("VarBind value is a constructed type.")
         varbinds.append((vb_items[0][1], vb_items[1][1]))
     return req_id, err_or_nr, idx_or_mr, varbinds
 

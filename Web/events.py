@@ -170,7 +170,8 @@ def listing(limit=100, visible=None, unacked_only=False, visible_services=None,
         if visible_rites is not None and kind == "rite" \
                 and event.get("target") not in visible_rites:
             continue
-        if visible is not None and "cause" in event and event["cause"] not in visible:
+        if visible is not None and "cause" in event and not (
+                isinstance(event["cause"], str) and event["cause"] in visible):
             event = {k: v for k, v in event.items() if k != "cause"}
         out.append(event)
         if len(out) >= limit:
