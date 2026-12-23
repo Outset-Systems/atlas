@@ -1,10 +1,11 @@
 
 import { A, $, esc } from './config.js';
 import { premiseIndex, standsAt } from './premises-model.js';
-import { globeNames, groundSeen, siteLinks, worldSites } from './worldmap-model.js';
+import { groundSeen, siteLinks, worldSites } from './worldmap-model.js';
 import { openOnWorld, openPremise, premiseScope } from './premises.js';
 import { siteWhat } from './worldmap.js';
 import { heardOf } from './unheard.js';
+import { TAGS_CHANGED, dressLabel, labelSize, placeLabels, tagHTML, tagSentence } from './upstream-tags.js';
 import { marksGeo, pictureHomeX, pictureMarks } from './picture-sites-model.js';
 import { picture } from './picture-state.js';
 
@@ -48,9 +49,9 @@ function paint() {
     marks.map((m) => `<div class="ps-at" style="left:${m.x.toFixed(3)}%;top:${m.y.toFixed(3)}%">` +
       `<button type="button" class="wm-site ps-site${m.worst ? ` wm-${m.worst}` : ''}${m.kind === 'datacenter' ? ' wm-dc' : ''}"` +
       ` data-site="${esc(m.id)}" title="${esc(sites.find((s) => s.id === m.id)?.address || m.name)}"` +
-      ` aria-label="${esc(`${m.name}: ${m.what}. Press to go to it on the 3D map.`)}">` +
+      ` aria-label="${esc(`${m.name}: ${m.what}.${tagSentence(m.id, A.signalsFeed)} Press to go to it on the 3D map.`)}">` +
       '<span class="wm-mark" aria-hidden="true"></span>' +
-      `<span class="wm-text"><span class="wm-name">${esc(m.name)}</span><span class="wm-n">${esc(m.what)}</span></span>` +
+      `<span class="wm-text"><span class="wm-name">${esc(m.name)}</span><span class="wm-n">${esc(m.what)}</span>${tagHTML(m.id, A.signalsFeed)}</span>` +
       '</button></div>').join('');
   if (html !== wrote || !drawn.length) layer.innerHTML = wrote = html;
   zoomed();
@@ -63,8 +64,7 @@ function paint() {
   }
   drawn = marks.map((m) => {
     const el = layer.querySelector(`[data-site="${CSS.escape(m.id)}"]`);
-    const name = el?.querySelector('.wm-name');
-    return { ...m, el, w: name?.offsetWidth || 0, h: name?.offsetHeight || 0, weight: weight.get(m.id) || 0 };
+    return { ...m, el, ...labelSize(el), weight: weight.get(m.id) || 0 };
   });
   placeNames();
 }
@@ -87,15 +87,11 @@ function placeNames() {
   if (!drawn.length || !A.cam || !A.MAPW) return;
   const { left, right } = edges;
   const points = drawn.map((m) => ({
-    id: m.id, name: m.name, w: m.w, h: m.h, weight: m.weight,
+    id: m.id, name: m.name, w: m.w, h: m.h, tagged: m.tagged, weight: m.weight,
     x: A.cam.x + (m.x / 100) * A.MAPW * A.cam.k, y: A.cam.y + (m.y / 100) * A.MAPH * A.cam.k,
   }));
   const els = new Map(drawn.map((m) => [m.id, m.el]));
-  for (const n of globeNames(points, innerWidth, { right, left })) {
-    const el = els.get(n.id);
-    el?.classList.toggle('wm-name-left', n.side === 'left');
-    el?.classList.toggle('wm-name-off', !n.shown);
-  }
+  for (const n of placeLabels(points, innerWidth, { right, left })) dressLabel(els.get(n.id), n);
 }
 
 picture.homeFocusX = (mid) => {
@@ -121,7 +117,7 @@ A.onCameraMove = (userMove) => {
   placeNames();
 };
 
-for (const ev of ['atlas:data', 'atlas:premise', 'atlas:view', 'atlas:world', 'atlas:ground-seen', 'atlas:picture']) {
+for (const ev of ['atlas:data', 'atlas:premise', 'atlas:view', 'atlas:world', 'atlas:ground-seen', 'atlas:picture', TAGS_CHANGED]) {
   addEventListener(ev, paint);
 }
 addEventListener('atlas:picture', () => {

@@ -165,6 +165,8 @@ def validate(data, strict=False):
     problems.extend(names.problems(data))
     import premises
     problems.extend(premises.problems(data))
+    from upstreams import catalog
+    problems.extend(catalog.problems(data))
     return problems
 
 

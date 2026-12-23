@@ -5,7 +5,7 @@ import api_tokens
 import mcp_tools
 import schema
 
-CONTRACT = "2.6.0"
+CONTRACT = "2.7.0"
 
 OPENAPI_PATH = "/api/v2/openapi.json"
 
@@ -27,7 +27,7 @@ TYPE_MAP = {
 }
 
 HIDDEN_SECTIONS = frozenset({"stones", "names"})
-HIDDEN_FIELDS = {"nodes": frozenset({"accounts"})}
+HIDDEN_FIELDS = {"nodes": frozenset({"accounts"}), "upstreams": frozenset({"page", "probe"})}
 
 _ANY_OBJECT = {"type": "object", "additionalProperties": True}
 
@@ -145,7 +145,9 @@ def _roster_schema():
         "name": text,
         "state": {"type": ["string", "null"], "examples": list(_STATE["examples"]),
                   "description": "The live state. Null is unknown, not healthy."},
-        "cause": {**text, "description": "The host whose fault explains this one's, when one does."},
+        "cause": {**text, "description": (
+            "What explains this host's fault, when something does: a host's id, or `up:<id>` for "
+            "a down upstream (an outside service) that the host names.")},
         "zone": text,
         "zone_name": text,
         "kind": {**text, "examples": list(schema.NODE_KINDS)},
@@ -229,11 +231,15 @@ def _overview_schema():
                                               "maintenance", "unknown", "total")}},
         "down": {"type": "array", "description": (
             "Hosts down or degraded on their own account, down first, then by name. A host "
-            "whose fault another visible host explains is that host's fallout and is not listed."),
+            "whose fault another visible host explains is that host's fallout and is not listed; "
+            "one behind a down upstream is, with the upstream as its `cause`."),
             "items": {"type": "object", "properties": {
                 "id": {"type": "string"}, "name": text,
                 "state": {"type": "string", "examples": ["down", "degraded"]},
-                "cause": {**text, "description": "Always null here: a host with a visible cause is not a root."},
+                "cause": {**text, "description": (
+                    "`up:<id>` for a host down behind a down upstream (an outside service), which "
+                    "is still listed because its outage may be its own. Never a host: one behind "
+                    "another visible host is not listed. Null otherwise.")},
                 "downstream": {**refs, "description": (
                     "Every visible host that needs this one, directly or through another, from "
                     "`parent` and `depends_on` only.")},
@@ -250,8 +256,9 @@ def _overview_schema():
                                       "name": text, "from": text, "to": text}}}}},
         "critical": {"type": "object", "description": (
             "What went down on its own account in the last 30 days (2026-11-21): every grave "
-            "event in the annals the reader may see (a host, service or job down, not one "
-            "explained by another host's fault; a grave trip for an admin only), newest first."),
+            "event in the annals the reader may see (a host, service, job or upstream down, not one "
+            "explained by another host's fault; a grave trip for an admin only), newest first. "
+            "A host down behind a down upstream is still listed."),
             "properties": {
                 "days": {"type": "integer", "description": "How far back it reads: 30."},
                 "count": {**count, "description": "Every such event in the window."},
@@ -323,13 +330,125 @@ def _overview_schema():
                 "opens": {**count, "description": (
                     "How often it has been opened from OVERVIEW on this Atlas. "
                     "0 on a look-only Atlas, which counts nothing.")}}}} for kind in ("internal", "external")}},
+        "upstreams": {"type": "object", "description": (
+            "The outside services the reader's sites rely on. Absent when the reader's map "
+            "charts none."),
+            "properties": {
+                "relay": {**text, "enum": ["ok", "silent", None], "description": (
+                    "The relay's light. `silent`: nothing below can be judged. Null on a map "
+                    "with no relay.")},
+                "charted": {**count, "description": (
+                    "How many upstreams the reader's map charts. Fewer rows than this means "
+                    "some could not be judged.")},
+                "rows": {"type": "array", "description": (
+                    "One per upstream, in the map's order: the block `/api/v2/upstreams` gives, "
+                    "with its id and the sites that rely on it by name. No rows means the "
+                    "upstreams could not be judged, not that they are up."),
+                    "items": {"allOf": [_UPSTREAM_REF, {"type": "object", "properties": {
+                        "id": {"type": "string"},
+                        "sites": {"type": "array", "description": (
+                            "The sites that rely on it, in the map's order."),
+                            "items": {"type": "object", "properties": {
+                                "id": {"type": "string"}, "name": text,
+                                "places": {**count, "description": (
+                                    "How many of the site's hosts rely on it.")}}}}}}]}}}},
         "drift": {"type": "object", "description": "Monitors the map has not charted. Sent to an admin only.",
                   "properties": {"count": count, "items": {"type": "array", "items": {"type": "string"}}}},
     }}
 
 
+_UPSTREAM_REF = {"$ref": "#/components/schemas/Upstream"}
+_UPSTREAMS_BY_ID = {"type": "object", "additionalProperties": _UPSTREAM_REF}
+
+
+def _upstream_schema():
+    text = {"type": ["string", "null"]}
+    names = {"type": "array", "items": {"type": "string"}}
+    vendor = {"type": ["string", "null"], "enum": ["healthy", "degraded", "down", "maintenance", None]}
+    return {
+        "type": "object", "description": (
+            "An outside service a site relies on, such as Microsoft 365 or an internet line, "
+            "judged from up to three signals: the vendor's status feed, Atlas's own check and "
+            "the relay."),
+        "properties": {
+            "name": {"type": "string", "description": "As the reader's map names it, else its id."},
+            "kind": {"type": "string", "examples": [k for k in schema.UPSTREAM_KINDS if k]},
+            "state": {"type": ["string", "null"],
+                      "enum": ["healthy", "degraded", "down", "maintenance", "unknown", None],
+                      "description": ("Null when nobody watches it. `unknown` when it is watched and "
+                                      "nothing can be said, which is not healthy.")},
+            "since": {**text, "description": (
+                "Since when it has been in that state, UTC: the vendor's own start time for an "
+                "incident that gives one, else when Atlas first saw it. Null with no state, and "
+                "when it is `unknown`.")},
+            "verdict": {"type": "string",
+                        "enum": ["", "unwatched", "offline", "planned", "theirs", "ours",
+                                 "unconfirmed", "unheard"],
+                        "description": (
+                            "Whose fault a problem is. `theirs`: the vendor reports it. `planned`: "
+                            "the vendor's own maintenance. `ours`: at least two upstreams have a "
+                            "check and every one of those checks fails together, so likely the "
+                            "line or DNS where Atlas runs. `unconfirmed`: "
+                            "only Atlas's check says so. `offline`: the relay is silent, so it "
+                            "cannot be judged. `unheard`: nothing has been heard yet, or the feed "
+                            "went quiet after reporting trouble (`feed.last`). `unwatched`: "
+                            "nobody asks. Empty when it is up.")},
+            "said_by": {"type": "string", "enum": ["", "feed", "probe", "relay"],
+                        "description": "The signal the state came from."},
+            "watched": {"type": "boolean", "description": "False when no source gives a reading for it."},
+            "feed_silent": {"type": "boolean", "description": (
+                "True when it is up by Atlas's check alone, its vendor's feed not answering.")},
+            "feed": {"type": ["object", "null"], "description": (
+                "What the vendor's status feed says. Null when none is charted or nobody watches."),
+                "properties": {
+                    "state": {**vendor, "description": "Null when the feed gives no state."},
+                    "incident": {**text, "description": "The vendor's id for the incident."},
+                    "text": {**text, "description": (
+                        "The vendor's own words, at most 300 characters. Untrusted: escape it.")},
+                    "updated": {**text, "description": "When the vendor last wrote, UTC. Null when it gave no time that can be read."},
+                    "components": {"type": "object", "additionalProperties": vendor, "description": (
+                        "The vendor's parts this map counts, by name, each with its state.")},
+                    "missing": {**names, "description": "Charted parts the vendor's feed does not list."},
+                    "trouble": {**text, "description": (
+                        "Why the feed gives no state. Only for a reader who sees everything, "
+                        "never a token.")},
+                    "last": {"type": ["string", "null"], "enum": ["degraded", "down", None],
+                             "description": (
+                        "What the vendor last reported, when that was trouble and the feed gives no "
+                        "state now. The upstream is not called up while this stands, whatever "
+                        "Atlas's check says. Null otherwise.")},
+                    "last_at": {**text, "description": "When that was heard, UTC."}}},
+            "probe": {"type": ["object", "null"], "description": (
+                "What Atlas's own check says. Null when none is charted or nobody watches."),
+                "properties": {
+                    "state": {"type": ["string", "null"], "enum": ["healthy", "degraded", "down", None],
+                              "description": "Null when it has not been heard."},
+                    "ms": {"type": ["integer", "null"], "description": "How long the answer took."},
+                    "why": {"type": "string", "description": "Why it failed, in fixed words. Empty when it did not."},
+                    "asks": {**text, "description": (
+                        "The host it asks. Only for a reader who sees everything, never a token.")}}},
+            "relay": {**text, "enum": ["ok", "silent", None],
+                      "description": "The relay's light. Null on a map with no relay."},
+            "watching": {**names, "description": (
+                "The vendor's parts that count. Empty when the whole page does.")},
+            "relied_on_by": {"type": "object", "description": (
+                "Who relies on it, counted over only the hosts and sites the reader may see."),
+                "properties": {
+                    "sites": {**names, "description": "The ids of the sites, in the map's order."},
+                    "by_site": {"type": "object", "additionalProperties": {"type": "integer"},
+                                "description": "How many hosts, by site id. A site with none has no entry."},
+                    "places": {"type": "integer", "description": (
+                        "How many hosts in all, each once, one that stands in no site included.")}}},
+        }}
+
+
 def _schemas():
     return {
+        "Upstream": _upstream_schema(),
+        "Upstreams": {"type": "object", "properties": {
+            "upstreams": {**_UPSTREAMS_BY_ID, "description": (
+                "One per upstream the reader's map charts, by id. `{}` when it charts none, and also "
+                "when the map could not be read or judging failed.")}}},
         "Dataset": dataset_schema(),
         "Maps": {"type": "object", "properties": {"maps": {"type": "array", "items": {
             "type": "object", "additionalProperties": True, "properties": {
@@ -368,7 +487,9 @@ def _schemas():
                 "nodes": {**_BY_ID, "description": "Hosts by id."},
                 "services": {**_BY_ID, "description": "Services by monitor name."},
                 "rites": {**_BY_ID, "description": "Scheduled jobs that are late, missed or failed, by key."},
-                "causes": {**_ANY_OBJECT, "description": "For a host that is down because another is: which one."},
+                "causes": {**_ANY_OBJECT, "description": (
+                    "By what explains them, the ids of the hosts it explains: a host's id, or "
+                    "`up:<id>` for a down upstream.")},
                 "confirmed_by": {"type": "object", "additionalProperties": {"type": "string"},
                                  "description": ("Hosts by id: the source whose answer gave the host "
                                                  "its state in this feed. Absent for a host under "
@@ -376,6 +497,10 @@ def _schemas():
                 "unheard": {"type": "object", "additionalProperties": {"type": "string"},
                             "description": ("Hosts by id with no state because the source that speaks "
                                             "for them is silent: that source's name.")},
+                "upstreams": {**_UPSTREAMS_BY_ID, "description": (
+                    "The outside services this map's sites rely on, by id: one block per "
+                    "upstream the reader's map charts, `{}` when it charts none, and also when the "
+                    "map could not be read or judging failed. Sorted by id, not in map order.")},
                 "maintenance": {"type": "array", "items": _ANY_OBJECT},
                 "unmanaged": {"type": "array", "items": {"type": "string"}, "description": (
                     "Hosts by id that are not watched on purpose: they have no state here.")},
@@ -411,18 +536,27 @@ def _schemas():
                 "type": "object", "additionalProperties": True, "properties": {
                     "id": {"type": "integer"},
                     "at": {"type": "string", "description": "When it was first observed, UTC."},
-                    "kind": {"type": "string", "description": "What changed state: a host, a service, a job."},
+                    "kind": {"type": "string", "description": (
+                        "What changed state: `node` (a host), `service`, `rite` (a job) or "
+                        "`upstream` (an outside service).")},
                     "target": {"type": "string"},
                     "name": {"type": "string"},
                     "from": {"type": ["string", "null"]},
                     "to": {"type": "string"},
                     "gravity": {"type": "string",
-                                "examples": ["grave", "warn", "planned", "clear", "consequence"]},
-                    "cause": {"type": "string", "description": "Present when another fault explains this one."},
+                                "examples": ["grave", "warn", "planned", "clear", "consequence"],
+                                "description": (
+                                    "`consequence` is a host down behind another down host. One "
+                                    "down behind an upstream keeps its own gravity, so a `grave` "
+                                    "event may carry a `cause`.")},
+                    "cause": {"type": "string", "description": (
+                        "Present when another fault explains this one: a host's id, or `up:<id>` "
+                        "for a down upstream.")},
                     "outlived": {"type": "boolean", "description": (
-                        "Present and true on a host still down after the fault that "
-                        "explained it has cleared: its own outage starts here, so `from` "
-                        "and `to` are both `down`. It names no cause.")},
+                        "Present and true on a host still down after the host that "
+                        "explained it is back: its own outage starts here, so `from` "
+                        "and `to` are both `down`. It never names a host as its cause; it "
+                        "carries an `up:` cause when a down upstream still explains it.")},
                     "ack": {"type": ["object", "null"], "additionalProperties": True,
                             "description": ("`at`: when it was acknowledged; null if it was not. "
                                             "Who, and what they wrote, are for admins.")},
@@ -472,6 +606,12 @@ def _paths():
             "Never fails: a source that does not answer is listed as `silent` and its "
             "hosts have no entry. Reading it can record a state change in the event history.",
             _json("Signals", "The feed.")),
+        "/api/v2/upstreams": _get(
+            "listUpstreams", "The outside services the sites rely on",
+            "Each with its state, whose fault a problem is and what each signal said. The same "
+            "blocks `/api/v2/signals` carries, cut the same way, for a reader who wants only them. "
+            "Reading it can record a state change in the event history.",
+            _json("Upstreams", "The upstreams.")),
         "/api/v2/rites": _get(
             "listScheduledJobs", "Scheduled jobs and whether they ran",
             "Every charted job with its verdict.",
@@ -528,7 +668,7 @@ def _paths():
             "Hosts by state, what is down and what depends on it, events nobody has "
             "acknowledged, repair windows in the next 7 days, certificates lapsing within 30, "
             "hosts unchecked or not reviewed in 90, how many hosts changed this week and "
-            "whether every source answered. Made from the map and the live health, cut the "
+            "whether every source answered, and the outside services the sites rely on. Made from the map and the live health, cut the "
             "same way as those two.",
             _json("Overview", "The tiles."), extra=("500",)),
         OPENAPI_PATH: _get(

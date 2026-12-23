@@ -21,6 +21,7 @@ export const NODES_TEXT = {
   nodes_state_slumbering: 'Asleep',
   nodes_state_unknown: 'Not known',
   nodes_state_unmanaged: 'Unmanaged',
+  nodes_behind: 'Behind {name}',
   nodes_summary_label: 'By state; a count shows only those',
   nodes_by_kuma: 'Kuma',
   nodes_by_checks: 'Atlas',

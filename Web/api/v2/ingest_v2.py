@@ -48,7 +48,7 @@ def ingest_signals():
     payload, err = ingest.body()
     if err:
         return err
-    feed = sound(_coerce_feed({k: v for k, v in payload.items() if k != "site"}))
+    feed = sound(_coerce_feed({k: v for k, v in payload.items() if k not in ("site", "upstreams")}))
     if not any(feed.get(k) for k in ("nodes", "services", "metrics")):
         return jsonify({"error": "no recognisable signal data (nodes/services/metrics)"}), 422
 

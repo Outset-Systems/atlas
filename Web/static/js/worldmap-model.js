@@ -692,7 +692,7 @@ export function siteBounds(sites) {
 export const SITE_VIEW = Object.freeze({ zoom: 17.2, pitch: 58, bearing: -24 });
 
 const CORE_TIER = { router: 0, firewall: 0, switch: 1, server: 2, storage: 2 };
-const CORE_MAX = 12;
+const ASKED_MAX = 12;
 const OUT_KINDS = new Set(['wan', 'edge']);
 
 const GUESS_WORDS = [
@@ -722,13 +722,12 @@ export function siteCore(index, where, nodes, routes, siteId, sites = [], also =
   };
   const core = list.filter((n) => inSite(n.id) && tierOf(n) >= 0)
     .map((n) => asItem(n, tierOf(n)))
-    .sort((a, b) => a.tier - b.tier || Boolean(a.guess) - Boolean(b.guess) || a.name.localeCompare(b.name))
-    .slice(0, CORE_MAX);
+    .sort((a, b) => a.tier - b.tier || Boolean(a.guess) - Boolean(b.guess) || a.name.localeCompare(b.name));
   const had = new Set(core.map((n) => n.id));
   const extra = also && also.size
     ? list.filter((n) => inSite(n.id) && also.has(n.device) && !had.has(n.id))
       .map((n) => ({ ...asItem(n, 3), asked: true }))
-      .sort((a, b) => a.name.localeCompare(b.name)).slice(0, CORE_MAX)
+      .sort((a, b) => a.name.localeCompare(b.name)).slice(0, ASKED_MAX)
     : [];
   const items = [...core, ...extra];
   const shown = new Set(items.map((n) => n.id));
@@ -831,133 +830,4 @@ export function coreGroups(index, where, items, siteId) {
     (g ? g.items : loose).push(n);
   }
   return { groups, loose };
-}
-
-const PX = 2;
-const RING_GAP = 85, RING_MIN = 112, SVC_R = 82, SVC_GAP = 76, SVC_RISE = 52, HEAD_GAP = 75, FIRST = 150;
-const OPEN_ZOOM = 0.8;
-const LONE_ZOOM = 0.6, RING_LONE = 86;
-const DEEP = 1.7;
-
-export function treeLayout(site, split, { open = new Set(), item = '', services = [], heads = {}, tight = 1 } = {}, view = SITE_VIEW) {
-  const near = Boolean(split?.groups && split.groups.some((g) => open.has(g.id) && g.items.length));
-  const lone = !split?.groups && Boolean(split?.loose?.length);
-  const zoom = view.zoom + (near ? OPEN_ZOOM : lone ? LONE_ZOOM : 0);
-  const { mpp, spot } = coreLayout(site, [], { ...view, zoom });
-  const b = (view.bearing * Math.PI) / 180;
-  const mLon = M_PER_DEG * Math.cos((site.lat * Math.PI) / 180) || 1;
-  const local = (ll) => {
-    const east = (ll[0] - site.lon) * mLon, north = (ll[1] - site.lat) * M_PER_DEG;
-    return [(east * Math.cos(b) - north * Math.sin(b)) / mpp, (east * Math.sin(b) + north * Math.cos(b)) / mpp];
-  };
-  const nodes = [], stems = [], at = { site: spot(0, 0) }, xy = { site: [0, 0] };
-  const put = (cell, x, fwd, stem = true) => {
-    at[cell.key] = spot(x, fwd);
-    xy[cell.key] = [x, fwd];
-    nodes.push({ key: cell.key, kind: cell.kind, id: cell.id, name: cell.name, parent: stem ? cell.parent : '' });
-    if (stem && cell.parent) stems.push([cell.parent, cell.key]);
-  };
-  const ring = (list, key) => {
-    const [cx, cf] = xy[key];
-    const things = [0, 1, 2].flatMap((t) => list.filter((n) => n.tier === t)).concat(list.filter((n) => ![0, 1, 2].includes(n.tier)));
-    const r = Math.max(lone ? RING_LONE : RING_MIN, (things.length * RING_GAP) / (2 * Math.PI)) * tight;
-    const slot = (t, k = 1) => [cx + r * k * Math.sin(t), cf + r * k * DEEP * Math.cos(t) * (Math.cos(t) > 0 ? 1.25 : 1)];
-    const others = Object.keys(xy).filter((k) => k.startsWith('b:') && k !== key).map((k) => xy[k]);
-    const clash = (p) => others.filter((q) => Math.abs(p[0] - q[0]) * PX < 170 && Math.abs(p[1] - q[1]) * PX / DEEP < 100).length;
-    let turn = 0, wide = 1, worst = Infinity;
-    search: for (const k of [1, 1.3, 1.6, 2]) {
-      for (const step of [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7, 8, -8, 9, -9, 10, -10, 11, -11, 12]) {
-        const o = (step * Math.PI) / 12;
-        const n = things.reduce((sum, _, i) => sum + clash(slot((i / things.length) * 2 * Math.PI + o, k)), 0);
-        if (n < worst) { worst = n; turn = o; wide = k; }
-        if (!n) break search;
-      }
-    }
-    things.forEach((n, i) => {
-      const [x, f] = slot((i / things.length) * 2 * Math.PI + turn, wide);
-      put({ key: `n:${n.id}`, id: n.id, name: n.name, kind: 'item', parent: key }, x, f);
-    });
-    const host = things.find((n) => n.id === item);
-    if (!host || !services.length) return;
-    const [hx, hf] = xy[`n:${host.id}`];
-    const away = Math.atan2(hx - cx, (hf - cf) / DEEP);
-    const SPAN = (2 * Math.PI) / 3;
-    let i = 0, far = SVC_R * tight;
-    while (i < services.length) {
-      const take = services.slice(i, i + Math.floor((SPAN * far) / SVC_GAP) + 1);
-      const step = take.length > 1 ? SPAN / (take.length - 1) : 0;
-      take.forEach((sv, j) => {
-        const t = away + (j - (take.length - 1) / 2) * step;
-        put({ key: `s:${i + j}`, id: sv.key, name: sv.name, kind: 'service', parent: `n:${host.id}` },
-          hx + far * Math.sin(t), hf + far * DEEP * Math.cos(t) * (Math.cos(t) > 0 ? 1.5 : 1));
-      });
-      i += take.length;
-      far += SVC_RISE;
-    }
-  };
-  if (!split?.groups) {
-    const own = Object.values(heads).filter((h) => Array.isArray(h));
-    if (lone && own.length === 1) { xy.site = local(own[0]); at.site = spot(xy.site[0], xy.site[1]); }
-    ring(split?.loose || [], 'site');
-  } else {
-    const cells = split.groups.map((g) => ({ g, box: Array.isArray(heads[g.id]) ? local(heads[g.id]) : null }));
-    const free = cells.filter((c) => !c.box);
-    free.forEach((c, i) => { c.at = [(i - (free.length - 1) / 2) * HEAD_GAP, -FIRST]; });
-    const boxed = cells.filter((c) => c.box).sort((p, q) => p.box[0] - q.box[0]);
-    const got = [];
-    boxed.forEach((c, i) => got.push(i ? Math.max(c.box[0], got[i - 1] + HEAD_GAP) : c.box[0]));
-    const drift = got.length ? (got.reduce((a, v) => a + v, 0) - boxed.reduce((a, c) => a + c.box[0], 0)) / got.length : 0;
-    boxed.forEach((c, i) => { c.at = [got[i] - drift, c.box[1]]; });
-    for (const c of cells) {
-      put({ key: `b:${c.g.id}`, id: c.g.id, name: c.g.name, kind: 'building', parent: 'site' }, c.at[0], c.at[1], !c.box);
-    }
-    if (split.loose.length) ring(split.loose, 'site');
-    for (const c of cells) if (open.has(c.g.id)) ring(c.g.items, `b:${c.g.id}`);
-  }
-  return framed({ nodes, at, stems, mpp, spot, local, zoom }, Object.values(xy));
-}
-
-function framed(lay, pts) {
-  const xs = pts.map((p) => p[0]), fs = pts.map((p) => p[1]);
-  const minX = Math.min(...xs), maxX = Math.max(...xs), minF = Math.min(...fs), maxF = Math.max(...fs);
-  const mid = [(minX + maxX) / 2, (minF + maxF) / 2 - (maxF - minF) * 0.08 - 20];
-  return { ...lay, mid, focus: lay.spot(mid[0], mid[1]), span: { w: maxX - minX + RING_GAP, d: maxF - minF } };
-}
-
-export function wanSpot(layout, from, to, taken = [], lens = [160, 220, 320, 470, 620]) {
-  const clear = (ll) => {
-    const [x, f] = layout.local(ll);
-    const off = (q) => { const [qx, qf] = layout.local(q); return [Math.abs(x - qx) * PX, ((qf - f) * PX) / DEEP]; };
-    return Object.values(layout.at).every((q) => { const [dx, dy] = off(q); return dx > 135 || dy < -65 || dy > 115; })
-      && taken.every((q) => { const [dx, dy] = off(q); return dx > 210 || Math.abs(dy) > 34; });
-  };
-  let first = null;
-  for (const len of lens) {
-    const w = wanLine(from, to, layout, len);
-    if (!first) first = w;
-    if (clear(w.at)) return w;
-  }
-  return first;
-}
-
-export function treeFrame(layout, vw, vh, view = SITE_VIEW, { left = 0, right = 0, hold = false } = {}) {
-  const room = Math.max(1, vw - left - right);
-  const need = Math.max(1, (layout.span.w * PX * 1.2 + 300) / room, ((layout.span.d * PX) / DEEP * 1.1 + 220) / Math.max(1, vh));
-  const base = layout.zoom ?? view.zoom;
-  const zoom = hold ? base : Math.max(15, base - Math.log2(need));
-  const aside = (left - right) / 2;
-  const center = aside && layout.mid ? layout.spot(layout.mid[0] - (aside / PX) * 2 ** (base - zoom), layout.mid[1]) : layout.focus;
-  return { center, focus: layout.focus, offset: [Math.round(aside), 0], zoom: Math.round(zoom * 100) / 100 };
-}
-
-export function treeFitted(site, split, opts, vw, vh, side = {}, view = SITE_VIEW) {
-  const lay = treeLayout(site, split, opts, view);
-  const frame = treeFrame(lay, vw, vh, view, side);
-  const back = lay.zoom - frame.zoom;
-  if (back <= 0.01) return { lay, frame };
-  const at = { ...view, zoom: view.zoom - back };
-  const again = treeLayout(site, split, opts, at);
-  const short = again.zoom - treeFrame(again, vw, vh, at, side).zoom;
-  const fit = short > 0.01 ? treeLayout(site, split, { ...opts, tight: Math.max(0.8, 2 ** -short) }, at) : again;
-  return { lay: fit, frame: treeFrame(fit, vw, vh, view, { ...side, hold: true }) };
 }

@@ -46,6 +46,7 @@ export function shownFrom(stored) {
   return new Set((Array.isArray(list) ? list : []).filter((id) => id in SHOWN_LAYERS));
 }
 export const devicesShown = (on) => new Set([...(on || [])].flatMap((id) => SHOWN_LAYERS[id] || []));
+export const devOf = (device) => (SHOWN_LAYERS.printers.includes(device) ? 'printer' : SHOWN_LAYERS.wifi.includes(device) ? 'ap' : '');
 export const TILE_LAYERS = ['buildings', 'road-names', 'place-names'];
 
 export function hiddenFrom(stored) {

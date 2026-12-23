@@ -6,6 +6,7 @@ from flask import jsonify, make_response, request
 import dependencies
 import events
 import heartbeats
+import integrations
 import maintenance
 import shadow
 import signals
@@ -18,6 +19,8 @@ from engines.base import NODE_STATES, monitor_map
 from engines.places import service_places, services_of, unmanaged_ids, unmanaged_service_keys
 from redaction import (redact_for_groups, cleared, hidden_node_ids, hidden_slugs, hidden_words,
                        sees_everything, vary_on_viewer, viewer_groups, visible_monitors)
+from upstreams import catalog as upstream_catalog
+from upstreams import overlay
 
 from . import _count, bp
 
@@ -40,12 +43,16 @@ def _label_for(ctx):
     names = {n.get("id"): n.get("name") for n in data.get("nodes") or [] if isinstance(n, dict)}
     rites = {heartbeats.key_for(r): (r.get("name") or "")
              for r in (data.get("rites") or []) if isinstance(r, dict)}
+    ups = {uid: e.get("name") for uid, e in upstream_catalog.by_id(data).items()
+           if isinstance(e.get("name"), str)}
 
     def label(kind, target):
         if kind == "node":
             return names.get(target) or target
         if kind == "rite":
             return rites.get(target) or target
+        if kind == "upstream":
+            return ups.get(target) or target
         return target
     return label
 
@@ -77,7 +84,7 @@ def _redact_feed(ctx, feed, groups, data=None):
             data, _, _ = ctx.dataset()
     except (OSError, ValueError):
         return {"nodes": {}, "services": {}, "sources": sources, "sources_at": sources_at,
-                "generated": feed.get("generated"),
+                "upstreams": {}, "generated": feed.get("generated"),
                 "cached": feed.get("cached", False)}
 
     hidden = hidden_node_ids(data, groups)
@@ -95,14 +102,21 @@ def _redact_feed(ctx, feed, groups, data=None):
     if below:
         on_map = {n["id"] for n in data.get("nodes") or []
                   if isinstance(n, dict) and isinstance(n.get("id"), str) and cleared(n, groups)}
+    mine = redact_for_groups(data)[0] if isinstance(out.get("rites"), dict) else None
+    out["upstreams"] = overlay.for_viewer(
+        feed.get("upstreams") or {}, data, groups,
+        view=mine if mine is not None and viewer_groups() == groups else None)
+    withheld = lambda ref: ref in hidden or (
+        dependencies.upstream_of(ref) is not None
+        and dependencies.upstream_of(ref) not in out["upstreams"])
     nodes = {}
     for node_id, info in (feed.get("nodes") or {}).items():
         if node_id in hidden or (below and node_id not in on_map):
             continue
         if below and isinstance(info, dict) and info.get("state") not in NODE_STATES:
             info = {k: v for k, v in info.items() if k != "state"}
-        if isinstance(info, dict) and (info.get("cause") in hidden
-                                       or info.get("via") in hidden):
+        if isinstance(info, dict) and (withheld(info.get("cause"))
+                                       or withheld(info.get("via"))):
             info = {k: v for k, v in info.items() if k not in ("cause", "via")}
         nodes[node_id] = info
     out["nodes"] = nodes
@@ -136,13 +150,13 @@ def _redact_feed(ctx, feed, groups, data=None):
     out.pop("unmanaged_services", None)
     if hidden:
         out.pop("repairs", None)
-    if isinstance(out.get("rites"), dict):
-        seen = heartbeats.keys_of(redact_for_groups(data)[0].get("rites"))
+    if mine is not None:
+        seen = heartbeats.keys_of(mine.get("rites"))
         out["rites"] = {k: v for k, v in out["rites"].items() if k in seen}
     causes = feed.get("causes")
     if isinstance(causes, dict):
         out["causes"] = {cause: [i for i in ids if i not in hidden]
-                         for cause, ids in causes.items() if cause not in hidden}
+                         for cause, ids in causes.items() if not withheld(cause)}
     out.pop("drift", None)
     return out
 
@@ -193,6 +207,23 @@ def compose(ctx, before_rites=None):
                        if k not in unmanaged
                        and not gives_state((feed.get("nodes") or {}).get(k))}
 
+    if map_now is None:
+        feed["upstreams"] = {}
+    else:
+        judged_at = time.time()
+        try:
+            overlay.apply_to(map_now, feed, now=judged_at)
+        except Exception as e:
+            log.warning("could not judge the upstreams: %s", type(e).__name__)
+            feed["upstreams"] = {}
+        else:
+            feed["upstreams_judged_at"] = judged_at
+            try:
+                feed["unwatched_upstreams"] = overlay.unwatched(
+                    map_now, feed, asking="upstream" in integrations.enabled_sources())
+            except Exception as e:
+                log.warning("could not tell which upstreams are watched: %s", type(e).__name__)
+
     try:
         data, _, _ = ctx.dataset()
         dependencies.apply_to(data, feed)
@@ -211,6 +242,12 @@ def record(ctx, feed, map_now):
             events.record(feed, _label_for(ctx))
         except Exception as e:
             log.warning("could not record events: %s", e)
+        try:
+            judged_at = feed.get("upstreams_judged_at")
+            if judged_at is not None:
+                overlay.remember(feed, now=judged_at)
+        except Exception as e:
+            log.warning("could not remember the upstreams' states: %s", type(e).__name__)
     if not feed.get("cached") and map_now is not None:
         shadow.observe(feed, map_now)
 
@@ -219,6 +256,8 @@ def build_feed(ctx):
     feed, map_now = compose(ctx, before_rites=heartbeats.sweep_dropped_files)
     record(ctx, feed, map_now)
     feed.pop("unmanaged_services", None)
+    feed.pop("unwatched_upstreams", None)
+    feed.pop("upstreams_judged_at", None)
 
     drift = _drift(ctx, feed)
     if drift:
@@ -283,15 +322,17 @@ def job_status(data, rites):
 def events_feed():
     ctx = atlas()
     groups = viewer_groups()
-    visible = services = rites = None
+    visible = services = rites = ups = None
     if not sees_everything(groups):
         try:
             data, _, _ = ctx.dataset()
             visible = {n.get("id") for n in data.get("nodes", []) if cleared(n, groups)}
             services = visible_monitors(data, groups)
-            rites = heartbeats.keys_of(redact_for_groups(data)[0].get("rites"))
+            view = redact_for_groups(data)[0]
+            rites = heartbeats.keys_of(view.get("rites"))
+            ups = upstream_catalog.names(view)
         except (OSError, ValueError):
-            visible, services, rites = set(), set(), set()
+            visible, services, rites, ups = set(), set(), set(), {}
     limit = _count("limit", 100, events.KEEP)
     unacked = request.args.get("unacked") == "1"
     if sees_everything(groups):
@@ -300,10 +341,11 @@ def events_feed():
     else:
         body = {"events": tripwires.listing_without_trips(
                     limit=limit, visible=visible, unacked_only=unacked,
-                    visible_services=services, visible_rites=rites),
+                    visible_services=services, visible_rites=rites, visible_upstreams=ups),
                 "counts": tripwires.counts_without_trips(visible=visible,
                                                          visible_services=services,
-                                                         visible_rites=rites)}
+                                                         visible_rites=rites,
+                                                         visible_upstreams=ups)}
     resp = make_response(jsonify(body))
     resp.headers["Cache-Control"] = "no-store"
     return vary_on_viewer(resp)

@@ -7,6 +7,7 @@ import { mayLocate, setLocation } from './location-set.js';
 import { say } from './words.js';
 import { calendarPointerHTML } from './calendar.js';
 import * as M from './card-model.js';
+import { causeName } from './overview-upstreams-model.js';
 import { serviceWeb } from './world-model.js';
 import { checkWhere } from './watch-model.js';
 import { favouriteOf, favouriteOps, tileFor } from './favourite-model.js';
@@ -222,7 +223,7 @@ function fillHead(n, zone) {
   parentBtn.hidden = !parent;
   if (parent) {
     parentBtn.innerHTML = `${esc(cap(say('vassal')))} of <b>${esc(parent.name)}</b>${ICON.chev}`;
-    parentBtn.onclick = (e) => { e.stopPropagation(); A.focusNode(parent.id); };
+    parentBtn.onclick = (e) => { e.stopPropagation(); goTo(parent.id); };
   }
 }
 
@@ -254,10 +255,9 @@ function fillStrip(info, unheard = '') {
   const cause = $('card-cause');
   cause.hidden = !info?.cause;
   if (info?.cause) {
-    const causeNode = nodeById(info.cause);
     const viaNode = info.via && info.via !== info.cause ? nodeById(info.via) : null;
     cause.innerHTML = `${info.planned ? 'Closed for work' : 'Unreachable'} behind ` +
-      `<strong>${esc(causeNode ? causeNode.name : info.cause)}</strong>` +
+      `<strong>${esc(causeName(info.cause, A.DATA))}</strong>` +
       (viaNode ? ` (via ${esc(viaNode.name)})` : '');
   }
   return patchLine;
@@ -284,9 +284,15 @@ function fillFromView(n) {
   });
 }
 
+const onStreets = () => document.body.classList.contains('world-open');
+function goTo(id) {
+  if (onStreets() && !dispatchEvent(new CustomEvent('atlas:find-node', { cancelable: true, detail: { id } }))) return;
+  A.focusNode(id);
+}
+
 function fillActions(n, entries) {
   let actions = '';
-  if (entries.length) {
+  if (entries.length || (onStreets() && A.DATA.nodes.some((x) => x.parent === n.id))) {
     actions += `<button class="card-split" id="btn-card-split" title="Draw each service as its own dot, with the routes it uses">` +
       `${ICON.split}<span class="cs-off">Split into services</span><span class="cs-on">Gather its services</span></button>`;
   }
@@ -296,7 +302,10 @@ function fillActions(n, entries) {
       `<button type="button" id="btn-card-scroll-copy" title="Copy the scroll's path" aria-label="Copy the scroll's path">${ICON.copy}</button></span>`;
   }
   $('card-actions').innerHTML = actions;
-  $('btn-card-split')?.addEventListener('click', (e) => { e.stopPropagation(); A.toggleConstellation?.(n.id); });
+  $('btn-card-split')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (dispatchEvent(new CustomEvent('atlas:tree-split', { cancelable: true, detail: { id: n.id } }))) A.toggleConstellation?.(n.id);
+  });
   $('btn-card-scroll-copy')?.addEventListener('click', (e) => { e.stopPropagation(); copyText(n.scroll); });
 }
 
@@ -332,7 +341,7 @@ function fillServices(n, entries) {
   linksEl.innerHTML = svcHTML;
   if (svcHTML) addTab('services', links.length);
   for (const btn of linksEl.querySelectorAll('[data-go]')) {
-    btn.addEventListener('click', (e) => { e.stopPropagation(); A.focusNode(btn.dataset.go); });
+    btn.addEventListener('click', (e) => { e.stopPropagation(); goTo(btn.dataset.go); });
   }
   const nodeFeed = A.signalsFeed?.nodes || {};
   for (const dot of linksEl.querySelectorAll('.svc-health[data-node]')) {

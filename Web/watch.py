@@ -41,6 +41,7 @@ WHY = {
     "no-name": "the name did not resolve",
     "status": "answered with a status that was not expected",
     "server-error": "answered with a server error",
+    "not-found": "something answered, but there is nothing at that address (404)",
     "keyword": "the keyword was not in the answer",
     "json": "the value in the JSON answer was not the one expected",
     "address": "the name resolved, but not to the address expected",
@@ -332,8 +333,8 @@ def _http(t):
                 state = HEALTHY if _codes_ok(code, t.expect) else DOWN
                 extra = {"why": "status", "status": code}
             else:
-                state = HEALTHY if code < 500 else DEGRADED
-                extra = {"why": "server-error", "status": code}
+                state = DEGRADED if code == 404 or code >= 500 else HEALTHY
+                extra = {"why": "not-found" if code == 404 else "server-error", "status": code}
         elif code >= 400:
             state = DOWN
             extra = {"why": "status", "status": code}
@@ -584,6 +585,8 @@ def judge(entry, t, answer, now):
     if state is None and ms is None:
         return entry
     entry["asked"] = now
+    entry.pop("silent", None)
+    entry.pop("misses", None)
     if state is None:
         return entry
     entry["heard"] = now
@@ -635,6 +638,28 @@ def _cert_due(entry, t, now):
             or now - read_at >= TLS_EVERY)
 
 
+MISSES = 3
+
+
+def gone_silent(entry, t, factor=1.0):
+    asked, silent, misses = (entry.get(k) for k in ("asked", "silent", "misses"))
+    return (type(misses) is int and misses >= MISSES
+            and all(isinstance(v, (int, float)) for v in (asked, silent))
+            and asked - silent >= 2 * t.every * factor)
+
+
+def _unanswered(entry, t, at, factor):
+    entry = entry or {}
+    out = {**entry, "asked": at, "silent": entry.get("silent", at)}
+    if t.kind == "upstream":
+        last, misses = entry.get("asked"), entry.get("misses")
+        in_a_row = isinstance(last, (int, float)) and at - last <= 3 * t.every * factor
+        if type(misses) is not int or misses < 1 or not (in_a_row or gone_silent(entry, t, factor)):
+            misses, out["silent"] = 0, at
+        out["misses"] = misses + 1
+    return out
+
+
 def _advance(store, ts, now, budget, fixed, samples=None):
     factor = stretch(ts)
     checks = store["checks"]
@@ -651,7 +676,7 @@ def _advance(store, ts, now, budget, fixed, samples=None):
         if t.ckey in heard:
             entry = judge(entry, t, heard[t.ckey], after)
         if t.ckey in asked and (entry or {}).get("asked") != after:
-            entry = {**(entry or {}), "asked": after}
+            entry = _unanswered(entry, t, after, factor)
         if entry:
             out[t.ckey] = entry
         if samples is not None and t.ckey in asked and t.kind not in SHADOW_KINDS:

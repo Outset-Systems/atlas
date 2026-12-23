@@ -49,7 +49,8 @@ def login_page():
         step = ""
     if step == "enroll" and not session.get("_mfa_enroll"):
         step = ""
-    if atlas_auth.current_account() and step not in _STEPS:
+    error = _SSO_ERRORS.get(request.args.get("error", ""), "")
+    if atlas_auth.current_account() and step not in _STEPS and not error:
         return redirect(nxt)
     oidc_backend.warn_if_misconfigured()
     sso = oidc_backend.enabled()
@@ -59,7 +60,7 @@ def login_page():
         step == "enroll" and session.get("user")) else None
     return render_template(
         "login.html", next=nxt, step=step if step in _STEPS else "",
-        error=_SSO_ERRORS.get(request.args.get("error", ""), ""),
+        error=error,
         sso=sso, sso_label=oidc_backend.label() if sso else "",
         passwords=bool(ldap_backend.backends()) or not sso,
         passkeys=passkey_on, passkey_host=passkeys.rp_id() if passkey_on else "",
@@ -147,6 +148,7 @@ def oidc_callback():
         accounts.audit("login_fail", ident["username"], ip, "oidc: inactive")
         return _sso_failed("refused", nxt)
     outcome = atlas_auth.finish_primary_login(acc, "oidc", ip, idp_mfa=ident["idp_mfa"])
+    atlas_auth.keep_sso_proof(ident.get("signed_in_at"), asked=bool(entry.get("reauth")))
     if outcome in _STEPS:
         return redirect("/auth/login?" + urlencode({"step": outcome, "next": nxt}))
     return redirect(nxt)

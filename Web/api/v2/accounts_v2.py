@@ -94,6 +94,10 @@ def _reauth_refusal(acc, data):
     import ldap_backend
     username = acc["username"]
     ip = atlas_auth.client_ip()
+    if acc.get("source") == "oidc":
+        refusal = _fresh_sso_refusal()
+        if refusal:
+            return refusal
     if acc.get("mfa_enabled"):
         code = _text(data, "code").strip()
         if not code:
@@ -103,7 +107,7 @@ def _reauth_refusal(acc, data):
             accounts.record_failure(username, ip)
             return jsonify({"ok": False, "error": "Incorrect code."}), 403
     if acc.get("source") == "oidc":
-        return _fresh_sso_refusal()
+        return None
     current = _text(data, "current")
     if not current:
         return jsonify({"ok": False, "error": "Current password is required."}), 400
@@ -117,16 +121,23 @@ def _reauth_refusal(acc, data):
     return None
 
 
-SSO_REAUTH_S = 5 * 60
+_SSO_AGAIN = {
+    "old": "Your sign-in provider sent you back without asking you to sign in, so this "
+           "does not confirm it is you. Sign out at the provider, then sign in again.",
+    "unsaid": "Your sign-in provider does not say when you signed in, so Atlas cannot "
+              "confirm it is you. Whoever runs it has to put the auth_time claim in "
+              "Atlas's ID token.",
+}
 
 
 def _fresh_sso_refusal():
-    if time.time() - session.get("_start", 0) <= SSO_REAUTH_S:
+    if atlas_auth.sso_proved():
         return None
     return jsonify({"ok": False, "reauth": True,
                     "reauth_url": "/auth/oidc/start?reauth=1&next=/",
-                    "error": "Sign in again with single sign-on to confirm it is you, "
-                             "then try this again within five minutes."}), 401
+                    "error": _SSO_AGAIN.get(session.get("_sso_not"),
+                                            "Sign in again with single sign-on to confirm it is you, "
+                                            "then try this again within five minutes.")}), 401
 
 
 def _try_backends(username, password):

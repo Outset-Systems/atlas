@@ -1,5 +1,6 @@
 
 import { serviceKey } from './alerts-model.js';
+import { causeName, upstreamOf } from './overview-upstreams-model.js';
 import { isObj } from './topology-model.js';
 
 const list = (v) => (Array.isArray(v) ? v : []);
@@ -237,7 +238,7 @@ export function downRows(data, feed) {
   for (const n of nodes) {
     const info = live[n.id];
     if (isObj(info) && info.state === 'down') {
-      const cause = typeof info.cause === 'string' && nameOf.has(info.cause) ? nameOf.get(info.cause) : '';
+      const cause = nameOf.has(info.cause) || upstreamOf(info.cause) ? causeName(info.cause, data) : '';
       places.push({ kind: 'place', id: n.id, name: nameOf.get(n.id), cause, by: typeof by[n.id] === 'string' ? by[n.id] : '' });
     }
     for (const link of list(n.links)) {

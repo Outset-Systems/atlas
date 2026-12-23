@@ -3,6 +3,7 @@ import { A, $, esc, themeText, ago, getJSON } from './config.js';
 import { say } from './words.js';
 import { makeScene } from './scene.js';
 import { ALERTS_TEXT, fill, sentNote } from './alerts-model.js';
+import { causeName } from './overview-upstreams-model.js';
 import { sceneShell, nodeDetail } from './scene-shell.js';
 
 let listEl, headEl;
@@ -31,7 +32,7 @@ function rowHTML(e) {
     ? 'went dark with it' : (PHRASE[e.to] || `became ${e.to}`);
   const sent = Array.isArray(e.sent) ? sentTo(e.sent) : '';
   const behind = e.cause
-    ? `<span class="ann-behind"> behind ${esc(e.cause)}</span>` : '';
+    ? `<span class="ann-behind"> behind ${esc(causeName(e.cause, A.DATA))}</span>` : '';
   const ack = e.ack
     ? `<span class="ann-ack">seen${e.ack.by ? ` by ${esc(e.ack.by)}` : ''}${e.ack.note ? ` — ${esc(e.ack.note)}` : ''}</span>`
     : (A.editorReady?.() && (e.gravity === 'grave' || e.gravity === 'warn')
@@ -102,7 +103,7 @@ function describeEvent(row) {
   const node = e.kind === 'node' || !e.kind ? nodeDetail(e.target) : null;
   const sent = Array.isArray(e.sent) ? sentTo(e.sent) : '';
   const facts = [['When', `${when(e.at)} · ${String(e.at || '').replace('T', ' ').slice(0, 16)}`],
-    ['Was', e.kind === 'tripwire' ? '' : e.from], ['Became', e.to], ['Kind', e.kind], ['Behind', e.cause || ''],
+    ['Was', e.kind === 'tripwire' ? '' : e.from], ['Became', e.to], ['Kind', e.kind], ['Behind', causeName(e.cause, A.DATA)],
     ['Told', sent], ['Seen', e.ack ? `${e.ack.by || 'yes'}${e.ack.note ? ` — ${e.ack.note}` : ''}` : 'not yet']];
   const actions = [];
   if (!e.ack && A.editorReady?.() && (e.gravity === 'grave' || e.gravity === 'warn')) actions.push({ main: true, label: 'Acknowledge', run: () => ack(e.id) });

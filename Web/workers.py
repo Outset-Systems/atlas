@@ -37,8 +37,14 @@ def _looks():
     return scheduled_looks.WAKE_EVERY_S if (scheduled_looks.allowed() and scheduled_looks.enabled_connectors()) else 0
 
 
+def _upstreams():
+    import integrations
+    from upstreams import poller
+    return poller.POLL if "upstream" in integrations.enabled_sources() else 0
+
+
 WORKERS = {"annalist": _annalist, "watch": _watch, "threats": _threats,
-           "accounts_seen": _accounts_seen, "looks": _looks}
+           "accounts_seen": _accounts_seen, "looks": _looks, "upstreams": _upstreams}
 
 
 def stale_after(every):

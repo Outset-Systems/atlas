@@ -415,6 +415,38 @@
       "last_spoke": "2026-11-11T17:48:00Z"
     }
   },
+  "upstreams": {
+    "m365": {
+      "feed": {
+        "state": "degraded",
+        "incident": "EX1234567",
+        "text": "Users may see delays sending and receiving mail.",
+        "components": {
+          "Exchange Online": "degraded",
+          "Microsoft Teams": "healthy"
+        }
+      },
+      "probe": {
+        "state": "healthy",
+        "ms": 210
+      }
+    },
+    "cloudflare": {
+      "feed": {
+        "state": "healthy"
+      }
+    },
+    "github": {
+      "feed": {
+        "state": "healthy"
+      }
+    },
+    "fibre-hq": {
+      "probe": {
+        "state": "healthy"
+      }
+    }
+  },
   "metrics": {
     "watchfires_up": 40,
     "watchfires_total": 42

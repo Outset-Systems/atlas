@@ -14,6 +14,7 @@ from engines.base import NODE_STATES, monitor_map
 from engines.places import service_key
 from jsonio import iso_utc
 from redaction import bare_url
+from upstreams import catalog as upstream_catalog
 
 MAINTENANCE_DAYS = 7
 CERT_DAYS = 30
@@ -86,6 +87,7 @@ def states(data, feed):
 def down(data, feed):
     live = feed.get("nodes") or {}
     by_id = {n["id"]: n for n in _places(data)}
+    upstreams = upstream_catalog.by_id(data)
     edges = dependencies.declared_edges(data)
     named = {need for needs in edges.values() for need in needs}
     out = []
@@ -97,8 +99,9 @@ def down(data, feed):
         cause = info.get("cause") if isinstance(info.get("cause"), str) else None
         if cause in by_id and cause != nid:
             continue
+        said = cause in by_id or dependencies.upstream_of(cause) in upstreams
         out.append({"id": nid, "name": node.get("name"), "state": state,
-                    "cause": cause if cause in by_id else None,
+                    "cause": cause if said else None,
                     "downstream": [_ref(by_id[d]) for d in dependencies.needed_by(edges, nid, by_id)],
                     "declared": nid in named})
     out.sort(key=lambda r: (_FAULTS.index(r["state"]), _name_key(r), r["id"]))
@@ -112,7 +115,8 @@ def unacked(data, admin):
         rows = tripwires.listing_without_trips(
             limit=events.KEEP, visible={n["id"] for n in _places(data)}, unacked_only=True,
             visible_services=_monitors(data),
-            visible_rites=heartbeats.keys_of(data.get("rites")))
+            visible_rites=heartbeats.keys_of(data.get("rites")),
+            visible_upstreams=upstream_catalog.names(data))
     items = [{k: row.get(k) for k in _EVENT_KEYS} for row in rows[:UNACKED_SHOWN]]
     return {"count": len(rows), "items": items}
 
@@ -147,7 +151,8 @@ def critical(data, admin, now):
         rows = tripwires.listing_without_trips(
             limit=events.KEEP, visible={n["id"] for n in _places(data)},
             visible_services=_monitors(data),
-            visible_rites=heartbeats.keys_of(data.get("rites")))
+            visible_rites=heartbeats.keys_of(data.get("rites")),
+            visible_upstreams=upstream_catalog.names(data))
     grave_all = [e for e in rows if e.get("gravity") == "grave"]
     grave = [e for e in grave_all if str(e.get("at") or "") >= edge]
     by_target = {}
@@ -358,6 +363,28 @@ def drift(feed):
     return {"count": len(names), "items": names[:DRIFT_SHOWN]}
 
 
+def upstreams(data, feed):
+    charted = upstream_catalog.charted(data)
+    if not charted:
+        return None
+    blocks = feed.get("upstreams") or {}
+    relay = (feed.get("sources") or {}).get("relay")
+    premises = data.get("premises") if isinstance(data.get("premises"), list) else []
+    named = {p["id"]: p.get("name") for p in premises
+             if isinstance(p, dict) and isinstance(p.get("id"), str)}
+    rows = []
+    for uid in (entry["id"] for entry in charted):
+        block = blocks.get(uid)
+        if not isinstance(block, dict):
+            continue
+        relied = block["relied_on_by"]
+        rows.append({**block, "id": uid, "sites": [
+            {"id": site, "name": named.get(site) or site, "places": relied["by_site"].get(site, 0)}
+            for site in relied["sites"]]})
+    return {"relay": relay if relay in ("ok", "silent") else None, "charted": len(charted),
+            "rows": rows}
+
+
 def build(data, feed, admin, *, hidden=None, journal=None, now=None, doors=None, opens=None):
     now = now or datetime.now(timezone.utc)
     out = {"generated_at": iso_utc(now.timestamp()), "admin": bool(admin),
@@ -373,4 +400,5 @@ def build(data, feed, admin, *, hidden=None, journal=None, now=None, doors=None,
            "favourites": favourites(data, opens)}
     if admin:
         out["drift"] = drift(feed)
+    out |= {"upstreams": tile} if (tile := upstreams(data, feed)) is not None else {}
     return out

@@ -275,8 +275,15 @@ How an identity becomes an Atlas account:
   (`amr` contains `mfa`, or `acr` is one of `ATLAS_OIDC_MFA_ACR`) is not made
   to enroll Atlas TOTP as well.
 - Changing your own second factor normally asks for your password. These
-  accounts have none, so the Atlas instead asks for a sign-in through the
-  provider in the last five minutes.
+  accounts have none, so the Atlas instead asks for a real sign-in at the
+  provider in the last five minutes. It goes by the provider's own word for
+  when that was, the `auth_time` claim of the ID token: a provider that signs
+  you back in without asking confirms nothing. Atlas asks for the claim, and a
+  provider that leaves it out has to be set to send it (in Entra ID,
+  `auth_time` is an optional claim you add to the app registration). Until it
+  does, these accounts can sign in and use the Atlas, but cannot change a second
+  factor or make a token. The same proof is asked of an admin before a token is
+  made.
 - Signing out ends the Atlas session only, not the session at the provider.
 
 | Variable | Default | What it does | Secret | Settings screen |
@@ -360,7 +367,7 @@ finish in time"), never down.
 
 | Variable | Default | What it does | Secret | Settings screen |
 |---|---|---|---|---|
-| `ATLAS_SIGNALS_SOURCES` | (empty) | Comma-separated list of live sources to poll: `prometheus`, `kuma`, `unifi`, `checks` (built-in checks of the charted service URLs), `deception` (the decoy feed), `relay` (pushes stored by the ingest API, `db` backend), `static` (a JSON file). Empty means a static map, except on the bundled demo (`ATLAS_FALLBACK=bundled`, not yet seeded), which reads the image's demo feed and reports it as the `demo` source. | no | yes (Sources) |
+| `ATLAS_SIGNALS_SOURCES` | (empty) | Comma-separated list of live sources to poll: `prometheus`, `kuma`, `unifi`, `checks` (built-in checks of the charted service URLs), `deception` (the decoy feed), `relay` (pushes stored by the ingest API, `db` backend), `upstream` ([the outside services sites rely on](#upstreams-the-outside-services-a-site-relies-on); needs no URL), `static` (a JSON file). Empty means a static map, except on the bundled demo (`ATLAS_FALLBACK=bundled`, not yet seeded), which reads the image's demo feed and reports it as the `demo` source. | no | yes (Sources) |
 | `ATLAS_SIGNALS_FILE` | `/data/signals.json` | The JSON file the `static` source reads. | no | no |
 | `ATLAS_PROM_URL` | (unset) | Prometheus base URL, for example `http://prometheus:9090`. Feeds the card vitals, the patch line on a card and the built-in charts. Marker colours come from Kuma, not from here. What Prometheus must collect, and with which labels: [Turn on charts](install.md#turn-on-charts). | no | yes (Sources) |
 | `ATLAS_LOKI_URL` | (unset) | Loki base URL, for example `http://loki:3100`. Feeds the log-derived charts. | no | yes (Sources) |
@@ -434,6 +441,64 @@ A stored credential goes only to the address it was saved with. To point a syste
 address, in Settings → Connections or Sources, type its credential again: a blank secret box
 means "keep the stored one", so a test or a save that changes the URL and leaves it blank is
 refused. This keeps a saved secret write-only, even from an admin.
+
+### Upstreams: the outside services a site relies on
+
+An upstream is a service outside the map that sites rely on. Chart them in the
+map editor's UPSTREAMS section: a name, a status feed (`statuspage`, `github`,
+`cloudflare` or `m365-graph`), the vendor's names for the parts that count, and
+a check of your own (`https://`, `http://` or `tcp://host:port`). A premise's
+**Relies on** and a host's **Relies on (upstreams)** name them.
+
+Two switches turn the asking on: the `upstream` source (**Upstreams** in
+Settings, Sources, or `ATLAS_SIGNALS_SOURCES`) and each upstream's `poll`.
+With either off, Atlas asks nothing about it. A background thread does the
+asking. A status feed is asked at most every 3 minutes, and less often after a
+failure; a check is asked every minute, with a 3 second timeout and one retry.
+An answer from a status feed is served for 15 minutes, then the feed reads as
+not answering. If the vendor's last word was trouble, the upstream then reads
+as not heard, even while the check still answers, until the feed speaks again.
+A check that gets no answer at all three times in a row, for more than two
+intervals, counts as failing. Your own side is named only when at least two
+upstreams have a check and every one of those checks fails together.
+
+These are all the addresses asked:
+
+- `www.githubstatus.com` for a `github` feed.
+- `www.cloudflarestatus.com` for a `cloudflare` feed.
+- `login.microsoftonline.com` and `graph.microsoft.com` for `m365-graph`.
+- The status page an admin charted for a `statuspage` feed, and the address
+  each check names.
+
+No redirect is followed. A check or a charted status page at a link-local or
+cloud metadata address is refused. A check sends no credentials, and the query
+string of its address is not sent. It runs where Atlas runs, not at the site.
+
+What was last heard is kept in `upstreams.json` and `upstream-checks.json` in
+the data directory. Neither holds a secret or a token: for Microsoft 365 the
+first keeps a mark of the client ID and secret it asked with, made with Atlas's
+encryption key, to notice when one changes.
+
+**Microsoft 365** is read from Microsoft Graph's service health. Register an
+app in Entra ID, give it the application permission
+`ServiceHealth.Read.All`, grant admin consent, and enter the three values in
+Settings, Connections. The secret is stored encrypted and never shown again,
+and changing the tenant means typing it again. Without all three, an
+`m365-graph` upstream's feed reads as not answering. National clouds are not
+supported.
+
+There is no Test button: turn the upstream on, and its detail on OVERVIEW says
+what Microsoft answered. "Microsoft refused the sign-in" is a wrong or expired
+secret, or a wrong client ID; "Microsoft refused the request" is the permission
+or its admin consent. A corrected value is tried within about 15 seconds.
+Consent granted at Microsoft's side changes nothing here, so it is found when
+the feed is next asked, within 30 minutes.
+
+| Variable | Default | What it does | Secret | Settings screen |
+|---|---|---|---|---|
+| `ATLAS_M365_TENANT` | (unset) | The Entra tenant: its ID (a GUID) or a domain name. | no | yes (Connections) |
+| `ATLAS_M365_CLIENT_ID` | (unset) | The app registration's application (client) ID. | no | yes (Connections) |
+| `ATLAS_M365_CLIENT_SECRET` | (unset) | The app's client secret. Or `ATLAS_M365_CLIENT_SECRET_FILE`. | yes, `ATLAS_M365_CLIENT_SECRET_FILE` | yes (Connections, stored encrypted) |
 
 ### Reviewing what a system knows
 
@@ -898,12 +963,13 @@ roster is part of its host's entry in the map and is removed on that host's form
 ## Alerts
 
 Alerts send a short message to ntfy, Gotify, a JSON webhook or Discord when a host, a
-collection or a network changes state and stays in it for as long as a rule says,
+collection, a network or an upstream changes state and stays in it for as long as a rule says,
 plus an optional daily digest. Each kind of destination is declared once in
 `Web/senders/`; every kind goes through the same checks in `Web/alert_send.py`.
 An admin makes a rule in NODES, from the bell
 beside a host or beside a collection or a network, and sets up where word goes
 (the destinations, the daily digest, and the log of sends) in Settings › Alerts.
+A rule on an [upstream](#upstreams-the-outside-services-a-site-relies-on) is made in Settings › Alerts, and names one upstream.
 They are **off** until the operator sets both `ATLAS_ALERTS=1`
 and a non-empty `ATLAS_ALERT_HOSTS`. While either is missing nothing is sent,
 and the admin routes that save or test answer 403 with that reason.
@@ -1066,7 +1132,7 @@ variables of its own. The web app does not read them.
 Settings → Connections issues tokens for scripts, local models and coding harnesses
 (admins only). A token is shown once and stored as a hash. It is read-only, it sees what
 a signed-in viewer with no groups sees, and it reaches only `lab-data`, `maps`, `signals`,
-`rites`, `events`, `places/roster`, `overview` and `openapi.json` under `/api/v2`, plus the MCP endpoint. [The API
+`rites`, `events`, `places/roster`, `overview`, `upstreams` and `openapi.json` under `/api/v2`, plus the MCP endpoint. [The API
 guide](api.md) has each path with an example, and [`openapi.json`](openapi.json) is the
 reference.
 

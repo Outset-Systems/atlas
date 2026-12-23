@@ -91,6 +91,14 @@ def _fernet_instance():
     return _fernet
 
 
+def keyed_mark(purpose, *parts):
+    import hashlib
+    import hmac
+    import json
+    said = json.dumps([purpose, *parts]).encode("utf-8")
+    return hmac.new(_load_key(), b"atlas-mark:" + said, hashlib.sha256).hexdigest()[:32]
+
+
 def encrypt_text(plaintext):
     if not plaintext:
         return plaintext

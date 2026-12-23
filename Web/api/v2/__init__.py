@@ -87,6 +87,7 @@ from . import reads
 from . import writes
 from . import topology_layout
 from . import feeds
+from . import upstreams
 from . import roster
 from . import names
 from . import overview

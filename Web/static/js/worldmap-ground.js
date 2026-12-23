@@ -1,6 +1,7 @@
 
-import { REDUCED, esc } from './config.js';
-import { BLOCK_MAX_M, SITE_VIEW, blockHead, blockUnsure, findBuildings, frameBoxOk, frameView, frameWheeledToTop, globeMargin, globeNames, globeView, inRing, ownFilters, reachRing, swayAmplitude, swayLon, SWAY_PERIOD_S, tilesNeeded } from './worldmap-model.js';
+import { A, REDUCED, esc } from './config.js'; import { dressLabel, labelSize, placeLabels, tagHTML } from './upstream-tags.js';
+import { BLOCK_MAX_M, SITE_VIEW, blockHead, blockUnsure, findBuildings, frameBoxOk, frameView, frameWheeledToTop, globeMargin, globeView, inRing, ownFilters, reachRing, swayAmplitude, swayLon, SWAY_PERIOD_S, tilesNeeded } from './worldmap-model.js';
+import { hoopLayers, refocus, standName } from './worldmap-ring.js';
 
 const BASE = new URL('./vendor/maplibre/', import.meta.url).href;
 const PICK_ZOOM = 18;
@@ -92,6 +93,7 @@ function styleFor(tilesUrl, overture = false) {
     { id: 'draft-edge', type: 'line', source: 'draft', paint: { 'line-color': gilt, 'line-width': 2 } },
     { id: 'links', type: 'line', source: 'links', layout: { 'line-cap': 'round' },
       paint: { 'line-color': gilt, 'line-width': 1.6, 'line-opacity': 0.75, 'line-dasharray': [2, 2] } },
+    ...hoopLayers(token('--text', '#E8DFC8'), '#000000'),
     { id: 'core-stem', type: 'line', source: 'core', filter: ['==', ['get', 'kind'], 'stem'], layout: { 'line-cap': 'round' },
       paint: { 'line-color': ['coalesce', ['get', 'hue'], token('--text-dim', '#9A8F78')], 'line-width': 2.4, 'line-opacity': 1, 'line-dasharray': [0, 2.2] } },
     { id: 'core-inner', type: 'line', source: 'core', filter: ['==', ['get', 'kind'], 'inner'], layout: { 'line-cap': 'round' },
@@ -189,11 +191,11 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
   let stopZoom = SITE_ZOOM;
   let faced = SITE_BEARING;
   let coreMarks = [], coreKey = '', frameKey = '';
-  let aim = null, framing = false, byTurn = false;
+  let aim = null, framing = false, byTurn = false, handed = false, why = '';
   map.on('moveend', () => { if (!framing) aim = null; });
   let flownAt = 0, ownAt = 0;
-  let noded = new Set();
-  const shade = () => { for (const l of labels) l.getElement().hidden = noded.has(l.getElement().dataset.id); };
+  let noded = new Set(), hubbed = null;
+  const shade = () => { for (const l of labels) l.getElement().hidden = noded.has(l.getElement().dataset.id); standName(labels, hubbed); };
   function standWans() {
     const box = (el) => el.getBoundingClientRect();
     const hit = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > -6 &&
@@ -250,7 +252,7 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
   function hideCore() {
     for (const mk of coreMarks) mk.remove();
     coreMarks = []; coreKey = '';
-    noded = new Set(); shade();
+    noded = new Set(); hubbed = null; shade();
     map.getSource('core')?.setData({ type: 'FeatureCollection', features: [] });
     map.getSource('reach')?.setData({ type: 'FeatureCollection', features: [] });
   }
@@ -432,7 +434,7 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
   }
   const touched = () => { if (swayFrame || swayRest) rest(); };
 
-  const NAME_CLASSES = ['wm-name-left', 'wm-name-off'];
+  const NAME_CLASSES = ['wm-name-left', 'wm-name-off', 'wm-tag-off'];
   let namedAt = null, namedWhen = 0;
   function clearNames() {
     for (const mk of marks.values()) mk.getElement().classList.remove(...NAME_CLASSES);
@@ -453,12 +455,11 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
       const name = el.querySelector('.wm-name');
       if (!name || el.classList.contains('maplibregl-marker-covered')) continue;
       const p = map.project([s.lon, s.lat]);
-      points.push({ id: s.id, name: s.name, x: p.x, y: p.y, w: name.offsetWidth, h: name.offsetHeight, weight: s.count || 0 });
+      points.push({ id: s.id, name: s.name, x: p.x, y: p.y, ...labelSize(el), weight: s.count || 0 });
     }
-    for (const n of globeNames(points, box.width, { right, left })) {
+    for (const n of placeLabels(points, box.width, { right, left })) {
       const el = marks.get(n.id)?.getElement();
-      el?.classList.toggle('wm-name-left', n.side === 'left');
-      el?.classList.toggle('wm-name-off', !n.shown);
+      dressLabel(el, n);
     }
     namedAt = points[0] ? { id: points[0].id, x: points[0].x, y: points[0].y } : null;
     namedWhen = performance.now();
@@ -562,7 +563,7 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
     host.classList.add('wm-at-site');
     for (const [sid, mk] of marks) mk.getElement().classList.toggle('wm-here', sid === id);
     frameKey = s.frame ? JSON.stringify(s.frame) : '';
-    stopZoom = s.frame?.zoom || SITE_ZOOM;
+    stopZoom = s.frame?.zoom || SITE_ZOOM; handed = false;
     if (!host.clientWidth || !host.clientHeight) blind = true;
     room();
     const to = { center: s.frame?.center || [s.lon, s.lat], zoom: stopZoom, pitch: SITE_PITCH, bearing: SITE_BEARING };
@@ -580,13 +581,13 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
       const el = document.createElement('button');
       el.type = 'button'; el.className = 'wm-block';
       el.dataset.id = f.properties.id;
-      el.hidden = noded.has(f.properties.id);
       el.textContent = f.properties.name;
       el.setAttribute('aria-label', `Open ${f.properties.name}`);
       el.addEventListener('click', (e) => { e.stopPropagation(); (on.name || on.open)?.(f.properties.id); });
       return new m.Marker({ element: el, anchor: 'bottom', offset: [0, -8] })
         .setLngLat(blockHead(f)).addTo(map);
     });
+    shade();
   }
 
   const deep = tilesUrl ? map.getSource('world')?.maxzoom ?? 15 : 0;
@@ -688,6 +689,7 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
     map.on('mouseleave', id, () => { if (!picking) map.getCanvas().style.cursor = ''; });
   }
   if (tilesUrl) map.on('click', 'own-real', (e) => { const p = realOf.get(e.features?.[0]?.id); if (p) pressBlock(p, e); });
+  map.on('movestart', (e) => { if (e.originalEvent) handed = true; });
   map.on('moveend', () => { if (!turnFrom && coreMarks.some((mk) => mk.wanLine)) standWans(); });
   map.on('moveend', () => {
     if (turnFrom || framing || aim) return;
@@ -820,7 +822,7 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
         if (s.kev) el.dataset.kev = '1'; else delete el.dataset.kev;
         el.setAttribute('aria-label', s.say);
         el.innerHTML = '<span class="wm-mark" aria-hidden="true"></span>' +
-          `<span class="wm-text"><span class="wm-name">${esc(s.name)}</span><span class="wm-n">${esc(s.what)}</span></span>`;
+          `<span class="wm-text"><span class="wm-name">${esc(s.name)}</span><span class="wm-n">${esc(s.what)}</span>${tagHTML(s.id, A.signalsFeed)}</span>`;
         mk.setLngLat([s.lon, s.lat]);
       }
       for (const [id, mk] of marks) if (!seen.has(id)) { mk.remove(); marks.delete(id); }
@@ -935,16 +937,18 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
     core(spec, pick, { still = false } = {}) {
       const key = spec ? JSON.stringify(spec) : '';
       if (key === coreKey) return;
+      const had = document.activeElement?.closest?.('.wm-core')?.dataset;
       hideCore();
       if (!spec) return;
       coreKey = key;
       const fk = spec.frame ? JSON.stringify(spec.frame) : '';
-      if (at && fk && fk !== frameKey && byTurn && Math.abs(map.getZoom() - stopZoom) > 0.3) frameKey = fk;
+      const zoomed = Math.abs(map.getZoom() - stopZoom) > 0.3, was = why, news = was === (why = JSON.stringify(spec.why || ''));
+      if (at && fk && fk !== frameKey && (byTurn ? zoomed : news && (zoomed || handed))) frameKey = fk;
       if (at && fk && fk !== frameKey && still && !map.isMoving()) frameKey = fk;
       if (at && fk && fk !== frameKey) {
         frameKey = fk;
         const f = spec.frame;
-        stopZoom = f.zoom;
+        stopZoom = f.zoom; handed = false;
         const going = aim;
         const to = { center: f.focus || f.center, offset: f.offset || [0, 0], zoom: f.zoom,
           pitch: going ? going.pitch : map.getPitch(), bearing: going ? going.bearing : map.getBearing() };
@@ -965,15 +969,16 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
         { type: 'Feature', properties: { names: (r.names || []).join(', ') }, geometry: { type: 'Polygon', coordinates: [reachRing(r.at, r.m)] } })) });
       map.getSource('core')?.setData({ type: 'FeatureCollection',
         features: [...(spec.stems || []).map((l) => line(l.line || l, 'stem', hex(l.hue))),
-          ...spec.inner.map((l) => line(l, 'inner')),
+          ...(spec.hoops || []).map((l) => line(l, 'hoop')), ...spec.inner.map((l) => line(l, 'inner')),
           ...spec.wan.map((w) => line(w.line, 'wan', hex(w.hue)))] });
       noded = new Set([...spec.items.filter((n) => n.kind === 'building').map((n) => n.id), ...(spec.quiet || [])]);
-      shade();
+      hubbed = spec.hub || null; shade();
       coreMarks = [
         ...spec.items.map((n) => {
           if (n.kind === 'building') {
             const el = document.createElement('div');
             el.className = `wm-core wm-core-building${n.open ? ' wm-core-open' : ''}`;
+            el.dataset.key = n.key;
             if (n.kev) el.dataset.kev = '1';
             el.innerHTML = `<button type="button" class="wm-core-mark" aria-expanded="${Boolean(n.open)}" ` +
               `aria-label="${esc(`${n.name}, ${n.what}. Press to ${n.open ? 'fold it away' : 'see what it stands on'}.`)}"></button>` +
@@ -986,17 +991,18 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
           const svc = n.kind === 'service';
           const el = document.createElement(svc ? 'span' : 'button');
           el.className = `wm-core wm-core-${n.kind}${n.open ? ' wm-core-open' : ''}${STATES.has(n.state) ? ` wm-is-${n.state}` : ''}`;
-          if (n.watch) el.dataset.watch = n.watch;
+          Object.assign(el.dataset, { key: n.key, next: n.next || '' }, n.watch ? { watch: n.watch } : {});
           if (n.kev) el.dataset.kev = '1';
           if (n.dev) el.dataset.dev = n.dev;
           if (!svc) {
             el.type = 'button';
-            el.setAttribute('aria-expanded', String(Boolean(n.open)));
-            el.setAttribute('aria-label', `${n.name}, ${n.what}. Press ${n.open ? 'to shut its card' : n.plain ? 'for its card' : 'for its card and its services'}.`);
+            if (!n.press) el.setAttribute('aria-expanded', String(Boolean(n.open)));
+            el.setAttribute('aria-label', `${n.name}, ${n.what}. Press ${n.press ? n.press : n.open ? 'to shut its card' : n.plain ? 'for its card' : 'for its card and its services'}.`);
             el.addEventListener('click', (e) => { e.stopPropagation(); pick?.(n.kind, n.id); });
           } else el.title = n.what;
           el.innerHTML = `<span class="wm-core-mark" aria-hidden="true">${n.dot || ''}</span>` +
             `<span class="wm-core-text"><span class="wm-core-name">${esc(n.name)}</span><span class="wm-core-what">${esc(n.what)}</span></span>`;
+          if (n.near) for (const part of el.children) part.style.zoom = n.near;
           return new m.Marker({ element: el, anchor: 'top', offset: [0, -9] }).setLngLat(n.at).addTo(map);
         }),
         ...spec.wan.map((w) => {
@@ -1008,6 +1014,7 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
           return mk;
         }),
       ];
+      refocus(coreMarks, had);
       const mine = coreKey;
       const settle = () => { if (coreKey === mine) standWans(); };
       if (map.isMoving()) map.once('moveend', settle); else requestAnimationFrame(settle);

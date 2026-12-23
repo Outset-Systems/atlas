@@ -4,6 +4,7 @@ import * as R from './roster-model.js';
 import * as AM from './alerts-model.js';
 import * as AlertStore from './alert-store.js';
 import * as Rules from './alert-rules.js';
+import { causeName } from './overview-upstreams-model.js';
 import { NODES_TEXT, t } from './nodes-text.js';
 import { DOT, S, phone, dim, blank } from './nodes-state.js';
 
@@ -48,7 +49,7 @@ export const stateOf = (row) => R.rowState(row);
 export function stateCell(row) {
   const s = stateOf(row);
   const word = t(`nodes_state_${s}`);
-  const cause = row.cause ? ` title="${esc(row.cause)}"` : '';
+  const cause = row.cause ? ` title="${esc(t('nodes_behind', { name: causeName(row.cause, A.DATA) }))}"` : '';
   return `<span class="nv-state"${cause}><span class="svc-health ${DOT[s] || ''}" aria-hidden="true"></span>${esc(word)}</span>`;
 }
 

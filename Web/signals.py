@@ -29,6 +29,7 @@ from engines.static import StaticFileAdapter
 from engines.unifi import (
     UniFiAdapter, _unifi_adapter, unifi_places,
 )
+from engines.upstream import UpstreamAdapter, _upstream_adapter
 
 log = logging.getLogger("atlas.live.signals")
 

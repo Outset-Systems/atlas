@@ -2,6 +2,7 @@ import logging
 import time
 
 import settings
+from dependencies import upstream_of
 from jsonio import iso_utc
 from jsonstore import JsonStore
 from engines.base import NODE_STATES
@@ -73,14 +74,30 @@ def _observed(feed):
         state = (info or {}).get("state")
         if state in TRACKED:
             out[f"rite:{key}"] = ("rite", key, state, None)
+    ups = feed.get("upstreams")
+    for uid, info in (ups if isinstance(ups, dict) else {}).items():
+        if isinstance(info, dict) and info.get("watched") is True and info.get("state") in TRACKED:
+            out[f"upstream:{uid}"] = ("upstream", uid, info["state"], None)
     return out
+
+
+def _host_cause(cause):
+    return cause if upstream_of(cause) is None else None
+
+
+def _uncharted(known, feed):
+    blocks = feed.get("upstreams")
+    if not isinstance(feed.get("unwatched_upstreams"), list) or not isinstance(blocks, dict):
+        return []
+    return [k for k in known if k.startswith("upstream:") and k[len("upstream:"):] not in blocks]
 
 
 def record(feed, label_for=None):
     observed = _observed(feed)
     forget = [f"node:{n}" for n in feed.get("unmanaged") or [] if isinstance(n, str)]
     forget += [f"service:{s}" for s in feed.get("unmanaged_services") or [] if isinstance(s, str)]
-    if not observed and not forget:
+    forget += [f"upstream:{u}" for u in feed.get("unwatched_upstreams") or [] if isinstance(u, str)]
+    if not observed and not forget and not _uncharted(load()["state"], feed):
         return []
 
     with locked():
@@ -89,7 +106,7 @@ def record(feed, label_for=None):
         behind = store["behind"]
         fresh = []
         seeded = False
-        for key in forget:
+        for key in forget + _uncharted(known, feed):
             if key in known or key in behind:
                 known.pop(key, None)
                 behind.pop(key, None)
@@ -98,7 +115,8 @@ def record(feed, label_for=None):
         for key, (kind, target, state, cause) in sorted(observed.items()):
             previous = known.get(key)
             was_behind = behind.get(key)
-            now_behind = cause if (cause and state == "down") else None
+            host_cause = _host_cause(cause)
+            now_behind = host_cause if (host_cause and state == "down") else None
             if was_behind != now_behind:
                 if now_behind:
                     behind[key] = now_behind
@@ -113,8 +131,7 @@ def record(feed, label_for=None):
             if previous is None:
                 continue
             event_id = next_id(store)
-            gravity = ("consequence" if (cause and state == "down")
-                       else _GRAVITY.get(state, "clear"))
+            gravity = "consequence" if now_behind else _GRAVITY.get(state, "clear")
             event = {
                 "id": event_id,
                 "at": _now(),
@@ -154,8 +171,10 @@ def for_viewer(event):
 
 
 def listing(limit=100, visible=None, unacked_only=False, visible_services=None,
-            visible_rites=None):
+            visible_rites=None, visible_upstreams=None):
     store = _STORE.load()
+    ups = visible_upstreams or ()
+    names = ups if isinstance(ups, dict) else {}
     out = []
     for event in reversed(store["events"]):
         if unacked_only and event.get("ack"):
@@ -170,8 +189,14 @@ def listing(limit=100, visible=None, unacked_only=False, visible_services=None,
         if visible_rites is not None and kind == "rite" \
                 and event.get("target") not in visible_rites:
             continue
+        if visible is not None and kind == "upstream":
+            target = event.get("target")
+            if target not in ups:
+                continue
+            event = {**event, "name": names.get(target) or target}
         if visible is not None and "cause" in event and not (
-                isinstance(event["cause"], str) and event["cause"] in visible):
+                isinstance(event["cause"], str)
+                and (event["cause"] in visible or upstream_of(event["cause"]) in ups)):
             event = {k: v for k, v in event.items() if k != "cause"}
         out.append(event)
         if len(out) >= limit:
@@ -189,9 +214,9 @@ def _counts(rows):
     }
 
 
-def counts(visible=None, visible_services=None, visible_rites=None):
+def counts(visible=None, visible_services=None, visible_rites=None, visible_upstreams=None):
     return _counts(listing(limit=KEEP, visible=visible, visible_services=visible_services,
-                           visible_rites=visible_rites))
+                           visible_rites=visible_rites, visible_upstreams=visible_upstreams))
 
 
 SENT_KEEP = 10

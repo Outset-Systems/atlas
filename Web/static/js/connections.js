@@ -159,17 +159,19 @@ function systemCard(sys) {
   const idle = sys.locked ? (sys.lock_reason || 'Locked off by the deployment')
     : sys.relay ? 'A relay has to report first'
       : (sys.key === 'snmp' ? 'Save at least one device and credential first' : 'Save a URL and credential first');
+  const looks = sys.asks_only ? '' : `
+        <button class="sp-btn" type="button" data-sys-test="${esc(sys.key)}"${sys.locked ? ' disabled' : ''}>${sys.relay ? 'Check' : 'Test'}</button>
+        <button class="sp-btn" type="button" data-sys-review="${esc(sys.key)}"${sys.configured && !sys.locked ? '' : ` disabled title="${esc(idle)}"`}>Review</button>`;
   return `<details class="con-system" data-system="${esc(sys.key)}"${sys.configured ? ' open' : ''}>
       <summary><span class="ldg-fold" aria-hidden="true">▾</span><span class="con-name">${esc(sys.name)}</span>
         <span class="con-meta">${state} · ${esc(sys.about)}</span></summary>
       <div class="acct-note">${esc(sys.credential)}</div>
+      ${sys.note ? `<div class="acct-note">${esc(sys.note)}</div>` : ''}
       ${lockNote}
       ${rows}
       ${snmpNote}
       ${lookHTML}
-      <div class="sp-actions">
-        <button class="sp-btn" type="button" data-sys-test="${esc(sys.key)}"${sys.locked ? ' disabled' : ''}>${sys.relay ? 'Check' : 'Test'}</button>
-        <button class="sp-btn" type="button" data-sys-review="${esc(sys.key)}"${sys.configured && !sys.locked ? '' : ` disabled title="${esc(idle)}"`}>Review</button>
+      <div class="sp-actions">${looks}
         ${sys.relay ? '' : `<button class="sp-btn sp-btn-go" type="button" data-sys-save="${esc(sys.key)}">Save</button>`}
       </div>
       <div class="dir-result" data-sys-result="${esc(sys.key)}"></div>
@@ -374,9 +376,9 @@ export async function renderConnections(askProof) {
   for (const card of el.querySelectorAll('[data-system]')) {
     const key = card.dataset.system;
     const box = card.querySelector('[data-sys-result]');
-    card.querySelector('[data-sys-test]').addEventListener('click', (e) => testSystem(key, card, box, e.target));
+    card.querySelector('[data-sys-test]')?.addEventListener('click', (e) => testSystem(key, card, box, e.target));
     card.querySelector('[data-sys-save]')?.addEventListener('click', (e) => saveSystem(card, box, e.target, redraw));
-    card.querySelector('[data-sys-review]').addEventListener('click', (e) => reviewSystem(key, card, box, e.target));
+    card.querySelector('[data-sys-review]')?.addEventListener('click', (e) => reviewSystem(key, card, box, e.target));
     if (key === 'snmp') {
       const syncSnmp = () => {
         const ver = card.querySelector('[data-key="ATLAS_SNMP_VERSION"]')?.value || 'v3';

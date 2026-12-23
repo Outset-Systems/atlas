@@ -1,5 +1,8 @@
 
 import { fill } from './words-model.js';
+import { lookup, rites, services, upstreams } from './alerts-targets-model.js';
+
+export { lookup, riteKey, rites, serviceKey, services, unaskedNote, upstreams } from './alerts-targets-model.js';
 
 export const ALERTS_TEXT = {
   alerts_loading: 'Reading the alerts…',
@@ -30,6 +33,7 @@ export const ALERTS_TEXT = {
   alerts_t_renewals: 'Renewals',
   alerts_t_certificates: 'Certificates',
   alerts_t_rites: 'Scheduled jobs',
+  alerts_t_upstreams: 'Upstreams',
   alerts_t_deliveries: 'Deliveries',
   alerts_add_destination: 'Add a destination',
   alerts_add_rule: 'Add a rule',
@@ -157,6 +161,10 @@ export const ALERTS_TEXT = {
   alerts_t_gone_service: 'a service no longer on the map ({id})',
   alerts_t_rite: 'the job {name}',
   alerts_t_gone_rite: 'a job no longer on the map ({id})',
+  alerts_t_upstream: 'the upstream {name}',
+  alerts_t_gone_upstream: 'an upstream no longer on the map ({id})',
+  alerts_f_upstream: 'Upstream',
+  alerts_upstreams_none: 'No rule on an upstream yet.',
   alerts_f_rite: 'Job',
   alerts_rites_none: 'No rule on a scheduled job yet.',
   alerts_rites_uncharted: 'No scheduled jobs are charted on the map yet.',
@@ -267,7 +275,7 @@ export const ALERTS_TEXT = {
   alerts_t_orphans: 'Rules on something gone',
   alerts_panel_unmanaged: 'No rule sends for this host: it is unmanaged, not ours to watch, so it has no state to send about. Its own rules are listed here to be removed.',
   alerts_panel_held: 'No rule sends for this host: it is behind an access group, and the alerts read the map as someone with no group does. Its own rules are listed here to be removed; a new one could not be saved.',
-  alerts_orphans_note: 'These rules watch a host, a collection or a network that is no longer on the map, so NODES has no bell for them, and they send nothing. Remove them here, or bring their target back.',
+  alerts_orphans_note: 'These rules watch something that is no longer on the map, so they send nothing and are listed nowhere else. Remove them here, or bring their target back.',
 
   annals_sent: 'sent to {to}',
 };
@@ -309,7 +317,7 @@ export function destinationValues(fields, read) {
 }
 export const ruleOn = (rule) => ((rule && rule.enabled) ?? true) === true;
 
-export const TARGETS = ['place', 'collection', 'network', 'service', 'rite'];
+export const TARGETS = ['place', 'collection', 'network', 'service', 'rite', 'upstream'];
 export const READING_WINDOWS = ['24h', '7d', '30d', '90d'];
 export const PROM_MEASURES = ['cpu', 'ram', 'disk'];
 export const isPromMeasure = (m) => PROM_MEASURES.includes(m);
@@ -340,57 +348,6 @@ export function stateList(given) {
 export const stateLabel = (s, t = plainT) => (ALERTS_TEXT[`alerts_state_${s}`] ? t(`alerts_state_${s}`) : String(s));
 
 const goes = (s, t) => (ALERTS_TEXT[`alerts_go_${s}`] ? t(`alerts_go_${s}`) : String(s));
-
-export function lookup(data, kind, id) {
-  const d = data || {};
-  if (kind === 'service') return services(d).find((s) => s.id === id) || null;
-  if (kind === 'rite') return rites(d).find((r) => r.id === id) || null;
-  const where = kind === 'place' ? d.nodes : kind === 'collection' ? d.collections : kind === 'network' ? d.zones : null;
-  return list(where).find((x) => x && x.id === id) || null;
-}
-
-export function riteKey(rite) {
-  const raw = (typeof rite?.key === 'string' && rite.key.trim()) || (typeof rite?.name === 'string' ? rite.name : '');
-  return raw.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64);
-}
-
-export function rites(data) {
-  const out = [];
-  const seen = new Set();
-  for (const r of list(data?.rites)) {
-    if (!r || typeof r !== 'object') continue;
-    const id = riteKey(r);
-    if (!id || seen.has(id)) continue;
-    seen.add(id);
-    const name = typeof r.name === 'string' && r.name ? r.name : id;
-    const host = typeof r.host === 'string' ? r.host.trim() : '';
-    out.push({ id, name: host ? `${name} (${host})` : name, label: name, host });
-  }
-  return out;
-}
-
-export function serviceKey(placeId, link) {
-  const monitor = link?.kuma;
-  if (typeof monitor === 'string' && monitor) return monitor;
-  return `${placeId}/${typeof link?.label === 'string' ? link.label : ''}`;
-}
-
-export function services(data) {
-  const out = [];
-  const seen = new Set();
-  for (const node of list(data?.nodes)) {
-    if (!node || typeof node.id !== 'string') continue;
-    for (const link of list(node.links)) {
-      if (!link || typeof link !== 'object') continue;
-      const id = serviceKey(node.id, link);
-      if (seen.has(id)) continue;
-      seen.add(id);
-      const label = typeof link.label === 'string' && link.label ? link.label : id;
-      out.push({ id, name: `${label} on ${node.name || node.id}`, place: node.id, label });
-    }
-  }
-  return out;
-}
 
 export function targetPhrase(target, data, t = plainT) {
   const kind = target?.kind;
@@ -896,6 +853,7 @@ export function unreachableRules(rules, data) {
   const peopled = new Set(nodes.map((n) => n.zone).filter((z) => typeof z === 'string' && zones.has(z)));
   const keys = new Set(services(data).map((s) => s.id));
   const riteKeys = new Set(rites(data).map((r) => r.id));
+  const ups = new Set(upstreams(data).map((u) => u.id));
   return list(rules).filter((r) => r && typeof r === 'object').filter((r) => {
     const tg = targetOf(r);
     if (!tg) return true;
@@ -903,6 +861,7 @@ export function unreachableRules(rules, data) {
     if (tg.kind === 'collection') return !collections.has(tg.id);
     if (tg.kind === 'service') return !keys.has(tg.id);
     if (tg.kind === 'rite') return !riteKeys.has(tg.id);
+    if (tg.kind === 'upstream') return !ups.has(tg.id);
     return !peopled.has(tg.id);
   });
 }

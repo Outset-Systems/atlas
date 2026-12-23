@@ -14,6 +14,7 @@ from context import atlas
 from engines.places import service_key
 from redaction import (hidden_words, redact_for_groups, sees_everything, viewer_groups,
                        visible_monitors)
+from upstreams import catalog as upstream_catalog
 
 MAX_CHARS = 20000
 MAX_ROWS = 50
@@ -175,6 +176,9 @@ def _feed():
     if not sees_everything(groups):
         data = cloud_view.withhold(ctx.dataset()[0]) if cloud_view.active() else None
         feed = _redact_feed(ctx, feed, groups, data=data)
+    if cloud_view.active():
+        feed = dependencies.without_upstreams(feed)
+        feed.pop("upstreams", None)
     return feed
 
 
@@ -302,7 +306,8 @@ def recent_events(args):
                                                visible_services=services, visible_rites=rites)
         return {"events": cloud_view.events(rows, data, _limit(args))}
     rows = tripwires.listing_without_trips(limit=_limit(args), visible=visible,
-                                           visible_services=services, visible_rites=rites)
+                                           visible_services=services, visible_rites=rites,
+                                           visible_upstreams=upstream_catalog.names(data))
     by_id = {n.get("id"): n for n in data.get("nodes") or []}
     odd = _unchecked_services(data)
 

@@ -2,6 +2,7 @@ import io
 import logging
 import math
 import re
+import secrets
 import threading
 import time
 import urllib.parse
@@ -251,9 +252,8 @@ def survey(query, country=None):
             raise SurveyError(f"no charted buildings near {display!r} — OSM "
                               "has nothing to extrude there")
         png = render_iso(buildings, roads)
-        slug = re.sub(r"[^A-Za-z0-9]+", "-", query).strip("-").lower()[:40]
         import mapart
-        name = mapart.save(f"survey-{slug or 'somewhere'}.png", png)
+        name = mapart.save(f"survey-{time.strftime('%Y-%m-%d')}-{secrets.token_hex(3)}.png", png)
         log.info("survey: %r → %s (%d buildings, %d roads)",
                  display, name, len(buildings), len(roads))
         return name, display

@@ -1,11 +1,24 @@
 import logging
 
+from upstreams import catalog
+
 log = logging.getLogger("atlas.live.dependencies")
 
 _last_said = None
 
 _FAULTED = ("down",)
 _PLANNED = ("maintenance",)
+_UPSTREAM = "up:"
+
+
+def upstream_ref(uid):
+    return _UPSTREAM + uid
+
+
+def upstream_of(ref):
+    if isinstance(ref, str) and ref.startswith(_UPSTREAM) and len(ref) > len(_UPSTREAM):
+        return ref[len(_UPSTREAM):]
+    return None
 
 
 def _placed(node):
@@ -15,6 +28,7 @@ def _placed(node):
 def declared_edges(data):
     edges = {}
     known = {n["id"] for n in data.get("nodes", []) or [] if _placed(n)}
+    unbuilt = {n["id"] for n in data.get("nodes", []) or [] if _placed(n) and n.get("planned")}
     for node in data.get("nodes", []) or []:
         if not _placed(node):
             continue
@@ -29,6 +43,9 @@ def declared_edges(data):
                 ancestors.append(dep)
         if ancestors:
             edges[node["id"]] = ancestors
+    for host, ids in catalog.own(data).items():
+        if host in known and host not in unbuilt:
+            edges[host] = edges.get(host, []) + [upstream_ref(uid) for uid in ids]
     return edges
 
 
@@ -51,18 +68,28 @@ def needed_by(edges, node_id, known):
     return walk(node_id, lambda n: [k for k, v in edges.items() if n in v], known)
 
 
-def _root_cause(node_id, edges, states, seen=None):
+def _root_cause(node_id, edges, states, seen=None, climbing=False):
     seen = seen if seen is not None else set()
     if node_id in seen:
         return None
     seen.add(node_id)
 
     for ancestor in edges.get(node_id, []):
+        if climbing and upstream_of(ancestor) is not None:
+            continue
         state = states.get(ancestor)
         if state in _FAULTED or state in _PLANNED:
-            higher = _root_cause(ancestor, edges, states, seen)
+            higher = _root_cause(ancestor, edges, states, seen, climbing=True)
             return higher or ancestor
     return None
+
+
+def _upstream_faults(feed):
+    blocks = feed.get("upstreams")
+    if not isinstance(blocks, dict):
+        return {}
+    return {upstream_ref(uid): "down" for uid, block in blocks.items()
+            if isinstance(uid, str) and isinstance(block, dict) and block.get("state") == "down"}
 
 
 def resolve(data, feed):
@@ -71,20 +98,21 @@ def resolve(data, feed):
     edges = declared_edges(data)
     if not edges:
         return {}
+    lookup = {**states, **_upstream_faults(feed)}
 
     out = {}
     for node_id, state in states.items():
         if state not in _FAULTED:
             continue
-        cause = _root_cause(node_id, edges, states)
+        cause = _root_cause(node_id, edges, lookup)
         if not cause or cause == node_id:
             continue
         via = next((a for a in edges.get(node_id, [])
-                    if states.get(a) in _FAULTED or states.get(a) in _PLANNED), cause)
+                    if lookup.get(a) in _FAULTED or lookup.get(a) in _PLANNED), cause)
         out[node_id] = {
             "cause": cause,
             "via": via,
-            "planned": states.get(cause) in _PLANNED,
+            "planned": lookup.get(cause) in _PLANNED,
         }
     return out
 
@@ -112,3 +140,17 @@ def apply_to(data, feed):
         _last_said = said
         log.info("dependency suppression: %s", said)
     return feed
+
+
+def without_upstreams(feed):
+    out = dict(feed)
+    nodes = {}
+    for node_id, info in (feed.get("nodes") or {}).items():
+        if isinstance(info, dict) and (upstream_of(info.get("cause")) is not None
+                                       or upstream_of(info.get("via")) is not None):
+            info = {k: v for k, v in info.items() if k not in ("cause", "via")}
+        nodes[node_id] = info
+    out["nodes"] = nodes
+    if isinstance(feed.get("causes"), dict):
+        out["causes"] = {k: v for k, v in feed["causes"].items() if upstream_of(k) is None}
+    return out

@@ -113,10 +113,36 @@ def _session_account():
 
 
 def establish_session(acc):
+    proof = _sso_proof() if session.get("_mfa_user") == acc["username"] else {}
     kept = _replace_session(acc["username"])
     _seal(acc)
+    session.update(proof)
     if kept:
         session["_sid"] = kept
+
+
+_SSO_PROOF = ("_sso_at", "_sso_not")
+
+
+def _sso_proof():
+    return {k: session[k] for k in _SSO_PROOF if k in session}
+
+
+def keep_sso_proof(at, asked=False):
+    for k in _SSO_PROOF:
+        session.pop(k, None)
+    if at is not None:
+        session["_sso_at"] = at
+    if asked and not sso_proved():
+        session["_sso_not"] = "unsaid" if at is None else "old"
+
+
+SSO_PROOF_S = 5 * 60
+
+
+def sso_proved():
+    at = session.get("_sso_at")
+    return at is not None and 0 <= time.time() - at <= SSO_PROOF_S
 
 
 def _replace_session(username):
@@ -144,7 +170,9 @@ def _seal(acc):
 def reseal_session(acc):
     same = session.get("user") == acc["username"]
     started, sid = (session.get("_start"), sessions.id_of(session)) if same else (None, "")
+    proof = _sso_proof() if same else {}
     _seal(acc)
+    session.update(proof)
     if started:
         session["_start"] = started
     if sid:

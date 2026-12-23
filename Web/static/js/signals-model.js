@@ -1,4 +1,6 @@
 
+import { upstreamOf } from './overview-upstreams-model.js';
+
 export const currentPoll = (seq, latest) => seq === latest;
 
 export function tally(ids, feedNodes) {
@@ -10,20 +12,20 @@ export function tally(ids, feedNodes) {
     const info = nodes[id];
     if (!info || !info.state || info.state === 'healthy') continue;
     if (info.state === 'down') {
-      if (info.cause) caused++;
+      if (info.cause && !upstreamOf(info.cause)) caused++;
       else { dark++; darkIds.push(id); }
     }
   }
   return { dark, caused, darkIds };
 }
 
-export function colophonText(dark, caused, firstName) {
+export function colophonText(dark, caused, firstName, upstream = '') {
   if (dark > 0) {
     const behind = caused
       ? ` — ${caused} host${caused === 1 ? '' : 's'} behind ${dark === 1 ? 'it' : 'them'}`
       : '';
     return dark === 1
-      ? `⚠ ${firstName} has gone dark${behind}`
+      ? `⚠ ${firstName}${upstream ? ` (behind ${upstream})` : ''} has gone dark${behind}`
       : `⚠ ${dark} hosts are dark${behind}`;
   }
   if (caused > 0) {

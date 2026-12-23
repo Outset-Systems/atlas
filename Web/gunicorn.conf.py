@@ -26,6 +26,14 @@ def post_worker_init(worker):
             "watch: could not start in worker %s; the built-in checks ask only "
             "when the feed is read", getattr(worker, "pid", "?"))
 
+    try:
+        from upstreams import poller
+        poller.start(worker.wsgi)
+    except Exception:
+        import logging
+        logging.getLogger("atlas.live.upstreams").exception(
+            "upstreams: could not start in worker %s; the vendors are asked only "
+            "when the feed is read", getattr(worker, "pid", "?"))
 
     try:
         import threats

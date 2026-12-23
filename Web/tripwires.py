@@ -483,20 +483,20 @@ def is_trip(event):
 
 
 def listing_without_trips(limit=100, visible=None, unacked_only=False,
-                          visible_services=None, visible_rites=None):
+                          visible_services=None, visible_rites=None, visible_upstreams=None):
     out = [events.for_viewer(e)
            for e in events.listing(limit=events.KEEP, visible=visible,
-                                   unacked_only=unacked_only,
-                                   visible_services=visible_services,
-                                   visible_rites=visible_rites)
+                                   unacked_only=unacked_only, visible_services=visible_services,
+                                   visible_rites=visible_rites,
+                                   visible_upstreams=visible_upstreams)
            if not is_trip(e)]
     return out[:limit]
 
 
-def counts_without_trips(visible=None, visible_services=None, visible_rites=None):
+def counts_without_trips(visible=None, visible_services=None, visible_rites=None, visible_upstreams=None):
     return events._counts(listing_without_trips(limit=events.KEEP, visible=visible,
                                                 visible_services=visible_services,
-                                                visible_rites=visible_rites))
+                                                visible_rites=visible_rites, visible_upstreams=visible_upstreams))
 
 
 _STONE_FIELDS = ("id", "name", "kind", "host", "zone", "severity", "placement",

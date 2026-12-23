@@ -284,6 +284,12 @@ def integrations_save():
     if site and not integrations.valid_unifi_site(site):
         return jsonify({"error": "ATLAS_UNIFI_SITE is the site's short name from the controller's "
                                  "address, like default: letters, digits, - and _ only."}), 422
+    tenant = str(proposed.get("ATLAS_M365_TENANT", "") or "").strip()
+    if tenant and not integrations.valid_m365_tenant(tenant):
+        return jsonify({"error": "ATLAS_M365_TENANT is the tenant's id or its domain name, like "
+                                 "contoso.onmicrosoft.com: letters, digits, - and dots only."}), 422
+    if integrations.moves_secret("ATLAS_M365_TENANT", proposed, saving=True):
+        return jsonify({"error": _secret_stays_home()}), 422
     for key in integrations.BOOLS:
         if key in proposed and str(proposed.get(key) or "").strip() not in ("", "0", "1"):
             return jsonify({"error": f"{key} must be 1, 0, or blank (the deployment's value)."}), 422

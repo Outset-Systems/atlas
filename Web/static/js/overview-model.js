@@ -43,6 +43,7 @@ export const OVERVIEW_TEXT = {
   ov_down_undeclared_it: 'Nothing is declared to depend on it.',
   ov_down_alone: 'Nothing depends on it.',
   ov_down_takes: 'Depends on it:',
+  ov_down_behind: 'Behind {name}.',
 
   ov_unacked_none: 'Every event has been acknowledged.',
   ov_unacked_count_one: '1 event is waiting.',
@@ -144,10 +145,105 @@ export const OVERVIEW_TEXT = {
   ov_crit_kind_service: 'service',
   ov_crit_kind_rite: 'job',
   ov_crit_kind_tripwire: 'tripwire',
+  ov_crit_kind_upstream: 'upstream',
   ov_more_annals: '+{n} more in the ANNALS ›',
   ov_crit_annals: 'Read them in the ANNALS ›',
 
   ov_notes: 'Open {vault}’s home note in Obsidian',
+
+  ov_up_title: 'Upstreams',
+  ov_up_head_down: '{name} is down upstream.',
+  ov_up_head_degraded: '{name} is degraded upstream.',
+  ov_up_head_maintenance: '{name} is in maintenance upstream.',
+  ov_up_head_many: '{n} upstreams are in trouble.',
+  ov_up_head_unreachable: 'Atlas can’t reach {name}.',
+  ov_up_head_ours: 'Atlas can’t reach any of its {n} checked upstreams. Likely the line or DNS where Atlas runs.',
+  ov_up_word_down: 'down',
+  ov_up_word_degraded: 'degraded',
+  ov_up_word_maintenance: 'maintenance',
+  ov_up_word_unreachable: 'unreachable',
+  ov_up_not_judged: 'Upstreams could not be judged.',
+  ov_up_calm: 'Every upstream is up',
+  ov_up_offline_all: 'Upstreams can’t be judged: the relay is silent.',
+  ov_up_healthy: 'Up',
+  ov_up_degraded: 'Degraded',
+  ov_up_down: 'Down',
+  ov_up_maintenance: 'Maintenance',
+  ov_up_unheard: 'Not heard',
+  ov_up_unheard_yet: 'Not heard yet',
+  ov_up_unwatched: 'Not watched',
+  ov_up_offline: 'Can’t be judged',
+  ov_up_n_up: '{n} up',
+  ov_up_n_unheard: '{n} not heard',
+  ov_up_n_unwatched: '{n} not watched',
+  ov_up_and: '{list} and {last}',
+  ov_up_since: '{what} since {when}',
+  ov_up_per_vendor: 'Per the vendor',
+  ov_up_per_vendor_parts: '{parts}, per the vendor',
+  ov_up_per_check: 'Per Atlas’s check',
+  ov_up_planned: 'Planned by the vendor',
+  ov_up_planned_parts: '{parts}, planned by the vendor',
+  ov_up_check_answers: 'Atlas’s check still answers.',
+  ov_up_check_agrees: 'Atlas’s check agrees.',
+  ov_up_ours_why: 'Likely the line or DNS where Atlas runs.',
+  ov_up_unconfirmed_well_why: 'The vendor has not said anything.',
+  ov_up_unconfirmed_quiet_why: 'The vendor’s feed is not answering.',
+  ov_up_unconfirmed_nofeed_why: 'There is no vendor feed for this one.',
+  ov_up_hosts_one: '1 host',
+  ov_up_hosts: '{n} hosts',
+  ov_up_relies_one: '{sites} relies on it: {hosts}',
+  ov_up_relies: '{sites} rely on it: {hosts}',
+  ov_up_relies_bare_one: '{sites} relies on it',
+  ov_up_relies_bare: '{sites} rely on it',
+  ov_up_outside: '{what} and {hosts} outside any site',
+  ov_up_outside_bare: '{what}, and {hosts} outside any site',
+  ov_up_hosts_rely_one: '1 host relies on it.',
+  ov_up_hosts_rely: '{n} hosts rely on it.',
+  ov_up_v_unwatched: 'Not watched.',
+  ov_up_v_offline: 'Our side is silent, so this can’t be judged. The relay stopped answering.',
+  ov_up_v_planned: 'Planned by the vendor.',
+  ov_up_v_theirs: 'Theirs: the vendor says so.',
+  ov_up_v_ours: 'Ours: nothing outside answers Atlas. Likely the line or DNS where Atlas runs.',
+  ov_up_v_unconfirmed_well: 'Unconfirmed: Atlas can’t reach it and the vendor has not said anything.',
+  ov_up_v_unconfirmed_quiet: 'Unconfirmed: Atlas can’t reach it and the vendor’s feed is not answering.',
+  ov_up_v_unconfirmed_nofeed: 'Only Atlas’s check says so. There is no vendor feed for this one.',
+  ov_up_v_feed_silent: 'Up by Atlas’s check. The vendor’s feed is not answering.',
+  ov_up_v_unheard: 'Not heard yet.',
+  ov_up_v_unheard_down: 'The vendor last said it was down, and its feed is not answering.',
+  ov_up_v_unheard_degraded: 'The vendor last said it was degraded, and its feed is not answering.',
+  ov_up_v_unsaid_down: 'The vendor last said it was down, and its page no longer says how it is.',
+  ov_up_v_unsaid_degraded: 'The vendor last said it was degraded, and its page no longer says how it is.',
+  ov_up_detail: 'Upstream · {name}',
+  ov_up_feed: 'The vendor’s feed',
+  ov_up_probe: 'Atlas’s check',
+  ov_up_relay: 'The relay',
+  ov_up_no_feed: 'No vendor feed is charted.',
+  ov_up_no_probe: 'No check is charted.',
+  ov_up_no_relay: 'No relay on this map.',
+  ov_up_not_asked: 'Not asked.',
+  ov_up_not_answering: 'Not answering',
+  ov_up_answering: 'Answering',
+  ov_up_silent: 'Silent',
+  ov_up_feed_well: 'It reports no trouble.',
+  ov_up_updated: 'Updated {when}.',
+  ov_up_last_heard: 'Last heard {when}.',
+  ov_up_missing: 'Not on the vendor’s page: {parts}.',
+  ov_up_ms: '{n} ms',
+  ov_up_it: 'It',
+  ov_up_probe_answers: '{host} answers.',
+  ov_up_probe_failed: '{host} failed the check.',
+  ov_up_probe_failed_why: '{host} failed the check: {why}',
+  ov_up_relay_ok: 'The site is online.',
+  ov_up_relay_silent: 'It stopped answering.',
+  ov_up_relied: 'Relied on by',
+  ov_up_close: 'Close this upstream',
+  ov_up_back: '‹ Back',
+  ov_up_back_say: 'Back to the list',
+  ov_up_go_site: 'Go to it on the map',
+  ov_up_more: '+{n} more:',
+  ov_up_watching: 'Watching: {parts}. Other parts are ignored.',
+  ov_up_say_more_one: '{say}, and 1 more is in trouble',
+  ov_up_say_more: '{say}, and {n} more are in trouble',
 };
 
 export { fill };
@@ -200,7 +296,7 @@ export function shortValue(v) {
 }
 
 export function cutOrder(stacked) {
-  return stacked ? ['watch', 'doors'] : ['doors', 'watch'];
+  return stacked ? ['watch', 'doors', 'upstreams'] : ['doors', 'watch', 'upstreams'];
 }
 
 export function pageSlice(total, fits, page = 0) {
@@ -258,7 +354,7 @@ export function certRows(certs, t = plainT) {
 }
 const num1 = (v) => (typeof v === 'number' && !Number.isNaN(v) ? v : Infinity);
 
-export function downTile(down, t = plainT) {
+export function downTile(down, t = plainT, nameCause = String) {
   const items = list(down).filter((d) => d && d.id);
   const allUndeclared = items.length > 0 && items.every((d) => !d.declared);
   return {
@@ -269,7 +365,7 @@ export function downTile(down, t = plainT) {
       let line = '';
       if (!d.declared) line = allUndeclared ? '' : t('ov_down_undeclared_it');
       else if (!downstream.length) line = t('ov_down_alone');
-      const cause = d.cause && d.cause !== d.id ? String(d.cause) : '';
+      const cause = d.cause && d.cause !== d.id ? nameCause(d.cause) : '';
       return { id: d.id, name: d.name || d.id, state: d.state || 'down', cause,
                downstream, line, takes: downstream.length ? t('ov_down_takes') : '' };
     }),
@@ -395,17 +491,18 @@ export function favTile(list_, admin = false, t = plainT) {
 
 const RANK = { down: 0, warn: 1, '': 2 };
 
-export function watchList(b, t = plainT, now = Date.now()) {
+export function watchList(b, t = plainT, now = Date.now(), nameCause = String) {
   if (!b || typeof b !== 'object') return [];
   const out = [];
-  const d = downTile(b.down, t);
+  const d = downTile(b.down, t, nameCause);
   for (const x of d.items) {
     const deps = x.downstream.map((p) => p.name || p.id).join(', ');
     out.push({
       key: `place:${x.id}`, tone: x.state === 'down' ? 'down' : 'warn', state: x.state,
       name: x.name, place: { id: x.id, name: x.name },
       word: t(`ov_state_${x.state}`),
-      detail: deps ? `${x.takes} ${deps}` : (x.line || d.note || ''),
+      detail: [x.cause && t('ov_down_behind', { name: x.cause }), deps ? `${x.takes} ${deps}` : (x.line || d.note)]
+        .filter(Boolean).join(' '),
     });
   }
   for (const c of certRows(b.certs, t)) {

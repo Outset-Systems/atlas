@@ -137,7 +137,31 @@ Every picture is in [the README](../README.md); every setting is in
   A UniFi controller can say what is connected
   right now, and Uptime Kuma can still drive the markers if you run it. A
   source that goes down only removes its markers; the map keeps working.
-- **Alerts.** Per host, service, scheduled job, network or collection, to
+- **Upstreams.** Chart the outside services your sites rely on: an internet
+  line, Microsoft 365, GitHub, a cloud. OVERVIEW lists the ones in trouble
+  and says whose fault it is: the vendor reports it, the vendor planned it,
+  only Atlas's own check says so, or nothing outside answers Atlas, which
+  points at your side. It draws on up to three signals: the vendor's status
+  feed (a Statuspage page, GitHub, Cloudflare or Microsoft 365 service
+  health), one check Atlas asks itself, and whether the map's one relay is
+  answering; when the relay is silent, upstreams read as not judged. A detail
+  panel shows the three side by side, and a tag under a site's name on the map
+  says which service is in trouble; on a crowded globe or 2D world picture a
+  tag gives way before any site's name does. It is not a scanner: Atlas asks
+  only the status page and the one address you charted for each, and Microsoft's
+  sign-in and Graph hosts for Microsoft 365. It has two switches, both off to
+  begin with: the **Upstreams** source in Settings, and `poll` on each upstream.
+  The check runs where Atlas runs, not at a site, and your side is blamed only
+  when at least two upstreams have a check and every one of those checks fails
+  together. A vendor whose feed goes quiet after it reported trouble is not
+  called up again until it says so. A premise lists what it relies on, and
+  the hosts inside inherit it. Only a host's own list lets a down upstream
+  explain that host's outage: the host still counts as down and still sends its
+  own alert, naming what it is behind. A vendor's maintenance never silences a
+  host. An alert rule names one upstream, and until the vendor confirms the
+  trouble its message is titled "Atlas can't reach" and the name
+  ([set it up](configuration.md#upstreams-the-outside-services-a-site-relies-on)).
+- **Alerts.** Per host, service, scheduled job, upstream, network or collection, to
   Discord, Slack, email, ntfy, Gotify or a webhook, with an optional daily digest.
   A host or service with a built-in check can also alert when response time
   stays over a millisecond limit or when rolling uptime (24h, 7d, 30d or 90d)

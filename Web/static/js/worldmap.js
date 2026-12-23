@@ -2,19 +2,21 @@
 import { A, $, esc, canAdminWrite } from './config.js';
 import { watchNodes } from './decoys.js';
 import { kevNodes } from './threats-marks.js';
-import { SHOWN_LAYERS, devicesShown } from './rail-model.js';
+import { SHOWN_LAYERS, devOf, devicesShown } from './rail-model.js';
 import { headlineOf, lineage, premiseIndex, showsByCollection, standsAt, under } from './premises-model.js';
 import { openPremise, premiseScope, sheetFor, siteInBand, standAt, standHome, standIn } from './premises.js';
 import {
   HOME_SITE, blockHead, boxFromCorners, buildingItems, coreGroups, degreeLabel, fitSites, footprintFields, footprintOf, footprintRing, frameBoxOk, globeApplies, greatArc, groundSeen, impliedSite,
-  SITE_VIEW, labelSides, realBlocks, siteBlocks, siteBounds, siteCore, siteLinks, sitesWithout, spotsInBox, spotsInShape, treeFitted, wanSpot, worldSites,
+  SITE_VIEW, labelSides, realBlocks, siteBlocks, siteBounds, siteCore, siteLinks, sitesWithout, spotsInBox, spotsInShape, worldSites,
 } from './worldmap-model.js';
-import { serviceEntries } from './world-model.js';
+import { aboveShows, treeFitted, waysOut, wifiReach } from './worldmap-tree.js';
+import { foldMark, foldRing, noFolds, siteWatch } from './worldmap-ring.js';
+import { hungFrom, hungIn } from './worldmap-hearts.js';
 import { mountGround } from './worldmap-ground.js';
 import { HIDDEN_KEY, TILE_LAYERS, hiddenFrom } from './rail-model.js';
 import { overviewLayered } from './views.js';
 import { mayEditMap, stateOf } from './config.js';
-import { heardOf } from './unheard.js';
+import { heardOf } from './unheard.js'; import { TAGS_CHANGED, tagHTML, tagSentence } from './upstream-tags.js';
 import { looseToSite } from './location-set-model.js';
 
 const layer = $('world-map');
@@ -94,8 +96,9 @@ function tellStop() {
 }
 let inHome = false;
 let cardHere = false;
-function showCard(n) { cardHere = true; A.openCard?.(n); }
-let openBuildings = new Set(), openItem = '';
+function showCard(n) { cardHere = true; spread = ''; A.collapseConstellation?.(); A.openCard?.(n); }
+let openBuildings = new Set(), openItem = '', openFolds = noFolds();
+let spread = '', hung = null, hungBy = '';
 let inside = '', boxed = '', converting = false, wantSite = '';
 const REAL_KEY = 'atlas.world.real';
 const found = new Map();
@@ -117,11 +120,15 @@ function blocksOf(ix, s) {
   return realBlocks(blocks, mine);
 }
 const siteOfBuilding = (id) => (id ? lineage(tree().ix, id)[0] || '' : '');
-function shutCard() { if (cardHere) { cardHere = false; A.closeCard?.(); } openItem = ''; }
+function shutCard() { if (cardHere) { cardHere = false; A.closeCard?.(); } openItem = ''; if (!inside) openBuildings = new Set(); sayHung(); }
+function sayHung(h = null, by = '') {
+  hung = h; hungBy = by;
+  document.body.classList.toggle('tree-split', Boolean(cardHere && h?.full)); document.body.classList.toggle('tree-bare', Boolean(cardHere && h?.bare));
+}
 function arrive(site) {
   shutCard();
   above = '';
-  openBuildings = new Set();
+  openBuildings = new Set(); openFolds = noFolds();
   unfolded = site || '';
   inside = ''; boxed = '';
 }
@@ -209,50 +216,29 @@ function siteView(s, bearing = SITE_VIEW.bearing) {
   const one = buildingsUnder(ix, s.id).length <= 1;
   return { ...SITE_VIEW, bearing, zoom: SITE_VIEW.zoom + (one ? ONE_ZOOM : 0) };
 }
-function siteTree(s, sites, state = { open: openBuildings, item: openItem }, side = {}, view = siteView(s, facing)) {
+const quiet = (n) => ['', 'healthy'].includes(heardOf(n.id) || '');
+function siteTree(s, sites, state = { open: openBuildings, item: openItem, folds: openFolds }, side = {}, view = siteView(s, facing)) {
   const { ix, where } = tree();
   const core = siteCore(ix, where, A.DATA?.nodes, A.DATA?.routes, s.id, sites, asked());
   const split = coreGroups(ix, where, core.items, s.id);
-  const services = state.item ? serviceEntries(A.DATA?.nodes || [], state.item)
-    .map((e, i) => ({ key: `${e.host.id}:${i}`, name: e.link?.label || e.link?.url || 'service', desc: e.link?.desc || '' })) : [];
-  const heads = Object.fromEntries(blocksOf(ix, s).map((f) => [f.properties.id, blockHead(f)]));
-  const { lay, frame } = treeFitted(s, split, { open: state.open, item: state.item, services, heads }, innerWidth, innerHeight, side, view);
-  return { core, split, services, lay, frame };
+  const { host, via, back, placed } = hungFrom(A.DATA, state.item, new Set(core.items.map((n) => n.id)));
+  const home = (split.groups || []).find((g) => host && g.items.some((n) => n.id === host))?.id;
+  if (home && spread === 'all') state.open.add(home);
+  const watch = watchNow();
+  const loud = (n) => !quiet(n) || n.asked || Boolean(watch?.has(n.id)) || kevNodes().has(n.id);
+  const fold = (list) => foldRing(list, { ...state.folds, vh: innerHeight, keep: host, loud, alone: (n) => loud(n) || n.id === host });
+  split.loose = fold(split.loose);
+  for (const g of split.groups || []) g.items = fold(g.items);
+  const ringed = new Set([...split.loose, ...(split.groups || []).flatMap((g) => g.items)].map((n) => n.id));
+  const hangs = hungIn(A.DATA, state.item, spread, { placed, shut: Boolean(home) && !state.open.has(home), ringed }), services = hangs.list;
+  const blocks = blocksOf(ix, s), by = (of) => Object.fromEntries(blocks.map((f) => [f.properties.id, of(f)]));
+  const { lay, frame } = treeFitted(s, split, { open: state.open, item: host, via, services, heads: by(blockHead),
+    roofs: by((f) => f.properties.height), names: by((f) => f.properties.name) }, innerWidth, innerHeight, side, view);
+  return { core, split, services, hangs, by: back, lay, frame };
 }
-function waysOut(sites, core, split, lay) {
-  const hues = netHues();
-  const zoneOf = new Map((A.DATA?.nodes || []).filter((n) => n && n.id).map((n) => [n.id, n.zone]));
-  const hueOf = (id) => hues.get(zoneOf.get(id)) || '';
-  const spot = new Map(sites.map((x) => [x.id, [x.lon, x.lat]]));
-  const groupOf = new Map((split.groups || []).flatMap((g) => g.items.map((n) => [n.id, g])));
-  const anyBuilding = Object.keys(lay.at).find((k) => k.startsWith('b:'));
-  const fromKey = (id) => (lay.at[`n:${id}`] ? `n:${id}` : groupOf.has(id) && lay.at[`b:${groupOf.get(id).id}`] ? `b:${groupOf.get(id).id}` : anyBuilding || 'site');
-  const wans = [], seenWan = new Set();
-  for (const w of core.wan) {
-    const from = fromKey(w.from);
-    const k = `${from}\u0000${w.site || w.name}`;
-    if (seenWan.has(k)) continue;
-    seenWan.add(k);
-    const drawn = wanSpot(lay, lay.at[from], w.site ? spot.get(w.site) : null, wans.map((x) => x.at));
-    wans.push({ line: drawn.line, at: drawn.at, label: `WAN · ${w.name}`, hue: hueOf(w.to) || hueOf(w.from) });
-  }
-  return wans;
-}
-const REACH_M = 25;
 const asked = () => devicesShown(Object.keys(SHOWN_LAYERS).filter((id) => document.body.classList.contains(`show-${id}`)));
-const devOf = (device) => (SHOWN_LAYERS.printers.includes(device) ? 'printer' : SHOWN_LAYERS.wifi.includes(device) ? 'ap' : '');
-const LOUD = ['speaking', 'stirred', 'unheard', 'silent'];
 function watchNow() {
   return document.body.classList.contains('decoys-on') ? watchNodes() : null;
-}
-function siteWatch(watch, ix, where, siteId) {
-  if (!watch) return '';
-  let best = '';
-  for (const [id, w] of watch) {
-    if (!under(ix, where.get(id), siteId)) continue;
-    if (!best || LOUD.indexOf(w.voice) < LOUD.indexOf(best)) best = w.voice;
-  }
-  return best;
 }
 function siteKev(ix, where, siteId) {
   for (const id of kevNodes()) if (under(ix, where.get(id), siteId)) return true;
@@ -297,6 +283,7 @@ function coreSpec(sites) {
       const { items: held, inner } = buildingItems(ix, where, A.DATA?.nodes, A.DATA?.routes, boxId, core.items);
       const spots = box.shape ? spotsInShape(box.shape, held.length) : spotsInBox(box.geometry.coordinates[0], held.length);
       const at = new Map(held.map((n, i) => [n.id, spots[i]]));
+      sayHung({ full: false, next: 'all', bare: Boolean(openItem) && !hungFrom(A.DATA, openItem, new Set(core.items.map((n) => n.id))).placed });
       return {
         items: held.map((n) => {
           const st = heardOf(n.id);
@@ -314,15 +301,17 @@ function coreSpec(sites) {
       };
     }
   }
-  const { core, split, services, lay, frame } = siteTree(s, sites, undefined, side);
+  const { core, split, services, hangs, by, lay, frame } = siteTree(s, sites, undefined, side);
+  sayHung(hangs, by);
   const say = (g) => {
-    const n = g.items.length;
+    const n = g.items.reduce((sum, x) => sum + (x.folds?.length || 1), 0);
     return n ? `${n} core ${n === 1 ? 'device' : 'devices'}` : 'no core device';
   };
   const svc = new Map(services.map((x) => [x.key, x]));
-  const wans = waysOut(sites, core, split, lay);
   const hues = netHues();
+  const wans = waysOut(sites, core, split, lay, hues, A.DATA?.nodes);
   const watch = watchNow();
+  const rung = new Map([...split.loose, ...(split.groups || []).flatMap((g) => g.items)].map((n) => [n.id, n]));
   return {
     items: lay.nodes.map((n) => {
       if (n.kind === 'building') {
@@ -331,49 +320,58 @@ function coreSpec(sites) {
           what: say(g), dot: '', kev: buildingKev(n.id) };
       }
       if (n.kind === 'service') {
-        return { key: n.key, kind: 'service', id: n.id, name: n.name, at: lay.at[n.key], what: svc.get(n.id)?.desc || 'service', dot: '' };
+        return { key: n.key, kind: 'service', id: n.id, name: n.name, at: lay.at[n.key], what: svc.get(n.id)?.what || 'service', dot: '' };
       }
+      const fold = rung.get(n.id);
+      if (fold?.folds) return { ...foldMark(fold, { heard: heardOf, kev: kevNodes(), watch, above: Boolean(fold.far) && aboveShows(tree(), A.DATA?.nodes, s.id, core.items, fold.folds) }), key: n.key, at: lay.at[n.key], near: n.near };
       const st = heardOf(n.id);
       const it = core.items.find((x) => x.id === n.id);
-      return { key: n.key, kind: 'item', id: n.id, name: n.name, at: lay.at[n.key], open: openItem === n.id,
+      return { key: n.key, kind: 'item', id: n.id, name: n.name, at: lay.at[n.key], near: n.near, open: openItem === n.id,
         state: st || '', watch: watch?.get(n.id)?.voice || '', kev: kevNodes().has(n.id), dev: devOf(it?.device || ''),
-        what: String(it?.device || nodes.get(n.id)?.role || '').replace(/-/g, ' '),
+        what: svc.get(n.id)?.what || String(it?.device || nodes.get(n.id)?.role || '').replace(/-/g, ' '),
         dot: st && DOT[st] ? `<span class="svc-health ${DOT[st]}"></span>` : '' };
     }),
-    stems: lay.stems.map(([a, b]) => {
-      const owner = b.startsWith('n:') ? b.slice(2) : a.startsWith('n:') ? a.slice(2) : '';
-      return { line: [lay.at[a], lay.at[b]], hue: owner ? hues.get(nodes.get(owner)?.zone) || '' : '' };
-    }).filter((l) => l.line[0] && l.line[1]),
+    stems: lay.stems.map(([a, b]) => ({ line: [lay.at[a], lay.at[b]], hue: a.startsWith('n:') ? hues.get(nodes.get(a.slice(2))?.zone) || '' : '' }))
+      .filter((l) => l.line[0] && l.line[1]),
+    hoops: lay.hoops, hub: lay.hub,
     inner: [],
-    reach: document.body.classList.contains('show-wifi') ? (() => {
-      const heads = Object.fromEntries(blocksOf(tree().ix, s).map((f) => [f.properties.id, blockHead(f)]));
-      const seen = new Map();
-      for (const n of core.items.filter((x) => devOf(x.device) === 'ap')) {
-        const g = (split.groups || []).find((x) => x.items.some((y) => y.id === n.id));
-        const at = (g && heads[g.id]) || Object.values(heads)[0] || [s.lon, s.lat];
-        const k = at.join(',');
-        if (seen.has(k)) seen.get(k).names.push(n.name); else seen.set(k, { at, m: REACH_M, names: [n.name] });
-      }
-      return [...seen.values()];
-    })() : [],
+    reach: document.body.classList.contains('show-wifi') ? wifiReach(s, core, split, blocksOf(tree().ix, s)) : [],
     wan: wans,
     frame: above === s.id ? null : frame,
+    why: [openItem, spread, [...openFolds.shown], openFolds.page, [...openBuildings], facing, side, innerWidth, innerHeight],
   };
 }
 function siteFrame(s, sites) {
   if (s.implied) return null;
-  return siteTree(s, sites, { open: new Set(), item: '' }, {}, siteView(s)).frame;
+  return siteTree(s, sites, { open: new Set(), item: '', folds: noFolds() }, {}, siteView(s)).frame;
 }
 function pressTree(kind, id) {
   if (kind === 'building') { if (inside === id) buildingAgain(); else enterBuilding(id); return; }
+  if (kind === 'fold-far') {
+    const [own] = buildingsUnder(tree().ix, atSite);
+    if (own) { enterBuilding(own.id); return; }
+    if (siteFromAbove(atSite)) return;
+  }
+  if (kind.startsWith('fold')) { if (id === 'fold:+') openFolds.page += 1; else openFolds.shown.add(id); paint(); return; }
   if (kind !== 'item') return;
-  if (openItem === id) { shutCard(); paint(); return; }
+  const back = openItem === id;
+  if (back && !hungBy) { shutCard(); paint(); return; }
+  if (back) id = hungBy;
   const n = (A.DATA?.nodes || []).find((x) => x && x.id === id);
   if (!n) return;
   showCard(n);
   openItem = id;
   paint();
 }
+addEventListener('atlas:tree-split', (e) => {
+  const id = e.detail?.id;
+  if (!ground || layer.hidden || !cardHere || !id || openItem !== id) return;
+  e.preventDefault();
+  if (!hung || hung.bare) return;
+  if (inside || above) { ringAgain(atSite); pressTree('item', id); spread = 'all'; } else spread = hung.next;
+  paint();
+});
+function ringAgain(site) { arrive(site); facing = SITE_VIEW.bearing; ground.toSite(site); }
 let zone = '';
 try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch {   }
 function enterHome() { inHome = true; fanned = ''; paint(); }
@@ -558,6 +556,7 @@ function paintOnce() {
   document.body.classList.toggle('world-under', can && Boolean(premiseScope() || A.inRegion?.()));
   const was = !layer.hidden;
   layer.hidden = !on;
+  if (!on) sayHung();
   if (on && !was) retell = true;
   document.body.classList.toggle('wm-above', on && Boolean(ground) && Boolean(above) && ground.at() === above);
   if (A.DATA) document.body.classList.remove('world-first');
@@ -594,10 +593,10 @@ function paintOnce() {
     return `<button type="button" class="wm-site wm-${side.get(s.id)}${s.worst ? ` wm-${s.worst}` : ''}${s.kind === 'datacenter' ? ' wm-dc' : ''}" data-site="${esc(s.id)}"` +
       ` style="left:${p.x.toFixed(1)}px;top:${p.y.toFixed(1)}px"` +
       ` title="${esc(s.address || s.name)}" aria-expanded="${fanned === s.id}"` +
-      ` aria-label="${esc(`${s.name}: ${what.join(', ')}. ${fanned === s.id ? 'Press to open it.' : 'Press to see what it shows first.'}`)}">` +
+      ` aria-label="${esc(`${s.name}: ${what.join(', ')}.${tagSentence(s.id, A.signalsFeed)} ${fanned === s.id ? 'Press to open it.' : 'Press to see what it shows first.'}`)}">` +
       '<span class="wm-mark" aria-hidden="true"></span>' +
       `<span class="wm-text"><span class="wm-name">${esc(s.name)}</span>` +
-      `<span class="wm-n">${esc(what.join(' · '))}</span></span></button>`;
+      `<span class="wm-n">${esc(what.join(' · '))}</span>${tagHTML(s.id, A.signalsFeed)}</span></button>`;
   }).join('');
   const missing = sitesWithout(ix);
   const plain = groundFailed
@@ -641,7 +640,7 @@ function paintOnce() {
     const watch = watchNow();
     ground.update(sites.map((s) => {
       const what = siteWhat(s);
-      return { ...s, what: what.join(' · '), say: `${s.name}: ${what.join(', ')}. Press to go down to it.`,
+      return { ...s, what: what.join(' · '), say: `${s.name}: ${what.join(', ')}.${tagSentence(s.id, A.signalsFeed)} Press to go down to it.`,
         watch: s.implied ? '' : siteWatch(watch, ix, where, s.id),
         kev: !s.implied && siteKev(ix, where, s.id),
         direct: Boolean(s.implied), blocks: s.implied ? [] : blocksOf(ix, s), frame: siteFrame(s, sites) };
@@ -700,7 +699,7 @@ layer?.addEventListener('pointerup', (e) => {
 }, true);
 function foldSite() {
   shutCard();
-  openBuildings = new Set();
+  openBuildings = new Set(); openFolds = noFolds();
   unfolded = unfolded === atSite ? '' : atSite;
   paint();
 }
@@ -746,8 +745,10 @@ addEventListener('atlas:find-node', (e) => {
   e.preventDefault();
   if (A.VIEW !== 'map') A.setView?.('map', { remember: true });
   if (premiseScope()) openPremise('', { exact: true });
-  shutCard();
-  fanned = ''; inHome = false; inside = ''; boxed = '';
+  if (!cardHere || inside || above || atSite !== site || openItem === id) shutCard();
+  fanned = ''; inHome = false;
+  if ((inside || above) && atSite === site) { ringAgain(site); pressTree('item', id); return; }
+  inside = ''; boxed = '';
   if (ground.at() === site && atSite === site) { pressTree('item', id); return; }
   wanted = id;
   atSite = '';
@@ -948,7 +949,7 @@ addEventListener('atlas:admin-stop', (e) => {
   ground.toAll();
 });
 
-for (const ev of ['atlas:data', 'atlas:premise', 'atlas:view', 'resize']) addEventListener(ev, paint);
+for (const ev of ['atlas:data', 'atlas:premise', 'atlas:view', TAGS_CHANGED, 'resize']) addEventListener(ev, paint);
 let asideWas = '';
 const aside = () => ['region-open', 'in-sky', 'depths'].filter((c) => document.body.classList.contains(c)).join(' ') +
   (A.cardOpen?.() ? ' card' : '');
@@ -972,7 +973,7 @@ addEventListener('keydown', (e) => {
     return;
   }
   if (A.sceneOpen || A.cardOpen?.() || document.getElementById('palette')?.classList.contains('open')
-    || document.body.classList.contains('ov-band-up')) return;
+    || document.querySelector('.ov-up-detail') || document.body.classList.contains('ov-band-up')) return;
   if (!ground?.at() && !ground?.frame() && !fanned) return;
   if (e.target.closest?.('input, textarea, select, [contenteditable="true"], .pm-menu')) return;
   e.preventDefault();

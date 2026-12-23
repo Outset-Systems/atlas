@@ -1,8 +1,12 @@
 
 import { A, $, CFG, esc, themeText, HEALTH_DOT, getJSON, glassAttrs, postJSON } from './config.js';
 import * as M from './overview-model.js';
+import * as U from './overview-upstreams-model.js';
+import { detailHTML, sectionHTML } from './overview-upstreams.js';
 import { obsidianHref } from './card-model.js';
 import { swipeStep } from './views-model.js';
+import { premiseIndex } from './premises-model.js';
+import { coordsOf, groundSeen } from './worldmap-model.js';
 import { chartData, depthsNatives, skyNatives } from './chronicle.js';
 import { overviewLayered } from './views.js';
 import { clock } from './alert-forms.js';
@@ -11,7 +15,10 @@ const POLL_MS = 30000;
 let ticks = 0;
 const FACE_KEY = 'atlas-overview-face';
 const DAYS_KEY = 'atlas-overview-critical-days';
-const KEEP = { watch: 1, doors: 1, critical: 1 };
+const KEEP = { watch: 1, doors: 1, critical: 1, upstreams: 1, relied: 1 };
+const GIVES = ['quiet', 'critical', 'brief', 'names'];
+const cutTrouble = (col) => Boolean(col.querySelector(
+  ':is([data-fit="watch"], [data-fit="upstreams"]) > [hidden]:not(.ov-more)'));
 
 const t = (key, vars = {}) => M.fill(themeText(key, M.OVERVIEW_TEXT[key] || ''), vars);
 
@@ -25,6 +32,7 @@ const S = {
   at: 0,
   face: M.faceOr(stored()),
   days: M.windowOr(stored(DAYS_KEY)),
+  up: '',
 };
 const faces = () => M.FACES;
 const face = () => S.face;
@@ -73,11 +81,11 @@ const line = (text, cls = '') => (text ? `<p class="ov-line${cls ? ` ${cls}` : '
 const door = (url, openIn, title, sub, cls, inner) => `<a class="${cls}" href="${esc(url)}" target="_blank"
     rel="noopener" data-door="${esc(url)}" ${glassAttrs(title, sub, openIn)}>${inner}</a>`;
 
-const fitList = (kind, cls, items, pager = '') => `<ul class="ov-list ${cls}" data-fit="${kind}"${
+const fitList = (kind, cls, items, pager = '', more = '<span></span>') => `<ul class="ov-list ${cls}" data-fit="${kind}"${
   pager ? ` data-pager="${pager}"` : ''}>${items.join('')}
     <li class="ov-more" hidden>${kind === 'watch' || kind === 'critical'
     ? `<button type="button" class="ov-go" data-go="${kind === 'critical' ? 'annals' : 'nodes'}"></button>`
-    : pager ? pagerHTML() : '<span></span>'}</li></ul>`;
+    : pager ? pagerHTML() : more}</li></ul>`;
 
 const pagerHTML = () => `<span class="ov-pager">
     <button type="button" class="ov-page" data-page="-1" aria-label="${esc(t('ov_page_prev'))}">‹</button>
@@ -167,6 +175,47 @@ function latestHTML(b) {
 }
 
 
+const when = (iso) => (Number.isNaN(Date.parse(iso)) ? '' : M.utcPhrase(iso));
+function sitesOnMap() {
+  const up = layered() && groundSeen(A.DATA) === 'world' && $('world-map')?.classList.contains('wm-live');
+  return new Set(up ? premiseIndex(A.DATA).tops.filter((p) => p.level === 'site' && coordsOf(p)).map((p) => p.id) : []);
+}
+const upstreamKit = () => ({ esc, dot, fitList, stacked: !layered() });
+const upstreamsHTML = (b) => sectionHTML(b?.upstreams, t, when, upstreamKit());
+function upstreamHTML(row) {
+  const sites = sitesOnMap();
+  return detailHTML(row, t, when, { ...upstreamKit(), canGo: (id) => sites.has(id) });
+}
+const openedUpstream = (b) => (S.up && b?.upstreams?.rows?.find((r) => r?.id === S.up)) || null;
+
+function upstreamsOnTop(b) {
+  const html = upstreamsHTML(b);
+  return html && `${html}<h3 class="ov-tile-title">${esc(t('ov_face_list'))}</h3>`;
+}
+
+function openUpstream(id) {
+  S.up = id;
+  draw();
+  root.querySelector('.ov-up-detail')?.classList.add('ov-from-right');
+  root.querySelector('[data-up-close]')?.focus({ preventScroll: true });
+}
+
+function closeUpstream() {
+  const name = `[data-up="${CSS.escape(S.up)}"]`;
+  S.up = '';
+  draw();
+  seen(name)?.focus({ preventScroll: true });
+}
+
+const seen = (sel) => [...root.querySelectorAll(sel)].find((el) => el.getClientRects().length);
+
+function refocus(again, el) {
+  const left = !el && again.startsWith('[data-up');
+  const to = left ? root.querySelector('[data-close], .ov-tab[aria-selected="true"]') : el;
+  if (again) to?.focus({ preventScroll: true });
+}
+
+
 function stateBarHTML(counts) {
   const bar = M.stateBar(counts, t);
   if (!bar.total) return '';
@@ -244,7 +293,7 @@ function depthsHTML() {
         <span class="ov-depth-name">${esc(d.title)}</span>${figureHTML(d.fig)}</button>`).join('')}</div></section>`;
 }
 
-function layerHTML({ b, msg, stamp, say, tone, counts, rows, doors, calm }) {
+function layerHTML({ b, msg, stamp, say, tone, counts, rows, doors, calm, up }) {
   return `<div class="ov-layer" data-face="layer">
     <div class="ov-panel ov-panel-left" data-col>
       <header class="ov-head ov-head-layer">
@@ -258,12 +307,13 @@ function layerHTML({ b, msg, stamp, say, tone, counts, rows, doors, calm }) {
       ${stateBarHTML(counts)}
       ${counts.length ? `<div class="ov-states">${counts.map((r) => `
         <span class="ov-state-name ov-state-${r.state}">${dot(r.state)}<b>${esc(String(r.n))}</b> ${esc(t(`ov_state_${r.state}`))}</span>`).join('')}</div>` : ''}
+      ${upstreamsHTML(b)}
       <h3 class="ov-tile-title ov-watch-title">${esc(t('ov_face_list'))}</h3>
       <div class="ov-watch">${rows}</div>
       ${b ? criticalBlock(b) : ''}
       ${calm.length ? `<p class="ov-calmline"><b>${esc(t('ov_quiet_lead'))}</b> ${esc(calm.join(' · '))}.</p>` : ''}
     </div>
-    <aside class="ov-panel ov-panel-right" data-col aria-label="${esc(t('ov_doors'))}">${doors}${latestHTML(b)}</aside>
+    <aside class="ov-panel ov-panel-right" data-col${up ? '' : ` aria-label="${esc(t('ov_doors'))}"`}>${up ? upstreamHTML(up) : `${doors}${latestHTML(b)}`}</aside>
     ${skyHTML()}
     ${depthsHTML()}
   </div>`;
@@ -331,17 +381,24 @@ function draw() {
   let list = [], calm = [], counts = [], say = S.error ? '—' : t('ov_loading');
   if (b) {
     try {
-      list = M.watchList(b, t);
+      list = M.watchList(b, t, Date.now(), (cause) => U.causeName(cause, A.DATA));
       calm = M.quietLine(b, t, Date.now(), S.days);
       counts = M.stateRows(b.states);
-      say = M.stateSummary(b.states, t);
+      say = [M.stateSummary(b.states, t), U.headSentence(b.upstreams, t)].filter(Boolean).join(' ');
+      if (U.calm(b.upstreams, t)) calm.push(U.calm(b.upstreams, t));
     } catch (err) { console.warn('overview', err); say = '—'; }
   }
+  const up = openedUpstream(b);
+  const panel = (side) => root.querySelector(`.ov-panel-${side}`);
+  const open = panel('right')?.querySelector('.ov-up-detail');
+  const read = { left: panel('left')?.scrollTop || 0,
+                 right: up && open?.dataset.key === `up:${up.id}` ? panel('right').scrollTop : 0 };
+  if (b && !up) S.up = '';
   const states = b?.states || {};
   const tone = Number(states.down) ? 'down' : Number(states.degraded) ? 'warn' : '';
   const had = root.contains(document.activeElement) ? document.activeElement : null;
-  const again = ['open', 'go', 'door', 'face', 'days'].map((k) => (had?.dataset[k] !== undefined
-    ? `[data-${k}="${CSS.escape(had.dataset[k])}"]` : '')).find(Boolean) || '';
+  const again = ['open', 'go', 'door', 'face', 'days', 'up', 'up-close', 'up-site'].map((k) => (had?.hasAttribute(`data-${k}`)
+    ? `[data-${k}="${CSS.escape(had.getAttribute(`data-${k}`))}"]` : '')).find(Boolean) || '';
   const now = face();
   const crit = b ? M.criticalCount(b.critical, S.days) : 0;
   const tab = (f) => `<button type="button" role="tab" class="ov-tab" data-face="${f}"
@@ -353,9 +410,10 @@ function draw() {
   const rows = watchRows(list);
   if (layered()) {
     root.dataset.face = 'layer';
-    root.innerHTML = layerHTML({ b, msg, stamp, say, tone, counts, rows, doors, calm });
+    root.innerHTML = layerHTML({ b, msg, stamp, say, tone, counts, rows, doors, calm, up });
     fit();
-    if (again) root.querySelector(again)?.focus({ preventScroll: true });
+    for (const side of ['left', 'right']) if (read[side]) panel(side).scrollTop = read[side];
+    refocus(again, again && seen(again));
     return;
   }
   root.dataset.face = now;
@@ -374,9 +432,9 @@ function draw() {
         <span class="ov-state-name ov-state-${r.state}">${dot(r.state)}<b>${esc(String(r.n))}</b> ${esc(t(`ov_state_${r.state}`))}</span>`).join('')}</div>` : ''}
     </div>
     <div class="ov-faces">
-      <section ${faceAttrs('list')}>
-        <div class="ov-watch" data-col>${rows}</div>
-        <aside class="ov-doors" data-col aria-label="${esc(t('ov_doors'))}">${doors}</aside>
+      <section ${faceAttrs('list')}>${up ? `<div class="ov-watch" data-col>${upstreamHTML(up)}</div>` : `
+        <div class="ov-watch" data-col>${upstreamsOnTop(b)}${rows}</div>
+        <aside class="ov-doors" data-col aria-label="${esc(t('ov_doors'))}">${doors}</aside>`}
       </section>
       <section ${faceAttrs('chart')}>
         ${chart(list)}
@@ -390,13 +448,18 @@ function draw() {
   }
   fit();
   awaitLamps();
-  if (again) root.querySelector(`.ov-face:not([hidden]) ${again}, .ov-head ${again}`)?.focus({ preventScroll: true });
+  refocus(again, again && seen(`.ov-face:not([hidden]) ${again}, .ov-head ${again}`));
   if (b && !firstDrawn) { firstDrawn = true; A.settleCharts?.(); }
 }
 
 
+const tooTall = (col) => col.scrollHeight > col.clientHeight + 1;
+
 function fit() {
   if (!root) return;
+  const page = root.closest('.atlas-view');
+  const at = page?.scrollTop;
+  root.classList.remove('ov-grown');
   const face = layered() ? root.querySelector('.ov-layer') : root.querySelector('.ov-face:not([hidden])');
   if (!face) return;
   const cell = face.querySelector('.ov-chart');
@@ -410,35 +473,60 @@ function fit() {
     inner.style.width = `${Math.floor(w)}px`;
     inner.style.height = `${Math.floor(w / ratio)}px`;
   }
-  for (const ul of face.querySelectorAll('[data-fit]')) {
-    for (const li of ul.children) li.hidden = li.classList.contains('ov-more');
-  }
   const wide = layered() || (getComputedStyle(face).display === 'grid'
     && getComputedStyle(face).gridTemplateColumns.split(' ').length > 1);
+  foldNames(face);
+  for (const col of wide ? [...face.querySelectorAll('[data-col]')] : [face]) {
+    const gives = layered() && col.querySelector(':scope > .ov-up') ? GIVES : [];
+    for (let k = 0; k <= gives.length; k += 1) {
+      if (gives.length) col.dataset.gives = gives.slice(0, k).join(' ');
+      cutRows(col, wide, face);
+      if (!tooTall(col) && !(k === 0 && gives.length && cutTrouble(col))) break;
+    }
+  }
+  root.classList.toggle('ov-grown', !wide && tooTall(face) && Boolean(face.querySelector('.ov-up')));
+  if (page && page.scrollTop !== at) page.scrollTop = at;
+  foldNames(face);
+  pageLists(face);
+}
+
+function cutRows(col, wide, face) {
+  const lists = [...col.querySelectorAll('[data-fit]')];
+  for (const ul of lists) {
+    for (const li of ul.children) li.hidden = li.classList.contains('ov-more');
+  }
   const order = M.cutOrder(!wide);
   const rank = (ul) => order.indexOf(ul.dataset.fit);
   const live = (ul) => [...ul.children].filter((li) => !li.hidden && !li.classList.contains('ov-more'));
-  for (const col of wide ? [...face.querySelectorAll('[data-col]')] : [face]) {
-    const lists = [...col.querySelectorAll('[data-fit]')];
-    let guard = 400;
-    while (col.scrollHeight > col.clientHeight + 1 && guard-- > 0) {
-      const ul = lists.filter((l) => live(l).length > (KEEP[l.dataset.fit] || 1))
-        .sort((a, z) => (rank(a) - rank(z)) || (live(z).length - live(a).length))[0];
-      if (!ul) break;
-      const rows = live(ul);
-      rows[rows.length - 1].hidden = true;
-      const moreLi = ul.querySelector(':scope > .ov-more');
-      const n = [...ul.children].filter((li) => li.hidden && !li.classList.contains('ov-more')).length;
-      moreLi.hidden = false;
-      const way = moreLi.firstElementChild;
-      if (ul.dataset.pager !== undefined) continue;
-      const toChart = !wide && ul.dataset.fit === 'watch' && face.dataset.face === 'list';
-      if (way.dataset.go !== undefined && ul.dataset.fit === 'watch') way.dataset.go = toChart ? 'chart' : 'nodes';
-      way.textContent = t(ul.dataset.fit === 'critical' ? 'ov_more_annals'
-        : ul.dataset.fit !== 'watch' ? 'ov_more' : toChart ? 'ov_more_chart' : 'ov_more_nodes', { n });
-    }
+  let guard = 400;
+  while (tooTall(col) && guard-- > 0) {
+    const ul = lists.filter((l) => live(l).length > (KEEP[l.dataset.fit] || 1))
+      .sort((a, z) => (rank(a) - rank(z)) || (live(z).length - live(a).length))[0];
+    if (!ul) break;
+    const rows = live(ul);
+    rows[rows.length - 1].hidden = true;
+    const moreLi = ul.querySelector(':scope > .ov-more');
+    const n = [...ul.children].filter((li) => li.hidden && !li.classList.contains('ov-more')).length;
+    moreLi.hidden = false;
+    const way = moreLi.firstElementChild;
+    if (ul.dataset.pager !== undefined) continue;
+    const toChart = !wide && ul.dataset.fit === 'watch' && face.dataset.face === 'list';
+    if (way.dataset.go !== undefined && ul.dataset.fit === 'watch') way.dataset.go = toChart ? 'chart' : 'nodes';
+    way.textContent = t({ critical: 'ov_more_annals', upstreams: 'ov_up_more', watch: toChart ? 'ov_more_chart' : 'ov_more_nodes' }[ul.dataset.fit]
+      || 'ov_more', { n });
+    moreLi.querySelectorAll('[data-more]').forEach((name, i) => { name.hidden = !ul.children[i].hidden; });
   }
-  pageLists(face);
+}
+
+function foldNames(face) {
+  for (const box of face.querySelectorAll('.ov-up-names')) {
+    const names = [...box.children];
+    for (const el of names) el.hidden = false;
+    const floor = Math.max(names[0].offsetTop, ...names.filter((el) => 'keep' in el.dataset).map((el) => el.offsetTop));
+    box.classList.toggle('ov-up-wrap', floor > names[0].offsetTop + 8);
+    const under = names.filter((el) => el.offsetTop > floor + 8);
+    for (const el of under) el.hidden = true;
+  }
 }
 
 function pageLists(face) {
@@ -507,10 +595,11 @@ function onKey(e) {
   if (layered()) {
     if (e.key === 'Escape' && !document.body.classList.contains('scene-open') && !A.cardOpen?.()) {
       e.preventDefault();
-      closeLayer();
+      if (S.up) closeUpstream(); else closeLayer();
     }
     return;
   }
+  if (e.key === 'Escape' && S.up && face() === 'list') { e.preventDefault(); closeUpstream(); return; }
   if (e.key === 'ArrowRight') stepFace(1);
   else if (e.key === 'ArrowLeft') stepFace(-1);
   else return;
@@ -549,6 +638,14 @@ function onClick(e) {
   countOpen(e);
   const tab = e.target.closest('.ov-tab');
   if (tab) { setFace(tab.dataset.face, faces().indexOf(tab.dataset.face) > faces().indexOf(face()) ? 1 : -1); return; }
+  if (e.target.closest('[data-up-close]')) { closeUpstream(); return; }
+  const site = e.target.closest('[data-up-site]');
+  if (site) {
+    dispatchEvent(new CustomEvent('atlas:site-crumb', { cancelable: true, detail: { id: site.dataset.upSite } }));
+    return;
+  }
+  const up = e.target.closest('[data-up]');
+  if (up) { openUpstream(up.dataset.up); return; }
   const p = e.target.closest('[data-open]');
   if (p) { openCard(p.dataset.open); return; }
   if (e.target.closest('[data-close]')) { closeLayer(); return; }
@@ -582,6 +679,8 @@ function stop() {
   clearInterval(timer);
   timer = 0;
   gen++;
+  S.up = '';
+  root?.querySelector('.ov-up-detail')?.remove();
 }
 
 function show() {

@@ -6,6 +6,7 @@ from engines.prometheus import PrometheusAdapter, _prometheus_adapter
 from engines.relay import RelayAdapter
 from engines.static import StaticFileAdapter
 from engines.unifi import UniFiAdapter, _unifi_adapter
+from engines.upstream import UpstreamAdapter, _upstream_adapter
 
 PLACE, SERVICE, CONTAINER, STONE = "place", "service", "container", "stone"
 KINDS = (PLACE, SERVICE, CONTAINER, STONE)
@@ -43,6 +44,7 @@ REGISTRY = (
     Source("unifi", "UniFi", UniFiAdapter, _unifi_adapter, (PLACE,),
            needs="ATLAS_UNIFI_URL", rank=3, guarded=True),
     Source("checks", "Atlas", ChecksAdapter, _checks_adapter, (PLACE, SERVICE), rank=4),
+    Source("upstream", "Upstreams", UpstreamAdapter, _upstream_adapter, ()),
     Source("relay", "Relay", RelayAdapter, RelayAdapter, (PLACE, SERVICE, STONE),
            handed=True),
     Source("static", "A file", StaticFileAdapter, StaticFileAdapter, (PLACE, SERVICE, STONE),

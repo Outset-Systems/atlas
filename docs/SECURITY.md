@@ -87,9 +87,22 @@ short message to an address an admin typed, only to hosts the operator
 listed in `ATLAS_ALERT_HOSTS`, and say only what a viewer with no groups may
 see. The **tripwires webhook** and the relay ingest sit outside the sign-in
 gate, so their own key or token is the whole boundary. Tripwires, renewals
-and the sites' coordinates are shown to admins only.
+and where a site is on Earth (its coordinates and its street address) are
+shown to admins only.
 
 ## Hardening log
+
+### 2026-12-22
+
+- **A site's street address is for admins.** Its coordinates, country and state
+  already were; the address reached every signed-in viewer and token. A map
+  picture drawn from an address is no longer named after it, because every
+  viewer is given a picture's name. One drawn before today keeps its name:
+  draw it again and delete the old one.
+- **"Confirm it is you" asks a single sign-on account for a real sign-in.** Any
+  return from the provider in the last five minutes used to do, and a provider
+  with a live session gives one without asking anybody. The provider's
+  `auth_time` decides now.
 
 ### 2026-12-21
 

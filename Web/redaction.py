@@ -7,7 +7,7 @@ import hub_auth.auth as auth
 import hiding
 import schema
 from hub_auth.auth import verify_token
-
+from upstreams import catalog
 import envnames
 
 ADMIN_GROUP = envnames.env("ATLAS_ADMIN_GROUP")
@@ -617,7 +617,7 @@ def redact(data, groups, token=False):
         if isinstance(block.get("kuma"), dict):
             block["kuma"] = {m: n for m, n in block["kuma"].items()
                              if not _names_hidden(m, "words", names, slugs)}
-        _drop_withheld_premises(d, data, names, slugs)
+        _drop_withheld_premises(catalog.keep_charted(d), data, names, slugs)
     for n in d["nodes"]:
         if n.get("links"):
             links = n["links"] if isinstance(n["links"], list) else []

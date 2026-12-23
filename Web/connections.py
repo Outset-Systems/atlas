@@ -8,6 +8,19 @@ from importers.wire import Refused as _Refused
 CONNECTORS = (proxmox, hyperv, windows, directory, portainer, komodo, netbox, unifi, kuma, snmp)
 
 SYSTEMS = tuple(m.SYSTEM for m in CONNECTORS)
+ASKS_ONLY = ({
+    "key": "m365", "name": "Microsoft 365",
+    "about": "Microsoft's own word on its service health, for an upstream on the map. "
+             "It adds nothing to the map.",
+    "credential": "An Entra app with the application permission ServiceHealth.Read.All, "
+                  "with admin consent.",
+    "note": "Nothing is asked until the Upstreams source is on (add upstream to the live "
+            "sources, in Data sources) and the upstream's own poll is ticked on the map, "
+            "with m365-graph as its status feed.",
+    "fields": (("ATLAS_M365_TENANT", "Tenant", "contoso.onmicrosoft.com, or the tenant's id", "text"),
+               ("ATLAS_M365_CLIENT_ID", "Client ID", "the app's application (client) id", "text"),
+               ("ATLAS_M365_CLIENT_SECRET", "Client secret", "", "secret")),
+},)
 _BY_KEY = {s["key"]: s for s in SYSTEMS}
 _PROBES = {m.SYSTEM["key"]: m.probe for m in CONNECTORS}
 _SURVEYS = {m.SYSTEM["key"]: m.survey for m in CONNECTORS}
@@ -20,7 +33,8 @@ def describe():
     settings_now = integrations.describe()
     look_meta = scheduled_looks.describe_all()
     out = []
-    for system in SYSTEMS:
+
+    def described(system):
         fields = []
         for spec in system["fields"]:
             key, label, hint, kind = spec[:4]
@@ -31,6 +45,10 @@ def describe():
             if len(spec) > 4:
                 item["options"] = [{"value": v, "label": lbl} for v, lbl in spec[4]]
             fields.append(item)
+        return fields
+
+    for system in SYSTEMS:
+        fields = described(system)
         row = {"key": system["key"], "name": system["name"], "about": system["about"],
                "credential": system["credential"], "fields": fields,
                "observes": system["key"] in _OBSERVERS,
@@ -43,6 +61,12 @@ def describe():
         if system["key"] in look_meta:
             row["look"] = look_meta[system["key"]]
         out.append(row)
+    for system in ASKS_ONLY:
+        fields = described(system)
+        out.append({"key": system["key"], "name": system["name"], "about": system["about"],
+                    "credential": system["credential"], "note": system["note"], "fields": fields,
+                    "observes": False, "relay": False, "asks_only": True,
+                    "configured": all(f["set"] for f in fields)})
     return out
 
 

@@ -13,7 +13,7 @@ const S = {
   deliveries: null,
   delError: '',
   form: null,
-  riteForm: null,
+  ruleForm: null,
   digestEl: null,
   digestDirty: false,
   digestWas: null,
@@ -83,6 +83,13 @@ function drawStrip() {
     ${notes.length && !state.off ? `<ul class="al-notes">${notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}`;
 }
 
+const RULES_HERE = {
+  rite: { sec: 'rites', title: 'alerts_t_rites', field: 'alerts_f_rite', none: 'alerts_rites_none',
+          items: M.rites, always: true, uncharted: 'alerts_rites_uncharted', minutes: 0, never: [] },
+  upstream: { sec: 'upstreams', title: 'alerts_t_upstreams', field: 'alerts_f_upstream', none: 'alerts_upstreams_none',
+              items: M.upstreams, minutes: M.DEFAULT_RULE_MINUTES.state, never: ['slumbering'] },
+};
+
 const SWITCHES = [
   { key: 'tripwires', cls: 'al-form-trip', title: 'alerts_t_tripwires', on: 'alerts_f_tripwires_on', sentence: M.tripwireSentence },
   { key: 'renewals', cls: 'al-form-renew', title: 'alerts_t_renewals', on: 'alerts_f_renewals_on', sentence: M.renewalSentence },
@@ -106,18 +113,19 @@ function draw() {
     return;
   }
   const state = M.onOff(b.status, t);
-  if (state.off) { S.form = null; S.riteForm = null; el.main.innerHTML = offHTML(state); return; }
+  if (state.off) { S.form = null; S.ruleForm = null; el.main.innerHTML = offHTML(state); return; }
   const stale = Store.ALERTS.error ? `<div class="dsk-notice dsk-notice-warn">${esc(t('alerts_failed', { why: Store.ALERTS.error }))}</div>` : '';
   el.main.innerHTML = `${stale}
     ${section('destinations', 'alerts_t_destinations', 'add-dest', 'alerts_add_destination', destinationsHTML())}
     ${overHTML()}
-    ${section('rites', 'alerts_t_rites', 'add-rite', 'alerts_add_rule', ritesHTML())}
+    ${Object.entries(RULES_HERE).map(([kind, def]) => (drawn(kind)
+    ? section(def.sec, def.title, `add-${kind}`, 'alerts_add_rule', rulesHTML(kind)) : '')).join('')}
     ${orphansHTML()}
     ${section('digest', 'alerts_t_digest', '', '', '')}
     ${SWITCHES.map((sw) => section(sw.key, sw.title, '', '', '')).join('')}
     ${section('deliveries', 'alerts_t_deliveries', '', '', '<div class="al-log-slot"></div>')}`;
   if (S.form?.el) el.main.querySelector('[data-sec="destinations"] .al-slot')?.append(S.form.el);
-  if (S.riteForm?.el) el.main.querySelector('[data-sec="rites"] .al-slot')?.append(S.riteForm.el);
+  if (S.ruleForm) el.main.querySelector(`[data-sec="${RULES_HERE[S.ruleForm.kind].sec}"] .al-slot`)?.append(S.ruleForm.el);
   if (!S.digestEl) S.digestEl = digestForm();
   el.main.querySelector('[data-sec="digest"] .al-slot')?.append(S.digestEl);
   for (const sw of SWITCHES) {
@@ -125,8 +133,10 @@ function draw() {
     el.main.querySelector(`[data-sec="${sw.key}"] .al-slot`)?.append(S.parts[sw.key].el);
   }
   for (const x of el.main.querySelectorAll('[data-act="add-dest"]')) x.disabled = S.busy || Boolean(S.form);
-  const canAddRite = body().doc.destinations.length > 0 && M.rites(A.DATA).length > 0;
-  for (const x of el.main.querySelectorAll('[data-act="add-rite"]')) x.disabled = S.busy || Boolean(S.riteForm) || !canAddRite;
+  for (const [kind, def] of Object.entries(RULES_HERE)) {
+    const canAdd = body().doc.destinations.length > 0 && def.items(A.DATA).length > 0;
+    for (const x of el.main.querySelectorAll(`[data-act="add-${kind}"]`)) x.disabled = S.busy || Boolean(S.ruleForm) || !canAdd;
+  }
   drawDeliveries();
 }
 
@@ -169,53 +179,58 @@ function destinationsHTML() {
   }).join('')}</ul>`;
 }
 
-function ritesHTML() {
+const drawn = (kind) => Boolean(RULES_HERE[kind].always || RULES_HERE[kind].items(A.DATA).length || S.ruleForm?.kind === kind);
+
+function rulesHTML(kind) {
   const b = body();
-  const known = new Set(M.rites(A.DATA).map((r) => r.id));
+  const def = RULES_HERE[kind];
+  const known = new Set(def.items(A.DATA).map((r) => r.id));
   const rules = list(b.doc.rules).filter((r) => {
     const tg = M.targetOf(r);
-    return tg && tg.kind === 'rite' && (!A.DATA || known.has(tg.id));
+    return tg && tg.kind === kind && (!A.DATA || known.has(tg.id));
   });
   if (!rules.length) {
-    return `<p class="al-empty">${esc(t(known.size || !A.DATA ? 'alerts_rites_none' : 'alerts_rites_uncharted'))}</p>`;
+    return `<p class="al-empty">${esc(t(known.size || !A.DATA ? def.none : def.uncharted || def.none))}</p>`;
   }
   const ctx = { data: A.DATA, destinations: b.doc.destinations };
   const held = M.suspendedIds(b);
   return `<ul class="al-list">${rules.map((r) => {
     const on = M.ruleOn(r);
     const armed = S.armedRule === r.id;
-    const editing = S.riteForm?.id === r.id;
+    const editing = S.ruleForm?.id === r.id;
+    const unasked = M.unaskedNote(M.targetOf(r), A.signalsFeed, A.DATA, tOr);
     return `<li class="al-row${on ? '' : ' al-paused'}${editing ? ' al-editing' : ''}" data-rule="${esc(r.id)}">
         <div class="al-row-head">
-          <input type="checkbox" class="dsk-check" data-act="toggle-rite" data-id="${esc(r.id)}"${on ? ' checked' : ''}${S.busy ? ' disabled' : ''}
+          <input type="checkbox" class="dsk-check" data-act="toggle-rule" data-id="${esc(r.id)}"${on ? ' checked' : ''}${S.busy ? ' disabled' : ''}
             aria-label="${esc(`${t('alerts_rule_on')}: ${r.name || r.id}`)}" title="${esc(t('alerts_rule_on'))}">
           <span class="al-name">${esc(r.name || r.id)}</span>
           ${on ? '' : `<span class="al-tag">${esc(t('alerts_rule_paused'))}</span>`}
           <span class="al-acts">
-            <button type="button" class="dsk-btn dsk-btn-sm" data-act="edit-rite" data-id="${esc(r.id)}">${esc(t('alerts_edit'))}</button>
+            <button type="button" class="dsk-btn dsk-btn-sm" data-act="edit-${kind}" data-id="${esc(r.id)}">${esc(t('alerts_edit'))}</button>
             <button type="button" class="dsk-btn dsk-btn-sm${armed ? ' dsk-btn-warn' : ''}" data-act="remove-rule" data-id="${esc(r.id)}">${esc(armed ? t('alerts_remove_sure') : t('alerts_remove'))}</button>
           </span>
         </div>
         <p class="al-sentence">${esc(M.ruleSentence(r, ctx, t))}</p>
         ${r.note ? `<p class="al-quiet al-note">${esc(r.note)}</p>` : ''}
         ${held.has(String(r.id)) ? `<p class="al-warn al-note">${esc(t('alerts_suspended'))}</p>` : ''}
+        ${unasked ? `<p class="al-warn al-note">${esc(unasked)}</p>` : ''}
       </li>`;
   }).join('')}</ul>`;
 }
 
-function riteRuleForm(was) {
+function ruleForm(kind, was) {
   const b = body();
   const doc = b.doc;
-  const jobs = M.rites(A.DATA);
+  const def = RULES_HERE[kind];
   const name = input('text', was.name);
   name.maxLength = 80;
-  const riteSel = select([['', t('alerts_pick')], ...jobs.map((r) => [r.id, r.name])], was.target?.id || '');
+  const target = select([['', t('alerts_pick')], ...def.items(A.DATA).map((x) => [x.id, x.name])], was.target?.id || '');
   const note = input('text', was.note || '', 'dsk-input al-wide');
   note.maxLength = 300;
   const states = document.createElement('div');
   states.className = 'al-states';
   const chosen = new Set(list(was.to));
-  for (const s of b.states) {
+  for (const s of b.states.filter((x) => chosen.has(x) || !def.never.includes(x))) {
     const box = check(chosen.has(s));
     box.value = s;
     const lab = document.createElement('label');
@@ -242,58 +257,69 @@ function riteRuleForm(was) {
   const sentence = document.createElement('p');
   sentence.className = 'al-sentence al-preview';
   sentence.setAttribute('aria-live', 'polite');
+  const why = document.createElement('span');
+  why.className = 'al-warn al-note';
+  why.setAttribute('role', 'status');
+  const targetField = field('target', t(def.field), target);
+  target.after(why);
   const read = () => ({
     ...was,
     name: name.value.trim(),
     note: note.value.trim(),
     enabled: enabled.checked,
-    target: { kind: 'rite', id: riteSel.value },
+    target: { kind, id: target.value },
     to: [...states.querySelectorAll('input:checked')].map((x) => x.value),
     for_minutes: minutes.value === '' ? '' : Number(minutes.value),
     destination: dest.value,
   });
-  const preview = () => { sentence.textContent = M.ruleSentence(read(), { data: A.DATA, destinations: doc.destinations }, t); };
+  const preview = () => {
+    const entry = read();
+    sentence.textContent = M.ruleSentence(entry, { data: A.DATA, destinations: doc.destinations }, t);
+    why.textContent = M.unaskedNote(entry.target, A.signalsFeed, A.DATA, tOr);
+    why.hidden = !why.textContent;
+  };
   preview();
-  const box = formBox('al-form-rite', [
+  const box = formBox(`al-form-${kind}`, [
     field('name', t('alerts_f_rule_name'), name),
-    field('target', t('alerts_f_rite'), riteSel),
+    targetField,
     field('note', t('alerts_f_note'), note),
     statesField,
     field('for_minutes', t('alerts_f_minutes'), minutes),
     field('destination', t('alerts_f_dest'), dest),
     toggle('enabled', t('alerts_f_enabled'), enabled),
-  ], t('alerts_save'), () => saveRiteRule(was.id || '', read()), closeRiteForm, [sentence], () => S.busy);
+  ], t('alerts_save'), () => saveRule(was.id || '', read()), closeRuleForm, [sentence], () => S.busy);
   box.addEventListener('input', preview);
   box.addEventListener('change', preview);
   return box;
 }
 
-function openRiteForm(id) {
+function openRuleForm(kind, id) {
   S.armedRule = '';
   S.msg = null;
   const was = id ? body().doc.rules.find((r) => r.id === id)
-    : { enabled: true, to: ['down'], for_minutes: 0, target: { kind: 'rite', id: '' } };
+    : { enabled: true, to: ['down'], for_minutes: RULES_HERE[kind].minutes, target: { kind, id: '' } };
   if (!was) return;
-  S.riteForm = { id, was: Store.clone(was), el: riteRuleForm(was) };
+  S.ruleForm = { kind, id, was: Store.clone(was), el: ruleForm(kind, was) };
   draw();
-  S.riteForm.el.querySelector('input, select')?.focus();
+  S.ruleForm.el.querySelector('input, select')?.focus();
 }
 
-function closeRiteForm() {
-  S.riteForm = null;
+function closeRuleForm() {
+  const kind = S.ruleForm?.kind;
+  S.ruleForm = null;
   S.msg = null;
   draw();
-  el.main.querySelector('[data-act="add-rite"]')?.focus({ preventScroll: true });
+  el.main.querySelector(`[data-act="add-${kind}"]`)?.focus({ preventScroll: true });
 }
 
-async function saveRiteRule(id, entry) {
-  const form = S.riteForm?.el;
+async function saveRule(id, entry) {
+  const form = S.ruleForm?.el;
   const checks = M.checkRule(entry, { destinations: body().doc.destinations }, t);
   if (checks.length) { showProblems(form, byFieldOf(checks)); tell(t('alerts_fix'), 'warn'); return; }
   const rules = body().doc.rules;
   const at = id ? rules.findIndex((r) => r.id === id) : rules.length;
   const label = id || M.slugFor(entry.name, rules.map((r) => r.id), 'rule');
-  const was = S.riteForm?.was;
+  const was = S.ruleForm?.was;
   await saveChange((doc) => {
     const i = id ? doc.rules.findIndex((r) => r.id === id) : -1;
     if (id && (i < 0 || !sameEntry(doc.rules[i], was))) return Store.CONFLICT;
@@ -302,10 +328,10 @@ async function saveRiteRule(id, entry) {
     else doc.rules.push({ ...built, id: M.slugFor(entry.name, doc.rules.map((r) => r.id), 'rule') });
     return true;
   }, { form, prefix: `rules[${Math.max(at, 0)}]`, label: `rule ${label}` },
-  (ok) => { if (ok) S.riteForm = null; }, ['[data-act="add-rite"]']);
+  (ok) => { if (ok) S.ruleForm = null; }, [`[data-act="add-${entry.target.kind}"]`]);
 }
 
-async function toggleRiteRule(id, on) {
+async function toggleRule(id, on) {
   const had = body().doc.rules.find((r) => r.id === id);
   if (!had) return;
   const was = Store.clone(had);
@@ -314,7 +340,7 @@ async function toggleRiteRule(id, on) {
     if (i < 0 || !sameEntry(doc.rules[i], was)) return Store.CONFLICT;
     doc.rules[i] = { ...doc.rules[i], enabled: Boolean(on) };
     return true;
-  }, {}, () => {}, [`[data-act="toggle-rite"][data-id="${CSS.escape(id)}"]`]);
+  }, {}, () => {}, [`[data-act="toggle-rule"][data-id="${CSS.escape(id)}"]`]);
 }
 
 function overHTML() {
@@ -580,7 +606,7 @@ async function busy(fn, fallbacks = []) {
     S.busy = false;
     for (const b of el.main.querySelectorAll('button')) b.disabled = false;
     draw();
-    const bad = [S.form?.el, S.riteForm?.el, S.digestEl, ...partEls()].map((f) => f?.querySelector('.al-problem:not(:empty)')
+    const bad = [S.form?.el, S.ruleForm?.el, S.digestEl, ...partEls()].map((f) => f?.querySelector('.al-problem:not(:empty)')
       ?.closest('label, fieldset')?.querySelector('input, select')).find(Boolean);
     if (key !== null && bad) bad.focus();
     else refocus(el.main, key, ...fallbacks);
@@ -593,7 +619,7 @@ async function saveChange(change, where = {}, after = () => {}, fallbacks = []) 
     const r = await Store.save(change);
     if (r.unchanged) { tell(''); after(true); return true; }
     const m = answerNotice(r, where);
-    if (r.status === 409 || r.status === 403) { S.form = null; S.riteForm = null; S.digestEl = null; S.digestDirty = false; dropParts(true); }
+    if (r.status === 409 || r.status === 403) { S.form = null; S.ruleForm = null; S.digestEl = null; S.digestDirty = false; dropParts(true); }
     else if (r.ok) { if (!S.digestDirty) S.digestEl = null; dropParts(); }
     after(r.ok);
     S.msg = { kind: m.kind, text: m.text, problems: m.problems || [] };
@@ -686,17 +712,17 @@ function onClick(e) {
   if (act !== 'remove-rule' && S.armedRule) S.armedRule = '';
   if (act === 'add-dest') openForm('');
   else if (act === 'edit') openForm(id);
-  else if (act === 'add-rite') openRiteForm('');
-  else if (act === 'edit-rite') openRiteForm(id);
+  else if (act === 'edit-rite' || act === 'edit-upstream') openRuleForm(act.slice(5), id);
+  else if (act === 'add-rite' || act === 'add-upstream') openRuleForm(act.slice(4), '');
   else if (act === 'remove') removeDestination(id);
   else if (act === 'remove-rule') removeOrphan(id);
   else if (act === 'test') sendTest(id);
 }
 
 function onChange(e) {
-  const b = e.target.closest('[data-act="toggle-rite"]');
+  const b = e.target.closest('[data-act="toggle-rule"]');
   if (!b || b.disabled || S.busy) return;
-  toggleRiteRule(b.dataset.id, b.checked);
+  toggleRule(b.dataset.id, b.checked);
 }
 
 
@@ -706,7 +732,7 @@ async function loadDeliveries() {
 
 Store.listen((changed) => {
   if (!el.main || !unfolded()) return;
-  if (changed && !S.form && !S.riteForm && !S.digestDirty && !partsDirty() && !S.busy) { S.digestEl = null; dropParts(true); keepFocus(el.main, draw); } else drawStrip();
+  if (changed && !S.form && !S.ruleForm && !S.digestDirty && !partsDirty() && !S.busy) { S.digestEl = null; dropParts(true); keepFocus(el.main, draw); } else drawStrip();
 });
 
 async function start() {

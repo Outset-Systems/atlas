@@ -1,6 +1,7 @@
 
 import { A, CFG, $, esc, themeText, HEALTH_DOT } from './config.js';
 import { tally, colophonText, colophonLook, lastHeard, unheardNow, currentPoll } from './signals-model.js';
+import { causeName, upstreamOf } from './overview-upstreams-model.js';
 import { session } from './session.js';
 import { beatDue } from './session-model.js';
 import { isUnheard, setUnheard, unheardTitle } from './unheard.js';
@@ -60,7 +61,6 @@ function apply(feed) {
   last = lastHeard(feed, last);
   dispatchEvent(new CustomEvent('atlas:feed'));
   const nodes = feed?.nodes || {};
-  const darkNames = [];
   const unmanaged = new Set(Array.isArray(feed?.unmanaged) ? feed.unmanaged : []);
 
   for (const mk of markersEl().children) {
@@ -79,16 +79,12 @@ function apply(feed) {
     mk.style.setProperty('--mk-hue', sh);
     mk.style.setProperty('--mk-glow', sh + '66');
     if (info.state === 'down' && info.cause) {
-      mk.classList.add(CAUSED_CLASS);
-      mk.title = `behind ${info.cause}`;
+      if (!upstreamOf(info.cause)) mk.classList.add(CAUSED_CLASS);
+      mk.title = `behind ${causeName(info.cause, A.DATA)}`;
     }
   }
   const charted = (A.DATA?.nodes || []).filter((n) => !n.off_map);
-  for (const n of charted) {
-    const info = nodes[n.id];
-    if (info?.state === 'down' && !info.cause) darkNames.push(n.name);
-  }
-  const { dark, caused } = tally(charted.map((n) => n.id), nodes);
+  const { dark, caused, darkIds: [first] } = tally(charted.map((n) => n.id), nodes);
 
   A.paintServiceHealth();
   A.paintConstellationHealth?.();
@@ -100,7 +96,8 @@ function apply(feed) {
   paintDrift(feed?.drift);
 
   if (colophon) {
-    paintColophon(colophonLook({ warning: colophonText(dark, caused, darkNames[0]), fallback: COLOPHON_DEFAULT }));
+    const warning = colophonText(dark, caused, charted.find((n) => n.id === first)?.name, causeName(nodes[first]?.cause, A.DATA));
+    paintColophon(colophonLook({ warning, fallback: COLOPHON_DEFAULT }));
   }
 }
 

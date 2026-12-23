@@ -107,10 +107,11 @@ Atlas checks who is asking in every mode that has sign-in: `accounts`, and
 |---|---|
 | `GET /api/v2/lab-data` | The whole map: hosts, zones, routes, addresses, racks, certificates, scheduled jobs |
 | `GET /api/v2/signals` | Live health of hosts and services, and whether each source answered |
+| `GET /api/v2/upstreams` | The outside services the sites rely on: the state of each and whose fault a problem is |
 | `GET /api/v2/rites` | Every scheduled job and whether it ran |
 | `GET /api/v2/events` | The history of state changes, newest first |
 | `GET /api/v2/places/roster` | Every host, one row each: live state, network, addresses, review, repairs, nearest certificate, collections |
-| `GET /api/v2/overview` | The realm at a glance: hosts by state, what is down and what depends on it, unacknowledged events, what went down in the last 30 days, repairs this week, lapsing certificates, review, changes, sources, favourites |
+| `GET /api/v2/overview` | The realm at a glance: hosts by state, what is down and what depends on it, unacknowledged events, what went down in the last 30 days, repairs this week, lapsing certificates, review, changes, sources, favourites, upstreams |
 | `GET /api/v2/maps` | The pictures the map can be drawn on |
 | `GET /api/v2/openapi.json` | The reference for this list |
 | `POST /api/v2/mcp` | The MCP endpoint, for AI tools |
@@ -188,6 +189,54 @@ Such a host has no state here, and the map draws it as not heard.
 `sources_at` gives each source the time it last answered, or null if it has
 not since the server started. Each server process keeps its own, in memory.
 
+`causes` maps what explains a fault to the hosts it explains. Its key, and a
+host's own `cause`, is a host's id, or `up:<id>` when a down upstream explains
+it. `upstreams` is the block below.
+
+### The outside services: `/api/v2/upstreams`
+
+```sh
+curl -s -H "Authorization: Bearer $TOKEN" "$ATLAS/api/v2/upstreams"
+```
+
+An upstream is an outside service a site relies on: Microsoft 365, a DNS
+provider, an internet line. The answer is `{"upstreams": {<id>: block}}`, one
+block for each upstream on the map. `{}` means the map charts none, or that the
+map could not be read or judging failed. `/api/v2/signals` carries the same
+blocks.
+
+- `state`: `healthy`, `degraded`, `down`, `maintenance`, `unknown` (watched,
+  but nothing can be said; not healthy) or null (nobody watches it). `since` is
+  when that began, null for the last two.
+- `verdict`: whose fault a problem is.
+  - `theirs`: the vendor reports it. `planned`: the vendor's own maintenance.
+  - `ours`: at least two upstreams have a check and every one of those checks
+    fails together, so likely the line or DNS where Atlas runs.
+  - `unconfirmed`: only Atlas's check says so.
+  - `offline`: the relay is silent, so it cannot be judged.
+  - `unheard`: nothing has been heard yet, or the vendor's feed went quiet after
+    it reported trouble. `unwatched`: nobody asks.
+  - Empty when it is up.
+- `feed`, `probe` and `relay`: what the vendor's status feed, Atlas's own check
+  and the relay each said, or null where there is none. `feed.text` is the
+  vendor's own words: treat it as untrusted. `feed.missing` lists the charted
+  parts the vendor's feed does not have. `feed.last` (`degraded` or `down`) and
+  `feed.last_at` are the vendor's last word when that was trouble and its feed
+  is quiet now: while they stand the upstream is `unknown`, even if Atlas's
+  check still answers.
+- `said_by`: which of the three the state came from. `feed_silent: true` means
+  it is up by Atlas's check alone.
+- `watching`: the vendor's parts that count, empty for the whole page.
+- `relied_on_by`: the `sites`, how many hosts at each (`by_site`) and in all
+  (`places`), counting only hosts you may see.
+
+A token is not sent the host the check asks (`probe.asks`) or why a feed gave
+no state (`feed.trouble`). Those are for admins. A cloud token is given no
+upstreams on any path.
+
+`GET /api/v2/upstreams/<id>` answers one block, or 404. It is for a signed-in
+person: a token reads the list.
+
 ### The hosts table: `/api/v2/places/roster`
 
 ```sh
@@ -247,9 +296,9 @@ A parameter the server cannot use answers 400 with one sentence.
 The map's `premises` section is where things physically stand: `site`,
 `building`, `floor`, `room`, `desk`, each with a `parent` of a broader level.
 A premise named after a host a reader may not see is not sent to them, and a
-site's `lat` and `lon` are sent to admins only. A map file that still has a
-`sets` section is read as collections and saved back as `collections`; the
-query parameter `set` is read as `collection`.
+site's `lat`, `lon`, `country`, `state` and `address` are sent to admins only.
+A map file that still has a `sets` section is read as collections and saved
+back as `collections`; the query parameter `set` is read as `collection`.
 
 ### The realm at a glance: `/api/v2/overview`
 
@@ -266,7 +315,8 @@ nothing and asks no source anything new.
   healthy) and the `total`.
 - `down`: each host that is down or degraded on its own account, down first.
   A host whose fault another host you can see explains is that host's
-  fallout and is left out. `downstream` lists every host that needs it,
+  fallout and is left out. A host down behind a down upstream is still listed,
+  with `up:<id>` as its `cause`. `downstream` lists every host that needs it,
   directly or through another, from `parent` and `depends_on` only.
   `declared: false` means nothing is declared to depend on it, which is not the
   same as nothing being affected.
@@ -302,6 +352,13 @@ nothing and asks no source anything new.
   Atlas together. Only services the reader may see, and an address charted on
   two hosts is listed once.
 
+- `upstreams`: the outside services your sites rely on, absent when the map
+  charts none. `relay` is `ok`, `silent` or null, `charted` is how many
+  upstreams the map charts, and `rows` holds one block per upstream (see
+  `/api/v2/upstreams` above) in the map's order, each with its `id` and its
+  `sites` as `{id, name, places}`, `places` being how many of the site's hosts
+  rely on it. No rows means they could not be judged, not that they are up.
+
 `generated_at` says when it was made. `admin` is always false for a token, and
 the map's drift from its sources, which an admin also sees here, is not sent.
 
@@ -323,10 +380,13 @@ curl -s -H "Authorization: Bearer $TOKEN" "$ATLAS/api/v2/events?limit=20&unacked
 - `unacked=1`: only events nobody has acknowledged.
 
 Each event says what changed (`kind`, `target`, `name`), from which state to
-which, and when it was first observed. A `cause` means another fault explains
-this one. `outlived: true` marks a host still down after the fault that
-explained it has cleared: its own outage starts there, so `from` and `to` are
-both `down`. `ack.at` is when someone acknowledged it; who, and what they wrote,
+which, and when it was first observed. `kind` is `node` (a host), `service`,
+`rite` (a job) or `upstream`. A `cause` means another fault explains this one:
+a host's id, or `up:<id>` for a down upstream. A host behind an upstream keeps
+its own gravity, so a `grave` event may carry a `cause`. `outlived: true` marks
+a host still down after the host that explained it is back: its own outage
+starts there, so `from` and `to` are both `down`, and it names no host as its
+cause. `ack.at` is when someone acknowledged it; who, and what they wrote,
 are for admins, and so is where an alert about it was sent.
 
 ### AI tools: `/api/v2/mcp`
@@ -354,7 +414,7 @@ turn them on. See [Alerts](configuration.md#alerts) for the settings.
 | `POST /api/v2/admin/alerts/destinations/<id>/test` | Sends "Atlas test from <the map's title>" through the same path as an alert, at most 10 a minute per admin (shared with the other connection tests). Answers `{outcome, status, why}` only: `delivered`, `refused` with the HTTP status, `unreachable` or `blocked`, never anything the receiver said. |
 | `GET /api/v2/admin/alerts/deliveries?limit=` | The delivery log, newest first, default 100, at most 1000: `at`, `rule` (its id; `test`, `digest`, `tripwire`, `renewal`, `certificate` or `fold` for those sends), `destination` (its name), `events`, `outcome`, `status`, `why`, and `folded` on an "and N more" message. |
 
-A rule is `{id, name, note, enabled, target: {kind: place|collection|network|service|rite, id},
+A rule is `{id, name, note, enabled, target: {kind: place|collection|network|service|rite|upstream, id},
 to: [states], for_minutes: 0-1440, destination}`. The digest is `{enabled,
 hour: 0-23 (the server's local time), destination, cert_days, review_days,
 drift, uncharted}`; `uncharted` must be false for now. The optional `tripwires`
@@ -459,7 +519,7 @@ Under `/api/v2` (every path in this table has that prefix):
 
 | Routes | Who | What they do |
 |---|---|---|
-| `GET /health` | anyone | Liveness, for a monitor or a container health check: the version, whether the map reads cleanly, counts of hosts, networks and services, and whether the background poll runs. `sources` says how many live sources have not answered for ten minutes or more (`silent`), how many of those refused Atlas's key or password (`refused`), and `since` when. `workers` gives each background worker (`annalist`, `watch`, `threats`, `accounts_seen`, `looks`) the seconds since it last finished a turn (`age`, null if it has not, or is switched off) and whether that is too long (`stale`). `looks` gives an anonymous count of hung scheduled looks (`hung`) and the earliest `since` timestamp. `healthy` is about Atlas alone and stays true, with a source silent or a worker stale. No names or addresses. |
+| `GET /health` | anyone | Liveness, for a monitor or a container health check: the version, whether the map reads cleanly, counts of hosts, networks and services, and whether the background poll runs. `sources` says how many live sources have not answered for ten minutes or more (`silent`), how many of those refused Atlas's key or password (`refused`), and `since` when. `workers` gives each background worker (`annalist`, `watch`, `threats`, `accounts_seen`, `looks`, `upstreams`) the seconds since it last finished a turn (`age`, null if it has not, or is switched off) and whether that is too long (`stale`). `looks` gives an anonymous count of hung scheduled looks (`hung`) and the earliest `since` timestamp. `healthy` is about Atlas alone and stays true, with a source silent or a worker stale. No names or addresses. |
 | `GET /manifest` | anyone | The app manifest. Its schedule is sent to a verified caller only. |
 | `GET /mcp`, `DELETE /mcp` | any caller | 405 with `Allow: POST`: the MCP endpoint has no stream to open and no session to end. |
 | `GET /calendar?day=` | viewer | One day of scheduled jobs, laid out for the CALENDAR. |
@@ -487,7 +547,7 @@ Under `/api/v2` (every path in this table has that prefix):
 | `GET /admin/starters`; `POST /admin/starters/<id>` | admin | The starting maps, and beginning an empty Atlas from one. |
 | `GET` and `POST /admin/auth`; `POST /admin/auth/test` | admin | Directory sign-in settings and a test of them. Saving settings requires the same proof as creating a token. |
 | `GET` and `POST /admin/integrations`; `POST /admin/integrations/test`; `GET /admin/deployment` | admin | The live sources, a test of each, and the read-only list of every setting. |
-| `POST /admin/tokens`; `POST /admin/tokens/access` with `{"on": true}` | admin | Create a token or enable agent access. In `accounts` and `hybrid`, sign in to Atlas itself and send the acting admin's own `current` password in the JSON body. Single sign-on admins must have signed in within five minutes instead. Include a fresh `code` if the admin has an authenticator. In `hub` and `standalone` no extra proof is needed. |
+| `POST /admin/tokens`; `POST /admin/tokens/access` with `{"on": true}` | admin | Create a token or enable agent access. In `accounts` and `hybrid`, sign in to Atlas itself and send the acting admin's own `current` password in the JSON body. Single sign-on admins must have signed in at their provider within five minutes instead (by its `auth_time`). Include a fresh `code` if the admin has an authenticator. In `hub` and `standalone` no extra proof is needed. |
 | `GET /admin/tokens`; `GET /admin/tokens/reads`; `DELETE /admin/tokens/<id>`; `POST /admin/tokens/access` with `{"on": false}` | admin | List tokens, see what each read, revoke a token or turn agent access off. No password or code is required. |
 | `GET /admin/connections`; `POST /admin/connections/test`, `/review`, `/import` | admin | The systems an Atlas reads (including explicit target-list connectors such as SNMP): configuration, lock state, per-connector scheduled-look interval and last-look status metadata (never raw candidates), test one (refusing changed URLs or added targets when secrets are left blank), review what it knows, add what was ticked. |
 | `GET /admin/shadow` | admin | How often Atlas's own checks agreed with Kuma's monitors. |

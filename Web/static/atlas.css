@@ -1901,7 +1901,7 @@ body.drawer-open .pth-panel { right: calc(5vw + var(--drawer-clear)); }
 .card-from-view button:is(:hover, :focus-visible) { background: var(--paper-drawer); color: var(--card-ink); }
 
 .card-actions { margin: 10px 18px 14px; display: flex; gap: 8px; }
-.card-actions:empty { display: none; }
+.card-actions:empty, body.tree-bare .card-split { display: none; }
 .card-split {
   flex: 1 1 auto; min-width: 0; height: 42px; padding: 0 10px;
   display: flex; align-items: center; justify-content: center; gap: 8px;
@@ -1910,10 +1910,10 @@ body.drawer-open .pth-panel { right: calc(5vw + var(--drawer-clear)); }
   transition: background 150ms, color 150ms;
 }
 .card-split:hover { background: var(--paper-drawer); }
-body.constellation .card-split { background: var(--brass); color: var(--parchment); }
+body:is(.constellation, .tree-split) .card-split { background: var(--brass); color: var(--parchment); }
 .card-split .cs-on { display: none; }
-body.constellation .card-split .cs-off { display: none; }
-body.constellation .card-split .cs-on { display: inline; }
+body:is(.constellation, .tree-split) .card-split .cs-off { display: none; }
+body:is(.constellation, .tree-split) .card-split .cs-on { display: inline; }
 .card-split svg, .card-scroll svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
 .card-scroll { display: flex; border: 1px solid var(--c-hair); border-radius: 3px; overflow: hidden; flex: 0 0 auto; }
 .card-scroll > a, .card-scroll > button {

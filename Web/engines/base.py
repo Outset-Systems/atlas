@@ -175,4 +175,12 @@ def _coerce_feed(raw):
         out["metrics"] = {
             k: v for k, v in metrics.items() if isinstance(v, (int, float))
         }
+    upstreams = raw.get("upstreams")
+    if isinstance(upstreams, dict):
+        try:
+            from upstreams.reading import coerce_all
+        except ImportError:
+            coerce_all = None
+        if coerce_all is not None:
+            out["upstreams"] = coerce_all(upstreams)
     return out

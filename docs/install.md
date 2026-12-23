@@ -90,7 +90,7 @@ does not.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `ATLAS_TAG` | `0.2.0-dev.124` | Image tag `compose.public.yaml` pulls from `ghcr.io/outset-systems/atlas`. |
+| `ATLAS_TAG` | `0.2.0-dev.125` | Image tag `compose.public.yaml` pulls from `ghcr.io/outset-systems/atlas`. |
 | `ATLAS_ADMIN_USER` | `admin` | User name of the first admin. |
 | `ATLAS_ADMIN_PASSWORD` | (empty) | That admin's password, 12+ characters. Used only while no admin exists. |
 | `ATLAS_PUBLISH` | `127.0.0.1:5006` | Host address and port to publish. `5006` alone listens on every interface. |

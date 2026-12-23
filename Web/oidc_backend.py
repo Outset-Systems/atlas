@@ -1,6 +1,7 @@
 import base64
 import hashlib
 import hmac
+import json
 import logging
 import secrets
 import threading
@@ -244,6 +245,8 @@ def authorization_url(redirect_uri, state, nonce, challenge, reauth=False):
     if reauth:
         params["prompt"] = "login"
         params["max_age"] = "0"
+        if doc.get("claims_parameter_supported") is True:
+            params["claims"] = json.dumps({"id_token": {"auth_time": {"essential": True}}})
     endpoint = doc["authorization_endpoint"]
     joiner = "&" if "?" in endpoint else "?"
     return endpoint + joiner + urlencode(params)
@@ -415,6 +418,13 @@ def idp_mfa(claims):
     return bool(acr_ok) and str(claims.get("acr", "")) in acr_ok
 
 
+def signed_in_at(claims):
+    at, now = claims.get("auth_time"), time.time()
+    if isinstance(at, bool) or not isinstance(at, (int, float)):
+        return None
+    return min(at, now) if 0 < at <= now + CLOCK_LEEWAY_S else None
+
+
 def identity_from_claims(claims):
     import accounts
     gclaim = groups_claim()
@@ -451,6 +461,7 @@ def identity_from_claims(claims):
                    if g and g.lower() != reserved and "," not in g],
         "is_admin": _matches(groups, admin_groups()),
         "idp_mfa": idp_mfa(claims),
+        "signed_in_at": signed_in_at(claims),
     }
 
 

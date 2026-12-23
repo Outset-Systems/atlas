@@ -201,6 +201,12 @@
       "address": "12 Example Lane",
       "lat": 38.415342,
       "lon": -122.743079,
+      "depends_on": [
+        "m365",
+        "cloudflare",
+        "github",
+        "fibre-hq"
+      ],
       "note": "Where the workshop began and the company still is: the head office, the studio and workshop where it all started, and the distribution centre that ships what the plants make."
     },
     {
@@ -442,6 +448,10 @@
       "address": "40 Placeholder Street",
       "lat": 45.499534,
       "lon": -73.557388,
+      "depends_on": [
+        "m365",
+        "cloudflare"
+      ],
       "note": "The showroom downtown: one floor of furniture, a back office and a stockroom."
     },
     {
@@ -725,6 +735,9 @@
       "address": "Beispielstraße 14",
       "lat": 48.729051,
       "lon": 9.108739,
+      "depends_on": [
+        "m365"
+      ],
       "note": "The engineers: the jigs the plants build on, the next plane and the next chair, drawn here and tried in the test lab before a plant sees them."
     },
     {
@@ -841,6 +854,9 @@
       "address": "Cage 14, 500 Placeholder Parkway",
       "lat": 42.003331,
       "lon": -87.971561,
+      "depends_on": [
+        "m365"
+      ],
       "note": "One rack in a rented cage: the firewalls every office tunnels to, and the systems the company runs on."
     },
     {
@@ -4476,6 +4492,41 @@
       "name": "Bench switch",
       "kind": "switch",
       "note": "Five ports screwed under a bench."
+    }
+  ],
+  "upstreams": [
+    {
+      "id": "m365",
+      "name": "Microsoft 365",
+      "kind": "saas",
+      "feed": "m365-graph",
+      "components": [
+        "Exchange Online",
+        "Microsoft Teams"
+      ],
+      "probe": "https://outlook.office365.com/",
+      "poll": false
+    },
+    {
+      "id": "cloudflare",
+      "name": "Cloudflare",
+      "kind": "cloud",
+      "feed": "cloudflare",
+      "poll": false
+    },
+    {
+      "id": "github",
+      "name": "GitHub",
+      "kind": "saas",
+      "feed": "github",
+      "poll": false
+    },
+    {
+      "id": "fibre-hq",
+      "name": "Fibre line HQ",
+      "kind": "isp",
+      "probe": "tcp://203.0.113.1:443",
+      "poll": false
     }
   ],
   "racks": [

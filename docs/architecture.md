@@ -42,6 +42,7 @@ Web/                  the app (this is what the image runs)
   migrations/         Alembic migrations for the db backend
   signals.py          the signals hub: builds the enabled sources and merges their feeds
   engines/            one module per live-health source (the adapters), plus what they share
+  upstreams/          the outside services sites rely on: what is charted, the asking, the verdict
   watch.py            Atlas's own checks, each on its own schedule
   alerts.py           alert rules: what to say and when
   alert_send.py       sends an alert, through one kind of destination in senders/
@@ -83,7 +84,7 @@ this one explain how the main ones work together.
 | The map's data | `schema.py` and `validation.py` (the field catalogue and its rules), `labdata.py` (read), `dataset.py` (write), `store/` and `migrations/` (the db backend), `overlays.py`, `layoutgrid.py`, `provenance.py`, `jsonio.py` (atomic JSON writes), `jsonstore.py` (one small JSON file under its own lock), `filelock.py`, `jsonl_log.py` (a capped JSON-lines log: the alert delivery log and the token read log) |
 | Places in the world | `premises.py` (the tree of sites, buildings, floors, rooms and desks), `addresslookup.py` (a site's address to coordinates, when a lookup service is set), `worldsurvey.py` (a map picture drawn from OpenStreetMap buildings), `worldtiles.py` (the street map's 3D tiles, cut round every placed site), `worldbuildings.py` (Overture's building outlines put in those tiles in the street map's place), `outbound.py` (the one no-redirect, size-capped fetch those three make), `mapart.py` (uploaded map pictures and styles), `starters.py` (starting maps an empty Atlas can begin from) |
 | Wiring and names | `topology.py` (the wiring as a graph: paths to the head, the connections sheet), `topology_layout.py` (where an admin put each card on the WIRING canvas), `names.py` (every DNS name the map uses and what it is meant to be), `renames.py` (when a service is renamed, moves the collections, repair windows and alert rules that name it; off unless the map turns it on), `certs.py` (days left on a certificate) |
-| Live health | `signals.py` and `engines/` (the sources and the merged feed), `watch.py` (Atlas's own checks), `shadow.py` (those checks counted beside Kuma's monitors), `diagnose.py` (one host asked as a chain, "where does it break?"), `annalist.py` (the background poll), `events.py` (the event history), `dependencies.py`, `heartbeats.py` and `maintenance.py` (scheduled jobs and repair windows) |
+| Live health | `signals.py` and `engines/` (the sources and the merged feed), `watch.py` (Atlas's own checks), `shadow.py` (those checks counted beside Kuma's monitors), `diagnose.py` (one host asked as a chain, "where does it break?"), `upstreams/` (the outside services sites rely on), `annalist.py` (the background poll), `events.py` (the event history), `dependencies.py`, `heartbeats.py` and `maintenance.py` (scheduled jobs and repair windows) |
 | What the page reads | `overview.py` (OVERVIEW's facts), `roster_query.py` (filter, sort and page for the hosts table), `favourite_opens.py` (how often each favourite is opened), `chart_catalogue.py` and `demofigures.py` (charts, and the demo lab's invented ones), `embeddable.py` (may this service be shown in a pane?), `whois.py` |
 | Alerts, tripwires, renewals | `alerts.py` (state and reading rules, the digest, what a message may say), `prom_vitals.py` (shared Prometheus instance vetting and batched instant queries for CPU, memory and disk), `alert_send.py` (the allow-list, the send, the delivery log), `senders/` (one module per kind of destination: ntfy, Gotify, webhook, Discord, Slack, email), `tripwires.py`, `renewals.py` |
 | Bringing things in | `connections.py` and `importers/` (systems an Atlas reads, for review), `discovery.py` (scans, leases and the survey inbox), `suggest.py` (a suggested type for a found device), `ingest.py` (the relay's token gate and limits), `relayed.py` (the last snapshot a relay pushed for review), `integrations.py` (source settings saved from the page) |
@@ -288,6 +289,8 @@ guards that export renders exactly like the file it came from.
 drop directory), `maintenance.py` (planned windows), `discovery.py` and
 `importers/` (scans and imports, recorded as observations for drift),
 `mapart.py` (uploaded map images), `accounts.py` (`accounts.db`),
+`upstreams/store.py` and `upstreams/probes.py` (`upstreams.json`,
+`upstream-checks.json`),
 `integrations.py` and `auth_config.py` (settings saved from the UI), and
 `crypto_at_rest.py` (the master key under `secrets/`).
 
@@ -346,7 +349,8 @@ imports them back under their old names: `PrometheusAdapter`,
 `KumaAdapter` (Kuma's `/metrics`), `UniFiAdapter` (what is connected now, for
 charted hosts no monitor watches), `ChecksAdapter` (built-in checks),
 `DeceptionAdapter` (the decoy feed), `RelayAdapter` (the latest push stored by
-ingest) and `StaticFileAdapter`. `ChecksAdapter` asks only the service URLs
+ingest), `UpstreamAdapter` (what the upstream poller stored) and
+`StaticFileAdapter`. `ChecksAdapter` asks only the service URLs
 charted on the map that name no Kuma monitor, and keeps its last round in
 `checks.json` beside the dataset so two workers do not both ask.
 Each request has a hard timeout (three seconds; six for UniFi) and an adapter **never raises**: any failure is
@@ -392,6 +396,31 @@ seconds) so the event history and missed-job checks advance even when nobody
 has the map open. `events.py` records only state transitions, and
 `dependencies.py` works out which hosts are unreachable because something in
 front of them is down.
+
+**Upstreams.** The outside services the sites rely on live in `upstreams/`. `catalog.py`
+reads what the map charts and who relies on it, `statuspage.py` and
+`m365_graph.py` read the vendors' answers, `probes.py` makes Atlas's own check
+targets, `poller.py` does the asking, `store.py` keeps the schedule,
+`verdict.py` says whose fault it is and `overlay.py` builds what the feed
+carries. `api/v2/upstreams.py` serves it on two routes.
+
+A thread in each gunicorn worker asks, while the `upstream` source is on; the
+workers share two stores and a lock, so a vendor is asked once. `upstreams.json`
+holds each feed's last answer and when it is next due, what each upstream's
+vendor last said, and when each upstream entered its state. The vendor's last
+word outlives its answer, so a feed that goes quiet after "down" is not taken
+for a recovery. `upstream-checks.json` holds the checks, apart from
+`checks.json`, so upstream checks run without the `checks` source and never
+count as hosts or services.
+
+The source (`engines/upstream.py`) hands the hub raw readings and judges
+nothing. The verdict is decided in one place, when `api/v2/feeds.py` composes
+the feed: after every source has spoken, so the relay's light is known, and
+before `dependencies.py`, so a down upstream can explain a down host that
+names it. Because it is decided there, a static feed's readings (the demo's)
+are judged the same way. The annals, the alerts, OVERVIEW and the API all read
+that one block. A viewer who does not see everything gets it without the
+check's address, counting only their own hosts, and a cloud token gets none.
 
 **Checks.** `watch.py` is the `checks` source: it asks only what the map
 charts (a service's URL, or a check set on a host or a service), each on its
@@ -492,7 +521,10 @@ flowchart TD
   map is set to stand on a picture. `worldmap-ground.js` loads the vendored
   MapLibre only when it is needed, draws streets from the tile file the
   server serves at `/world-tiles` when there is one, and lights a site's own
-  buildings. `premises.js` and `premises-model.js` are the walk from a site to
+  buildings. `worldmap-tree.js` says where a site's buildings and things
+  stand on the tilted streets, `worldmap-ring.js` shapes the ring they
+  stand in, and `worldmap-hearts.js` says what a thing pressed there hangs
+  and where. `premises.js` and `premises-model.js` are the walk from a site to
   a building, a floor and a room. With no WebGL the flat level in
   `worldmap.js` stands alone.
 - **The map editor** (`map-editor.js` for the panel, `map-box.js` to draw a
@@ -523,6 +555,7 @@ module holds its rules with no DOM.
 | Places in the world | `worldmap.js`, `worldmap-ground.js`, `premises.js`, `location-set.js` (the box that asks where a thing stands), `locations-model.js`, `scene-places.js` (a scene shown by location) |
 | The shell | `rail.js`, `rails.js`, `ui.js` (the index, flyouts, toasts), `palette.js`, `views.js`, `scene.js`, `fold.js` |
 | OVERVIEW and NODES | `overview.js`; `nodes.js` with `nodes-table.js`, `nodes-cells.js`, `nodes-rail.js` (the sections down the table's side), `nodes-menu.js`, `nodes-forms.js`, `nodes-check.js`, `nodes-services.js`, `nodes-state.js`, `nodes-text.js`; the models `roster-model.js`, `menu-model.js`, `window-model.js`, `watch-model.js`, `favourite-model.js` |
+| Upstreams | `overview-upstreams.js` with `overview-upstreams-model.js` (the OVERVIEW section and the detail panel), `upstream-tags.js` (the tag under a site's name) |
 | WIRING | `topology.js` with `topology-canvas.js`, `topology-panel.js`, `topology-draw.js`, `topology-export.js`, `topology-diagnose.js`, `topology-locate.js`, `topology-state.js`, `topology-geometry.js`, `topology-model.js` |
 | Alerts | `alert-rules.js` (a rule, made in NODES), `alert-setup.js` (Settings › Alerts), `alert-forms.js`, `alert-store.js`, `alerts-model.js` |
 | Scenes | `reliquary.js`, `armory3d.js`, `rack-model.js` and `hardware-catalog.js` (HARDWARE), `tribute.js` (RESOURCES), `path.js` (TOPOLOGY), `ledger.js`, `ipam.js` and `names-model.js` (ADDRESSES), `calendar.js`, `seals.js` (certificates), `stones.js` and `tripwire-model.js` (TRIPWIRES), `annals.js` (the event history), `renewals.js`, `accounts-scene.js`, `trust.js` |

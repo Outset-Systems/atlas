@@ -65,6 +65,7 @@ READ_PATHS = frozenset({
     "/api/v2/events",
     "/api/v2/places/roster",
     "/api/v2/overview",
+    "/api/v2/upstreams",
     "/api/v2/openapi.json",
 })
 

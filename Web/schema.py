@@ -41,6 +41,8 @@ ROUTE_KINDS = ["wan", "edge", "vlan", "mesh", "telemetry"]
 CABLE_KINDS = ["copper", "fibre", "dac", "wireless", "virtual"]
 CABLE_STATES = ["confirmed", "assumed"]
 STUB_KINDS = ["internet", "switch", "patch", "outlet", "other"]
+UPSTREAM_KINDS = ("isp", "saas", "cloud", "dns", "other")
+UPSTREAM_FEEDS = ("", "statuspage", "github", "cloudflare", "m365-graph")
 VLAN_MIN, VLAN_MAX = 1, 4094
 VM_STATES = ["on", "off"]
 RITE_CADENCES = ["continuous", "daily", "weekly", "monthly", "parked"]
@@ -92,7 +94,7 @@ def _check_fields(on_place):
         f("check", "select", options=CHECK_TYPES, default="", label="Check",
           help=("How Atlas asks " + whose + " itself. Blank: "
                 + ("no check of its own; it takes the worst of its services."
-                   if on_place else "a GET of its address (below 500 is up).")
+                   if on_place else "a GET of its address (below 500 is up, but a 404 is a warning).")
                 + " http = a GET judged by its status · tcp = a port answers · "
                   "dns = a name resolves · keyword = the page holds some text · "
                   "json = a JSON answer holds a value · icmp = an echo replies · "
@@ -106,7 +108,7 @@ def _check_fields(on_place):
         f("check_expect", "text", label="Check expects",
           help="keyword: the text that must be on the page · json: `path=value`, e.g. "
                "`status.healthy=true` · dns: an address the name must resolve to · "
-               "http: the statuses that count as up, e.g. `200-299,401` (blank: below 500)."),
+               "http: the statuses that count as up, e.g. `200-299,401` (blank: below 500, and a 404 is a warning)."),
         f("check_every", "int", label="Check every (s)", min=20, max=3600,
           help="Seconds between checks. Blank: 60."),
         f("check_retries", "int", label="Check retries", min=0, max=5,
@@ -282,6 +284,10 @@ SECTIONS = {
               help="What a room or a desk is (a conference room, a cubicle, an IDF …), or a site that is a data centre."),
             f("region", "ref", ref="regions", label="Plan",
               help="The zoom map that is this premise's plan (a site plan, a floor plan)."),
+            f("depends_on", "strings", ref="upstreams", label="Relies on",
+              help="Outside services everything here relies on: an ISP line, Microsoft 365. "
+                   "Every host inside it relies on them too. Says who is affected; it never "
+                   "folds a host's alarm."),
             f("x", "percent", label="Left",
               help="Where its box sits on its parent's plan: left edge, 0–100%. Blank = "
                    "listed, not drawn. Ignored when it owns a plan: the plan's frame is "
@@ -291,7 +297,7 @@ SECTIONS = {
             f("h", "percent", label="Height"),
             f("order", "int", min=-999, max=9999,
               help="Floors in building order (B1 = -1, 1, 2 …). Others list by name."),
-            f("address", "text", help="A site's street address."),
+            f("address", "text", help="A site's street address. Admins only."),
             f("country", "text", label="Country", pattern=r"^[A-Z]{2}$", like="MX",
               help="A site's country, as its two-letter ISO 3166-1 code (`MX`). Admins only. "
                    "Blank: worked out from where the site is on the map."),
@@ -386,6 +392,10 @@ SECTIONS = {
               help="Hosts this one cannot work without. When one of them goes dark, "
                    "this host's alarm folds into theirs instead of adding to the noise. "
                    "Declare only real needs — a guessed dependency hides a real outage."),
+            f("upstreams", "strings", ref="upstreams", label="Relies on (upstreams)",
+              help="Outside services this host itself cannot work without. Adds to what it "
+                   "relies on through its site, and is the only line that lets an outside "
+                   "service's outage explain this host's alarm."),
             f("children", "strings", ref="nodes",
               help="The reverse of parent — rarely needed, kept for hand-edited maps."),
             f("reaches", "strings", ref="nodes",
@@ -486,6 +496,36 @@ SECTIONS = {
             f("kind", "select", options=STUB_KINDS, default="other",
               help="internet = the provider's line · switch = a small switch nobody "
                    "watches · patch = a patch panel · outlet = a wall jack · other."),
+            f("note", "text"),
+        ]),
+
+    "upstreams": section(
+        "upstreams", "upstream", "upstreams", noun="upstream",
+        lore="what the sites rely on from outside: the line in, the services in the cloud",
+        subtitle="Outside services a site relies on: an ISP line, Microsoft 365, GitHub. "
+                 "Coloured from the vendor's status page and Atlas's own check.",
+        fields=[
+            f("id", "slug", required=True, help="Short unique key, e.g. `m365`."),
+            f("name", "text", required=True, help="What it is called, e.g. `Microsoft 365`."),
+            f("kind", "select", options=UPSTREAM_KINDS, default="other",
+              help="isp = a line in · saas = a service people use · cloud = what the "
+                   "map's services run on · dns · other."),
+            f("feed", "select", options=UPSTREAM_FEEDS, default="", label="Status feed",
+              help="Where the vendor's own word is read. Blank = Atlas's check alone. "
+                   "statuspage needs the page below; github, cloudflare and m365-graph "
+                   "know their own."),
+            f("page", "url", label="Status page",
+              help="Only with a statuspage feed: the page's address as `https://host`, "
+                   "nothing after the host."),
+            f("components", "strings",
+              help="The vendor's names for the parts that count, e.g. `Exchange Online`. "
+                   "Blank = the whole page, or every service. Case does not matter."),
+            f("probe", "text", label="Check",
+              help="Atlas's own check: `https://…`, `http://…` or `tcp://host:port`. "
+                   "Optional. It runs where Atlas runs, not at the site."),
+            f("poll", "bool", default=False,
+              help="Off: Atlas asks nothing about it, feed or check. On: it needs a feed "
+                   "or a check."),
             f("note", "text"),
         ]),
 
@@ -914,10 +954,12 @@ HIDING = {
     "zones": {"id": "safe", "name": "safe", "vlan": "safe", "lore": "words", "origin": "words"},
     "regions": {"id": "safe", "name": "safe", "map": "safe", "parent": "safe", "places": "pins"},
     "premises": {"id": "slug", "name": "words", "parent": "safe", "region": "safe",
-                 "address": "words", "note": "words", "lat": "admin", "lon": "admin",
+                 "note": "words", "lat": "admin", "lon": "admin",
                  "country": "admin", "state": "admin",
+                 "address": "admin",
                  "foot_lat": "admin", "foot_lon": "admin", "foot_w": "admin", "foot_d": "admin",
-                 "foot_turn": "admin"},
+                 "foot_turn": "admin",
+                 "depends_on": "safe"},
     "nodes": {
         "id": "safe", "name": "safe", "zone": "safe", "role": "words", "lore": "words",
         "hw": "words", "location": "words", "mac": "safe", "scroll": "safe",
@@ -926,6 +968,7 @@ HIDING = {
         "prom_instance": "words",
         "check_host": "words", "check_expect": "safe", "monitors": "words",
         "origin": "words", "accounts": "admin",
+        "upstreams": "safe",
         "links": {"label": "words", "url": "url", "desc": "words", "kuma": "words",
                   "container": "words", "check_host": "words", "check_expect": "safe",
                   "require_group": "safe"},
@@ -935,6 +978,9 @@ HIDING = {
                "b_port": "words", "vlan": "safe", "tagged": "safe", "speed": "safe",
                "source": "safe", "note": "words"},
     "stubs": {"id": "slug", "name": "words", "note": "words"},
+    "upstreams": {"id": "slug", "name": "words", "kind": "safe", "feed": "safe",
+                  "components": "safe", "poll": "safe", "note": "words",
+                  "probe": "admin", "page": "admin"},
     "prefixes": {"id": "safe", "zone": "safe", "name": "safe", "note": "words",
                  "ranges": {"note": "words"}},
     "interfaces": {"name": "words", "vlan": "safe", "speed": "safe", "peer": "words",
@@ -998,11 +1044,13 @@ def hiding(section_key, field_name, sub_name=None):
 
 
 SECTION_ORDER = ["nodes", "zones", "regions", "premises", "prefixes", "routes", "interfaces",
-                 "cables", "stubs", "racks", "rack", "rack_rear", "vms", "rites", "certs", "collections", "names",
+                 "cables", "stubs", "upstreams", "racks", "rack", "rack_rear", "vms", "rites", "certs",
+                 "collections", "names",
                  "stones", "maintenance", "chronicle", "abyss", "meta"]
 
 FILE_ORDER = ("meta", "zones", "regions", "premises", "nodes", "routes", "prefixes", "interfaces",
-              "cables", "stubs", "racks", "rack", "rack_rear", "vms", "signals", "chronicle", "abyss", "rites",
+              "cables", "stubs", "upstreams", "racks", "rack", "rack_rear", "vms", "signals", "chronicle",
+              "abyss", "rites",
               "certs", "collections", "names", "stones")
 
 

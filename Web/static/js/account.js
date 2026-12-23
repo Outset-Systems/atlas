@@ -119,7 +119,7 @@ export function askProof(host, { title, fields = [], go, warn, code = CFG.AUTH.m
        <div class="sgn-ask-t">${esc(title)}</div>
        ${fields.map((f) => `<input class="dir-input" name="${f.name}" type="${f.type || 'text'}" placeholder="${esc(f.label)}"
             aria-label="${esc(f.label)}" autocomplete="${f.auto || 'off'}" ${f.max ? `maxlength="${f.max}"` : ''} spellcheck="false">`).join('')}
-       ${sso ? '' : `<input class="dir-input" name="current" type="password" placeholder="your current password" aria-label="Your current password" autocomplete="current-password">`}
+       ${sso ? '<a class="sp-btn" href="auth/oidc/start?reauth=1&amp;next=/">Sign in again first</a>' : `<input class="dir-input" name="current" type="password" placeholder="your current password" aria-label="Your current password" autocomplete="current-password">`}
        ${code ? `<input class="dir-input" name="code" inputmode="numeric" placeholder="authenticator code" aria-label="Authenticator code" autocomplete="one-time-code">` : ''}
        <div class="sp-actions"><button class="sp-btn ${warn ? 'sp-btn-warn' : 'sp-btn-go'}" type="submit">${esc(go)}</button>
          <button class="sp-btn" type="button" data-ask-cancel>Cancel</button></div>

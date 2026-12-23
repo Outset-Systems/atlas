@@ -17,7 +17,7 @@ from engines.base import NODE_STATES
 
 log = logging.getLogger("atlas.live.alerts")
 
-TARGET_KINDS = ("place", "collection", "network", "service", "rite")
+TARGET_KINDS = ("place", "collection", "network", "service", "rite", "upstream")
 OLD_TARGET_KINDS = {"set": "collection"}
 
 RULE_KINDS = ("state", "reading")
@@ -244,8 +244,14 @@ def _visible_rites(view):
     return out
 
 
+def _visible_upstreams(view):
+    from upstreams import catalog
+    return catalog.names(view)
+
+
 def _visible_all(view):
-    return (*_visible_targets(view), _visible_services(view), _visible_rites(view))
+    return (*_visible_targets(view), _visible_services(view), _visible_rites(view),
+            _visible_upstreams(view))
 
 
 def _target_in(target, visible):
@@ -254,12 +260,13 @@ def _target_in(target, visible):
     places, collections, networks = visible[:3]
     services = visible[3] if len(visible) > 3 else {}
     rites = visible[4] if len(visible) > 4 else {}
+    ups = visible[5] if len(visible) > 5 else {}
     kind, tid = target_kind(target.get("kind")), target.get("id")
     if not isinstance(tid, str):
         return False
     return ((kind == "place" and tid in places) or (kind == "collection" and tid in collections)
             or (kind == "network" and tid in networks) or (kind == "service" and tid in services)
-            or (kind == "rite" and tid in rites))
+            or (kind == "rite" and tid in rites) or (kind == "upstream" and tid in ups))
 
 
 def _recorded_check_keys(view):
@@ -458,7 +465,7 @@ def validate(doc, data):
         else:
             if not (isinstance(target, dict) and target_kind(target.get("kind")) in TARGET_KINDS
                     and isinstance(target.get("id"), str) and target["id"]):
-                problems.append(f"rule {label}: its target must be a host, a collection, a network, a service or a rite")
+                problems.append(f"rule {label}: its target must be a host, a collection, a network, a service, a rite or an upstream")
             elif not _target_in(target, visible) and (
                     not isinstance(rid, str)
                     or stored.get(rid) != (target_kind(target.get("kind")), target.get("id"))):
@@ -640,7 +647,7 @@ def _valid_timer(t):
                     and (ans is None or (type(ans) is int and ans >= 0))
                     and (t.get("at") is None or isinstance(t.get("at"), str)))
         return True
-    return (kind in (None, "node", "service", "rite") and isinstance(t.get("rule"), str)
+    return (kind in (None, "node", "service", "rite", "upstream") and isinstance(t.get("rule"), str)
             and isinstance(t.get("target"), str) and type(t.get("event")) is int
             and isinstance(t.get("state"), str))
 
@@ -740,6 +747,14 @@ def _matches_rite(rule, key, rites):
     return kind == "rite" and isinstance(tid, str) and tid == key and key in rites
 
 
+def _matches_upstream(rule, uid, ups):
+    target = rule.get("target")
+    if not isinstance(target, dict):
+        return False
+    kind, tid = target_kind(target.get("kind")), target.get("id")
+    return kind == "upstream" and isinstance(tid, str) and tid == uid and uid in ups
+
+
 def _rules_for(place_id, state, rules, places, collections):
     return [r for r in rules
             if _matches(r, place_id, places, collections) and state in (r.get("to") or [])]
@@ -772,8 +787,19 @@ def _when(at):
     return str(at or "")
 
 
+def _behind(root, places, pfeed):
+    from dependencies import upstream_of
+    if not isinstance(root, str):
+        return None
+    if root in places:
+        return root
+    uid = upstream_of(root)
+    ups = pfeed.get("upstreams")
+    return root if uid is not None and isinstance(ups, dict) and uid in ups else None
+
+
 def compose(subject, state, event, view, pfeed, edges, known, behind=None):
-    from dependencies import needed_by
+    from dependencies import needed_by, upstream_of
     places, _, _ = _visible_targets(view)
     node = places.get(subject) or {}
     name = _name(places, subject)
@@ -782,14 +808,20 @@ def compose(subject, state, event, view, pfeed, edges, known, behind=None):
         lines.append(f"What it is for: {node['role']}")
     event = event or {}
     if event.get("outlived"):
-        lines.append(f"What changed: still {state} on its own at {_when(event.get('at'))}")
+        alone = upstream_of(event.get("cause")) is None and upstream_of(behind) is None
+        lines.append(f"What changed: still {state}{' on its own' if alone else ''} "
+                     f"at {_when(event.get('at'))}")
     elif event.get("from"):
         lines.append(f"What changed: {state} at {_when(event.get('at'))}, "
                      f"was {event['from']}")
     else:
         lines.append(f"What changed: {state}")
+    ups = pfeed.get("upstreams") if isinstance(pfeed.get("upstreams"), dict) else {}
+    uid = upstream_of(behind)
     if behind and behind in places:
         lines.append(f"Behind: {_name(places, behind)}")
+    elif uid is not None and isinstance(ups.get(uid), dict):
+        lines.append(f"Behind: {ups[uid].get('name') or uid}")
     went = [i for i in (pfeed.get("causes") or {}).get(subject) or [] if i in places]
     if went:
         lines.append("Went with it: " + _listed([_name(places, i) for i in went]))
@@ -842,6 +874,58 @@ def compose_rite(key, state, event, view, rites):
             "body": "\n".join(lines),
             "priority": "high" if state == "down" else "default",
             "link": _link(), "tags": [state, "rite"]}
+
+
+def _vendor_detail(half):
+    half = half if isinstance(half, dict) else {}
+    said = [" ".join(half[k].split()) for k in ("incident", "text") if isinstance(half.get(k), str)]
+    said = ": ".join(s for s in said if s)
+    return f" ({said})" if said else ""
+
+
+def compose_upstream(uid, state, event, view, block, vendor_words=True):
+    from upstreams import catalog, verdict
+    said, stance = block.get("verdict"), verdict.check_stance(block)
+    checked = {"none": "not charted", "unheard": "not heard", "healthy": "still answers",
+               "failing": "agrees"}[stance]
+    meaning = None
+    name = _visible_upstreams(view).get(uid) or uid
+    title = f"{name} {STATE_WORDS.get(state, 'changed to ' + state)}"
+    if said in ("theirs", "planned"):
+        both = said == "theirs" and stance == "failing"
+        who = "the vendor and Atlas's check" if both else "the vendor"
+        if vendor_words:
+            who += _vendor_detail(block.get("feed"))
+    elif said in ("ours", "unconfirmed"):
+        who, checked = "Atlas's check", "failing"
+        title = f"Atlas can't reach {name}"
+        if said == "ours":
+            meaning = "Likely the line or DNS where Atlas runs."
+        elif verdict.feed_stance(block) == "none":
+            meaning = "No vendor feed is charted for it."
+        elif verdict.last_word(block):
+            meaning = "The vendor's feed is not answering."
+        else:
+            meaning = "The vendor has not confirmed it."
+    else:
+        heard = [name for name, well in (("the vendor", verdict.feed_stance(block) == "healthy"),
+                                         ("Atlas's check", stance == "healthy")) if well]
+        who = " and ".join(heard)
+        checked = "answers" if stance == "healthy" else checked
+    relied = catalog.relies(view).get(uid) or {"sites": [], "places": []}
+    named = {p["id"]: p.get("name") for p in (view["premises"] if relied["sites"] else [])
+             if isinstance(p, dict) and isinstance(p.get("id"), str)}
+    sites, n = _listed([str(named.get(s) or s) for s in relied["sites"]]), len(relied["places"])
+    hosts = f"{n} host{'' if n == 1 else 's'}"
+    lines = [f"Who says so: {who}"] if who else []
+    lines.append(f"Atlas's check: {checked}")
+    if meaning:
+        lines.append(meaning)
+    lines.append("Relied on by: " + (f"{sites} ({hosts})" if sites else hosts if n else "nothing on the map"))
+    return {"title": title,
+            "body": "\n".join(lines),
+            "priority": "high" if state == "down" else "default",
+            "link": _link(), "tags": [state, "upstream"]}
 
 
 _WINDOW_WORDS = {"24h": "24 hours", "7d": "7 days", "30d": "30 days", "90d": "90 days"}
@@ -1195,10 +1279,13 @@ class _Run:
         bucket["count"] += 1
         bucket["events"] = ((bucket.get("events") or []) + list(event_ids))[-100:]
 
+    def names_hidden(self, message):
+        return any((self.hidden and self.hidden.search(t))
+                   or (self.hidden_slugs and self.hidden_slugs.in_text(t))
+                   for t in _texts(message))
+
     def deliver(self, rule_id, dest, message, event_ids, folded=None, timers=(), transition=None):
-        if any((self.hidden and self.hidden.search(t))
-               or (self.hidden_slugs and self.hidden_slugs.in_text(t))
-               for t in _texts(message)):
+        if self.names_hidden(message):
             self.logs.append(self._entry(rule_id, dest, event_ids, "blocked",
                                          why="would name a hidden host", folded=folded,
                                          transition=transition))
@@ -1433,6 +1520,7 @@ def _tick_locked(run, doc, feed, data, now, ctx, prom_targets=None, prom_fetched
     places, collections, _ = _visible_targets(view)
     services = _visible_services(view)
     rites = _visible_rites(view)
+    ups = _visible_upstreams(view)
     rules = [r for r in doc["rules"]
              if rule_on(r) and _rule_kind(r) == "state"
              and isinstance(r.get("destination"), str)
@@ -1480,6 +1568,20 @@ def _tick_locked(run, doc, feed, data, now, ctx, prom_targets=None, prom_fetched
                     log.warning("alerts: skipped rule %s on annals event %s it could not read",
                                 rule.get("id"), ev.get("id"), exc_info=True)
             continue
+        if ev.get("kind") == "upstream" and isinstance(target, str) and target in ups:
+            for rule in rules:
+                try:
+                    if not _matches_upstream(rule, target, ups):
+                        continue
+                    timers = [t for t in timers if not (t.get("kind") == "upstream"
+                                                        and t.get("rule") == rule["id"] and t.get("target") == target)]
+                    if isinstance(ev.get("to"), str) and ev["to"] in rule["to"]:
+                        timers.append({"rule": rule["id"], "event": ev["id"], "target": target, "kind": "upstream",
+                                       "state": ev["to"], "due": now + 60 * int(rule.get("for_minutes") or 0)})
+                except Exception:
+                    log.warning("alerts: skipped rule %s on annals event %s it could not read",
+                                rule.get("id"), ev.get("id"), exc_info=True)
+            continue
         if ev.get("kind") != "node" or not isinstance(target, str) or target not in places:
             continue
         for rule in rules:
@@ -1507,7 +1609,8 @@ def _tick_locked(run, doc, feed, data, now, ctx, prom_targets=None, prom_fetched
     svc_under = {k for k in pfeed.get("maintenance_services") or [] if isinstance(k, str)} \
         if isinstance(pfeed.get("maintenance_services"), list) else set()
     rite_states = pfeed.get("rites") if isinstance(pfeed.get("rites"), dict) else {}
-    pending, due, due_services, due_rites = [], [], [], []
+    up_blocks = pfeed.get("upstreams") if isinstance(pfeed.get("upstreams"), dict) else {}
+    pending, due, due_services, due_rites, due_ups = [], [], [], [], []
     for t in timers:
         try:
             if t.get("kind") in RETRY_KINDS:
@@ -1568,6 +1671,29 @@ def _tick_locked(run, doc, feed, data, now, ctx, prom_targets=None, prom_fetched
                     continue
                 due_rites.append((by_id[t["rule"]], t))
                 continue
+            if t.get("kind") == "upstream":
+                uid = t.get("target")
+                block = up_blocks.get(uid) if isinstance(up_blocks.get(uid), dict) else {}
+                event = annals.get(t.get("event")) or {}
+                if uid not in ups:
+                    continue
+                if block.get("state") not in NODE_STATES:
+                    from upstreams import verdict
+                    if now - t["due"] < UNSEEN_KEEP_S or verdict.last_word(block) == t.get("state"):
+                        pending.append(t)
+                    continue
+                if block.get("state") != t.get("state"):
+                    if pfeed.get("cached"):
+                        pending.append(t)
+                    continue
+                if event.get("ack"):
+                    continue
+                if not _matches_upstream(by_id[t["rule"]], uid, ups):
+                    continue
+                if t.get("state") not in by_id[t["rule"]]["to"]:
+                    continue
+                due_ups.append((by_id[t["rule"]], t))
+                continue
             info = nodes.get(t.get("target")) or {}
             info = info if isinstance(info, dict) else {}
             event = annals.get(t.get("event")) or {}
@@ -1614,7 +1740,7 @@ def _tick_locked(run, doc, feed, data, now, ctx, prom_targets=None, prom_fetched
         key = (pid, rule["destination"])
         m = messages.setdefault(key, {"subject": pid, "state": t["state"], "rule": rule,
                                       "event": annals.get(t.get("event")), "events": [],
-                                      "timers": [], "behind": root if root in places else None})
+                                      "timers": [], "behind": _behind(root, places, pfeed)})
         m["events"].append(t.get("event"))
         m["timers"].append(t)
     waiting = {(t.get("rule"), t.get("target")) for t in pending if is_node(t)}
@@ -1630,8 +1756,10 @@ def _tick_locked(run, doc, feed, data, now, ctx, prom_targets=None, prom_fetched
             if m is None:
                 if (rule["id"], root) in waiting or (root_event or {}).get("ack"):
                     continue
+                above = (nodes.get(root) or {}).get("cause") if isinstance(nodes.get(root), dict) else None
                 m = messages[key] = {
-                    "subject": root, "rule": rule, "event": root_event, "behind": None,
+                    "subject": root, "rule": rule, "event": root_event,
+                    "behind": _behind(above, {}, pfeed),
                     "state": (nodes.get(root) or {}).get("state") if isinstance(nodes.get(root), dict) else None,
                     "events": [], "timers": []}
             m["events"].append(t.get("event"))
@@ -1682,6 +1810,25 @@ def _tick_locked(run, doc, feed, data, now, ctx, prom_targets=None, prom_fetched
             message = compose_rite(key, m["state"], m["event"], view, rites)
         except Exception as e:
             log.warning("alerts: could not compose a message: %s", type(e).__name__, exc_info=True)
+            run.failed(m["rule"]["id"], dests[dest_id], m["events"], "the message could not be put together")
+            continue
+        run.deliver(m["rule"]["id"], dests[dest_id], message, m["events"], timers=m["timers"])
+
+    up_messages = {}
+    for rule, t in due_ups:
+        m = up_messages.setdefault((t["target"], rule["destination"]), {
+            "rule": rule, "state": t["state"], "event": annals.get(t.get("event")), "events": [],
+            "timers": []})
+        m["events"].append(t.get("event"))
+        m["timers"].append(t)
+    for (uid, dest_id), m in sorted(up_messages.items()):
+        try:
+            message = compose_upstream(uid, m["state"], m["event"], view, up_blocks[uid])
+            if run.names_hidden(message):
+                message = compose_upstream(uid, m["state"], m["event"], view, up_blocks[uid],
+                                           vendor_words=False)
+        except Exception as e:
+            log.warning("alerts: could not compose a message: %s", type(e).__name__)
             run.failed(m["rule"]["id"], dests[dest_id], m["events"], "the message could not be put together")
             continue
         run.deliver(m["rule"]["id"], dests[dest_id], message, m["events"], timers=m["timers"])
