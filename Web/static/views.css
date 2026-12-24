@@ -909,18 +909,6 @@ body.phone :is(.nv-head, .tp-head) .view-close { display: none; }
 @keyframes ov-band-in-up { from { opacity: 0; transform: translateY(24px); } }
 @media (prefers-reduced-motion: reduce) { .ov-band-sheet { animation: none; } }
 
-.ov-band-edge { display: none; }
-body.chrome-rail:is(.overview-up, .wm-above):not(.ov-band-up):not(.scene-open):not(.pre) .ov-band-edge {
-  display: block; position: fixed; z-index: 989; left: 50%; transform: translateX(-50%);
-  min-width: 240px; height: 18px; padding: 0 22px; box-sizing: border-box;
-  font: 700 0.72rem/17px 'Cinzel', serif; letter-spacing: 0.24em; text-transform: uppercase; white-space: nowrap;
-  color: var(--gilt); background: var(--bar-glass-firm); border: 1px solid rgba(var(--gilt-rgb), 0.45); cursor: pointer;
-  transition: color 200ms, border-color 200ms, background-color 200ms;
-}
-.ov-band-edge-up { top: 0; border-top: 0 !important; border-radius: 0 0 10px 10px; }
-.ov-band-edge-down { bottom: 0; border-bottom: 0 !important; border-radius: 10px 10px 0 0; }
-.ov-band-edge:is(:hover, :focus-visible) { color: var(--gilt-bright); border-color: var(--gilt); background: var(--bar-glass-firm); }
-
 body.overview-up .ov-panel-sky { bottom: auto; top: var(--tools-top, 98px); }
 body.overview-up .ov-panel-sky .ov-tile-title { color: var(--gilt); text-transform: uppercase; }
 :root[data-scheme="light"] body.overview-up .ov-panel-sky .ov-tile-title { color: var(--gilt); }
@@ -931,3 +919,15 @@ body.overview-up .ov-panel-sky .ov-tile-title { color: var(--gilt); text-transfo
 .ov-last-row > :nth-child(2) { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ov-last-when { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.78rem; }
 .ov-last-row .ov-w-word { flex: none; font-size: 0.74rem; }
+
+body:not(.world-open) #btn-tilt { display: none; }
+#btn-tilt:not(.lit) .tilt-above, #btn-tilt.lit .tilt-angled { display: none; }
+.tilt-menu > button:disabled { opacity: 0.45; cursor: default; }
+.tilt-hint { margin: 0; padding: 6px 14px 8px; max-width: 230px; font: 400 0.8rem/1.35 'Alegreya Sans', sans-serif; color: var(--text-dim); }
+.tilt-hint[hidden] { display: none; }
+.wm-vlan {
+  display: flex; flex-direction: column; align-items: center; pointer-events: none; white-space: nowrap;
+  color: color-mix(in srgb, var(--zt-hue, var(--text-dim)) 50%, var(--text)); text-shadow: 0 0 3px var(--abyss), 0 1px 5px var(--abyss), 0 0 10px var(--abyss);
+}
+.wm-vlan b { font: 600 0.86rem/1.3 'Cinzel', serif; letter-spacing: 0.14em; text-transform: uppercase; }
+.wm-vlan i { font: 400 0.75rem/1.3 'JetBrains Mono', monospace; color: var(--text); }

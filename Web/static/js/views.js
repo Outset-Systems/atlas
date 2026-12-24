@@ -1,5 +1,5 @@
 
-import { A, $, REDUCED, mayEditPage, themeText } from './config.js';
+import { A, $, REDUCED, mayEditPage } from './config.js';
 import {
   ADMIN_VIEWS, ALIASES, PHONE_MEDIA, allowedView, namesCharts, openingView, opensAtCharts,
   parsePlace, parseView, readStored, swipeStep, wantsPhone, withView, writeStored,
@@ -136,17 +136,6 @@ function showBand(which) {
   bandSheet.scrollTop = 0;
 }
 bandShut.addEventListener('click', () => showBand(''));
-for (const [which, label] of [['up', `↑ ${themeText('sky', 'the sky')}`], ['down', `${themeText('depths', 'the depths')} ↓`]]) {
-  const edge = document.createElement('button');
-  edge.type = 'button';
-  edge.className = `ov-band-edge ov-band-edge-${which}`;
-  edge.textContent = label;
-  let dwell = 0;
-  edge.addEventListener('pointerenter', () => { clearTimeout(dwell); dwell = setTimeout(() => showBand(which), 260); });
-  edge.addEventListener('pointerleave', () => clearTimeout(dwell));
-  edge.addEventListener('click', () => { clearTimeout(dwell); showBand(which); });
-  document.body.append(edge);
-}
 addEventListener('atlas:band', (e) => showBand(e.detail?.which || ''));
 addEventListener('atlas:view', () => showBand(''));
 new MutationObserver(() => { if (band && (document.body.classList.contains('scene-open') || !bandable())) showBand(''); })

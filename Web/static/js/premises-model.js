@@ -580,7 +580,8 @@ export function placeLine(stop, name, upOf) {
     if (shown) rungs.push({ key, level, name: shown, here: Boolean(stop.key) && key === stop.key });
   }
   if (!rungs.length || (stop.key && !rungs.some((r) => r.here))) return none;
-  return { rungs, out: stop.key ? String(upOf(stop.key) || '') : null };
+  if (stop.top && stop.top === stop.state) rungs.splice(0, rungs.findIndex((r) => r.key === stop.top));
+  return { rungs, out: stop.key && stop.key !== stop.top ? String(upOf(stop.key) || '') : null };
 }
 
 export function withHeadings(rows, groups) {

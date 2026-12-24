@@ -297,14 +297,22 @@ if (onRail() && nav) {
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && openGid) closeMenus(true); });
   addEventListener('resize', () => { paintFit(); closeMenus(); hideFlag(); });
 
-  let inOverview = false, netByOverview = false;
+  let inOverview = false, netByOverview = '';
+  const lendNet = (want) => dispatchEvent(new CustomEvent('atlas:world-net', { detail: { want } }));
   function overviewNet() {
     const now = body.classList.contains('overview-up');
     if (now === inOverview) return;
     if (now && (body.classList.contains('pre') || body.classList.contains('world-first') || !A.DATA)) return;
     inOverview = now;
-    if (now) { if (!isOn('net')) { netByOverview = true; act('net'); } }
-    else if (netByOverview) { netByOverview = false; if (isOn('net')) act('net'); }
+    if (now) {
+      if (isOn('net')) return;
+      netByOverview = body.classList.contains('world-open') ? 'world' : 'picture';
+      if (netByOverview === 'world') lendNet(true); else act('net');
+      return;
+    }
+    const by = netByOverview;
+    netByOverview = '';
+    if (by === 'world') lendNet(false); else if (by && isOn('net')) act('net');
   }
   let queued = false;
   const queue = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; placeHome(); overviewNet(); paintLayers(); }); };

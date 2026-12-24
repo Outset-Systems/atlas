@@ -2,6 +2,10 @@
 import { A, REDUCED, esc } from './config.js'; import { dressLabel, labelSize, placeLabels, tagHTML } from './upstream-tags.js';
 import { BLOCK_MAX_M, SITE_VIEW, blockHead, blockUnsure, findBuildings, frameBoxOk, frameView, frameWheeledToTop, globeMargin, globeView, inRing, ownFilters, reachRing, swayAmplitude, swayLon, SWAY_PERIOD_S, tilesNeeded } from './worldmap-model.js';
 import { hoopLayers, refocus, standName } from './worldmap-ring.js';
+import { siteAngle } from './worldmap-angle.js';
+import { netFeatures, netLabel, netLayers } from './worldmap-net.js';
+import { crownLine, standWans } from './worldmap-wans.js';
+import { restWheel, wheeledOut } from './worldmap-wheel.js';
 
 const BASE = new URL('./vendor/maplibre/', import.meta.url).href;
 const PICK_ZOOM = 18;
@@ -94,6 +98,7 @@ function styleFor(tilesUrl, overture = false) {
     { id: 'links', type: 'line', source: 'links', layout: { 'line-cap': 'round' },
       paint: { 'line-color': gilt, 'line-width': 1.6, 'line-opacity': 0.75, 'line-dasharray': [2, 2] } },
     ...hoopLayers(token('--text', '#E8DFC8'), '#000000'),
+    ...netLayers(token('--text-dim', '#9A8F78')),
     { id: 'core-stem', type: 'line', source: 'core', filter: ['==', ['get', 'kind'], 'stem'], layout: { 'line-cap': 'round' },
       paint: { 'line-color': ['coalesce', ['get', 'hue'], token('--text-dim', '#9A8F78')], 'line-width': 2.4, 'line-opacity': 1, 'line-dasharray': [0, 2.2] } },
     { id: 'core-inner', type: 'line', source: 'core', filter: ['==', ['get', 'kind'], 'inner'], layout: { 'line-cap': 'round' },
@@ -128,7 +133,7 @@ const realFilter = (ids) => ['in', ['id'], ['literal', ids]];
 
 const LABEL_FACE = 'Alegreya Sans';
 
-const { zoom: SITE_ZOOM, pitch: SITE_PITCH, bearing: SITE_BEARING } = SITE_VIEW;
+const { zoom: SITE_ZOOM } = SITE_VIEW;
 
 
 const GRATICULE = (() => {
@@ -189,50 +194,16 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
 
   let sites = [], labels = [], at = '', bounds = null, first = true;
   let stopZoom = SITE_ZOOM;
-  let faced = SITE_BEARING;
+  let boxZoom = null;
+  let topStop = null;
+  const lone = () => sites.length === 1 && !sites[0].direct;
+  let faced = siteAngle().bearing;
   let coreMarks = [], coreKey = '', frameKey = '';
   let aim = null, framing = false, byTurn = false, handed = false, why = '';
   map.on('moveend', () => { if (!framing) aim = null; });
   let flownAt = 0, ownAt = 0;
   let noded = new Set(), hubbed = null;
   const shade = () => { for (const l of labels) l.getElement().hidden = noded.has(l.getElement().dataset.id); standName(labels, hubbed); };
-  function standWans() {
-    const box = (el) => el.getBoundingClientRect();
-    const hit = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > -6 &&
-      Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > -4;
-    const taken = coreMarks.filter((mk) => !mk.wanLine).map((mk) => box(mk.getElement()));
-    const card = document.getElementById('card');
-    if (card?.classList.contains('visible')) taken.push(box(card));
-    for (const c of document.querySelectorAll('.rl-crumb')) taken.push(box(c));
-    for (const c of document.querySelectorAll('.zoom-stack .chrome')) if (c.offsetWidth) taken.push(box(c));
-    const top = (document.getElementById('scenes-list')?.getBoundingClientRect().bottom || 56) + 4;
-    for (const mk of coreMarks.filter((x) => x.wanLine)) {
-      const el = mk.getElement();
-      const w = el.offsetWidth, h = el.offsetHeight;
-      const [a, b] = mk.wanLine;
-      const pa = map.project(a);
-      const pb = map.project(b);
-      const len = Math.hypot(pb.x - pa.x, pb.y - pa.y) || 1;
-      const across = [-(pb.y - pa.y) / len, (pb.x - pa.x) / len];
-      let best = null;
-      for (const nudge of [0, 20, -20, 40, -40]) {
-        for (let i = 1; i <= 48 && !(best && best.cover === 0); i++) {
-          const t = i / 48;
-          const along = map.project([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
-          const p = { x: along.x + across[0] * nudge, y: along.y + across[1] * nudge };
-          if (Math.hypot(p.x - pa.x, p.y - pa.y) < 40) continue;
-          const r = { left: p.x - w / 2, right: p.x + w / 2, top: p.y - h / 2, bottom: p.y + h / 2 };
-          if (r.left < 8 || r.right > innerWidth - 8 || r.top < top || r.bottom > innerHeight - 30) continue;
-          const cover = taken.reduce((sum, q) => sum + (hit(r, q)
-            ? Math.max(0, Math.min(r.right, q.right) - Math.max(r.left, q.left)) * Math.max(0, Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top)) + 1 : 0), 0);
-          if (!best || cover < best.cover) best = { p, r, cover };
-        }
-        if (best && best.cover === 0) break;
-      }
-      if (best) { mk.setLngLat(map.unproject([best.p.x, best.p.y])); taken.push(best.r); } else taken.push(box(el));
-      el.style.visibility = '';
-    }
-  }
   function refit(offset) {
     const rs = coreMarks.filter((mk) => !mk.wanLine).map((mk) => mk.getElement().getBoundingClientRect()).filter((r) => r.width);
     if (!rs.length) return;
@@ -240,7 +211,7 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
     const x0 = Math.min(...rs.map((r) => r.left)) - pad, x1 = Math.max(...rs.map((r) => r.right)) + pad;
     const y0 = Math.min(...rs.map((r) => r.top)) - pad / 2, y1 = Math.max(...rs.map((r) => r.bottom)) + pad / 2;
     const side = Math.abs(offset[0]) * 2;
-    const top = (document.getElementById('scenes-list')?.getBoundingClientRect().bottom || 56) + 8;
+    const top = crownLine() + 8;
     const roomW = Math.max(1, innerWidth - side - 70), roomH = Math.max(1, innerHeight - top - 30);
     const need = Math.max((x1 - x0) / roomW, (y1 - y0) / roomH);
     const inside = x0 >= (offset[0] > 0 ? side : 0) + 60 && x1 <= innerWidth - (offset[0] < 0 ? side : 0) - 8 && y0 >= top && y1 <= innerHeight - 30;
@@ -504,6 +475,8 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
   }
 
   function toAll(jump = false) {
+    if (lone()) { toSite(sites[0].id, jump); return; }
+    if (globeWanted && topStop) { toFrame(topStop.box, topStop.key, jump); return; }
     flownAt = performance.now();
     at = '';
     frameKey = '';
@@ -548,7 +521,10 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
     addNearStates();
     if (view) {
       const to = { center: view.center, zoom: view.zoom, pitch: 0, bearing: 0 };
+      boxZoom = null; stopZoom = lat0(view.zoom, view.center[1]);
+      if (key === topStop?.key || map.getMinZoom() > view.zoom) map.setMinZoom(0);
       if (REDUCED || jump) map.jumpTo(to); else map.flyTo({ ...to, duration: 1100, essential: true });
+      if (key === topStop?.key) map.setMinZoom(Math.max(0, lat0(view.zoom, view.center[1]) - 0.75));
     }
     on.stop?.('');
   }
@@ -557,18 +533,20 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
     const s = sites.find((x) => x.id === id);
     if (!s) return;
     flownAt = performance.now();
-    at = id;
+    at = id; first = false;
     frameAt = ''; frameBox = null;
     globeStop = false; host.classList.remove('wm-globe'); stopSway(); clearNames();
     host.classList.add('wm-at-site');
     for (const [sid, mk] of marks) mk.getElement().classList.toggle('wm-here', sid === id);
     frameKey = s.frame ? JSON.stringify(s.frame) : '';
-    stopZoom = s.frame?.zoom || SITE_ZOOM; handed = false;
+    stopZoom = s.frame?.zoom || SITE_ZOOM; boxZoom = null; handed = false;
+    const { pitch, bearing } = siteAngle();
+    if (lone()) { map.setMinZoom(Math.max(0, stopZoom - 4)); globeFloored = true; }
     if (!host.clientWidth || !host.clientHeight) blind = true;
     room();
-    const to = { center: s.frame?.center || [s.lon, s.lat], zoom: stopZoom, pitch: SITE_PITCH, bearing: SITE_BEARING };
-    faced = SITE_BEARING;
-    if (jump) map.jumpTo(to); else { move(to); if (!REDUCED) aim = { pitch: SITE_PITCH, bearing: SITE_BEARING }; }
+    const to = { center: s.frame?.center || [s.lon, s.lat], zoom: stopZoom, pitch, bearing };
+    faced = bearing;
+    if (jump) map.jumpTo(to); else { move(to); if (!REDUCED) aim = { pitch, bearing }; }
     nameBlocks(s);
     on.stop?.(id);
   }
@@ -690,7 +668,7 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
   }
   if (tilesUrl) map.on('click', 'own-real', (e) => { const p = realOf.get(e.features?.[0]?.id); if (p) pressBlock(p, e); });
   map.on('movestart', (e) => { if (e.originalEvent) handed = true; });
-  map.on('moveend', () => { if (!turnFrom && coreMarks.some((mk) => mk.wanLine)) standWans(); });
+  map.on('moveend', () => { if (!turnFrom && coreMarks.some((mk) => mk.wanLine)) standWans(map, coreMarks); });
   map.on('moveend', () => {
     if (turnFrom || framing || aim) return;
     const b = map.getBearing();
@@ -728,17 +706,16 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
     on.turn?.(turning);
   }
 
-  let wheelAt = 0, upAt = 0;
-  host.addEventListener('wheel', () => { wheelAt = performance.now(); }, { passive: true, capture: true });
+  let outAt = 0, upAt = 0;
+  host.addEventListener('wheel', (e) => { if (e.deltaY > 0) outAt = performance.now(); }, { passive: true, capture: true });
   map.on('zoom', () => {
     const now = performance.now();
-    if (!at || now - wheelAt > 1200 || now - upAt < 900) return;
-    if (map.getZoom() < stopZoom - 0.6) {
-      upAt = now;
-      map.scrollZoom.disable();
-      if (on.out) on.out(); else toAll();
-      setTimeout(() => map.scrollZoom.enable(), REDUCED ? 300 : 1300);
-    }
+    if (boxZoom === null && lone()) return;
+    const stood = at || (frameAt === topStop?.key ? '' : frameAt);
+    if (!wheeledOut({ site: stood, zoom: at ? map.getZoom() : sphereZoom(), stop: boxZoom ?? stopZoom, outAt, flownAt, upAt, now })) return;
+    upAt = now;
+    restWheel(map, REDUCED);
+    if (on.out) on.out(); else toAll();
   });
   let lastZoom = null, lastSphere = null;
   host.addEventListener('wheel', () => { if (map.scrollZoom.isEnabled()) ownAt = performance.now(); }, { passive: true, capture: true });
@@ -751,13 +728,13 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
     const now = performance.now();
     const own = ownAt > flownAt && now - ownAt < 1200;
     if (!frameWheeledToTop({ frame: frameAt, site: at, own, falling, sphere, globe: globeZoom })) return;
-    map.scrollZoom.disable();
+    restWheel(map, REDUCED);
     toAll();
-    setTimeout(() => map.scrollZoom.enable(), REDUCED ? 300 : 1300);
   });
+  host.addEventListener('mousedown', (e) => { if (e.detail > 1 && performance.now() - flownAt < 600) e.stopPropagation(); }, true);
   map.on('dblclick', (e) => {
     if (drawing || turning || e.originalEvent?.target !== map.getCanvas()) return;
-    if (atWide() && on.lands?.()) return;
+    if (performance.now() - flownAt < 600 || (atWide() && on.lands?.())) return;
     map.easeTo({ zoom: map.getZoom() + (e.originalEvent.shiftKey ? -1 : 1), around: e.lngLat,
       duration: REDUCED ? 0 : 300, essential: true });
   });
@@ -783,18 +760,21 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
       const { w, h } = room();
       const padding = { top: Math.min(150, h * 0.2), bottom: Math.min(110, h * 0.15),
         left: Math.min(140, w * 0.12), right: Math.min(160, w * 0.14) };
-      map.fitBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]],
-        { padding, maxZoom: 20.5, pitch: 0, bearing: 0, duration: REDUCED ? 0 : 900, essential: true });
+      const b = [[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]];
+      const fit = { padding, maxZoom: 20.5, pitch: 0, bearing: 0 };
+      boxZoom = map.cameraForBounds(b, fit)?.zoom ?? null;
+      map.fitBounds(b, { ...fit, duration: REDUCED ? 0 : 900, essential: true });
     },
+    angle: () => ({ pitch: map.getPitch(), bearing: map.getBearing() }),
     zoomBy(dir) { ownAt = performance.now(); map.easeTo({ zoom: map.getZoom() + (dir > 0 ? 1 : -1), duration: REDUCED ? 0 : 300, essential: true }); },
     shown(id, on) { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'); },
     turn(want = !turning) { if (!drawing) setTurning(want); return turning; },
     atGlobe,
-    update(list, nextBounds, { globe = false } = {}) {
+    update(list, nextBounds, { globe = false, top = null, asking = false } = {}) {
       const moved = JSON.stringify(nextBounds) !== JSON.stringify(bounds);
       sites = list; bounds = nextBounds;
-      const turned = Boolean(globe) !== globeWanted;
-      globeWanted = Boolean(globe);
+      const turned = Boolean(globe) !== globeWanted || (top?.key || '') !== (topStop?.key || '');
+      globeWanted = Boolean(globe); topStop = top;
       setGlobe(globeWanted);
       const seen = new Set();
       for (const s of list) {
@@ -829,11 +809,10 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
       const gone = Boolean(at) && !seen.has(at);
       if (gone) toAll();
       if (at) nameBlocks(sites.find((x) => x.id === at));
-      if (!at && !gone && (first || turned || (moved && !frameAt))) {
-        const jump = first;
+      if (!at && !gone && !(first && asking) && (first || turned || (moved && !frameAt))) {
+        const jump = first || !host.classList.contains('wm-ready');
         first = false;
-        const one = sites.length === 1 && !sites[0].direct;
-        if (jump && one) toSite(sites[0].id, true); else toAll(jump);
+        toAll(jump);
         if (jump) map.once('idle', () => host.classList.add('wm-ready'));
       }
       paintOwn();
@@ -956,7 +935,7 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
         try { map.easeTo({ ...to, duration: REDUCED ? 0 : going ? 1100 : 700, essential: true }); }
         finally { framing = false; }
         aim = going && map.isMoving() ? going : null;
-        const tilted = !going && Math.abs(map.getPitch() - SITE_PITCH) > 8;
+        const tilted = !going && Math.abs(map.getPitch() - siteAngle().pitch) > 8;
         if (tilted) {
           const mine = key;
           const later = () => { if (coreKey === mine) refit(f.offset || [0, 0]); };
@@ -968,12 +947,13 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
       map.getSource('reach')?.setData({ type: 'FeatureCollection', features: (spec.reach || []).map((r) => (
         { type: 'Feature', properties: { names: (r.names || []).join(', ') }, geometry: { type: 'Polygon', coordinates: [reachRing(r.at, r.m)] } })) });
       map.getSource('core')?.setData({ type: 'FeatureCollection',
-        features: [...(spec.stems || []).map((l) => line(l.line || l, 'stem', hex(l.hue))),
+        features: [...netFeatures(spec.net), ...(spec.stems || []).map((l) => line(l.line || l, 'stem', hex(l.hue))),
           ...(spec.hoops || []).map((l) => line(l, 'hoop')), ...spec.inner.map((l) => line(l, 'inner')),
           ...spec.wan.map((w) => line(w.line, 'wan', hex(w.hue)))] });
       noded = new Set([...spec.items.filter((n) => n.kind === 'building').map((n) => n.id), ...(spec.quiet || [])]);
       hubbed = spec.hub || null; shade();
       coreMarks = [
+        ...(spec.net?.areas || []).map((a) => new m.Marker({ element: netLabel(a), anchor: 'center' }).setLngLat(a.at).addTo(map)),
         ...spec.items.map((n) => {
           if (n.kind === 'building') {
             const el = document.createElement('div');
@@ -1016,7 +996,7 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
       ];
       refocus(coreMarks, had);
       const mine = coreKey;
-      const settle = () => { if (coreKey === mine) standWans(); };
+      const settle = () => { if (coreKey === mine) standWans(map, coreMarks); };
       if (map.isMoving()) map.once('moveend', settle); else requestAnimationFrame(settle);
     },
     links(list) {

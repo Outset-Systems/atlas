@@ -64,7 +64,7 @@ export function placeTable() {
 addEventListener('atlas:admin-at', (e) => {
   const d = e.detail || {};
   if (d.ground === 'picture') return;
-  placeStop = { key: String(d.key || ''), country: String(d.country || ''), state: String(d.state || ''), site: String(d.site || '') };
+  placeStop = { key: String(d.key || ''), country: String(d.country || ''), state: String(d.state || ''), site: String(d.site || ''), top: String(d.top || '') };
   paintBar();
 });
 function placeNow() {

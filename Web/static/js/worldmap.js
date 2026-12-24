@@ -2,18 +2,21 @@
 import { A, $, esc, canAdminWrite } from './config.js';
 import { watchNodes } from './decoys.js';
 import { kevNodes } from './threats-marks.js';
-import { SHOWN_LAYERS, devOf, devicesShown } from './rail-model.js';
+import { HIDDEN_KEY, SHOWN_LAYERS, TILE_LAYERS, devOf, devicesShown, hiddenFrom } from './rail-model.js';
 import { headlineOf, lineage, premiseIndex, showsByCollection, standsAt, under } from './premises-model.js';
 import { openPremise, premiseScope, sheetFor, siteInBand, standAt, standHome, standIn } from './premises.js';
 import {
   HOME_SITE, blockHead, boxFromCorners, buildingItems, coreGroups, degreeLabel, fitSites, footprintFields, footprintOf, footprintRing, frameBoxOk, globeApplies, greatArc, groundSeen, impliedSite,
-  SITE_VIEW, labelSides, realBlocks, siteBlocks, siteBounds, siteCore, siteLinks, sitesWithout, spotsInBox, spotsInShape, worldSites,
+  SITE_VIEW, labelSides, realBlocks, siteBlocks, siteBounds, siteCore, siteLinks, sitesWithout, spotsInBox, spotsInShape, spreadKm, worldSites,
 } from './worldmap-model.js';
 import { aboveShows, treeFitted, waysOut, wifiReach } from './worldmap-tree.js';
 import { foldMark, foldRing, noFolds, siteWatch } from './worldmap-ring.js';
 import { hungFrom, hungIn } from './worldmap-hearts.js';
+import { floorNetwork } from './worldmap-net.js';
+import { siteAngle, tiltButton } from './worldmap-angle.js';
+import { dressCard, linger } from './worldmap-fades.js';
+import { crownLine } from './worldmap-wans.js';
 import { mountGround } from './worldmap-ground.js';
-import { HIDDEN_KEY, TILE_LAYERS, hiddenFrom } from './rail-model.js';
 import { overviewLayered } from './views.js';
 import { mayEditMap, stateOf } from './config.js';
 import { heardOf } from './unheard.js'; import { TAGS_CHANGED, tagHTML, tagSentence } from './upstream-tags.js';
@@ -42,7 +45,7 @@ function tree() {
 }
 
 function room() {
-  const top = ($('scenes-list')?.getBoundingClientRect().bottom || 56) + 96;
+  const top = crownLine() + 96;
   return { left: 130, top, right: Math.max(360, innerWidth - 220), bottom: Math.max(top + 120, innerHeight - 110) };
 }
 
@@ -51,20 +54,31 @@ let groundFailed = false;
 let groundLate = false;
 const GROUND_WAIT_MS = 6000;
 let netOn = false;
-let globeLinksOff = false;
+let globeLinksOff = false, floorNetOff = false;
 const atGlobeStop = () => Boolean(ground && !layer?.hidden && (ground.atGlobe() || ground.frame()));
-const linksShown = () => (atGlobeStop() ? !globeLinksOff : netOn);
+const fromAbove = () => Boolean(ground?.at() && (inside || above));
+const onFloor = () => fromAbove() && Boolean(inside || !buildingsUnder(tree().ix, above).length);
+const linksShown = () => (atGlobeStop() ? !globeLinksOff : onFloor() ? !floorNetOff : netOn);
 let shownSites = [], shownGlobe = false;
-let admin = null, tableAsked = false;
+let admin = null, tableAsked = false, tableDue = false;
 function askTable() {
   if (tableAsked) return;
-  tableAsked = true;
+  tableAsked = tableDue = true;
+  const answered = () => { if (tableDue) { tableDue = false; paint(); } };
+  setTimeout(answered, 3000);
   Promise.all([import('./admin.js'), import('./admin-model.js'), import('./admin-stop-model.js')])
     .then(([a, m, st]) => { admin = { ...a, ...m, ...st }; return a.adminTable(); })
     .then((t) => { if (t) tellStop(); })
-    .catch(() => {   });
+    .catch(() => {   })
+    .finally(answered);
 }
+const ONE_COUNTRY_KM = 9000;
 const tableNow = () => (shownGlobe && admin ? admin.adminNow() : null);
+function topStop() {
+  const key = tableNow() ? admin.topKey(tableNow(), shownSites) : '';
+  const box = key ? admin.adminBox(tableNow(), key, shownSites) : null;
+  return frameBoxOk(box) ? { key, box } : null;
+}
 function goFrame(key) {
   const t = tableNow();
   const box = t && key ? admin.adminBox(t, key, shownSites) : null;
@@ -75,19 +89,31 @@ function goFrame(key) {
   return ground.frame() === key;
 }
 function goUp() {
-  if (!ground) return;
-  const t = tableNow(), site = ground.at();
-  const up = t ? admin.upKey(t, site ? { site: shownSites.find((s) => s.id === site) || null } : { key: ground.frame() }) : '';
-  if (up && goFrame(up)) return;
-  const above = up ? admin.upKey(t, { key: up }) : '';
-  if (!above || !goFrame(above)) ground.toAll();
+  const t = tableNow(), site = ground?.at(), key = ground?.frame(), top = topStop()?.key || '';
+  if (site ? shownSites.length === 1 : !key || key === top) return false;
+  const up = t ? admin.upKey(t, site ? { site: shownSites.find((s) => s.id === site) || null } : { key }) : '';
+  if (up && up !== top && goFrame(up)) return true;
+  const over = up && up !== top ? admin.upKey(t, { key: up }) : '';
+  if (!over || over === top || !goFrame(over)) ground.toAll();
+  return true;
+}
+function goBack() {
+  if (inside) { leaveBuilding(); return true; }
+  if (above) { const site = above; above = ''; facing = siteAngle().bearing; ground.toSite(site); paint(); return true; }
+  return goUp();
+}
+function flip() {
+  const site = ground?.at();
+  if (!site || fromAbove()) { goBack(); return; }
+  const own = buildingsUnder(tree().ix, site);
+  if (own.length === 1) enterBuilding(own[0].id); else siteFromAbove(site);
 }
 let toldStop = '', retell = false;
 function tellStop() {
   const t = tableNow();
   if (!ground || !t) return;
   const site = ground.at();
-  const detail = { ...admin.stopDetail(t, site ? { site: shownSites.find((s) => s.id === site) || { id: site } } : { key: ground.frame() }),
+  const detail = { ...admin.stopDetail(t, site ? { site: shownSites.find((s) => s.id === site) || { id: site } } : { key: ground.frame() }, topStop()?.key || ''),
     ground: 'world' };
   const said = JSON.stringify(detail);
   if (said === toldStop) return;
@@ -137,7 +163,7 @@ function enterBuilding(id) {
   if (!site) return;
   shutCard();
   fanned = ''; inHome = false;
-  inside = id; boxed = '';
+  inside = id; boxed = ''; above = '';
   openBuildings = new Set([id]);
   unfolded = site;
   paint();
@@ -146,14 +172,14 @@ let above = '';
 function siteFromAbove(id) {
   const { ix } = tree();
   const s = ix.byId.get(id);
-  if (!ground || s?.level !== 'site' || buildingsUnder(ix, id).length) return false;
+  if (!ground || s?.level !== 'site') return false;
   if (above === id) {
-    above = ''; facing = SITE_VIEW.bearing; ground.toSite(id, true);
+    above = ''; facing = siteAngle().bearing; ground.toSite(id, true);
     dispatchEvent(new CustomEvent('atlas:see-ground', { detail: { ground: 'picture' } }));
     return true;
   }
-  const ring = blocksOf(ix, s).find((f) => f.properties.id === id)?.geometry?.coordinates?.[0];
-  if (!ring) return false;
+  const ring = blocksOf(ix, s).flatMap((f) => f.geometry?.coordinates?.[0] || []);
+  if (!ring.length) return false;
   above = id;
   ground.toBox(ring);
   paint();
@@ -165,7 +191,7 @@ function leaveBuilding() {
   shutCard();
   inside = ''; boxed = '';
   openBuildings = new Set();
-  facing = SITE_VIEW.bearing;
+  facing = siteAngle().bearing;
   if (ground && site) ground.toSite(site);
   paint();
 }
@@ -178,43 +204,14 @@ function buildingAgain() {
   lingerToPlan();
   openPremise(floor.id, { exact: true });
 }
-let lingerTick = 0;
-function lingerToPlan() {
-  if (!layer || layer.hidden) return;
-  layer.classList.add('wm-linger');
-  const since = Date.now();
-  clearInterval(lingerTick);
-  lingerTick = setInterval(() => {
-    if (!document.body.classList.contains('region-open') && Date.now() - since < 2000) return;
-    clearInterval(lingerTick); lingerTick = 0;
-    layer.classList.remove('wm-linger');
-  }, 40);
-}
-let cardFade = 0, fadeEnd = null;
-function dressCard(on) {
-  const cl = document.body.classList;
-  const card = $('card');
-  clearTimeout(cardFade);
-  if (fadeEnd) { card?.removeEventListener('transitionend', fadeEnd); fadeEnd = null; }
-  if (on) { cl.add('world-card'); return; }
-  if (!cl.contains('world-card')) return;
-  if (A.cardOpen?.() || !card) { cl.remove('world-card'); return; }
-  const undress = () => {
-    clearTimeout(cardFade);
-    if (fadeEnd) { card.removeEventListener('transitionend', fadeEnd); fadeEnd = null; }
-    if (!(cardHere && A.cardOpen?.())) cl.remove('world-card');
-  };
-  fadeEnd = (e) => { if (e.target === card && e.propertyName === 'opacity') undress(); };
-  card.addEventListener('transitionend', fadeEnd);
-  cardFade = setTimeout(undress, 1200);
-}
-let facing = SITE_VIEW.bearing;
+const lingerToPlan = () => linger(layer);
+let facing = siteAngle().bearing;
 const ONE_ZOOM = 0.6;
 function buildingsUnder(ix, id) { return (ix.children.get(id) || []).filter((p) => p.level === 'building'); }
-function siteView(s, bearing = SITE_VIEW.bearing) {
+function siteView(s, bearing = siteAngle().bearing) {
   const { ix } = tree();
   const one = buildingsUnder(ix, s.id).length <= 1;
-  return { ...SITE_VIEW, bearing, zoom: SITE_VIEW.zoom + (one ? ONE_ZOOM : 0) };
+  return { ...SITE_VIEW, pitch: above === s.id ? 0 : siteAngle().pitch, bearing, zoom: SITE_VIEW.zoom + (one ? ONE_ZOOM : 0) };
 }
 const quiet = (n) => ['', 'healthy'].includes(heardOf(n.id) || '');
 function siteTree(s, sites, state = { open: openBuildings, item: openItem, folds: openFolds }, side = {}, view = siteView(s, facing)) {
@@ -281,8 +278,10 @@ function coreSpec(sites) {
     if (box) {
       const core = siteCore(ix, where, A.DATA?.nodes, A.DATA?.routes, s.id, sites, asked());
       const { items: held, inner } = buildingItems(ix, where, A.DATA?.nodes, A.DATA?.routes, boxId, core.items);
-      const spots = box.shape ? spotsInShape(box.shape, held.length) : spotsInBox(box.geometry.coordinates[0], held.length);
-      const at = new Map(held.map((n, i) => [n.id, spots[i]]));
+      const net = linksShown() ? floorNetwork(box, held, { inner, nodes: A.DATA?.nodes, routes: A.DATA?.routes, zones: A.DATA?.zones,
+        inside: (id) => under(ix, where.get(id), boxId) }) : null;
+      const spots = net ? [] : box.shape ? spotsInShape(box.shape, held.length) : spotsInBox(box.geometry.coordinates[0], held.length);
+      const at = net ? net.spots : new Map(held.map((n, i) => [n.id, spots[i]]));
       sayHung({ full: false, next: 'all', bare: Boolean(openItem) && !hungFrom(A.DATA, openItem, new Set(core.items.map((n) => n.id))).placed });
       return {
         items: held.map((n) => {
@@ -293,7 +292,8 @@ function coreSpec(sites) {
             dot: st && DOT[st] ? `<span class="svc-health ${DOT[st]}"></span>` : '' };
         }),
         stems: [],
-        inner: inner.filter(([a, b]) => at.has(a) && at.has(b)).map(([a, b]) => [at.get(a), at.get(b)]),
+        net: net && { areas: net.areas, lines: net.lines },
+        inner: net ? [] : inner.filter(([a, b]) => at.has(a) && at.has(b)).map(([a, b]) => [at.get(a), at.get(b)]),
         wan: [],
         frame: null,
         quiet: blocks.map((f) => f.properties.id),
@@ -371,7 +371,7 @@ addEventListener('atlas:tree-split', (e) => {
   if (inside || above) { ringAgain(atSite); pressTree('item', id); spread = 'all'; } else spread = hung.next;
   paint();
 });
-function ringAgain(site) { arrive(site); facing = SITE_VIEW.bearing; ground.toSite(site); }
+function ringAgain(site) { arrive(site); facing = siteAngle().bearing; ground.toSite(site); }
 let zone = '';
 try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch {   }
 function enterHome() { inHome = true; fanned = ''; paint(); }
@@ -401,7 +401,7 @@ function startGround() {
       open: (id) => {
         if (id === HOME_SITE) { enterHome(); return; }
         if (tree().ix.byId.get(id)?.level === 'building') { if (inside === id) buildingAgain(); else enterBuilding(id); return; }
-        if (siteFromAbove(id)) return;
+        if (!buildingsUnder(tree().ix, id).length && siteFromAbove(id)) return;
         openPremise(id, { exact: false });
       },
       name: (id) => {
@@ -413,7 +413,7 @@ function startGround() {
       again: (site) => { if (site === atSite) { foldSite(); } },
       stop: (site) => {
         if (site !== atSite) {
-          facing = SITE_VIEW.bearing;
+          facing = siteAngle().bearing;
           const keep = inside && siteOfBuilding(inside) === site ? inside : '';
           arrive(site);
           if (keep) { inside = keep; openBuildings = new Set([keep]); }
@@ -423,12 +423,12 @@ function startGround() {
         if (site && wanted) { const id = wanted; wanted = ''; if (openItem !== id) pressTree('item', id); } },
       land: (lat, lon) => {
         const t = tableNow();
-        if (!t || !ground || ground.at()) return;
+        if (!t || !ground || ground.at() || goUp()) return;
         const key = admin.landKey(t, ground.frame(), lat, lon);
-        if (key) goFrame(key);
+        if (key && admin.underTop(t, key, topStop()?.key || '', shownSites)) goFrame(key);
       },
       lands: () => Boolean(tableNow()),
-      out: () => goUp(),
+      out: () => goBack(),
       turn: (on) => dressColumn(on),
       turned: (bearing) => { facing = bearing; if (atSite && unfolded === atSite) paint(); },
       real: (hits) => {
@@ -550,7 +550,7 @@ function paintOnce() {
   standHome(can && home ? home.name : '', inHome);
   const on = can && !inHome && !premiseScope() && !A.inRegion?.() &&
     !cl.contains('in-sky') && !cl.contains('depths') && !(A.cardOpen?.() && !cardHere);
-  dressCard(on && cardHere);
+  dressCard(on && cardHere, () => cardHere);
   const couldBefore = document.body.classList.contains('world-can');
   document.body.classList.toggle('world-can', can && !premiseScope());
   document.body.classList.toggle('world-under', can && Boolean(premiseScope() || A.inRegion?.()));
@@ -558,7 +558,7 @@ function paintOnce() {
   layer.hidden = !on;
   if (!on) sayHung();
   if (on && !was) retell = true;
-  document.body.classList.toggle('wm-above', on && Boolean(ground) && Boolean(above) && ground.at() === above);
+  document.body.classList.toggle('wm-above', on && Boolean(ground) && Boolean(above) && ground.at() === above && !buildingsUnder(ix, above).length);
   if (A.DATA) document.body.classList.remove('world-first');
   document.body.classList.toggle('world-open', on);
   if (was !== on || couldBefore !== (can && !premiseScope())) dispatchEvent(new CustomEvent('atlas:world', { detail: { open: on } }));
@@ -615,13 +615,13 @@ function paintOnce() {
   shownSites = sites; shownGlobe = globe;
   if (globe && ground) askTable();
   if (retell && ground) { retell = false; toldStop = ''; tellStop(); }
-  const joined = linksShown() ? siteLinks(ix, where, A.DATA?.routes, sites) : [];
+  const joined = linksShown() && !onFloor() ? siteLinks(ix, where, A.DATA?.routes, sites) : [];
   const emptyNote = emptySiteNote(sites);
   const linkLines = joined.map((l) => {
     const a = at.get(l.a), b = at.get(l.b);
     return a && b ? `<line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}"/>` : '';
   }).join('');
-  const netNote = netOn && !joined.length && sites.length > 1
+  const netNote = netOn && !onFloor() && !joined.length && sites.length > 1
     ? '<p class="wm-note wm-note-net">No route on this map joins one site to another.</p>' : '';
   flat.innerHTML =
     `<svg class="wm-ground" width="${innerWidth}" height="${innerHeight}" aria-hidden="true"><g class="wm-lines">${lines}</g>` +
@@ -644,7 +644,7 @@ function paintOnce() {
         watch: s.implied ? '' : siteWatch(watch, ix, where, s.id),
         kev: !s.implied && siteKev(ix, where, s.id),
         direct: Boolean(s.implied), blocks: s.implied ? [] : blocksOf(ix, s), frame: siteFrame(s, sites) };
-    }), siteBounds(sites), { globe });
+    }), siteBounds(sites), { globe, top: topStop(), asking: tableDue && !wantSite && !inside && spreadKm(sites) < ONE_COUNTRY_KM });
     if (wantSite) {
       const to = wantSite; wantSite = '';
       if (ground.at() !== to && sites.some((x) => x.id === to)) { ground.toSite(to); return; }
@@ -686,10 +686,8 @@ layer?.addEventListener('click', (e) => {
     return;
   }
   if (fanned && !e.target.closest('.wm-fan')) { fanned = ''; paint(); return; }
-  if (!ground?.at() || dragged || e.target.closest('.wm-fan, button, a')) return;
-  if (inside) { leaveBuilding(); return; }
-  if (above) { const site = above; above = ''; facing = SITE_VIEW.bearing; ground.toSite(site); paint(); return; }
-  ground.toAll();
+  if (!ground?.at() || dragged || e.detail > 1 || e.target.closest('.wm-fan, button, a')) return;
+  if (cardHere && A.cardOpen?.()) { shutCard(); paint(); } else goBack();
 });
 let downAt = null, dragged = false;
 layer?.addEventListener('pointerdown', (e) => { downAt = { x: e.clientX, y: e.clientY }; dragged = false; }, true);
@@ -758,16 +756,29 @@ addEventListener('atlas:find-node', (e) => {
 addEventListener('atlas:watch', () => paint());
 addEventListener('atlas:kev', () => paint());
 addEventListener('atlas:devices', () => paint());
-addEventListener('atlas:world-net', () => { if (atGlobeStop()) globeLinksOff = !globeLinksOff; else netOn = !netOn; paint(); dispatchEvent(new CustomEvent('atlas:world', { detail: { open: !layer.hidden } })); });
+const netAt = () => (atGlobeStop() ? 'globe' : onFloor() ? 'floor' : 'site');
+const looksDown = () => netAt() === 'site' && Boolean(ground?.at()) && shownSites.length === 1 && buildingsUnder(tree().ix, ground.at()).length < 2;
+function setNet(where, on) { if (where === 'globe') globeLinksOff = !on; else if (where === 'floor') floorNetOff = !on; else netOn = on; }
+let lent = 'site';
+addEventListener('atlas:world-net', (e) => {
+  const want = e.detail?.want; if (want) lent = netAt();
+  if (want !== undefined) setNet(lent, want); else if (looksDown()) { floorNetOff = false; flip(); } else setNet(netAt(), !linksShown());
+  paint(); dispatchEvent(new CustomEvent('atlas:world', { detail: { open: !layer.hidden } })); });
 let turnOn = false;
+const dressTilt = tiltButton($('btn-tilt'), {
+  state: () => ({ site: Boolean(ground?.at()), above: fromAbove(), now: ground?.angle() }), flip,
+  changed: () => { if (ground?.at() && !fromAbove()) ringAgain(ground.at()); },
+});
 function dressColumn(turning) {
   if (turning !== undefined) turnOn = turning;
   const world = Boolean(layer && !layer.hidden);
   const net = $('btn-net'), rot = $('btn-rotate');
   net?.classList.toggle('lit', world ? linksShown() : Boolean(A.netOn?.()));
   net?.setAttribute('title', !world ? 'Show the network layer (N)'
-    : atGlobeStop() && linksShown() ? 'Hide the links between sites' : 'Show the links between sites');
+    : onFloor() ? `${linksShown() ? 'Hide' : 'Show'} the networks here`
+    : looksDown() ? 'Look straight down on the networks here' : `${atGlobeStop() && linksShown() ? 'Hide' : 'Show'} the links between sites`);
   rot?.classList.toggle('lit', world && turnOn);
+  dressTilt({ site: world && Boolean(ground?.at()), above: fromAbove() });
   for (const id of ['btn-zoom-in', 'btn-zoom-out', 'btn-rotate', 'btn-fit']) { const b = $(id); if (b) b.disabled = world && !ground; }
   rot?.setAttribute('aria-pressed', String(world && turnOn));
 }
@@ -922,7 +933,7 @@ pick.go?.addEventListener('click', () => {
       await Editor.apply([{ op: 'upsert', section: 'premises', id: s.id, body }], `${s.name} stood on its building (MAP EDITOR)`);
       A.showToast?.(`${s.name} stands on its building now.`);
       delete pick.say.dataset.busy;
-      ground?.toSite(s.id);
+      if (ground) ringAgain(s.id);
       paintPick();
     } catch (err) {
       delete pick.say.dataset.busy;
@@ -937,6 +948,7 @@ addEventListener('atlas:ground-seen', () => { paint(); A.measureWorld?.(); });
 addEventListener('atlas:top', () => {
   fanned = ''; inHome = false;
   arrive('');
+  atSite = '';
   if (ground) ground.toAll(); else paint();
 });
 addEventListener('atlas:admin-stop', (e) => {
@@ -974,12 +986,11 @@ addEventListener('keydown', (e) => {
   }
   if (A.sceneOpen || A.cardOpen?.() || document.getElementById('palette')?.classList.contains('open')
     || document.querySelector('.ov-up-detail') || document.body.classList.contains('ov-band-up')) return;
-  if (!ground?.at() && !ground?.frame() && !fanned) return;
   if (e.target.closest?.('input, textarea, select, [contenteditable="true"], .pm-menu')) return;
-  e.preventDefault();
-  e.stopImmediatePropagation();
-  if (inside) { leaveBuilding(); return; }
-  if (ground?.at() || ground?.frame()) { goUp(); return; }
+  const took = dressTilt.shut() || goBack();
+  if (!took && !fanned) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  if (took) return;
   const was = fanned;
   fanned = '';
   paint();

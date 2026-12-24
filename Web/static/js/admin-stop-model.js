@@ -24,8 +24,18 @@ export function upKey(table, { site = null, key = '' } = {}) {
   return key ? adminUp(table, key, {}) : '';
 }
 
-export function stopDetail(table, { site = null, key = '' } = {}) {
-  const none = { key: '', country: '', state: '', site: '' };
+export function topKey(table, sites) {
+  const at = (Array.isArray(sites) ? sites : []).map((s) => sitePlace(table, s));
+  const { country = '', state = '' } = at[0] || {};
+  if (!isCountry(table, country) || at.some((p) => p.country !== country)) return '';
+  return state && adminName(table, state) && at.every((p) => p.state === state) ? state : country;
+}
+
+export const underTop = (table, key, top, sites) => (!top || (key !== top && adminUp(table, key, {}) === top)) &&
+  (Array.isArray(sites) ? sites : []).some((s) => { const p = sitePlace(table, s); return p.country === key || p.state === key; });
+
+export function stopDetail(table, { site = null, key = '' } = {}, top = '') {
+  const none = { key: '', country: '', state: '', site: '', ...(top ? { top } : {}) };
   if (site && typeof site.id === 'string') {
     const p = table ? sitePlace(table, site) : { country: '', state: '' };
     return { ...none, country: p.country, state: p.state, site: site.id };

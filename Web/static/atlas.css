@@ -94,13 +94,13 @@
 }
 
 :root[data-scheme-pick="light"] :is(#scenes-list, .scene-home, .chrome, .rl-crumbs, .rl-locator, .rl-hint,
-                                    #view-menu, .band-menu, .view-strip, .scene-more, #index-drawer, #map-drawer, .zoom-stack, .cs-band, .ov-band-edge),
+                                    #view-menu, .band-menu, .view-strip, .scene-more, #index-drawer, #map-drawer, .zoom-stack, .cs-band),
 :root[data-scheme-pick="auto"] body.in-sky:not(.deck, .phone) :is(#scenes-list, .scene-home, .chrome, .rl-crumbs, .rl-locator, .rl-hint,
-                                    #view-menu, .band-menu, .view-strip, .scene-more, #index-drawer, #map-drawer, .zoom-stack, .cs-band, .ov-band-edge),
+                                    #view-menu, .band-menu, .view-strip, .scene-more, #index-drawer, #map-drawer, .zoom-stack, .cs-band),
 :root[data-scheme-pick="auto"][data-scheme="light"] body:not(.in-sky, .depths) :is(#scenes-list, .scene-home, .chrome, .rl-crumbs, .rl-locator, .rl-hint,
-                                    #view-menu, .band-menu, .view-strip, .scene-more, #index-drawer, #map-drawer, .zoom-stack, .cs-band, .ov-band-edge),
+                                    #view-menu, .band-menu, .view-strip, .scene-more, #index-drawer, #map-drawer, .zoom-stack, .cs-band),
 :root[data-scheme-pick="auto"][data-scheme="light"] body:is(.deck, .phone) :is(#scenes-list, .scene-home, .chrome, .rl-crumbs, .rl-locator, .rl-hint,
-                                    #view-menu, .band-menu, .view-strip, .scene-more, #index-drawer, #map-drawer, .zoom-stack, .cs-band, .ov-band-edge) {
+                                    #view-menu, .band-menu, .view-strip, .scene-more, #index-drawer, #map-drawer, .zoom-stack, .cs-band) {
   --hue-on-ground: 40%;   
   --abyss: #d6dae0;
   --surface: #c5cad2;
@@ -4690,7 +4690,7 @@ body:not(.world-open) #btn-rotate { display: none; }
 body:not(.world-open):not(.world-under) #btn-fit { display: none; }
 body.world-under #card.card-left { --card-clear: 334px; }
 body.world-under .floor-stack { top: calc(var(--crown-clear) + 208px); }
-body.world-open #card.card-left { --card-clear: 386px; }
+body.world-open #card.card-left { --card-clear: 438px; }
 .wm-turning, .wm-turning canvas { cursor: ew-resize; touch-action: none; }
 .zoom-stack .chrome:disabled { opacity: 0.4; cursor: default; }
 body.world-first .world-map[hidden] { display: block !important; }
