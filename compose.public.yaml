@@ -17,7 +17,7 @@ services:
   atlas:
     # Published image. Set ATLAS_TAG in .env to pin or move to another release.
     # To build from this checkout instead, use compose.dev.yaml.
-    image: ghcr.io/outset-systems/atlas:${ATLAS_TAG:-0.2.0-dev.127}
+    image: ghcr.io/outset-systems/atlas:${ATLAS_TAG:-0.2.0-dev.128}
     restart: unless-stopped
 
     # Loopback only. Put a reverse proxy with TLS in front to reach it from

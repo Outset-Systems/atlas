@@ -3,6 +3,7 @@ import { A, REDUCED, esc } from './config.js'; import { dressLabel, labelSize, p
 import { BLOCK_MAX_M, SITE_VIEW, blockHead, blockUnsure, findBuildings, frameBoxOk, frameView, frameWheeledToTop, globeMargin, globeView, inRing, ownFilters, reachRing, swayAmplitude, swayLon, SWAY_PERIOD_S, tilesNeeded } from './worldmap-model.js';
 import { hoopLayers, refocus, standName } from './worldmap-ring.js';
 import { siteAngle } from './worldmap-angle.js';
+import { linkFeatures, linkLayers, postMarks } from './worldmap-links.js';
 import { crownLine, standWans } from './worldmap-wans.js';
 import { restWheel, wheeledOut } from './worldmap-wheel.js';
 
@@ -94,8 +95,7 @@ function styleFor(tilesUrl, overture = false) {
     { id: 'reach-edge', type: 'line', source: 'reach', paint: { 'line-color': token('--tone-info', '#7FB0C4'), 'line-width': 1.4, 'line-opacity': 0.8, 'line-dasharray': [3, 2] } },
     { id: 'draft-fill', type: 'fill', source: 'draft', paint: { 'fill-color': gilt, 'fill-opacity': 0.22 } },
     { id: 'draft-edge', type: 'line', source: 'draft', paint: { 'line-color': gilt, 'line-width': 2 } },
-    { id: 'links', type: 'line', source: 'links', layout: { 'line-cap': 'round' },
-      paint: { 'line-color': gilt, 'line-width': 1.6, 'line-opacity': 0.75, 'line-dasharray': [2, 2] } },
+    ...linkLayers(gilt, abyss),
     ...hoopLayers(token('--text', '#E8DFC8'), '#000000'),
     { id: 'core-stem', type: 'line', source: 'core', filter: ['==', ['get', 'kind'], 'stem'], layout: { 'line-cap': 'round' },
       paint: { 'line-color': ['coalesce', ['get', 'hue'], token('--text-dim', '#9A8F78')], 'line-width': 2.4, 'line-opacity': 1, 'line-dasharray': [0, 2.2] } },
@@ -550,6 +550,7 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
   }
 
 
+  const posts = postMarks(m, map, (id) => on.post?.(id));
   function nameBlocks(s) {
     for (const l of labels) l.remove();
     labels = (looked(s.id) ? s.blocks || [] : []).filter((f) => f.properties.id !== s.id).map((f) => {
@@ -996,9 +997,9 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
       const settle = () => { if (coreKey === mine) standWans(map, coreMarks); };
       if (map.isMoving()) map.once('moveend', settle); else requestAnimationFrame(settle);
     },
-    links(list) {
-      map.getSource('links')?.setData({ type: 'FeatureCollection',
-        features: list.map((line) => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: line } })) });
+    links(net, globe) {
+      map.getSource('links')?.setData({ type: 'FeatureCollection', features: linkFeatures(net.ends, net.bundles, globe) });
+      posts(net.hosts);
     },
     resize() {
       const w = host.clientWidth, h = host.clientHeight;

@@ -925,3 +925,27 @@ body:not(.world-open) #btn-tilt { display: none; }
 .tilt-menu > button:disabled { opacity: 0.45; cursor: default; }
 .tilt-hint { margin: 0; padding: 6px 14px 8px; max-width: 230px; font: 400 0.8rem/1.35 'Alegreya Sans', sans-serif; color: var(--text-dim); }
 .tilt-hint[hidden] { display: none; }
+#picture-sites .ps-links line.ps-bed { stroke: var(--abyss); stroke-width: calc(var(--bed) * 1px / var(--psk, 1)); opacity: 0.6; stroke-dasharray: none; }
+#picture-sites .ps-links line.ps-net {
+  stroke: var(--net, var(--gilt)); stroke-width: calc(2px / var(--psk, 1)); opacity: 1; stroke-dasharray: none;
+  transform: translate(calc(var(--ox) * 1px / var(--psk, 1)), calc(var(--oy) * 1px / var(--psk, 1)));
+}
+#picture-sites .ps-links line.ps-way { stroke-dasharray: calc(6px / var(--psk, 1)) calc(4px / var(--psk, 1)); }
+#viewport.press-land:not(.dragging) { cursor: pointer; }
+.net-key {
+  position: fixed; left: 50%; bottom: 46px; transform: translateX(-50%); z-index: 940; pointer-events: none;
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; width: max-content; max-width: min(92vw, 860px); padding: 8px 16px;
+  background: var(--crumb-glass); border: 1px solid rgba(var(--gilt-rgb), 0.35); border-radius: 8px; box-shadow: var(--crumb-shadow);
+  font: 500 0.85rem/1.3 'Alegreya Sans', sans-serif; color: var(--text);
+}
+@media (max-height: 760px) { .net-key { bottom: 24px; padding: 5px 14px; } }   
+.net-key[hidden], body.world-open .nk-picture, body:not(.world-open) .nk-world { display: none; }
+body:has(.rl-hint.on) .nk-picture, body:is(.in-sky, .depths) .nk-picture { display: none; }   
+.nk-one { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.nk-line { width: 20px; border-top: 3px solid var(--nk, var(--gilt)); }
+.nk-line.nk-way { border-top-style: dashed; }
+.wm-post { display: flex; align-items: center; gap: 8px; padding: 6px 10px 6px 0; background: none; border: 0; cursor: pointer; pointer-events: auto; }
+.wm-post-mark { box-sizing: border-box; width: 22px; height: 22px; border-radius: 50%; border: 2px dashed var(--post, var(--gilt)); background: var(--crumb-glass); }
+.wm-post-name { font: 600 0.8rem/1.3 'Cinzel', serif; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text); text-shadow: 0 0 3px var(--abyss), 0 1px 5px var(--abyss); }
+.wm-post:is(:hover, :focus-visible) .wm-post-name { color: var(--gilt-bright); }
+.wm-post:focus-visible { outline: 2px solid var(--gilt-bright); outline-offset: 2px; border-radius: 4px; }

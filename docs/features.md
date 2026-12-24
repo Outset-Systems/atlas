@@ -64,9 +64,11 @@ Every picture is in [the README](../README.md); every setting is in
   on the bare map, Escape or the wheel pulled back goes one level out. A button
   switches a site between its angle and straight down, onto its hosts, and
   keeps the angle you like as the default; NETWORK draws the routes between
-  the hosts there. On the 2D map a country's or a state's own picture opens
-  from the Index's PLACES headings, or by zooming in again at the zoom
-  ceiling; inside one, the map's own crumbs go back up. A site's country
+  the hosts there. Between sites, a link that says which networks it carries
+  is a line for each in that network's colour, with a key at the foot of the
+  map; on the 2D map NETWORK brings them out. On the 2D map a country's or a
+  state's own picture opens with a press on its land, from the Index's PLACES
+  headings, or by zooming in again at the zoom ceiling; inside one, the map's own crumbs go back up. A site's country
   and state are worked out from its coordinates, and can be set by hand in
   the map editor's site form.
 - **Everything one press away.** A rail of scenes stands at the right, the

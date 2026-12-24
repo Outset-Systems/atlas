@@ -147,6 +147,17 @@ export function prefixesOf(data) {
   return out;
 }
 
+export function subnetAt(data, zone, ips) {
+  const at = (ips || []).map(parseAddress).filter(Boolean);
+  let best = '', most = 0;
+  for (const p of prefixesOf(data)) {
+    if (p.zone !== zone || p.role === 'container') continue;
+    const n = at.filter((ip) => ip.version === p.net.version && ip.value >= p.net.network && ip.value <= p.net.broadcast).length;
+    if (n > most) { most = n; best = p.cidr; }
+  }
+  return best || (data.zones || []).find((z) => z?.id === zone)?.subnet || '';
+}
+
 export function chartedAddresses(data) {
   const out = new Map();
   const rank = (n) => (n.kind === 'vm' || n.kind === 'physical' ? 0 : 1);

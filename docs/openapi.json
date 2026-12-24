@@ -1194,6 +1194,13 @@
                   "type": "string",
                   "description": "Where it stands: a room, a desk, a floor. A machine in a rack is where the rack is; a guest is where its hypervisor is. Replaces Location, which is still read when this is blank. Names an entry in `premises`."
                 },
+                "lat": {
+                  "type": "number",
+                  "description": "For a host that stands at no site, e.g. the internet or a rented server: where the map of the world draws it. A host at a site is where the site is."
+                },
+                "lon": {
+                  "type": "number"
+                },
                 "device": {
                   "type": "string",
                   "examples": [
@@ -1540,6 +1547,13 @@
                     "telemetry"
                   ],
                   "description": "wan = the world · edge = the way in · vlan = inside a realm · mesh = an overlay · telemetry = a scrape path."
+                },
+                "carries": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The realms this link takes across, for a link between two sites or out to the internet. The network layer draws one line for each, in its colour. Blank = not said, and one plain line is drawn. Names an entry in `zones`."
                 }
               }
             },

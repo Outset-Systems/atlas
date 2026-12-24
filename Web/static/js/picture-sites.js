@@ -2,6 +2,8 @@
 import { A, $, esc } from './config.js';
 import { premiseIndex, standsAt } from './premises-model.js';
 import { groundSeen, siteLinks, worldSites } from './worldmap-model.js';
+import { netBundles, pictureLines } from './site-nets-model.js';
+import { showNetKey } from './net-key.js';
 import { openOnWorld, openPremise, premiseScope } from './premises.js';
 import { siteWhat } from './worldmap.js';
 import { heardOf } from './unheard.js';
@@ -32,9 +34,31 @@ function worked(geo) {
   return { sites, ...pictureMarks(geo, sites, siteLinks(ix, where, A.DATA.routes, sites)) };
 }
 
+const STEP = 3;
+function netLines(geo) {
+  const ix = premiseIndex(A.DATA), where = standsAt(A.DATA, ix);
+  const net = netBundles(ix, where, A.DATA, worldSites(ix, where, A.DATA.nodes, heardOf));
+  if (!net.key.length) return null;
+  if (!A.inRegion?.()) for (const h of net.hosts) {
+    const n = A.DATA.nodes.find((x) => x?.id === h.id);
+    if (Number.isFinite(n?.x) && Number.isFinite(n?.y)) net.ends.set(h.id, { lat: geo.north - (n.y / 100) * (geo.north - geo.south), lon: geo.west + (n.x / 100) * (geo.east - geo.west) });
+  }
+  const host = new Set(net.hosts.map((h) => h.id));
+  const svg = pictureLines(geo, net.ends, net.bundles).filter(({ bundle }) => !(host.has(bundle.a) && host.has(bundle.b))).map(({ bundle, at: [p, q] }) => {
+    const w = A.MAPW / 100, h = A.MAPH / 100, dx = (q.x - p.x) * w, dy = (q.y - p.y) * h, len = Math.hypot(dx, dy) || 1;
+    const ends = `x1="${p.x.toFixed(3)}" y1="${p.y.toFixed(3)}" x2="${q.x.toFixed(3)}" y2="${q.y.toFixed(3)}"`;
+    return `<line class="ps-bed" style="--bed:${bundle.strands.length * STEP + 2}" ${ends}/>` + bundle.strands.map((s) =>
+      `<line class="ps-net${bundle.way ? ' ps-way' : ''}" style="--ox:${((-dy / len) * s.off * STEP / w).toFixed(4)};--oy:${((dx / len) * s.off * STEP / h).toFixed(4)};` +
+      `${/^#[0-9a-f]{3,8}$/i.test(s.hue) ? `--net:${s.hue}` : ''}" ${ends}/>`).join('');
+  }).join('');
+  return { svg, key: net.key };
+}
+
 function paint() {
   if (!layer) return;
   const geo = shownGeo();
+  const net = geo && A.netOn?.() ? netLines(geo) : null;
+  showNetKey('picture', net?.key);
   if (!geo) {
     if (layer.childElementCount) layer.replaceChildren();
     drawn = [];
@@ -42,7 +66,7 @@ function paint() {
     return;
   }
   const { sites, marks, lines } = worked(geo);
-  const links = lines.map(([a, b]) =>
+  const links = net ? net.svg : lines.map(([a, b]) =>
     `<line x1="${a.x.toFixed(3)}" y1="${a.y.toFixed(3)}" x2="${b.x.toFixed(3)}" y2="${b.y.toFixed(3)}"/>`).join('');
   const html =
     (links ? `<svg class="wm-links ps-links" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${links}</svg>` : '') +
@@ -125,10 +149,10 @@ addEventListener('atlas:picture', () => {
   if (!moved && picture.geo && A.MAPW && atTop()) A.home?.(false);
 });
 addEventListener('resize', () => { if (drawn.length) { measureEdges(); placeNames(); } });
-let regionWas = false;
+let bodyWas = '';
 new MutationObserver(() => {
-  const now = document.body.classList.contains('region-open');
-  if (now !== regionWas) { regionWas = now; paint(); }
+  const now = ['region-open', 'net-on'].filter((c) => document.body.classList.contains(c)).join(' ');
+  if (now !== bodyWas) { bodyWas = now; paint(); }
 }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 setInterval(() => { if (!document.hidden && drawn.length) paint(); }, 15000);
 

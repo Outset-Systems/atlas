@@ -365,6 +365,10 @@ SECTIONS = {
               help="Where it stands: a room, a desk, a floor. A machine in a rack is where "
                    "the rack is; a guest is where its hypervisor is. Replaces Location, which is "
                    "still read when this is blank."),
+            f("lat", "number", label="Latitude", min=-90, max=90,
+              help="For a host that stands at no site, e.g. the internet or a rented server: "
+                   "where the map of the world draws it. A host at a site is where the site is."),
+            f("lon", "number", label="Longitude", min=-180, max=180),
             f("device", "select", options=DEVICE_KINDS, default="",
               help="What it is as a device. A laptop, desktop or phone is inventory: "
                    "listed and placed, never probed (it sleeps and travels)."),
@@ -441,6 +445,10 @@ SECTIONS = {
             f("kind", "select", options=ROUTE_KINDS, default="vlan",
               help="wan = the world · edge = the way in · vlan = inside a realm · "
                    "mesh = an overlay · telemetry = a scrape path."),
+            f("carries", "strings", ref="zones", label="Networks it carries",
+              help="The realms this link takes across, for a link between two sites or out "
+                   "to the internet. The network layer draws one line for each, in its "
+                   "colour. Blank = not said, and one plain line is drawn."),
         ]),
 
     "cables": section(
@@ -968,12 +976,13 @@ HIDING = {
         "prom_instance": "words",
         "check_host": "words", "check_expect": "safe", "monitors": "words",
         "origin": "words", "accounts": "admin",
+        "lat": "admin", "lon": "admin",
         "upstreams": "safe",
         "links": {"label": "words", "url": "url", "desc": "words", "kuma": "words",
                   "container": "words", "check_host": "words", "check_expect": "safe",
                   "require_group": "safe"},
     },
-    "routes": {},
+    "routes": {"carries": "safe"},
     "cables": {"id": "slug", "a_stub": "safe", "a_port": "words", "b_stub": "safe",
                "b_port": "words", "vlan": "safe", "tagged": "safe", "speed": "safe",
                "source": "safe", "note": "words"},

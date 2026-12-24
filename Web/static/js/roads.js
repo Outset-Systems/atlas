@@ -1,4 +1,5 @@
 
+import { subnetAt } from './ipam.js';
 import { A, REDUCED, $, esc, zoneById, nodeById, FALLBACK_HUE } from './config.js';
 import * as M from './world-model.js';
 
@@ -109,9 +110,9 @@ export function buildTerritories() {
   const g = document.createElementNS(SVGNS, 'g');
   g.id = 'territories';
   for (const z of A.DATA.zones) {
-    const pts = A.DATA.nodes
-      .filter(n => n.zone === z.id && n.y >= -5 && n.y <= 105 && !n.off_map)
-      .map(n => [n.x / 100 * A.MAPW, n.y / 100 * A.MAPH]);
+    const held = A.DATA.nodes
+      .filter(n => n.zone === z.id && n.y >= -5 && n.y <= 105 && !n.off_map);
+    const pts = held.map(n => [n.x / 100 * A.MAPW, n.y / 100 * A.MAPH]);
     if (pts.length < 3) continue;
     const { cx, cy, points: d } = M.paddedHull(pts, A.MAPW * 0.045);
     const hue = z.net_hue || z.hue;
@@ -132,7 +133,7 @@ export function buildTerritories() {
     tag.setAttribute('y', String(cy));
     tag.setAttribute('class', 'territory-tag');
     tag.setAttribute('fill', hue);
-    tag.textContent = `${z.name} · vlan ${z.vlan} · ${z.subnet}`;
+    tag.textContent = `${z.name} · vlan ${z.vlan} · ${subnetAt(A.DATA, z.id, held.map((n) => n.ip))}`;
     g.appendChild(tag);
   }
   overlay.insertBefore(g, overlay.firstChild);

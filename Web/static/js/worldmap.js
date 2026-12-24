@@ -6,12 +6,13 @@ import { HIDDEN_KEY, SHOWN_LAYERS, TILE_LAYERS, devOf, devicesShown, hiddenFrom 
 import { headlineOf, lineage, premiseIndex, showsByCollection, standsAt, under } from './premises-model.js';
 import { openPremise, premiseScope, sheetFor, siteInBand, standAt, standHome, standIn } from './premises.js';
 import {
-  HOME_SITE, blockHead, boxFromCorners, buildingItems, coreGroups, degreeLabel, fitSites, footprintFields, footprintOf, footprintRing, frameBoxOk, globeApplies, greatArc, groundSeen, impliedSite,
-  SITE_VIEW, labelSides, realBlocks, siteBlocks, siteBounds, siteCore, siteLinks, sitesWithout, spotsInBox, spotsInShape, spreadKm, worldSites,
+  HOME_SITE, blockHead, boxFromCorners, buildingItems, coreGroups, degreeLabel, fitSites, footprintFields, footprintOf, footprintRing, frameBoxOk, globeApplies, groundSeen, impliedSite,
+  SITE_VIEW, labelSides, realBlocks, siteBlocks, siteBounds, siteCore, sitesWithout, spotsInBox, spotsInShape, spreadKm, worldSites,
 } from './worldmap-model.js';
 import { aboveShows, treeFitted, waysOut, wifiReach } from './worldmap-tree.js';
 import { foldMark, foldRing, noFolds, siteWatch } from './worldmap-ring.js';
 import { hungFrom, hungIn } from './worldmap-hearts.js';
+import { netBundles } from './site-nets-model.js'; import { showNetKey } from './net-key.js';
 import { siteAngle, tiltButton } from './worldmap-angle.js';
 import { dressCard, linger } from './worldmap-fades.js';
 import { crownLine } from './worldmap-wans.js';
@@ -423,6 +424,7 @@ function startGround() {
         const key = admin.landKey(t, ground.frame(), lat, lon);
         if (key && admin.underTop(t, key, topStop()?.key || '', shownSites)) goFrame(key);
       },
+      post: (id) => { const n = (A.DATA?.nodes || []).find((x) => x?.id === id); if (n) showCard(n); },
       lands: () => Boolean(tableNow()),
       out: () => goBack(),
       turn: (on) => dressColumn(on),
@@ -611,13 +613,14 @@ function paintOnce() {
   shownSites = sites; shownGlobe = globe;
   if (globe && ground) askTable();
   if (retell && ground) { retell = false; toldStop = ''; tellStop(); }
-  const joined = linksShown() && !onFloor() ? siteLinks(ix, where, A.DATA?.routes, sites) : [];
+  const nets = netBundles(ix, where, A.DATA, sites), joined = linksShown() && !onFloor() ? nets.bundles : [];
+  showNetKey('world', joined.length && atGlobeStop() ? nets.key : []);
   const emptyNote = emptySiteNote(sites);
   const linkLines = joined.map((l) => {
     const a = at.get(l.a), b = at.get(l.b);
     return a && b ? `<line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}"/>` : '';
   }).join('');
-  const netNote = netOn && !onFloor() && !joined.length && sites.length > 1
+  const netNote = netOn && !onFloor() && !joined.some((l) => !l.way) && sites.length > 1
     ? '<p class="wm-note wm-note-net">No route on this map joins one site to another.</p>' : '';
   flat.innerHTML =
     `<svg class="wm-ground" width="${innerWidth}" height="${innerHeight}" aria-hidden="true"><g class="wm-lines">${lines}</g>` +
@@ -653,9 +656,7 @@ function paintOnce() {
     const spec = holdTree() ? null : coreSpec(sites);
     ground.core(spec, pressTree, { still: waited });
     if (inside && spec?.box && boxed !== inside) { boxed = inside; ground.toBox(spec.box); }
-    const spot = new Map(sites.map((s) => [s.id, [s.lon, s.lat]]));
-    ground.links(joined.map((l) => [spot.get(l.a), spot.get(l.b)]).filter((l) => l[0] && l[1])
-      .map(([a, b]) => (globe ? greatArc(a, b) : [a, b])));
+    ground.links({ ...nets, bundles: joined }, globe);
   }
   paintFoot();
   paintPick();

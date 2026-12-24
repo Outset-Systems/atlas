@@ -123,7 +123,9 @@ One JSON document. The sections you will use most:
 - `nodes`: the hosts. Each has an `id`, a `name`, a `zone`, usually an `ip`
   and a `role`, and `links`, which are the services on it.
 - `zones`: the network segments hosts sit in.
-- `routes`: which host connects to which, as `from` and `to`.
+- `routes`: which host connects to which, as `from` and `to`. A route between
+  two sites may say which networks it `carries`, as a list of zone ids; the maps
+  then draw a line for each in the zone's colour.
 - `cables`: the physical wiring, port to port. Each end is a host (`a`, `b`)
   or a stub (`a_stub`, `b_stub`), with its port (`a_port`, `b_port`), and the
   cable's `kind`, `vlan`, `tagged`, `poe_w`, `speed` and `state`. `stubs` are

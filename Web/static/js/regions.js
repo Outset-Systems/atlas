@@ -494,7 +494,7 @@ export function hasAdminRegion(key) {
 }
 
 export function openRegion(id) { return goTo(id || null); }
-export const regionOpen = () => level?.id || '';
+export const regionOpen = () => level?.id || '', regionBusy = () => busy;
 useRegions({ open: openRegion, current: regionOpen });
 
 async function enter(id, { auto = false } = {}) {
