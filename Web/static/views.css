@@ -925,9 +925,3 @@ body:not(.world-open) #btn-tilt { display: none; }
 .tilt-menu > button:disabled { opacity: 0.45; cursor: default; }
 .tilt-hint { margin: 0; padding: 6px 14px 8px; max-width: 230px; font: 400 0.8rem/1.35 'Alegreya Sans', sans-serif; color: var(--text-dim); }
 .tilt-hint[hidden] { display: none; }
-.wm-vlan {
-  display: flex; flex-direction: column; align-items: center; pointer-events: none; white-space: nowrap;
-  color: color-mix(in srgb, var(--zt-hue, var(--text-dim)) 50%, var(--text)); text-shadow: 0 0 3px var(--abyss), 0 1px 5px var(--abyss), 0 0 10px var(--abyss);
-}
-.wm-vlan b { font: 600 0.86rem/1.3 'Cinzel', serif; letter-spacing: 0.14em; text-transform: uppercase; }
-.wm-vlan i { font: 400 0.75rem/1.3 'JetBrains Mono', monospace; color: var(--text); }

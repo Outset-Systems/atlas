@@ -12,7 +12,6 @@ import {
 import { aboveShows, treeFitted, waysOut, wifiReach } from './worldmap-tree.js';
 import { foldMark, foldRing, noFolds, siteWatch } from './worldmap-ring.js';
 import { hungFrom, hungIn } from './worldmap-hearts.js';
-import { floorNetwork } from './worldmap-net.js';
 import { siteAngle, tiltButton } from './worldmap-angle.js';
 import { dressCard, linger } from './worldmap-fades.js';
 import { crownLine } from './worldmap-wans.js';
@@ -54,11 +53,11 @@ let groundFailed = false;
 let groundLate = false;
 const GROUND_WAIT_MS = 6000;
 let netOn = false;
-let globeLinksOff = false, floorNetOff = false;
+let globeLinksOff = false, floorNet = false;
 const atGlobeStop = () => Boolean(ground && !layer?.hidden && (ground.atGlobe() || ground.frame()));
 const fromAbove = () => Boolean(ground?.at() && (inside || above));
 const onFloor = () => fromAbove() && Boolean(inside || !buildingsUnder(tree().ix, above).length);
-const linksShown = () => (atGlobeStop() ? !globeLinksOff : onFloor() ? !floorNetOff : netOn);
+const linksShown = () => (atGlobeStop() ? !globeLinksOff : onFloor() ? floorNet : netOn);
 let shownSites = [], shownGlobe = false;
 let admin = null, tableAsked = false, tableDue = false;
 function askTable() {
@@ -278,10 +277,8 @@ function coreSpec(sites) {
     if (box) {
       const core = siteCore(ix, where, A.DATA?.nodes, A.DATA?.routes, s.id, sites, asked());
       const { items: held, inner } = buildingItems(ix, where, A.DATA?.nodes, A.DATA?.routes, boxId, core.items);
-      const net = linksShown() ? floorNetwork(box, held, { inner, nodes: A.DATA?.nodes, routes: A.DATA?.routes, zones: A.DATA?.zones,
-        inside: (id) => under(ix, where.get(id), boxId) }) : null;
-      const spots = net ? [] : box.shape ? spotsInShape(box.shape, held.length) : spotsInBox(box.geometry.coordinates[0], held.length);
-      const at = net ? net.spots : new Map(held.map((n, i) => [n.id, spots[i]]));
+      const spots = box.shape ? spotsInShape(box.shape, held.length) : spotsInBox(box.geometry.coordinates[0], held.length);
+      const at = new Map(held.map((n, i) => [n.id, spots[i]]));
       sayHung({ full: false, next: 'all', bare: Boolean(openItem) && !hungFrom(A.DATA, openItem, new Set(core.items.map((n) => n.id))).placed });
       return {
         items: held.map((n) => {
@@ -292,8 +289,7 @@ function coreSpec(sites) {
             dot: st && DOT[st] ? `<span class="svc-health ${DOT[st]}"></span>` : '' };
         }),
         stems: [],
-        net: net && { areas: net.areas, lines: net.lines },
-        inner: net ? [] : inner.filter(([a, b]) => at.has(a) && at.has(b)).map(([a, b]) => [at.get(a), at.get(b)]),
+        inner: linksShown() ? inner.filter(([a, b]) => at.has(a) && at.has(b)).map(([a, b]) => [at.get(a), at.get(b)]) : [],
         wan: [],
         frame: null,
         quiet: blocks.map((f) => f.properties.id),
@@ -758,11 +754,11 @@ addEventListener('atlas:kev', () => paint());
 addEventListener('atlas:devices', () => paint());
 const netAt = () => (atGlobeStop() ? 'globe' : onFloor() ? 'floor' : 'site');
 const looksDown = () => netAt() === 'site' && Boolean(ground?.at()) && shownSites.length === 1 && buildingsUnder(tree().ix, ground.at()).length < 2;
-function setNet(where, on) { if (where === 'globe') globeLinksOff = !on; else if (where === 'floor') floorNetOff = !on; else netOn = on; }
+function setNet(where, on) { if (where === 'globe') globeLinksOff = !on; else if (where === 'floor') floorNet = on; else netOn = on; }
 let lent = 'site';
 addEventListener('atlas:world-net', (e) => {
   const want = e.detail?.want; if (want) lent = netAt();
-  if (want !== undefined) setNet(lent, want); else if (looksDown()) { floorNetOff = false; flip(); } else setNet(netAt(), !linksShown());
+  if (want !== undefined) setNet(lent, want); else if (looksDown()) { floorNet = true; flip(); } else setNet(netAt(), !linksShown());
   paint(); dispatchEvent(new CustomEvent('atlas:world', { detail: { open: !layer.hidden } })); });
 let turnOn = false;
 const dressTilt = tiltButton($('btn-tilt'), {
@@ -775,8 +771,8 @@ function dressColumn(turning) {
   const net = $('btn-net'), rot = $('btn-rotate');
   net?.classList.toggle('lit', world ? linksShown() : Boolean(A.netOn?.()));
   net?.setAttribute('title', !world ? 'Show the network layer (N)'
-    : onFloor() ? `${linksShown() ? 'Hide' : 'Show'} the networks here`
-    : looksDown() ? 'Look straight down on the networks here' : `${atGlobeStop() && linksShown() ? 'Hide' : 'Show'} the links between sites`);
+    : onFloor() ? `${linksShown() ? 'Hide' : 'Show'} the routes between hosts here`
+    : looksDown() ? 'Look straight down on the routes between hosts here' : `${atGlobeStop() && linksShown() ? 'Hide' : 'Show'} the links between sites`);
   rot?.classList.toggle('lit', world && turnOn);
   dressTilt({ site: world && Boolean(ground?.at()), above: fromAbove() });
   for (const id of ['btn-zoom-in', 'btn-zoom-out', 'btn-rotate', 'btn-fit']) { const b = $(id); if (b) b.disabled = world && !ground; }

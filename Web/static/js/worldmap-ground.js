@@ -3,7 +3,6 @@ import { A, REDUCED, esc } from './config.js'; import { dressLabel, labelSize, p
 import { BLOCK_MAX_M, SITE_VIEW, blockHead, blockUnsure, findBuildings, frameBoxOk, frameView, frameWheeledToTop, globeMargin, globeView, inRing, ownFilters, reachRing, swayAmplitude, swayLon, SWAY_PERIOD_S, tilesNeeded } from './worldmap-model.js';
 import { hoopLayers, refocus, standName } from './worldmap-ring.js';
 import { siteAngle } from './worldmap-angle.js';
-import { netFeatures, netLabel, netLayers } from './worldmap-net.js';
 import { crownLine, standWans } from './worldmap-wans.js';
 import { restWheel, wheeledOut } from './worldmap-wheel.js';
 
@@ -98,7 +97,6 @@ function styleFor(tilesUrl, overture = false) {
     { id: 'links', type: 'line', source: 'links', layout: { 'line-cap': 'round' },
       paint: { 'line-color': gilt, 'line-width': 1.6, 'line-opacity': 0.75, 'line-dasharray': [2, 2] } },
     ...hoopLayers(token('--text', '#E8DFC8'), '#000000'),
-    ...netLayers(token('--text-dim', '#9A8F78')),
     { id: 'core-stem', type: 'line', source: 'core', filter: ['==', ['get', 'kind'], 'stem'], layout: { 'line-cap': 'round' },
       paint: { 'line-color': ['coalesce', ['get', 'hue'], token('--text-dim', '#9A8F78')], 'line-width': 2.4, 'line-opacity': 1, 'line-dasharray': [0, 2.2] } },
     { id: 'core-inner', type: 'line', source: 'core', filter: ['==', ['get', 'kind'], 'inner'], layout: { 'line-cap': 'round' },
@@ -947,13 +945,12 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
       map.getSource('reach')?.setData({ type: 'FeatureCollection', features: (spec.reach || []).map((r) => (
         { type: 'Feature', properties: { names: (r.names || []).join(', ') }, geometry: { type: 'Polygon', coordinates: [reachRing(r.at, r.m)] } })) });
       map.getSource('core')?.setData({ type: 'FeatureCollection',
-        features: [...netFeatures(spec.net), ...(spec.stems || []).map((l) => line(l.line || l, 'stem', hex(l.hue))),
+        features: [...(spec.stems || []).map((l) => line(l.line || l, 'stem', hex(l.hue))),
           ...(spec.hoops || []).map((l) => line(l, 'hoop')), ...spec.inner.map((l) => line(l, 'inner')),
           ...spec.wan.map((w) => line(w.line, 'wan', hex(w.hue)))] });
       noded = new Set([...spec.items.filter((n) => n.kind === 'building').map((n) => n.id), ...(spec.quiet || [])]);
       hubbed = spec.hub || null; shade();
       coreMarks = [
-        ...(spec.net?.areas || []).map((a) => new m.Marker({ element: netLabel(a), anchor: 'center' }).setLngLat(a.at).addTo(map)),
         ...spec.items.map((n) => {
           if (n.kind === 'building') {
             const el = document.createElement('div');

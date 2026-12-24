@@ -62,9 +62,9 @@ Every picture is in [the README](../README.md); every setting is in
   the 3D map stops at a country or a state, from the bar's country and
   state crumbs, going no further out than it takes to show every site. A press
   on the bare map, Escape or the wheel pulled back goes one level out. A button
-  switches a site between its angle and straight down, where a floor shows its
-  networks with their VLANs and subnets, and keeps the angle you like as the
-  default. On the 2D map a country's or a state's own picture opens
+  switches a site between its angle and straight down, onto its hosts, and
+  keeps the angle you like as the default; NETWORK draws the routes between
+  the hosts there. On the 2D map a country's or a state's own picture opens
   from the Index's PLACES headings, or by zooming in again at the zoom
   ceiling; inside one, the map's own crumbs go back up. A site's country
   and state are worked out from its coordinates, and can be set by hand in
