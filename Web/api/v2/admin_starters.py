@@ -1,6 +1,6 @@
 import logging
 
-from flask import jsonify
+from flask import jsonify, send_file
 
 import dataset as ds
 import starters
@@ -24,6 +24,17 @@ def _empty(ctx):
 def starters_list():
     return jsonify({"starters": [s.describe() for s in starters.listed()],
                     "empty": _empty(atlas())})
+
+
+@admin_bp.route("/starters/<ident>/thumb")
+def starters_thumb(ident):
+    starter = starters.find(ident)
+    path, mimetype = starter.picture() if starter else ("", "")
+    if not path:
+        return jsonify({"error": "no picture for that starting map"}), 404
+    resp = send_file(path, mimetype=mimetype, conditional=True)
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    return resp
 
 
 @admin_bp.route("/starters/<ident>", methods=["POST"])

@@ -12,6 +12,7 @@ from validation import validate
 log = logging.getLogger("atlas.data.starters")
 
 MANIFEST = "starter.json"
+THUMB = "thumb.webp"
 BUNDLED_MANIFEST = os.path.join(settings.HERE, "default-starter.json")
 BUNDLED_SIGNALS = os.path.join(settings.HERE, "demo-signals.json")
 BUNDLED_FIGURES = os.path.join(settings.HERE, "demo-figures.json")
@@ -25,12 +26,12 @@ MAX = 12
 class Starter:
 
     def __init__(self, *, id, name, line, size, ground, dataset, maps_dir=None,
-                 tiles="", signals="", figures="", bundled=False):
+                 tiles="", signals="", figures="", bundled=False, home=None):
         self.id, self.name, self.line = id, name, line
         self.size, self.ground = size, ground
         self.dataset, self.maps_dir = dataset, maps_dir
         self.tiles, self.signals, self.figures = tiles, signals, figures
-        self.bundled = bundled
+        self.bundled, self.home = bundled, home
 
     def read(self):
         try:
@@ -55,7 +56,31 @@ class Starter:
             return len(value) if isinstance(value, list) else 0
 
         return {**out, "readable": True, "places": count("nodes"), "networks": count("zones"),
-                "premises": count("premises"), "zoom_maps": count("regions")}
+                "premises": count("premises"), "zoom_maps": count("regions"),
+                "thumb": bool(self.picture(data)[0])}
+
+    def picture(self, data=None):
+        own = os.path.join(self.home, THUMB) if self.home else ""
+        if own and os.path.isfile(own):
+            found = _raster(own)
+            if found[0]:
+                return found
+        if data is None:
+            try:
+                data = self.read()
+            except ValueError:
+                return "", ""
+        meta = data.get("meta") if isinstance(data.get("meta"), dict) else {}
+        if "picture" not in (self.ground, meta.get("ground")):
+            return "", ""
+        name = mapart.safe_name(meta.get("map_image") if isinstance(meta.get("map_image"), str) else "")
+        if not name:
+            return "", ""
+        for directory in (self.maps_dir, mapart.BUNDLED_DIR):
+            path = os.path.join(directory, name) if directory else ""
+            if path and os.path.isfile(path):
+                return _raster(path)
+        return "", ""
 
 
 def _manifest(path):
@@ -75,6 +100,15 @@ def _manifest(path):
     size = raw.get("size") if raw.get("size") in SIZES else ""
     ground = raw.get("ground") if raw.get("ground") in GROUNDS else ""
     return {"id": ident, "name": name, "line": line, "size": size, "ground": ground}
+
+
+def _raster(path):
+    try:
+        with open(path, "rb") as fh:
+            kind = mapart.sniff(fh.read(16))
+    except OSError:
+        kind = None
+    return (path, mapart.MIMETYPES[kind]) if kind else ("", "")
 
 
 def _first(directory, pattern):
@@ -109,7 +143,7 @@ def _folder(path):
         log.warning("starting map %s: no lab-data*.json in %s", said["id"], path)
         return None
     maps_dir = os.path.join(path, "maps")
-    return Starter(**said, dataset=dataset,
+    return Starter(**said, dataset=dataset, home=path,
                    maps_dir=maps_dir if os.path.isdir(maps_dir) else None,
                    tiles=_first(path, r"world-tiles[\w.-]*\.pmtiles"),
                    signals=_first(path, r"signals[\w.-]*\.json"),

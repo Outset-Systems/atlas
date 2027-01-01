@@ -36,13 +36,33 @@ export function suggestNetworks(ips, zones = []) {
 
 
 export const STEPS = [
-  { id: 'name', label: 'Name', line: 'title and ground' },
+  { id: 'name', label: 'Start', line: 'title and ground' },
   { id: 'lab', label: 'Your lab', line: 'what you run' },
   { id: 'connect', label: 'Connect', line: 'read each source' },
   { id: 'review', label: 'Review', line: 'what lands on the map' },
   { id: 'alerts', label: 'Alerts', line: 'where word goes' },
   { id: 'finish', label: 'Finish', line: 'sign-in, relay, tokens' },
 ];
+
+const SIZE_ORDER = ['small', 'medium', 'large'];
+const sizeRank = (s) => (SIZE_ORDER.includes(s.size) ? SIZE_ORDER.indexOf(s.size) : SIZE_ORDER.length);
+
+export function startingMaps(list) {
+  if (!list || list.empty !== true || !Array.isArray(list.starters)) return [];
+  return list.starters.filter((s) => s && s.readable).sort((a, b) => sizeRank(a) - sizeRank(b));
+}
+
+export function mapFacts(s = {}) {
+  const n = (key) => (Number.isInteger(s[key]) && s[key] > 0 ? s[key] : 0);
+  const rows = [
+    ['Stands on', s.ground === 'world' ? 'the world map' : 'a picture', false],
+    ['Hosts', String(n('places')), true],
+    ['Networks', String(n('networks')), true],
+    ['Zoom maps', n('zoom_maps') ? String(n('zoom_maps')) : 'none', n('zoom_maps') > 0],
+  ];
+  if (n('premises')) rows.push(['Premises', String(n('premises')), true]);
+  return rows;
+}
 
 export const GROUPS = [
   { id: 'machines', label: 'Machines and guests', line: 'hypervisors, containers, device managers' },

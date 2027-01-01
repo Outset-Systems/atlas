@@ -2,14 +2,15 @@
 import { A, CFG, $, esc } from '../config.js';
 import { focusDialog, restoreFocus } from '../scene.js';
 import Editor from './store.js';
-import { buildForm, makeEl as el } from './form.js';
+import { makeEl as el } from './form.js';
 import { openDesk } from './panel.js';
 import { reviewCsv, LEASE_HELP } from './survey.js';
 import {
   CATALOGUE, GROUPS, REMEMBER, STATE_WORDS, STEPS,
   built, canTick, destinationId, entry, mergeReviews, picksFor, plan,
-  remembered, reviewTally, shares, shelves, stateOf, suggestNetworks, withSource,
+  remembered, reviewTally, shares, shelves, startingMaps, stateOf, suggestNetworks, withSource,
 } from './wizard-model.js';
+import { stepBundled as drawBundled, stepStart } from './wizard-start.js';
 import { openMapEditorAt } from '../map-editor.js';
 import * as Alerts from '../alert-store.js';
 import { tOr } from '../alert-forms.js';
@@ -84,7 +85,7 @@ function go(id) {
 const after = (id) => STEPS[Math.min(indexOf(id) + 1, STEPS.length - 1)].id;
 const before = (id) => STEPS[Math.max(indexOf(id) - 1, 0)].id;
 
-function frame(id, tally = '') {
+function frame(id, tally = '', said = {}) {
   const at = indexOf(id);
   stepEl.innerHTML = '<div class="wiz-steps-h">Guided setup</div>';
   STEPS.forEach((s, i) => {
@@ -103,7 +104,7 @@ function frame(id, tally = '') {
   bodyEl.innerHTML = '';
   bodyEl.append(el('div', 'wiz-head-step',
     `<span class="wiz-kicker">Step ${at + 1} of ${STEPS.length} · guided setup</span>` +
-    `<h2 class="wiz-h">${esc(STEPS[at].label)}</h2>`));
+    `<h2 class="wiz-h">${esc(said.heading || STEPS[at].label)}</h2>`));
   countEl.textContent = tally;
   side(null);
   bodyEl.scrollTop = 0;
@@ -121,129 +122,33 @@ function side(label) {
 const blurb = (text) => el('p', 'wiz-blurb', text);
 
 
-const slug = (name) => String(name || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-')
-  .replace(/^-+|-+$/g, '').slice(0, 40) || 'site';
-
-function holds(s) {
-  const parts = [plural(s.places || 0, 'host', 'hosts'), plural(s.networks || 0, 'network', 'networks')];
-  if (s.premises) parts.push(plural(s.premises, 'premise', 'premises'));
-  return `${parts.join(' · ')} · ${s.ground === 'world' ? 'on the world map' : 'on a picture'}`;
-}
-const onBundled = () => document.body.dataset.demo === '1';
-function stepBundled() {
+function bare(heading) {
   stepEl.innerHTML = '<div class="wiz-steps-h">Guided setup</div>';
   bodyEl.innerHTML = '';
   countEl.textContent = '';
   side(null);
-  bodyEl.append(el('div', 'wiz-head-step', '<h2 class="wiz-h">Where do you want to begin?</h2>'),
-    blurb('This Atlas has no map of its own yet: it is showing the one it came with. Begin from a ' +
-      'map that is already drawn and it becomes this Atlas’s own, one recorded change that ' +
-      'RECORDS can undo. For a blank map instead, set ATLAS_FALLBACK=empty and start again.'));
-  const from = el('div', 'wiz-from');
-  for (const s of beginFrom) {
-    const link = button(s.name, '', () => begin(s));
-    link.title = [s.line, holds(s)].filter(Boolean).join(' · ');
-    from.append(link);
-  }
-  if (!beginFrom.length) from.append(el('span', '', 'This Atlas was given no starting maps.'));
-  bodyEl.append(from);
-  bar(gap(), button('I will do this later', '', close));
+  bodyEl.append(el('div', 'wiz-head-step', `<h2 class="wiz-h">${esc(heading)}</h2>`));
+  return bodyEl;
 }
 
-async function begin(s) {
-  try {
-    await Editor.startFrom(s.id);
-  } catch (err) { fail(err); return; }
-  mem.done.name = s.name;
-  mem.step = 'lab';
-  keep();
-  A.showToast?.(`This Atlas now begins from ${s.name}.`);
-  location.reload();
-}
-
-STEP_DRAW.name = function stepName() {
-  frame('name');
-  const meta = Editor.data?.meta || {};
-  const wrap = el('div', 'wiz-narrow');
-  wrap.append(blurb('Give this Atlas a name and choose what the map stands on. Both can change later.'));
-  const form = buildForm('meta', meta, { only: ['title'] });
-  wrap.append(form.el);
-
-  let ground = firstGround || (meta.ground === 'picture' ? 'picture' : 'world');
-  const picks = el('div', 'wiz-picks');
-  picks.setAttribute('role', 'radiogroup');
-  picks.setAttribute('aria-label', 'The map stands on');
-  const GROUNDS = [
-    ['world', 'The world', 'Each site stands at its address. Best for more than one site.'],
-    ['picture', 'A picture', 'A floor plan or a drawing you upload.'],
-  ];
-  const blank = !Editor.entries('nodes').length && !Editor.entries('zones').length;
-  const needsSite = () => blank && ground === 'world' && !Editor.entries('premises').length;
-  const site = buildForm('premises', { name: 'Home', level: 'site' }, { only: ['name', 'address', 'lat', 'lon'] });
-  const siteBox = el('div', 'wiz-site');
-  siteBox.append(el('div', 'wiz-label', 'First site'), site.el, el('p', 'wiz-hint',
-    'An address or a zip code. With no lookup service, type the two numbers: any online map shows ' +
-    'the latitude and longitude of a place. Add more sites under PREMISES.'));
-  const pictureNote = el('p', 'wiz-hint',
-    'The map editor keeps the pictures: upload one of your own, or draw one from an address. ' +
-    'Finish opens it there. Until then the map stands on the picture this Atlas came with.');
-  const show = () => {
-    for (const b of picks.children) {
-      const on = b.dataset.ground === ground;
-      b.classList.toggle('on', on);
-      b.setAttribute('aria-checked', String(on));
-    }
-    siteBox.hidden = !needsSite();
-    pictureNote.hidden = ground !== 'picture';
-  };
-  for (const [value, title, line] of GROUNDS) {
-    const b = el('button', 'wiz-pick', `<span class="wiz-pick-t">${esc(title)}</span><span class="wiz-pick-l">${esc(line)}</span>`);
-    b.type = 'button';
-    b.dataset.ground = value;
-    b.setAttribute('role', 'radio');
-    b.addEventListener('click', () => { ground = value; show(); });
-    picks.append(b);
-  }
-  wrap.append(el('div', 'wiz-label', 'The map stands on'), picks, siteBox, pictureNote);
-  show();
-
-  if (beginFrom.length) {
-    const from = el('div', 'wiz-from', '<span>Or begin from a map already drawn:</span>');
-    for (const s of beginFrom) {
-      const link = button(s.name, '', () => begin(s));
-      link.title = [s.line, holds(s)].filter(Boolean).join(' · ');
-      from.append(link);
-    }
-    from.append(el('span', 'wiz-hint', 'One recorded change, and RECORDS can undo it.'));
-    wrap.append(from);
-  }
-  bodyEl.append(wrap);
-
-  bar(gap(),
-    button('Skip', '', () => go('lab')),
-    button('Next: your lab ›', 'go', async () => {
-      try {
-        const said = form.read();
-        await Editor.upsert('meta', null, { ...said, ground });
-        if (needsSite()) {
-          const place = site.read();
-          if (place.address || (place.lat != null && place.lon != null)) {
-            const taken = new Set(Editor.entries('premises').map((p) => p.id));
-            let id = slug(place.name);
-            for (let n = 2; taken.has(id); n += 1) id = `${slug(place.name)}-${n}`;
-            await Editor.insert('premises', { ...place, id, level: 'site' });
-            const made = Editor.entries('premises').find((p) => p.id === id);
-            if (made && (made.lat == null || made.lon == null)) {
-              A.showToast?.('The site is saved without coordinates: it is listed, not drawn, until it has them.');
-            }
-          }
-        }
-        const title = said.title ?? Editor.data?.meta?.title ?? '';
-        mem.done.name = `${title} · ${ground === 'world' ? 'the world' : 'a picture'}`;
-        go('lab');
-      } catch (err) { fail(err, wrap); }
-    }));
+const KIT = {
+  frame, bare, bar, gap, button, blurb, fail, go, keep,
+  close: () => close(),
+  body: () => bodyEl,
+  mem: () => mem,
+  maps: () => beginFrom,
+  ground: () => firstGround,
+  tell(count, line = '') {
+    countEl.textContent = count;
+    const under = stepEl.querySelector('.wiz-step.on .wiz-step-l');
+    if (under && line) under.textContent = line;
+  },
 };
+
+const onBundled = () => document.body.dataset.demo === '1';
+function stepBundled() { drawBundled(KIT); }
+
+STEP_DRAW.name = () => stepStart(KIT);
 
 
 STEP_DRAW.lab = function stepLab() {
@@ -1129,7 +1034,7 @@ export async function openWizard({ ground = '' } = {}) {
   beginFrom = [];
   try {
     const list = await Editor.starters();
-    if (list.empty) beginFrom = (list.starters || []).filter((s) => s.readable);
+    beginFrom = startingMaps(list);
   } catch {   }
   root.classList.add('open');
   root.setAttribute('aria-hidden', 'false');

@@ -68,7 +68,7 @@ function addSetupEntry() {
   first.className = 'sp-btn sp-btn-go';
   first.type = 'button';
   first.textContent = 'Open guided setup';
-  first.title = 'Six steps: name, your lab, connect, review, alerts, finish. It opens where you left it';
+  first.title = 'Six steps: start, your lab, connect, review, alerts, finish. It opens where you left it';
   first.addEventListener('click', (e) => { e.stopPropagation(); openWizard(); });
   acts.append(first);
   sec.hidden = false;

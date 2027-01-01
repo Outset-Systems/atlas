@@ -188,6 +188,7 @@ export const Editor = {
 
   starters() { return call('starters'); },
   startFrom(id) { return post(`starters/${encodeURIComponent(id)}`); },
+  starterThumb(id) { return `${API}/starters/${encodeURIComponent(id)}/thumb`; },
   observe(key) { return post('discovery/connection', { key }); },
   review(key) { return post('connections/review', { key }); },
   async importPicks(key, picks, expect) {
