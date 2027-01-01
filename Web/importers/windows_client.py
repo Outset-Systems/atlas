@@ -7,8 +7,6 @@ ACCOUNTS_COMMAND = "Get-AtlasLocalAccounts"
 GROUPS = ("Administrators", "Hyper-V Administrators", "Remote Desktop Users",
           "Remote Management Users", "Backup Operators")
 
-ACCOUNTS_READS = ("Get-Date", "Get-LocalUser", "Get-LocalGroupMember")
-
 MAX_USERS = 500
 MAX_MEMBERS = 500
 

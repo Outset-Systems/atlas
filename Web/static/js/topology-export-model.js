@@ -2,8 +2,8 @@
 import { serviceKey } from './alerts-model.js';
 import { causeName, upstreamOf } from './overview-upstreams-model.js';
 import { isObj } from './topology-model.js';
+import { list } from './words-model.js';
 
-const list = (v) => (Array.isArray(v) ? v : []);
 const words = (v) => (typeof v === 'string' ? v.trim() : '');
 const pad2 = (n) => String(n).padStart(2, '0');
 

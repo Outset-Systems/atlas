@@ -11,6 +11,7 @@
   fill: none; stroke: var(--parchment-dim); stroke-width: 2.4; stroke-dasharray: 290 50 20 0;
 }
 .cs-outset .cs-dot, .cs-brand-mark .cs-dot { fill: var(--gilt); }
+.cs-brand-mark .cs-ring { stroke: var(--band-name, var(--parchment-dim)); }   
 .cs-orbit { transform-origin: 11px 13px; animation: cs-orbit 3.2s linear infinite; }
 @keyframes cs-orbit { to { transform: rotate(360deg); } }
 .cs-sub { margin-top: 14px; font: 600 0.72rem/1.2 'Cinzel', serif; letter-spacing: 0.32em; color: var(--text-dim); text-align: center; }
@@ -35,9 +36,9 @@
 .cs-brand { display: flex; align-items: center; gap: 10px; padding: 0; border: 0; background: none; cursor: pointer; text-align: left; flex: none; color: inherit; }
 .cs-brand-mark { width: 24px; height: 24px; }
 .cs-brand-words { display: flex; flex-direction: column; gap: 4px; }
-.cs-brand-name { font: 700 0.95rem/1.1 'Cinzel', serif; letter-spacing: 0.28em; color: var(--gilt); max-width: 28vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-brand-name { font: 700 0.95rem/1.1 'Cinzel', serif; letter-spacing: 0.28em; color: var(--band-name, var(--gilt)); max-width: 28vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cs-brand-realm { font: 600 0.72rem/1 'Cinzel', serif; letter-spacing: 0.14em; color: var(--text-dim); max-width: 22ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cs-brand:is(:hover, .active) .cs-brand-name { color: var(--gilt-bright); }
+.cs-brand:is(:hover, .active) .cs-brand-name { color: var(--band-name, var(--gilt-bright)); }
 .cs-brand:focus-visible { outline: 2px solid var(--gilt); outline-offset: 4px; }
 .cs-stats { display: flex; align-items: center; gap: 14px; margin: 0; min-width: 0; overflow: hidden; font: 400 0.78rem/1 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .cs-stat { display: flex; flex-direction: row-reverse; gap: 5px; }
@@ -78,15 +79,18 @@ body.chrome-rail .cs-band {
   padding: 0 96px 0 10px; border-radius: 22px; overflow: hidden;
   background: var(--bar-glass); border: 1px solid rgba(var(--gilt-rgb), 0.18);
   backdrop-filter: blur(12px) saturate(1.1); -webkit-backdrop-filter: blur(12px) saturate(1.1);
-  transition: left 200ms var(--glide), padding 200ms var(--glide), opacity 250ms;
+  transition: left 200ms var(--glide), padding 200ms var(--glide) 350ms, opacity 250ms;
 }
 body.chrome-rail .cs-stats { flex: 1 1 auto; }
+:root[data-scheme="light"] body.chrome-rail .cs-band { --band-name: var(--text); background: var(--bar-glass-firm); }
 :root:not([data-band="folded"]) body.chrome-rail #scenes-list .band-tail {
   top: 18px; height: 44px; box-sizing: border-box; padding: 0 10px 0 6px; border-radius: 0 22px 22px 0;
   background: none; border-color: transparent; backdrop-filter: none; -webkit-backdrop-filter: none;
 }
-body.chrome-rail:is(.drawer-open, :has(#band-tail :is(.ci-search:hover, .ci-search:focus-visible, .idx-search-wrap:hover, .idx-search-wrap:focus-within)), :has(#idx-search:not(:placeholder-shown))) .cs-band { padding-right: 300px; }
-body.chrome-rail:is(.drawer-open, :has(#band-tail :is(.ci-search:hover, .ci-search:focus-visible, .idx-search-wrap:hover, .idx-search-wrap:focus-within)), :has(#idx-search:not(:placeholder-shown))) .cs-band .cs-stat.cs-wide { display: none; }
+body.chrome-rail:is(.drawer-open, :has(#band-tail :is(.ci-search:hover, .ci-search:focus-visible, .idx-search-wrap:hover, .idx-search-wrap:focus-within)), :has(#idx-search:not(:placeholder-shown))) .cs-band { padding-right: 300px; transition-delay: 0s; }
+body.chrome-rail .cs-band .cs-stat.cs-wide { max-width: 16em; }
+.cs-band .cs-stat.cs-wide { transition: max-width 0s 350ms, margin 0s 350ms, visibility 0s 350ms; }
+body.chrome-rail:is(.drawer-open, :has(#band-tail :is(.ci-search:hover, .ci-search:focus-visible, .idx-search-wrap:hover, .idx-search-wrap:focus-within)), :has(#idx-search:not(:placeholder-shown))) .cs-band .cs-stat.cs-wide { max-width: 0; margin-left: -14px; overflow: hidden; visibility: hidden; transition-delay: 0s; }
 :root:not([data-band="folded"]) body.chrome-rail { --tools-top: 70px; }
 body.chrome-rail .cs-fold { display: inline-flex; align-items: center; justify-content: center; }
 
@@ -105,7 +109,7 @@ body.chrome-rail .cs-fold { display: inline-flex; align-items: center; justify-c
 @media (prefers-reduced-motion: reduce) {
   .cs-orbit { animation: none; }
   .cs-progress-fill { transition: none; }
-  body.chrome-rail .cs-band { transition: none; }
+  body.chrome-rail .cs-band, .cs-band .cs-stat.cs-wide { transition: none; }
 }
 
 body.chrome-rail { --rail-top: 70px; --tools-left: 18px; --tools-clear: 86px; }
@@ -148,7 +152,7 @@ body.chrome-rail .rail-fold .rail-ico { transform: scaleX(-1); }
 :root[data-band="folded"] body.chrome-rail #scenes-list::before { border-top-left-radius: 0; border-top-right-radius: 0; }
 :root[data-band="folded"] body.chrome-rail #scenes-list .band-tail .ci-search { display: none; }
 :root[data-band="folded"] body.chrome-rail #scenes-list .band-tail .ci-menu { width: 44px; height: 38px; }
-:root[data-band="folded"] body.chrome-rail.rail-bar .band-tail:is(:hover, :has(:focus-visible)) .idx-search-wrap {
+:root[data-band="folded"] body.chrome-rail.rail-bar:not(.overview-up) .band-tail:is(:hover, :has(:focus-visible)) .idx-search-wrap {
   width: 220px; padding: 0 4px 0 10px; border-left-width: 0; border-right-width: 1px; opacity: 1; transition-delay: 0s;
 }
 body.chrome-rail.drawer-open:not(.editor-open) :is(.zoom-stack, .floor-stack) { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity 150ms; }
@@ -217,9 +221,11 @@ body.chrome-rail.overview-up :is(.zoom-stack, .floor-stack) { display: none; }
 :root:not([data-band="folded"]) body.chrome-rail.overview-up .scene-home.home-brand { padding: 0 14px 0 8px; }
 :root:not([data-band="folded"]) body.chrome-rail.overview-up #scenes-list .rail-fold { display: none; }
 :root:not([data-band="folded"]) body.chrome-rail.overview-up.drawer-open #scenes-list { visibility: visible; }
-:root:not([data-band="folded"]) body.chrome-rail.overview-up:is(.drawer-open, :has(#band-tail :is(.ci-search:hover, .ci-search:focus-visible, .idx-search-wrap:hover, .idx-search-wrap:focus-within)), :has(#idx-search:not(:placeholder-shown))) #scenes-list { padding-right: 336px; }
+body.chrome-rail.rail-bar.overview-up .band-tail .idx-search-wrap { transition: none; }
+body.chrome-rail.overview-up .scene-home.home-brand .cs-brand-words { display: none; }
+:root:not([data-band="folded"]) body.chrome-rail.overview-up:is(.drawer-open, :has(#band-tail .idx-search-wrap:focus-within), :has(#idx-search:not(:placeholder-shown))) #scenes-list { padding-right: 336px; }
 @media (max-width: 760px) {
-  :root:not([data-band="folded"]) body.chrome-rail.overview-up:is(.drawer-open, :has(#band-tail :is(.ci-search:hover, .ci-search:focus-visible, .idx-search-wrap:hover, .idx-search-wrap:focus-within)), :has(#idx-search:not(:placeholder-shown))) #scenes-list { padding-right: 248px; }
+  :root:not([data-band="folded"]) body.chrome-rail.overview-up:is(.drawer-open, :has(#band-tail .idx-search-wrap:focus-within), :has(#idx-search:not(:placeholder-shown))) #scenes-list { padding-right: 248px; }
 }
 :root:not([data-band="folded"]) body.chrome-rail.overview-up #index-drawer { top: 98px; }
 
@@ -271,15 +277,14 @@ body.chrome-rail .cs-swap { display: inline-flex; align-items: center; justify-c
 :root[data-sides="swapped"][data-band="folded"] body.chrome-rail.drawer-open:not(.editor-open) :is(.zoom-stack, .floor-stack) { opacity: 1; visibility: visible; pointer-events: auto; }
 :root[data-sides="swapped"][data-band="folded"] body.chrome-rail:not(.drawer-open):not(.deck) #scenes-list .band-tail { flex-direction: row-reverse; }
 :root[data-sides="swapped"][data-band="folded"] body.chrome-rail:not(.drawer-open):not(.deck) #scenes-list .band-tail .idx-search-wrap { border-radius: 0 6px 6px 0; }
-:root[data-sides="swapped"][data-band="folded"] body.chrome-rail.rail-bar .band-tail:is(:hover, :has(:focus-visible)) .idx-search-wrap { border-left-width: 1px; border-right-width: 0; }
+:root[data-sides="swapped"][data-band="folded"] body.chrome-rail.rail-bar:not(.overview-up) .band-tail:is(:hover, :has(:focus-visible)) .idx-search-wrap { border-left-width: 1px; border-right-width: 0; }
 
 :root:not([data-band="folded"]) body.chrome-rail.overview-up .band-labels { justify-content: space-between; gap: 0; }
 :root:not([data-band="folded"]) body.chrome-rail.overview-up #scenes-list .band-labels > .scene:not([hidden]) { flex: 1 1 44px; width: auto; min-width: 44px; max-width: 132px; }
-:root[data-sides="swapped"]:not([data-band="folded"]) body.chrome-rail.overview-up #scenes-list { padding: 6px 6px 6px 110px; }
-:root[data-sides="swapped"]:not([data-band="folded"]) body.chrome-rail.overview-up #scenes-list .band-tail { right: auto; left: 24px; flex-direction: row-reverse; }
-:root[data-sides="swapped"]:not([data-band="folded"]) body.chrome-rail.overview-up .scene-home { order: 1; }
-:root[data-sides="swapped"]:not([data-band="folded"]) body.chrome-rail.overview-up .scene-home.home-brand { padding: 0 8px 0 14px; }
-:root[data-sides="swapped"]:not([data-band="folded"]) body.chrome-rail.overview-up:is(.drawer-open, :has(#band-tail :is(.ci-search:hover, .ci-search:focus-visible, .idx-search-wrap:hover, .idx-search-wrap:focus-within)), :has(#idx-search:not(:placeholder-shown))) #scenes-list { padding-right: 6px; padding-left: 336px; }
+:root[data-sides="swapped"]:not([data-band="folded"]) body.chrome-rail.overview-up #scenes-list { padding: 6px 6px 6px 154px; }
+:root[data-sides="swapped"]:not([data-band="folded"]) body.chrome-rail.overview-up #scenes-list .band-tail { right: auto; left: 68px; flex-direction: row-reverse; }
+:root[data-sides="swapped"]:not([data-band="folded"]) body.chrome-rail.overview-up .scene-home.home-brand { position: fixed; top: 24px; left: 24px; width: 44px; height: 44px; padding: 0; justify-content: center; }
+:root[data-sides="swapped"]:not([data-band="folded"]) body.chrome-rail.overview-up:is(.drawer-open, :has(#band-tail .idx-search-wrap:focus-within), :has(#idx-search:not(:placeholder-shown))) #scenes-list { padding-right: 6px; padding-left: 380px; }
 :root[data-sides="swapped"]:not([data-band="folded"]) body.chrome-rail.overview-up #index-drawer,
 :root[data-sides="swapped"]:not([data-band="folded"]) body.chrome-rail.overview-up.drawer-open #index-drawer { right: auto; left: 18px; }
 
@@ -358,3 +363,7 @@ body.chrome-rail:not(.overview-up) :is(#ledger, #calendar, #seals, #renewals, #t
   left: calc(var(--ov-l) + min(420px, 34vw) + 16px); right: calc(var(--ov-r) + clamp(300px, 26vw, 340px) + 16px);
 }
 :root[data-band="folded"] body.chrome-rail.overview-up #first-survey.fs-demo { left: auto; right: var(--ov-r); top: var(--tools-top); }
+
+:root[data-band="folded"] body.chrome-rail.overview-up:not(.drawer-open):not(.deck) #scenes-list .band-tail { flex-direction: column; align-items: center; justify-content: flex-start; height: 84px; }
+:root[data-band="folded"] body.chrome-rail.overview-up:not(.drawer-open):not(.deck) #scenes-list .band-tail .ci-menu { order: -1; }
+:root[data-band="folded"] body.chrome-rail.overview-up:not(.drawer-open):not(.deck) #scenes-list .band-tail .ci-search { display: flex; width: 44px; height: 38px; margin: 0; flex: none; }

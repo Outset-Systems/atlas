@@ -1,3 +1,5 @@
+import hashlib
+import json
 import logging
 import threading
 import time
@@ -42,26 +44,35 @@ _PROOF_TTL_SECONDS = 15 * 60
 _proof_by_actor = {}
 
 
-def _remember_ldap_admin_proof():
+def _proof_mark(tested):
+    said = json.dumps(sorted((k, str(v)) for k, v in tested.items() if k != "ATLAS_AUTH_BACKENDS"))
+    return hashlib.sha256(said.encode("utf-8")).hexdigest()
+
+def _remember_ldap_admin_proof(tested):
     import atlas_auth
-    now = time.time()
+    proof = [time.time(), _proof_mark(tested)]
     if atlas_auth.sessions_enabled():
         from flask import session
-        session[_LDAP_ADMIN_PROOF] = now
+        session[_LDAP_ADMIN_PROOF] = proof
         return
-    _proof_by_actor[actor()] = now
+    _proof_by_actor[actor()] = proof
 
 
-def _has_ldap_admin_proof():
+def _has_ldap_admin_proof(tested=None):
     import atlas_auth
     if atlas_auth.sessions_enabled():
         from flask import session
-        at = session.get(_LDAP_ADMIN_PROOF)
+        proof = session.get(_LDAP_ADMIN_PROOF)
     else:
-        at = _proof_by_actor.get(actor())
+        proof = _proof_by_actor.get(actor())
+    if not (isinstance(proof, (list, tuple)) and len(proof) == 2):
+        return False
+    at, mark = proof
     if not isinstance(at, (int, float)) or isinstance(at, bool):
         return False
-    return (time.time() - at) <= _PROOF_TTL_SECONDS
+    if (time.time() - at) > _PROOF_TTL_SECONDS:
+        return False
+    return tested is None or (isinstance(mark, str) and mark == _proof_mark(tested))
 
 
 def _local_admin_exists():

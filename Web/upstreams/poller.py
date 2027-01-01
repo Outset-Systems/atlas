@@ -65,12 +65,15 @@ def _get(url, data=None, headers=None, timeout=TIMEOUT):
 
 
 
+_PLAIN = (str, int, float, type(None))
+
+
 def _text(value):
     return reading.encodable(value[:reading.TEXT_MAX]) if isinstance(value, str) else value
 
 
 def _pick(row, keys):
-    return {k: _text(row[k]) for k in keys if k in row}
+    return {k: _text(row[k]) for k in keys if k in row and isinstance(row[k], _PLAIN)}
 
 
 def _names(row):
@@ -350,7 +353,8 @@ def ask_round(data, now=None, budget=BUDGET, get=None, path=None, checks_path=No
         finally:
             _memory_round.release()
     left = max(_CHECKS_AT_LEAST, budget - (_clock() - began))
-    watch.tick(data, path=probes.path_of(checks_path), ts=probes.targets(data), budget=left, now=now)
+    heard = watch.tick(data, path=probes.path_of(checks_path), ts=probes.targets(data), budget=left, now=now)
+    probes.keep(checks_path, heard)
     return True
 
 

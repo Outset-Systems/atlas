@@ -1,14 +1,18 @@
 
-import { A, $, esc, canAdminWrite, stateOf } from './config.js';
+import { A, $, esc, canAdminWrite, stateOf, editor } from './config.js';
 import { heardOf } from './unheard.js';
 import {
-  boxesOn, crumbLabel, crumbs, descend, hashWithPremise, hiddenAt, leaveTo, lineage, ownHolders,
-  planSpots, premiseFromHash, premiseIndex, premiseOfPlan, schematic, standsAt, under,
-  floorStack, floorStep, boxFor, boxStop, castAt, manySites, showsByCollection, levelOf, drawnPlans, DRAWN,
-  menuRows, zoomRungs, crumbDoes, siteApart, headLooks, zoomGoes, zoomLooks, placeLine, withHeadings,
+  boxesOn, crumbLabel, crumbs, descend, hashWithPremise, hiddenAt, leaveTo, lineage,
+  premiseFromHash, premiseOfPlan, schematic, under,
+  floorStack, floorStep, boxFor, boxStop, castAt, manySites, levelOf,
+  menuRows, crumbDoes, siteApart, headLooks, markGoes, zoomGoes, placeLine, withHeadings,
 } from './premises-model.js';
 import { floorKey, describe } from './keys-model.js';
-import { globeApplies, groundOf, groundSeen, worldSites } from './worldmap-model.js';
+import { globeApplies, groundOf, groundSeen } from './worldmap-model.js';
+import {
+  DOT, LEVEL_OUT, LEVEL_WORD, foldWord, headed, levelHtml, mapSites, paintHead, placeHtml, placeOutHtml, planAbove,
+  siteInBand, toggleFold, tree, treeRows, zoomsHtml,
+} from './premises-tree.js';
 
 const SCOPE_KEY = 'atlas.premise';
 const bar = $('premise-bar');
@@ -23,23 +27,6 @@ function keepScope(id) {
 }
 let menuOpen = false;
 let sheetAt = '';
-
-
-let read = { data: null, ix: null, where: null, own: null, via: null, drawn: [], sites: null };
-function tree() {
-  if (read.data !== A.DATA) {
-    const ix = premiseIndex(A.DATA);
-    const where = standsAt(A.DATA, ix);
-    read = { data: A.DATA, ix, where, own: ownHolders(where), via: showsByCollection(A.DATA),
-      drawn: ix.size ? drawnPlans(A.DATA, ix) : [], sites: null };
-  }
-  return read;
-}
-function mapSites() {
-  const r = tree();
-  r.sites ??= r.ix.size ? worldSites(r.ix, r.where, A.DATA?.nodes) : [];
-  return r.sites;
-}
 
 let placeKit = null, placeAsked = false;
 let placeStop = { key: '', country: '', state: '', site: '' };
@@ -73,17 +60,6 @@ function placeNow() {
   const t = placeTable();
   if (!t) return none;
   return placeLine(placeStop, (k) => placeKit.adminName(t, k), (k) => placeKit.adminUp(t, k, {}));
-}
-const PLACE_SEP = '<span class="rl-sep" aria-hidden="true">›</span>';
-function placeHtml(place, more) {
-  if (!place.rungs.length) return '';
-  return place.rungs.map((r) => `<button type="button" class="${r.here ? 'rl-crumb rl-here' : 'rl-crumb'}" data-admin="${esc(r.key)}"` +
-    `${r.here ? ' aria-current="location"' : ''} title="${esc(`${r.name}, from above`)}">${esc(r.name)}</button>`).join(PLACE_SEP) +
-    (more ? PLACE_SEP : '');
-}
-function placeOutHtml(place) {
-  return place.out === null ? ''
-    : `<button type="button" class="rl-crumb pm-out" data-admin-out="${esc(place.out)}" title="Back out (Esc)" aria-label="Back out">✕</button>`;
 }
 let placeAsk = 0;
 addEventListener('atlas:top', () => { placeAsk++; });
@@ -165,17 +141,6 @@ export function sitesAtTop() {
   return ix.tops.filter((p) => p.level === 'site').map((p) => ({
     id: p.id, name: p.name || p.id, holds: (id) => under(ix, where.get(id), p.id) }));
 }
-export function siteOf(id) {
-  const { ix, where } = tree();
-  const top = ix.byId.get(lineage(ix, where.get(id))[0]);
-  return top ? { id: top.id, name: top.name || top.id } : null;
-}
-export function siteOfPremise(pid) {
-  const { ix } = tree();
-  if (!pid || !ix?.byId.has(pid)) return null;
-  const top = ix.byId.get(lineage(ix, pid)[0]);
-  return top?.level === 'site' ? { id: top.id, name: top.name || top.id } : null;
-}
 export function revealPlace(id) {
   const { ix, where, via } = tree();
   const n = (A.DATA?.nodes || []).find((x) => x && x.id === id);
@@ -248,21 +213,13 @@ export function replaceHash(next) {
 function writeHash(id) { replaceHash(hashWithPremise(location.hash, id || null)); }
 
 
-let openRegion = () => {};
-let regionOpen = () => '';
+let openRegion = () => {}, regionOpen = () => '', regionLine = () => [], leaveRegion = () => {};
 export function useRegions(doors) {
-  openRegion = doors.open;
-  regionOpen = doors.current;
+  ({ open: openRegion, current: regionOpen, line: regionLine, leave: leaveRegion } = doors);
 }
-
-function planAbove(id) {
-  const { ix } = tree();
-  for (const pid of lineage(ix, id).reverse()) {
-    const region = premisePlan(pid);
-    if (region) return { region, owner: pid };
-  }
-  return null;
-}
+const inLevel = () => !A.PHONE && A.VIEW === 'map' && !premiseScope() && Boolean(regionOpen()) &&
+  !premiseOfPlan(tree().ix, regionOpen());
+const atTop = () => !premiseScope() && !A.inRegion?.();
 
 let following = false;
 function followPlan(id, stop = false) {
@@ -300,17 +257,9 @@ function settle() {
   else A.home?.(true);
 }
 
-export function planFor(regionId, pins) {
-  const { ix, where } = tree();
-  const owner = ix.size ? premiseOfPlan(ix, regionId) : '';
-  if (!owner) return null;
-  return planSpots(ix, where, A.DATA?.nodes, owner, pins, (n) => Boolean(n._realOff ?? n.off_map),
-    String(regionId).startsWith(DRAWN));
-}
-
 export function regionChanged(entered, left) {
   const { ix, own } = tree();
-  if (!ix.size) return;
+  if (!ix.size) { paint(); return; }
   const at = premiseScope();
   if (entered) {
     const owner = premiseOfPlan(ix, entered);
@@ -326,12 +275,6 @@ export function regionChanged(entered, left) {
     setScopeQuietly(to);
     if (to && planAbove(to)) setTimeout(() => { if (premiseScope() === to && !regionOpen()) followPlan(to); }, 700);
   } else paint();
-}
-
-export function planInBuilding(regionId) {
-  const { ix } = tree();
-  const owner = premiseOfPlan(ix, regionId);
-  return Boolean(owner) && lineage(ix, owner).some((x) => x !== owner && ix.byId.get(x)?.level === 'building');
 }
 
 function setScopeQuietly(id) {
@@ -361,13 +304,6 @@ export function premiseBoxes(regionId) {
   });
 }
 
-export function planRooms(regionId) {
-  const { ix } = tree();
-  const owner = ix.size && regionId ? premiseOfPlan(ix, regionId) : '';
-  if (!owner) return [];
-  return boxesOn(ix, owner).map(({ p, box, auto }) => ({ id: p.id, name: p.name || p.id, ...box, auto }));
-}
-
 export function paintPremiseBoxes(container) {
   const { ix, where } = tree();
   if (!ix.size || !container) return;
@@ -382,17 +318,6 @@ export function paintPremiseBoxes(container) {
 }
 
 
-const LEVEL_WORD = { site: 'Site', building: 'Building', floor: 'Floor', room: 'Room', desk: 'Desk' };
-
-const unfolded = new Set();
-function treeRows(ix) {
-  return menuRows(ix, unfolded);
-}
-const foldWord = (row) => `${row.open ? 'Fold' : 'Unfold'} ${row.p.name || row.p.id}`;
-function toggleFold(id) {
-  if (unfolded.has(id)) unfolded.delete(id); else unfolded.add(id);
-}
-
 function paintBar() {
   if (!bar) return;
   const { ix, own } = tree();
@@ -400,14 +325,17 @@ function paintBar() {
   const at = premiseScope();
   const inHome = !at && Boolean(homeName) && homeIn;
   const atStop = overWorld && Boolean(stoodIn) && A.VIEW === 'map';
+  const level = inLevel();
   const cl = document.body.classList;
   const bare = !A.PHONE && A.VIEW === 'map' && !at && !inHome && !atStop && !regionOpen() &&
     !cl.contains('in-sky') && !cl.contains('depths');
-  const on = atStop || bare || (!overWorld && (A.PHONE ? Boolean(ix.size) : (Boolean(at) || inHome) && A.VIEW === 'map'));
+  const on = level || atStop || bare || (!overWorld && (A.PHONE ? Boolean(ix.size) : (Boolean(at) || inHome) && A.VIEW === 'map'));
   bar.hidden = !on;
   paintHead();
   document.body.classList.toggle('phone-premises', on && Boolean(A.PHONE));
+  document.body.classList.toggle('level-in-bar', level);
   if (!on) return;
+  if (level) { barLine.innerHTML = zoomHtml() + levelHtml(regionLine()) + LEVEL_OUT; return; }
   const place = placeNow();
   if (bare) {
     const site = overWorld && stoodAt ? ix.byId.get(stoodAt) : null;
@@ -469,26 +397,13 @@ function paintBar() {
       '<span class="pm-name">Every premise</span></button>' + rows + '</div>' : '');
 }
 
-const ZOOM_GLYPH = {
-  world: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.3 3.8 5.2 3.8 8.5s-1.3 6.2-3.8 8.5c-2.5-2.3-3.8-5.2-3.8-8.5S9.5 5.8 12 3.5z"/>',
-  picture: '<path d="M4 6.5l5-2 6 2 5-2v13l-5 2-6-2-5 2z"/><path d="M9 4.5v13M15 6.5v13"/>',
-};
 function zoomHtml() {
   if (A.PHONE) return '';
-  const headed = document.body.classList.contains('chrome-rail');
-  const seen = groundSeen(A.DATA);
-  const rungs = zoomRungs(seen, { headed });
-  const where = { seen, atTop: !premiseScope() && !A.inRegion?.(), headInBar: Boolean($('scene-home')?.closest('#premise-bar')) };
-  return '<span class="pm-zooms">' + rungs.map((z) => {
-    const look = rungs.length === 1 ? zoomLooks(z.key, where) : { glyph: z.key, pressed: z.pressed };
-    const word = zoomRungs(seen).find((r) => r.key === look.glyph).word;
-    return `<button type="button" class="pm-zoom" data-zoom="${z.key}" aria-pressed="${look.pressed}" title="${esc(word)}" aria-label="${esc(word)}">` +
-      '<svg class="ci-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" ' +
-      `stroke-linejoin="round" aria-hidden="true">${ZOOM_GLYPH[look.glyph]}</svg></button>`;
-  }).join('') + '</span>';
+  const where = { headed: document.body.classList.contains('chrome-rail'), headInBar: headed(), atTop: atTop(), inLevel: inLevel() };
+  return zoomsHtml(groundSeen(A.DATA), where);
 }
 function goZoom(key) {
-  key = zoomGoes(key, { seen: groundSeen(A.DATA), atTop: !premiseScope() && !A.inRegion?.() });
+  key = zoomGoes(key, { seen: groundSeen(A.DATA), atTop: atTop() });
   if (key !== groundSeen(A.DATA)) dispatchEvent(new CustomEvent('atlas:see-ground', { detail: { ground: key } }));
   A.closeCard?.();
   const leaving = Boolean(premiseScope() || A.inRegion?.());
@@ -506,27 +421,14 @@ function showHardware() {
 }
 addEventListener('atlas:ground-seen', () => paintBar());
 
-const HEAD_GLYPHS =
-  '<svg class="pm-head-glyph pm-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" ' +
-  `stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ZOOM_GLYPH.world}</svg>` +
-  '<svg class="pm-head-glyph pm-mark" viewBox="0 0 24 24" aria-hidden="true">' +
-  '<circle class="pm-ring" cx="11" cy="13" r="7.5" pathLength="360"/><circle class="pm-dot" cx="18.5" cy="5.5" r="3"/></svg>';
-function headed() { return Boolean($('scene-home')?.closest('#premise-bar')); }
-function paintHead() {
-  const sceneHome = $('scene-home');
-  const btn = sceneHome?.querySelector('.scene[data-scene="atlas"]');
-  if (!btn) return;
-  if (!btn.querySelector('.pm-head-glyph')) btn.insertAdjacentHTML('afterbegin', HEAD_GLYPHS);
-  const look = headLooks(groundSeen(A.DATA));
-  sceneHome.dataset.ground = look.glyph;
-  if (headed()) { btn.title = look.word; btn.setAttribute('aria-label', look.word); }
-  else { btn.title = headLooks('world').word; btn.removeAttribute('aria-label'); }
-}
 addEventListener('atlas:home-seat', () => { paintBar(); paintHead(); });
 const sceneHome = $('scene-home');
 sceneHome?.addEventListener('click', (e) => {
-  if (!headed() || !e.target.closest?.('.scene[data-scene="atlas"]')) return;
-  if (headLooks(groundSeen(A.DATA)).does !== 'world') return;
+  if (headed() && !e.target.closest?.('.scene[data-scene="atlas"]')) return;
+  const seen = groundSeen(A.DATA);
+  const goes = headed() ? headLooks(seen).does
+    : e.target.closest?.('.cs-brand-mark') ? markGoes({ seen, view: A.VIEW, scene: Boolean(A.sceneOpen) }) : '';
+  if (goes !== 'world') return;
   e.stopImmediatePropagation();
   e.preventDefault();
   goZoom('world');
@@ -563,6 +465,8 @@ bar?.addEventListener('click', (e) => {
   if (zoom) { goZoom(zoom.dataset.zoom); return; }
   if (e.target.closest('[data-hardware]')) { showHardware(); return; }
   if (e.target.closest('[data-out]')) { leavePremise(); return; }
+  const level = e.target.closest('[data-to], [data-to-out]');
+  if (level) { leaveRegion(level.dataset.to); return; }
   const rung = e.target.closest('[data-admin], [data-admin-out]');
   if (rung) {
     dispatchEvent(new CustomEvent('atlas:admin-stop', { detail: { key: rung.dataset.admin ?? rung.dataset.adminOut ?? '' } }));
@@ -608,30 +512,9 @@ addEventListener('pointerdown', (e) => {
 });
 
 
-const DOT = { down: 'h-down', degraded: 'h-degraded', healthy: 'h-up', maintenance: 'h-maint' };
-
-export function premisePlan(id) {
-  const p = tree().ix.byId.get(id);
-  const region = p && typeof p.region === 'string' ? p.region : '';
-  if (region && (A.DATA?.regions || []).some((r) => r && r.id === region)) return region;
-  return tree().drawn.some((r) => r.premise === id) ? DRAWN + id : '';
-}
-
 export function stoodNow() {
   return stoodIn || stoodAt || '';
 }
-
-export function siteInBand() {
-  const root = document.documentElement;
-  return root.dataset.shell === 'rails' && root.dataset.band !== 'folded' &&
-    document.body.classList.contains('chrome-rail') && Boolean($('cs-band'));
-}
-
-export function walkedByPremises() {
-  return Boolean(tree().ix?.size);
-}
-
-export function drawnPlansNow() { return tree().drawn; }
 
 function paintSheet() {
   if (!sheet) return;
@@ -691,7 +574,7 @@ function planDoor() {
 }
 async function planPress(what) {
   if (what === 'cancel') { planImages = null; paintSheet(); return; }
-  const { Editor } = await import('./editor/index.js');
+  const Editor = await editor();
   if (what === 'ask') {
     try { planImages = ((await Editor.mapArt()).images || []).map((i) => i?.name).filter(Boolean); } catch { planImages = []; }
     paintSheet();

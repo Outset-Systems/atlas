@@ -304,7 +304,6 @@ body:not([data-editable="1"]) .rel-free, #reliquary.editing .rel-free { display:
 .scn-body.cal-week-on > .scn-center { overflow: hidden; }
 .scn-body.cal-week-on .ldg-list { flex: 1 1 auto; min-height: 0; padding: 12px 18px 12px 0; }
 #cal-list.cal-weekview { flex: 1 1 auto; min-height: 0; display: flex; }
-#cal-fleet.cal-week-off { display: none; }
 .cal-wk { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 250px minmax(0, 1fr); }
 
 .cal-tasks { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--ink-line); }

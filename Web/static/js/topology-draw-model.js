@@ -233,17 +233,6 @@ export function withSaved(layout, saved) {
   };
 }
 
-export function changedCards(before, after) {
-  const a = isObj(before) ? before : {};
-  const b = isObj(after) ? after : {};
-  const out = {};
-  for (const [id, p] of Object.entries(b)) {
-    if (!isObj(a[id]) || a[id].x !== p.x || a[id].y !== p.y) out[id] = { x: p.x, y: p.y };
-  }
-  for (const id of Object.keys(a)) if (!(id in b)) out[id] = null;
-  return out;
-}
-
 
 const isPoint = (p) => isObj(p) && Number.isFinite(p.x) && Number.isFinite(p.y);
 

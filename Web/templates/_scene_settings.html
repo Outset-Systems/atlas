@@ -1,0 +1,71 @@
+<div id="settings" aria-hidden="true">
+  <div class="ldg-panel" role="dialog" aria-label="Settings">
+    <div class="ldg-head">
+      <span class="ldg-title">SETTINGS</span>
+      <span class="ldg-sub" id="set-who"></span>
+      <button class="ldg-close" id="set-close" title="Close (Esc)">&times;</button>
+    </div>
+    <div class="drawer-tabs set-tabs" id="set-tabs" role="tablist" aria-label="Settings groups">
+      <button class="set-tab" type="button" role="tab" data-tab="accounts">SIGN-IN</button>
+      <button class="set-tab" type="button" role="tab" data-tab="you">YOU</button>
+      <button class="set-tab" type="button" role="tab" data-tab="connections">CONNECTIONS</button>
+      <button class="set-tab" type="button" role="tab" data-tab="server">SERVER</button>
+    </div>
+    <div class="idx-search-wrap set-search-wrap">
+      <span class="idx-search-glyph" aria-hidden="true">⌕</span>
+      <input id="set-search" type="text" autocomplete="off" spellcheck="false"
+             placeholder="Search settings…" aria-label="Search settings">
+      <button id="set-search-clear" class="idx-search-clear" type="button" title="Clear" hidden>×</button>
+    </div>
+    <div class="sp-hint set-none" id="set-none" role="status" hidden>No setting matches those words.</div>
+    <div id="settings-panel">
+      <div class="sp-group" data-group="accounts">
+      <div class="sp-group-name">SIGN-IN <span class="sp-sub-plain">· who signs in, and how</span></div>
+      <div class="sp-account sp-sec" id="sp-account" data-sec="account" hidden></div>
+      <div class="sp-sec" id="sp-users" data-sec="users" hidden></div>
+      <div class="sp-sec" id="sp-signins" data-sec="signins" hidden></div>
+      <div class="sp-directory sp-sec" id="sp-directory" data-sec="directory" hidden></div>
+      </div>
+      <div class="sp-group" data-group="you">
+      <div class="sp-group-name">YOU <span class="sp-sub-plain">· saved in this browser</span></div>
+      <div class="sp-sec sp-fixed" data-sec="colours">
+        <div class="sp-sub">{{ theme.text.colours }} <span class="sp-sub-plain">· {{ theme.text.colours_sub }}</span></div>
+        <div class="sp-sec-body">
+          <div class="sp-scheme" role="radiogroup" aria-label="{{ theme.text.colours|capitalize }}">
+            <label class="sp-scheme-opt"><input type="radio" name="sp-scheme" value="light"> <span>{{ theme.text.scheme_light }}</span></label>
+            <label class="sp-scheme-opt"><input type="radio" name="sp-scheme" value="dark"> <span>{{ theme.text.scheme_dark }}</span></label>
+          </div>
+          <div class="sp-hint">{{ theme.text.scheme_hint }}</div>
+        </div>
+      </div>
+      <div class="sp-sec" data-sec="seeking">
+        <button class="sp-sub" type="button">WEB SEARCH <span class="sp-sub-plain">· when the map has no answer</span></button>
+        <div class="sp-sec-body">
+          <label class="sp-row">
+            <span>Offer a web search with SearXNG</span>
+            <input type="checkbox" id="sp-searxng">
+          </label>
+          <div class="sp-hint">With this on, the map search also offers to send your words to SearXNG. Saved in this browser.</div>
+        </div>
+      </div>
+      </div>
+      <div class="sp-group" data-group="connections">
+      <div class="sp-group-name">CONNECTIONS</div>
+      <div class="sp-sec" id="sp-connections" data-sec="connections" hidden></div>
+      <div class="sp-sec" id="sp-integrations" data-sec="integrations" hidden></div>
+      <div class="sp-sec" id="sp-alerts" data-sec="alerts" hidden></div>
+      <div class="sp-sec" data-sec="watchers">
+        <button class="sp-sub" type="button">SOURCE STATUS <span class="sp-sub-plain">· what is reporting now</span></button>
+        <div class="sp-sec-body">
+          <div class="sp-sources" id="sp-sources"></div>
+        </div>
+      </div>
+      </div>
+      <div class="sp-group" data-group="server">
+      <div class="sp-group-name">SERVER <span class="sp-sub-plain">· this Atlas's own settings</span></div>
+      <div class="sp-sec" id="sp-realm" data-sec="realm" hidden></div>
+      <div class="sp-sec" id="sp-deployment" data-sec="deployment" hidden></div>
+      </div>
+    </div>
+  </div>
+</div>

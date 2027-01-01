@@ -1,5 +1,6 @@
 import hashlib
 import os
+import threading
 import time
 from urllib.parse import urlsplit, urlunsplit
 
@@ -7,6 +8,9 @@ import settings
 from upstreams import catalog
 
 FILE = "upstream-checks.json"
+
+_memory = {}
+_memory_lock = threading.Lock()
 
 
 def path_of(path=None):
@@ -49,6 +53,34 @@ def _num(value):
     return float(value) if ok else None
 
 
+def _at(store):
+    return _num(store.get("at")) if isinstance(store, dict) else None
+
+
+def keep(path, store):
+    import watch
+    if not isinstance(store, dict):
+        return
+    where = path_of(path)
+    mine, theirs = _at(store), _at(watch.load(where))
+    with _memory_lock:
+        if mine is not None and (theirs is None or theirs < mine):
+            _memory[where] = store
+        else:
+            _memory.pop(where, None)
+
+
+def _newest(where):
+    import watch
+    on_disk = watch.load(where)
+    with _memory_lock:
+        held = _memory.get(where)
+    if held is None:
+        return on_disk
+    mine, theirs = _at(held), _at(on_disk)
+    return on_disk if theirs is not None and (mine is None or theirs > mine) else held
+
+
 def _gone_quiet(entry, t, pace, now):
     import watch
     if not watch.gone_silent(entry, t, pace):
@@ -64,7 +96,7 @@ def heard(data, now=None, path=None):
     ts = targets(data)
     if not ts:
         return {}
-    store = watch.load(path_of(path))
+    store = _newest(path_of(path))
     cap = watch.per_minute()
     pace = max(1.0, sum(60.0 / t.every for t in ts) / cap) if cap else 1.0
     out = {}

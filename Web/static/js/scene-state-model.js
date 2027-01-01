@@ -1,4 +1,6 @@
 
+import { esc } from './words-model.js';
+
 const DAY = 86400000;
 
 export function age(iso, now = Date.now()) {
@@ -65,8 +67,6 @@ export function accountsState(surveyed, expected) {
   return line('●', 'CHARTED', [`${surveyed} of ${expected} hosts charted`]);
 }
 
-const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ESC[c]);
 const TONE = { '●': 'up', '◐': 'warn', '○': 'dim' };
 
 export function stateHTML(st) {

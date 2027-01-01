@@ -1,4 +1,3 @@
-import datetime as dt
 import logging
 import os
 import threading
@@ -11,7 +10,7 @@ import integrations
 import settings
 import source_state
 from filelock import LockTimeout, exclusive
-from jsonio import iso_utc, write_json_atomic
+from jsonio import epoch_of, iso_utc, write_json_atomic
 
 log = logging.getLogger("atlas.live.looks")
 
@@ -23,9 +22,6 @@ MAX_MINUTES = integrations.LOOK_MAX_MINUTES
 LOOK_TIMEOUT_S = 60
 SNMP_LOOK_BUDGET_S = 45.0
 WAKE_EVERY_S = 60
-
-LOCK_ENV = "ATLAS_SCHEDULED_LOOKS"
-_NO = frozenset(("0", "false", "no", "off"))
 
 _active_lock = threading.Lock()
 _active_threads = {}
@@ -66,14 +62,6 @@ def enabled_connectors():
         if mins > 0:
             out.append((key, mins))
     return out
-
-
-def _epoch(stamp):
-    try:
-        return dt.datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ").replace(
-            tzinfo=dt.timezone.utc).timestamp()
-    except (TypeError, ValueError):
-        return None
 
 
 def _shape(raw):
@@ -169,7 +157,7 @@ def _is_due(entry, now, every_s):
     if has_refused:
         if entry.get("settings_stamp") != str(integrations.stamp()):
             return True
-    tried = _epoch(entry.get("tried_at"))
+    tried = epoch_of(entry.get("tried_at"))
     if tried is None:
         return True
     return (now - tried) >= every_s

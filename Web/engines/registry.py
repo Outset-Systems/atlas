@@ -1,6 +1,7 @@
 from engines.checks import ChecksAdapter, _checks_adapter
 from engines.deception import DeceptionAdapter, _deception_adapter
 from engines.demo import DemoFeedAdapter
+from engines.komodo import KomodoAdapter, _komodo_adapter
 from engines.kuma import KumaAdapter, _kuma_adapter
 from engines.prometheus import PrometheusAdapter, _prometheus_adapter
 from engines.relay import RelayAdapter
@@ -45,6 +46,7 @@ REGISTRY = (
            needs="ATLAS_UNIFI_URL", rank=3, guarded=True),
     Source("checks", "Atlas", ChecksAdapter, _checks_adapter, (PLACE, SERVICE), rank=4),
     Source("upstream", "Upstreams", UpstreamAdapter, _upstream_adapter, ()),
+    Source("komodo", "Komodo", KomodoAdapter, _komodo_adapter, (), needs="ATLAS_KOMODO_URL"),
     Source("relay", "Relay", RelayAdapter, RelayAdapter, (PLACE, SERVICE, STONE),
            handed=True),
     Source("static", "A file", StaticFileAdapter, StaticFileAdapter, (PLACE, SERVICE, STONE),
@@ -75,11 +77,6 @@ def needs():
 
 def builders():
     return {s.name: s.build for s in REGISTRY if s.listed and not s.handed}
-
-
-def default_order():
-    return [s.name for s in sorted((s for s in REGISTRY if s.rank is not None),
-                                   key=lambda s: s.rank)]
 
 
 def label_of(name):

@@ -2,7 +2,8 @@
 import { A, CFG, $, esc, host, zoneById, FALLBACK_HUE } from './config.js';
 import { rankWithin } from './palette-model.js';
 import { focusDialog, restoreFocus } from './scene.js';
-import { openPremise, siteOf, sitesAtTop } from './premises.js';
+import { openPremise, sitesAtTop } from './premises.js';
+import { siteOf } from './premises-tree.js';
 import { levelFor } from './scene-places.js';
 
 let root, input, listEl;

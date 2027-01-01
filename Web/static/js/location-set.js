@@ -1,5 +1,5 @@
 
-import { A, CFG, mayEditPage, esc } from './config.js';
+import { A, CFG, mayEditPage, esc, editor } from './config.js';
 import { knownLocations, locationOps, locationTarget } from './location-set-model.js';
 import { premiseScope } from './premises.js';
 
@@ -99,7 +99,7 @@ export async function setLocation(ask) {
   if (done) return false;
   let store;
   try {
-    ({ Editor: store } = await import('./editor/index.js'));
+    store = await editor();
     await store.load();
   } catch (err) {
     A.showToast?.(`The map could not be read: ${err.message || err}`);

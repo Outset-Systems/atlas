@@ -1,11 +1,11 @@
 
-import { A, $, esc, getJSON, sendJSON, canAdminWrite } from './config.js';
+import { $, esc, getJSON, sendJSON, canAdminWrite } from './config.js';
 import { makeScene } from './scene.js';
 import { folds } from './fold.js';
 import { opensAtFirst } from './fold-model.js';
 import { button, field, input, select, check, toggle, formBox, showProblems, byFieldOf } from './alert-forms.js';
 import * as M from './renewals-model.js';
-import { sceneShell } from './scene-shell.js';
+import { sceneShell, teller } from './scene-shell.js';
 
 const API = 'api/v2/admin/renewals';
 const F = folds('renewals');
@@ -19,7 +19,7 @@ const S = {
   busy: false,
 };
 
-const tell = (text, kind = 'ok') => { if (msgEl) msgEl.innerHTML = text ? `<div class="dsk-notice dsk-notice-${kind}">${esc(text)}</div>` : ''; };
+const tell = teller(() => msgEl);
 
 async function load() {
   try { S.body = await getJSON(API); S.error = ''; } catch (err) { S.error = err.message || String(err); }

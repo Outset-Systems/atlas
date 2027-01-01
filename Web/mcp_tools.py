@@ -335,11 +335,28 @@ def _cable_end(cable, side):
     return None
 
 
+def _unchecked_stubs(cables, by_id):
+    drawn, reported, checked, waiting = set(), set(), set(), set()
+    for cable in cables:
+        if not isinstance(cable, dict):
+            continue
+        ends = (_cable_end(cable, "a"), _cable_end(cable, "b"))
+        by_hand = provenance.origin_of(cable.get("source")) == provenance.HAND
+        for here, there in (ends, ends[::-1]):
+            if not here or here[0] != "stub":
+                continue
+            (drawn if by_hand else reported).add(here[1])
+            if there and there[0] == "place" and there[1] in by_id:
+                (waiting if provenance.unchecked(by_id[there[1]]) else checked).add(here[1])
+    return (reported - drawn) | (waiting - checked)
+
+
 def _cabled_to(data, node_id, by_id, feed):
     stubs = {s["id"]: s for s in data.get("stubs") or []
              if isinstance(s, dict) and isinstance(s.get("id"), str)} \
         if isinstance(data.get("stubs"), list) else {}
     cables = data.get("cables") if isinstance(data.get("cables"), list) else []
+    odd = _unchecked_stubs(cables, by_id)
     rows = []
     for cable in cables:
         if not isinstance(cable, dict):
@@ -355,6 +372,8 @@ def _cabled_to(data, node_id, by_id, feed):
             elif there[0] == "stub" and there[1] in stubs:
                 stub = stubs[there[1]]
                 row = {"id": there[1], "name": stub.get("name"), "stub": stub.get("kind") or "other"}
+                if there[1] in odd:
+                    _moved(row, ("name",))
             else:
                 continue
             row["cable"] = cable.get("id")

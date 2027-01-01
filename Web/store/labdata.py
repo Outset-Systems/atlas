@@ -1,10 +1,10 @@
 import json
 from datetime import datetime, timezone
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import selectinload
 
-from .models import Node, NodeLink, Route, Site, Zone
+from .models import Node, NodeLink, ObservedNode, Route, Site, Zone
 
 _ZONE_KEYS = {
     "id": "slug", "name": "name", "vlan": "vlan", "subnet": "subnet",
@@ -115,9 +115,10 @@ def load_labdata(session, data, site_slug="default", site_name=None, source="fil
         for j, lj in enumerate(links or []):
             lcols, lextra = _split(lj, _LINK_KEYS)
             n.links.append(NodeLink(sort_order=j, extra_json=lextra, **lcols))
-    for slug, n in existing.items():
-        if slug not in seen:
-            session.delete(n)
+    gone = [n for slug, n in existing.items() if slug not in seen]
+    _let_go(session, gone)
+    for n in gone:
+        session.delete(n)
 
     for r in session.scalars(select(Route).where(Route.site_id == site.id)):
         session.delete(r)
@@ -130,6 +131,13 @@ def load_labdata(session, data, site_slug="default", site_name=None, source="fil
     session.flush()
     session.expire(site, ["zones", "nodes", "routes"])
     return site
+
+
+def _let_go(session, nodes):
+    ids = [n.id for n in nodes if n.id is not None]
+    for i in range(0, len(ids), 500):
+        session.execute(update(ObservedNode).where(ObservedNode.matched_node_id.in_(ids[i:i + 500]))
+                        .values(matched_node_id=None))
 
 
 def _revive(node, source):
@@ -232,9 +240,13 @@ def _load_changed(session, data, site_slug, site_name, source):
             n.links.clear()
             for lcols, j, lextra in want_links:
                 n.links.append(NodeLink(sort_order=j, extra_json=lextra, **lcols))
+    gone = []
     for slug, n in existing.items():
         if slug not in seen and n.status != "retired":
-            session.delete(n)
+            gone.append(n)
+    _let_go(session, gone)
+    for n in gone:
+        session.delete(n)
 
     have = [({c: getattr(r, c) for c in _ROUTE_KEYS.values()}, r.extra_json or {})
             for r in _rows(session, Route, site)]

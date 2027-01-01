@@ -212,3 +212,16 @@ export function readsHead(rows, days, name) {
   return `The last ${rows.length} request${rows.length === 1 ? '' : 's'} made with "${name}", newest first. `
     + `Kept for ${days} days. The answers are not stored: each line has the size and, in the file, a hash.`;
 }
+
+
+export function wentThrough(done, unread, again) {
+  const names = unread.filter(Boolean);
+  if (!names.length) return done;
+  const many = names.length > 1;
+  const what = names.join(' and ');
+  return `${done} ${what[0].toUpperCase()}${what.slice(1)} could not be read again, so what `
+    + `${many ? 'they show' : 'it shows'} is from before this change. ${again} to read ${many ? 'them' : 'it'}.`;
+}
+
+export const sectionWentThrough = (done, read) =>
+  wentThrough(done, read ? [] : ['this section'], 'Close Settings and open it again');

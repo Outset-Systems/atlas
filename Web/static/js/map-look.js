@@ -1,5 +1,5 @@
 
-import { A, $, esc, mayEditMap, FALLBACK_HUE } from './config.js';
+import { A, $, esc, mayEditMap, FALLBACK_HUE, editor } from './config.js';
 import { mapEditorOpen } from './map-editor.js';
 
 const WHY = 'Off here: it needs an admin, on an Atlas that takes changes.';
@@ -53,7 +53,7 @@ export function drawLook() {
 async function save(section, id, body, said) {
   if (!may() || !id) return;
   try {
-    const { Editor } = await import('./editor/index.js');
+    const Editor = await editor();
     await Editor.load();
     await Editor.apply([{ op: 'upsert', section, id, body }], `${said} (MAP EDITOR)`);
     A.showToast?.(said.replace(/^./, (c) => c.toUpperCase()) + '.');

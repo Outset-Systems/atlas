@@ -1,0 +1,22 @@
+<main class="atlas-view" id="view-overview" data-view="overview" hidden aria-label="{{ theme.text.view_overview|capitalize }}">
+  <div class="view-band view-band-sky" id="overview-sky"></div>
+  <a class="view-edge view-edge-up" href="#overview-sky">↑ {{ theme.text.sky }}</a>
+  <section class="ov-sheet" id="overview-tiles" aria-label="{{ theme.text.view_overview|capitalize }}">
+    <div id="overview-body"></div>
+  </section>
+  <a class="view-edge view-edge-down" href="#overview-charts">{{ theme.text.depths }} ↓</a>
+  <div class="ov-charts view-band view-band-depths" id="overview-charts"></div>
+</main>
+<main class="atlas-view" id="view-nodes" data-view="nodes" hidden aria-label="{{ theme.text.view_nodes|capitalize }}">
+  <section class="nv-sheet" id="nodes-sheet" aria-label="{{ theme.text.view_nodes|capitalize }}"></section>
+  <div class="view-foot" id="nodes-foot"></div>
+</main>
+<main class="atlas-view" id="view-topology" data-view="topology" hidden aria-label="{{ theme.text.view_topology|capitalize }}">
+  <section class="tp-sheet" id="topology-sheet" aria-label="{{ theme.text.view_topology|capitalize }}"></section>
+  <div class="view-foot"></div>
+</main>
+<nav class="view-strip" id="view-strip" aria-label="{{ theme.text.views }}">
+  <button type="button" data-view="overview">{{ theme.text.view_overview }}</button>
+  <button type="button" data-view="nodes">{{ theme.text.view_nodes }}</button>
+  <button type="button" data-view="topology">{{ theme.text.view_topology }}</button>
+</nav>

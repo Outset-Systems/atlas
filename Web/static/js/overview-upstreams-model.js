@@ -1,9 +1,9 @@
 
 import { plainT } from './overview-model.js';
+import { list } from './words-model.js';
 
 export const TROUBLE = ['down', 'degraded', 'maintenance'];
 
-const list = (v) => (Array.isArray(v) ? v : []);
 const text = (v) => (typeof v === 'string' ? v.trim() : '');
 const count = (v) => (Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
 const nameOf = (row) => text(row?.name) || text(row?.id);

@@ -2,10 +2,19 @@ from flask import jsonify, request
 
 import atlas_auth
 
-from . import NAME_LIMIT, _body, _text, _texts
+from . import NAME_LIMIT, _body, _refuse, _text, _texts
 from .accounts_v2 import (_name, _reauth_refusal, _too_many, admin_required, auth_bp,
                           same_origin_required)
 
+
+
+def _flag(data, key):
+    value = data.get(key)
+    if value is None:
+        return False
+    if not isinstance(value, bool):
+        _refuse(f"`{key}` must be true or false.")
+    return value
 
 
 def _admin_proof(target):
@@ -45,6 +54,7 @@ def api_users_create():
         accounts._clean_groups(groups)
     except ValueError as exc:
         return jsonify({"ok": False, "error": str(exc)}), 400
+    is_admin = _flag(data, "is_admin")
     refusal = _admin_proof(name)
     if refusal:
         return refusal
@@ -54,7 +64,7 @@ def api_users_create():
             display_name=_text(data, "display_name"),
             email=_text(data, "email"),
             groups=groups,
-            is_admin=bool(data.get("is_admin")))
+            is_admin=is_admin)
     except ValueError as exc:
         return jsonify({"ok": False, "error": str(exc)}), 400
     accounts.audit("user_created", acc["username"], atlas_auth.client_ip(),
@@ -81,7 +91,7 @@ def _admin_target_guard(username, *, demoting=False, deactivating=False):
 def api_user_admin(username):
     import accounts
     username = _name(username)
-    on = bool(_body().get("on"))
+    on = _flag(_body(), "on")
     acc = accounts.get_user(username)
     if acc and acc.get("source") == "ldap":
         return jsonify({"ok": False, "error":
@@ -112,7 +122,7 @@ def api_user_admin(username):
 def api_user_active(username):
     import accounts
     username = _name(username)
-    on = bool(_body().get("on"))
+    on = _flag(_body(), "on")
     blocked = _admin_target_guard(username, deactivating=not on)
     if blocked:
         return blocked

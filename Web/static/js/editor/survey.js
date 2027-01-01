@@ -6,6 +6,7 @@ import {
 } from '../survey-model.js';
 import Editor from './store.js';
 import { buildForm, makeEl as el } from './form.js';
+import { readOnlyWords } from './form-model.js';
 import { VIRTUAL, desk, iconBtn, notice, problemList, run } from './desk-kit.js';
 
 export function updateSurveyBadges(payload) {
@@ -188,12 +189,20 @@ export async function drawSurvey(still = () => true) {
         ? `<span class="dsk-warn">uncharted</span>${seenBy}`
         : `<span class="dsk-ok">charted as ${esc(row.matched_node)}</span>`));
     const act = el('td', 'dsk-td-act');
-    act.append(iconBtn(row.ignored ? '👁' : '🚫',
+    const hush = iconBtn(row.ignored ? '👁' : '🚫',
       row.ignored ? 'Bring it back into the survey' : "Silence it — I don't want this charted",
       async () => {
-        await Editor.decide([row.key], row.ignored ? 'unignore' : 'ignore');
-        desk.show('survey');
-      }));
+        hush.disabled = true;
+        try {
+          await Editor.decide([row.key], row.ignored ? 'unignore' : 'ignore');
+          if (still()) desk.show('survey');
+        } catch (err) {
+          const said = problemList(err);
+          table.before(said);
+          said.scrollIntoView?.({ block: 'nearest' });
+        } finally { hush.disabled = false; }
+      });
+    act.append(hush);
     tr.append(act);
     tbody.append(tr);
   }
@@ -202,7 +211,7 @@ export async function drawSurvey(still = () => true) {
 
   const bar = el('div', 'dsk-formbar');
   const chart = el('button', 'dsk-btn dsk-btn-go', 'Chart the chosen ›');
-  chart.addEventListener('click', () => draftReview([...chosen]));
+  chart.addEventListener('click', () => draftReview([...chosen], still));
   bar.append(chart);
   desk.body.append(bar);
   sync();
@@ -291,8 +300,9 @@ export async function drawSurvey(still = () => true) {
   desk.body.append(el('p', 'dsk-help dsk-caveat', esc(MOVED_CAVEAT)));
 }
 
-async function draftReview(keys) {
+async function draftReview(keys, still = () => true) {
   const { nodes } = await Editor.draftsFrom(keys);
+  if (!still()) return;
   drawDrafts(nodes, `${nodes.length} host${nodes.length === 1 ? '' : 's'} from the survey`,
     'A survey can say a thing answered, not what it is: each lands as <code>unknown</code> ' +
     'unless its maker or its own name suggests a type, and then its role line says why. ' +
@@ -302,6 +312,12 @@ async function draftReview(keys) {
 function drawDrafts(nodes, headline, caveat, premises = []) {
   desk.setHead('CHART THESE HOSTS', 'nothing is written until you say so');
   desk.body.innerHTML = '';
+  const refused = readOnlyWords(Editor.ctx);
+  if (refused) {
+    const n = notice(refused, 'warn');
+    n.classList.add('dsk-readonly');
+    desk.body.append(n);
+  }
   if (!nodes.length) { desk.body.append(notice('Nothing to chart.')); return; }
   desk.body.append(el('div', 'dsk-bar', `<span class="dsk-bar-sub">${esc(headline)}. ` +
     (caveat || 'Correct anything that came through wrong, then chart them.') + `</span>`));

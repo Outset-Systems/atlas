@@ -49,6 +49,17 @@ export function lineage(index, id) {
   return out;
 }
 
+export function floorOf(index, id, { first = false } = {}) {
+  const line = lineage(index, id), level = (x) => index.byId.get(x)?.level;
+  const on = line.find((x) => level(x) === 'floor');
+  if (on || !first) return on || '';
+  const below = (x, want) => (index.children.get(x) || []).filter((p) => p.level === want);
+  const home = line.find((x) => level(x) === 'building');
+  const houses = home ? [{ id: home }] : line.length ? below(line.at(-1), 'building') : [];
+  if (!home && line.length && below(line.at(-1), 'floor').length) return below(line.at(-1), 'floor')[0].id;
+  return houses.map((b) => below(b.id, 'floor')[0]?.id).find(Boolean) || '';
+}
+
 export function under(index, id, scope) {
   if (!scope) return true;
   return !!id && lineage(index, id).includes(scope);
@@ -531,11 +542,14 @@ export function menuRows(index, open = new Set()) {
 }
 
 
-export function zoomRungs(seen, { headed = false } = {}) {
+export function zoomRungs(seen, { headed = false, headInBar = false, atTop = false, inLevel = false } = {}) {
+  const on2D = seen === 'picture';
+  const globe = !headed || (on2D && inLevel && !headInBar);
+  const sheet = !(on2D && atTop && headInBar);
   return [
-    { key: 'world', word: '3D map: every site on the streets', pressed: seen === 'world' },
-    { key: 'picture', word: '2D map: the picture of every site', pressed: seen === 'picture' },
-  ].filter((z) => !headed || z.key === 'picture');
+    { key: 'world', word: '3D map: every site on the streets', pressed: !on2D },
+    { key: 'picture', word: '2D map: the picture of every site', pressed: on2D },
+  ].filter((z) => (z.key === 'world' ? globe : sheet));
 }
 
 
@@ -545,12 +559,16 @@ export function headLooks(seen) {
     : { glyph: 'mark', does: 'home', word: 'Atlas: the whole map, and the views over it' };
 }
 
+export function markGoes({ seen = 'world', view = 'map', scene = false } = {}) {
+  return seen === 'picture' && view === 'map' && !scene ? 'world' : '';
+}
+
 export function zoomGoes(key, { seen = 'world', atTop = false } = {}) {
   return key === 'picture' && seen === 'picture' && atTop ? 'world' : key;
 }
 
-export function zoomLooks(key, { seen = 'world', atTop = false, headInBar = false } = {}) {
-  const glyph = headInBar ? key : zoomGoes(key, { seen, atTop });
+export function zoomLooks(key, { seen = 'world', atTop = false } = {}) {
+  const glyph = zoomGoes(key, { seen, atTop });
   return { glyph, pressed: glyph === seen };
 }
 

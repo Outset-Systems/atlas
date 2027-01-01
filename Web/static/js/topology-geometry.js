@@ -214,11 +214,6 @@ export function pointOn(g, t) {
   return { x: a * g.x1 + b * g.c1x + c * g.c2x + d * g.x2, y: a * g.y1 + b * g.c1y + c * g.c2y + d * g.y2 };
 }
 
-export function nearEnd(g, px) {
-  const len = Math.hypot(g.x2 - g.x1, g.y2 - g.y1);
-  return len > 0 ? Math.min(1 / 3, px / len) : 0.5;
-}
-
 export function chipBox(text, x, y, size = 9) {
   const chars = [...String(text ?? '')].length;
   const w = chars * size * MONO_ADVANCE + 6;

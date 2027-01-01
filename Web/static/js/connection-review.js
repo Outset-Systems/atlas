@@ -2,7 +2,7 @@
 import { A, esc, sendJSON } from './config.js';
 import { say } from './words.js';
 import {
-  cableState, countsLine, follow, groupsOf, ignoreLocally, reviewCounts, tickable,
+  cableState, countsLine, follow, groupsOf, ignoreLocally, reviewCounts, tickable, wentThrough,
 } from './connections-model.js';
 
 export async function post(url, body, opts = {}) {
@@ -104,6 +104,14 @@ function resultLine(box, cls, text) {
   return line;
 }
 
+async function readAgain(key, box) {
+  let map = true;
+  try { await A.refreshData?.(); } catch { map = false; }
+  const next = await drawReview(key, box).catch(() => null);
+  return { next: next || box, unread: [map ? '' : 'the map', next ? '' : 'this list'],
+    again: map ? 'Press Review' : 'Reload the page' };
+}
+
 async function runImport(key, box, view) {
   const picks = [...box.querySelectorAll('[data-pick]:checked')].map((b) => b.dataset.pick);
   const go = box.querySelector('[data-import]');
@@ -124,13 +132,17 @@ async function runImport(key, box, view) {
     go.disabled = false;
     return;
   }
-  await A.refreshData?.();
-  const next = await drawReview(key, box).catch(() => box);
+  const { next, unread, again } = await readAgain(key, box);
+  if (next === box) {
+    box.querySelectorAll('[data-pick]:checked').forEach((b) => { b.checked = false; });
+    syncTicks(box, view);
+  }
+  const said = (done) => `${wentThrough(done, unread, again)} `;
   if (j.revision == null) {
-    resultLine(next, 'dir-ok', `Added ${j.added} to the map. The change log could not be written, so this cannot be undone from here. `);
+    resultLine(next, 'dir-ok', said(`Added ${j.added} to the map. The change log could not be written, so this cannot be undone from here.`));
     return;
   }
-  const line = resultLine(next, 'dir-ok', `Added ${j.added} to the map. It is in the change log. `);
+  const line = resultLine(next, 'dir-ok', said(`Added ${j.added} to the map. It is in the change log.`));
   const undo = document.createElement('button');
   undo.className = 'sp-btn';
   undo.type = 'button';
@@ -143,9 +155,8 @@ async function runImport(key, box, view) {
       resultLine(next, 'dir-bad', `${back.j.error || 'Could not undo that.'} `).append(undo);
       return;
     }
-    await A.refreshData?.();
-    const after = await drawReview(key, next).catch(() => next);
-    resultLine(after, 'dir-ok', 'Undone. The map is as it was.');
+    const after = await readAgain(key, next);
+    resultLine(after.next, 'dir-ok', wentThrough(after.unread[0] ? 'Undone.' : 'Undone. The map is as it was.', after.unread, after.again));
   });
   line.append(undo);
 }

@@ -14,6 +14,7 @@ from engines.checks import (
 )
 from engines.deception import DeceptionAdapter, _deception_adapter
 from engines.demo import DemoFeedAdapter
+from engines.komodo import KomodoAdapter, _komodo_adapter
 from engines.kuma import (
     KumaAdapter, _KUMA_STATE, _kuma_adapter, _parse_kuma_metrics,
 )

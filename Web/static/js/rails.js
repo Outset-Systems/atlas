@@ -1,5 +1,6 @@
 import { A, $ } from './config.js';
-import { siteOfPremise, stoodNow } from './premises.js';
+import { stoodNow } from './premises.js';
+import { siteOfPremise } from './premises-tree.js';
 import { BOOT_STEPS, bootProgress, clock, surveyCounts, watchState } from './rails-model.js';
 
 const ON = document.documentElement.dataset.shell === 'rails';

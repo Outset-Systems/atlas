@@ -79,6 +79,12 @@ export function chainOf(regions, id) {
   return out;
 }
 
+export function levelLine(chain, top) {
+  if (!chain.length) return [];
+  return [{ to: '', name: top, here: false },
+    ...chain.map((c, i) => ({ to: c.id, name: c.name, here: i === chain.length - 1 }))];
+}
+
 export function toChild(r, p) {
   return { x: ((p.x - r.x) / r.w) * 100, y: ((p.y - r.y) / r.h) * 100 };
 }
@@ -254,13 +260,6 @@ export function coverage(view, r) {
   return area > 0 ? (ix * iy) / area : 0;
 }
 
-export function shown(view, r) {
-  const ix = Math.max(0, Math.min(view.x + view.w, r.x + r.w) - Math.max(view.x, r.x));
-  const iy = Math.max(0, Math.min(view.y + view.h, r.y + r.h) - Math.max(view.y, r.y));
-  const area = r.w * r.h;
-  return area > 0 ? (ix * iy) / area : 0;
-}
-
 const ENTER_AT = 0.55;
 export const REARM_BELOW = 0.35;
 
@@ -282,15 +281,6 @@ export function fitRect(r, mapW, mapH, vw, vh, pad = 24) {
   const cx = ((r.x + r.w / 2) / 100) * mapW;
   const cy = ((r.y + r.h / 2) / 100) * mapH;
   return { k, x: vw / 2 - cx * k, y: vh / 2 - cy * k };
-}
-
-export function zoomAround(cam, sx, sy, factor, kMin, kMax) {
-  const want = cam.k * factor;
-  const k = Math.max(kMin, Math.min(kMax, want));
-  const atFloor = factor < 1 && want < kMin * 1.0001;
-  const mx = (sx - cam.x) / cam.k;
-  const my = (sy - cam.y) / cam.k;
-  return { cam: { k, x: sx - mx * k, y: sy - my * k }, atFloor };
 }
 
 export function rectOnScreen(r, cam, mapW, mapH) {

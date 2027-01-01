@@ -3,7 +3,8 @@ import { A } from '../config.js';
 import Editor from './store.js';
 import { buildDesk, closeDesk, deskOpen, editPlace, newPlace, openDesk, removePlace } from './panel.js';
 import { refreshSurveyBadge } from './survey.js';
-import { OPEN_EDITOR, buildWizard, close as closeWizard, openWizard } from './wizard.js';
+import { OPEN_EDITOR, openWizard } from './wizard.js';
+import { buildWizard, close as closeWizard } from './wizard-panel.js';
 import { openMapEditorAt } from '../map-editor.js';
 
 const SCENE_EDITORS = [

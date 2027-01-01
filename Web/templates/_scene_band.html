@@ -1,0 +1,34 @@
+<nav id="scenes-list" aria-label="Scenes">
+  <button class="band-arrow" id="band-prev" aria-label="Earlier sections">‹</button>
+  <div class="band-labels" id="band-labels">
+  <span class="scene-home" id="scene-home">
+    <button class="scene active" data-scene="atlas" title="Back to the whole map">{{ rail_icon('atlas') }}<span class="scene-name">ATLAS</span></button>
+    <button class="scene-more" id="view-more" type="button" aria-haspopup="menu" aria-expanded="false"
+            aria-controls="view-menu" title="{{ theme.text.views }}" aria-label="{{ theme.text.views }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button>
+  </span>
+  <button class="scene scene-view" id="btn-overview" type="button" title="{{ theme.text.view_overview|capitalize }}: the state of everything, over the map" aria-label="{{ theme.text.view_overview|capitalize }}" aria-pressed="false">{{ rail_icon('overview') }}<span class="scene-name">{{ theme.text.view_overview|upper }}</span></button>
+  <button class="scene" data-scene="rack">{{ rail_icon('rack') }}<span class="scene-name">HARDWARE</span></button>
+  <button class="scene" data-scene="path">{{ rail_icon('path') }}<span class="scene-name">TOPOLOGY</span></button>
+  <button class="scene" data-scene="ledger">{{ rail_icon('ledger') }}<span class="scene-name">ADDRESSES</span></button>
+  <button class="scene" data-scene="calendar" title="Every scheduled job in the lab on one clock">{{ rail_icon('calendar') }}<span class="scene-name">CALENDAR</span></button>
+  <button class="scene" data-scene="seals">{{ rail_icon('seals') }}<span class="scene-name" data-say>SEALS</span></button>
+  <button class="scene" data-scene="annals">{{ rail_icon('annals') }}<span class="scene-name" data-say>ANNALS</span></button>
+  <button class="scene" data-scene="renewals" id="scene-renewals" hidden>{{ rail_icon('renewals') }}<span class="scene-name">RENEWALS</span></button>
+  <button class="scene" data-scene="stones">{{ rail_icon('stones') }}<span class="scene-name" data-say>{{ theme.text.stones|upper }}</span></button>
+  <button class="scene" data-scene="threats" id="scene-threats" hidden>{{ rail_icon('threats') }}<span class="scene-name">THREATS</span></button>
+  <button class="scene" data-scene="accounts" id="scene-accounts" hidden>{{ rail_icon('accounts') }}<span class="scene-name">ACCOUNTS</span></button>
+  <button class="scene" data-scene="trust" id="scene-trust" hidden>{{ rail_icon('trust') }}<span class="scene-name">THE TRUST</span></button>
+  </div>
+  <button class="band-arrow" id="band-next" aria-label="Later sections">›</button>
+  <button class="rail-fold rail-only" id="rail-fold" type="button" aria-expanded="false" aria-keyshortcuts="[">{{ rail_icon('unfold') }}{{ rail_icon('fold') }}<span class="scene-name">FOLD</span></button>
+  <div class="rail-flag rail-only" id="rail-flag" role="tooltip" hidden><span class="rail-flag-name"></span><span class="rail-flag-line"></span></div>
+  <span class="band-tail" id="band-tail">
+  <button class="chrome ci-search" id="btn-search" type="button" title="Search hosts, places and scenes (/)"
+          aria-label="Search hosts, places and scenes" aria-keyshortcuts="/"><svg class="ci-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg></button>
+  <span class="menu-tools" id="menu-tools">
+    <button class="chrome ci-gear" id="btn-menu-settings" data-scene="settings"
+            title="Settings" aria-label="Settings"><svg class="ci-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5.6"/><circle cx="12" cy="12" r="2.1"/><path stroke-width="3" stroke-linecap="butt" d="M12 3.2v3.2M12 17.6v3.2M3.2 12h3.2M17.6 12h3.2M5.78 5.78l2.26 2.26M15.96 15.96l2.26 2.26M18.22 5.78l-2.26 2.26M8.04 15.96l-2.26 2.26"/></svg></button>
+  </span>
+  <button class="chrome ci-menu" id="btn-menu" title="Menu — the index (M)" aria-label="Menu"><svg class="ci-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 7h15M4.5 12h15M4.5 17h15"/></svg></button>
+  </span>
+</nav>

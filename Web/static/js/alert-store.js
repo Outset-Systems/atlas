@@ -1,10 +1,10 @@
 
 import { getJSON, sendJSON } from './config.js';
 import * as M from './alerts-model.js';
+import { list } from './words-model.js';
 
 export const API = 'api/v2/admin/alerts';
 
-const list = (v) => (Array.isArray(v) ? v : []);
 export const clone = (v) => JSON.parse(JSON.stringify(v ?? null));
 
 export function normalise(body) {

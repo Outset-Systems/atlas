@@ -38,6 +38,8 @@ Both only read. Neither installs or changes anything.
    names that authority's certificate as the Linux script's third argument
    (`atlas-packages <url> <token-file> [ca-file]`). It is public, and used
    only when the file is there.
+5. Give both an `https` address. Over plain http the token crosses the
+   network in the clear: they say so each time, and send all the same.
 
 ## What leaves your network
 

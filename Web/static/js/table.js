@@ -1,5 +1,5 @@
 
-import { STATIC, A, CFG, $, esc, canAdminWrite, getJSON, mayEditMap } from './config.js';
+import { STATIC, A, CFG, $, esc, canAdminWrite, getJSON, mayEditMap, editor } from './config.js';
 import { say, setStyleWords } from './words.js';
 import { picture } from './picture-state.js';
 
@@ -88,6 +88,14 @@ function showFor(base, p, onNight) {
 export function lookAgain() {
   swapping++;
   look(stored());
+}
+
+export const nightUrl = (r) => artUrl(r.night_url);
+export function artNow(src) {
+  const s = stored();
+  const day = s ? artUrl(s.url) : ownSrc, night = artUrl(s ? s.night : own.night);
+  if (!night || refused.has(night) || !(sameArt(src, day) || sameArt(src, night))) return src;
+  return dark() ? night : day;
 }
 
 let baseWait = false;
@@ -190,6 +198,7 @@ const mapBase = $('map-base');
   look(pick);
   applyTheme(pick.theme || null);
   mapBase.addEventListener('error', () => {
+    if (picking()) return;
     store(null);
     applyTheme(null);
     wear(null);
@@ -223,7 +232,7 @@ async function buildTable() {
   let builtIn = null;
   if (admin) {
     try {
-      const { Editor } = await import('./editor/index.js');
+      const Editor = await editor();
       builtIn = new Set(((await Editor.mapArt()).images || []).filter((i) => i.bundled).map((i) => i.name));
     } catch {   }
   }
@@ -286,7 +295,7 @@ async function setOwn(m, was) {
   if (!m || m.name === was?.name) return;
   own.disabled = true;
   try {
-    const { Editor } = await import('./editor/index.js');
+    const Editor = await editor();
     await Editor.load();
     await Editor.apply([{ op: 'upsert', section: 'meta', body: { map_image: m.name } }],
       `the map's own picture is ${m.label} (MAP EDITOR)`);
@@ -322,7 +331,7 @@ function startRename(holder, m) {
   const save = async () => {
     const label = input.value.trim().replace(/\s+/g, ' ');
     try {
-      const { Editor } = await import('./editor/index.js');
+      const Editor = await editor();
       await Editor.load();
       const list = (Array.isArray(Editor.data?.meta?.map_art) ? Editor.data.meta.map_art : [])
         .filter((e) => e && typeof e === 'object');
@@ -365,7 +374,7 @@ function pressDelete(b, m) {
   b.disabled = true;
   (async () => {
     try {
-      const { Editor } = await import('./editor/index.js');
+      const Editor = await editor();
       await Editor.deleteMapArt(m.name);
       A.showToast?.(`${m.label} is deleted.`);
       try {
@@ -416,8 +425,6 @@ function buildProvisioners(holder) {
       ` The 3D map's Build map is under THE MAP STANDS ON.</div>`;
   holder.append(wrap);
 
-  const editor = () => import('./editor/index.js').then((m) => m.Editor);
-
   const file = wrap.querySelector('#spm-file');
   wrap.querySelector('#spm-upload').addEventListener('click', () => file.click());
   file.addEventListener('change', async () => {
@@ -451,9 +458,15 @@ function buildProvisioners(holder) {
   q.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') runSurvey(); });
 }
 
+let stood = null;
 function pick(m) {
   swapping++;
   A.leaveRegion?.();
+  if (!picking()) {
+    let kept = null;
+    try { kept = localStorage.getItem(WALLPAPER_KEY); } catch {   }
+    stood = { kept, style: stored(), src: mapBase?.getAttribute('src') };
+  }
   if (m.default && !CFG.DEFAULT_STYLE) { store(null); applyTheme(null); }
   else { store(styleOf(m)); applyTheme(m.theme || null); }
   wear(stored());
@@ -464,6 +477,7 @@ function pick(m) {
     pending = done;
     const { signal } = done;
     mapBase.addEventListener('load', () => {
+      if (!sameArt(mapBase.src, target)) return;
       done.abort();
       if (mapBase.naturalWidth === A.MAPW && mapBase.naturalHeight === A.MAPH) {
         look(stored());
@@ -476,7 +490,15 @@ function pick(m) {
     }, { signal });
     mapBase.addEventListener('error', () => {
       done.abort();
+      try {
+        if (stood.kept === null) localStorage.removeItem(WALLPAPER_KEY);
+        else localStorage.setItem(WALLPAPER_KEY, stood.kept);
+      } catch {   }
+      applyTheme(stood.style?.theme || null);
+      if (stood.src) mapBase.src = stood.src;
+      wear(stood.style);
       A.showToast?.('That map could not be loaded. The table is as it was.');
+      buildTable();
     }, { signal });
     mapBase.src = target;
   } else {

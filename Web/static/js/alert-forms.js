@@ -1,11 +1,12 @@
 
 import { esc, themeText } from './config.js';
 import * as M from './alerts-model.js';
+import { list } from './words-model.js';
 
 export const t = (key, vars = {}) => M.fill(themeText(key, M.ALERTS_TEXT[key] || ''), vars);
 export const tOr = (key, plain, vars = {}) => M.fill(themeText(key, M.ALERTS_TEXT[key] || plain || ''), vars);
 
-export const list = (v) => (Array.isArray(v) ? v : []);
+export { list };
 export const clock = (ms) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 export const stamp = (ms) => {
   const d = new Date(ms);

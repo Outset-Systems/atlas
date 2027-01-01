@@ -51,13 +51,6 @@ def _pairs(before, after_links, old_id, new_id):
     return out
 
 
-def key_moves(before, after_links, old_id, new_id):
-    out = {}
-    for a, b, _ in _pairs(before, after_links, old_id, new_id):
-        out.setdefault(a, b)
-    return out
-
-
 def renamed_places(ops, before):
     known = {n["id"] for n in _places(before)}
     origin = {}

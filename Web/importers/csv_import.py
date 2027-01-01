@@ -227,10 +227,3 @@ def import_rows(session, rows, site_slug, retire_missing=False):
     session.flush()
     session.expire(site, ["zones", "nodes", "routes"])
     return stats
-
-
-def import_text(session, text, site_slug, retire_missing=False):
-    rows, errors = parse_csv(text)
-    if errors:
-        raise CsvError("\n".join(errors))
-    return import_rows(session, rows, site_slug, retire_missing=retire_missing)

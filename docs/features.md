@@ -63,10 +63,10 @@ Every picture is in [the README](../README.md); every setting is in
   state crumbs, going no further out than it takes to show every site. A press
   on the bare map, Escape or the wheel pulled back goes one level out. A button
   switches a site between its angle and straight down, onto its hosts, and
-  keeps the angle you like as the default; NETWORK draws the routes between
+  keeps the angle you like as the default; ROUTES draws the lines between
   the hosts there. Between sites, a link that says which networks it carries
   is a line for each in that network's colour, with a key at the foot of the
-  map; on the 2D map NETWORK brings them out. On the 2D map a country's or a
+  map; on the 2D map ROUTES brings them out. On the 2D map a country's or a
   state's own picture opens with a press on its land, from the Index's PLACES
   headings, or by zooming in again at the zoom ceiling; inside one, the map's own crumbs go back up. A site's country
   and state are worked out from its coordinates, and can be set by hand in
@@ -79,7 +79,7 @@ Every picture is in [the README](../README.md); every setting is in
   and each scene folds to a list and a sheet. The search (or `/`) finds any
   host, place, service or scene.
 - **Filters on the map.** Among the map's tools: TRIPWIRES draws your
-  tripwires where they stand, NETWORK the routes between hosts, TERRAIN the
+  tripwires where they stand, ROUTES the lines between hosts, TERRAIN the
   ground under the map, PRINTERS where the printers are, and WI-FI each
   access point with a circle round its building for its reach. PRINTERS and
   WI-FI are only there when some host on the map is a printer or an
@@ -141,7 +141,9 @@ Every picture is in [the README](../README.md); every setting is in
   (Traefik, CrowdSec, nginx, Caddy, switch ports, Windows hosts and more), and
   you can write a pack of your own as a file: see [Chart packs](chart-packs.md).
   A UniFi controller can say what is connected
-  right now, and Uptime Kuma can still drive the markers if you run it. A
+  right now, and Uptime Kuma can still drive the markers if you run it. Komodo
+  can say what state a service's stack is in and that an image update is
+  waiting under the tag it runs. A
   source that goes down only removes its markers; the map keeps working.
 - **Upstreams.** Chart the outside services your sites rely on: an internet
   line, Microsoft 365, GitHub, a cloud. OVERVIEW lists the ones in trouble
@@ -197,9 +199,10 @@ Every picture is in [the README](../README.md); every setting is in
 - **Your own map art, and its own words.** Bring any picture as a map style
   and place your markers on it. Atlas speaks in lore (rites, realms, annals)
   or, with one setting, in standard words.
-- **Light or dark panels.** Under Display in the menu, in Settings, or with
-  `T`, following your system until you choose; the map itself stays a night
-  map.
+- **Light or dark.** Under Display in the menu, in Settings, or with `T`:
+  dark until you choose, and remembered in the browser. The map follows it
+  too, the street map and the globe with the rest: a picture with a light and a dark version shows the one asked for, and
+  a picture with one stays as it was drawn.
 
 ## Safe and small to run
 

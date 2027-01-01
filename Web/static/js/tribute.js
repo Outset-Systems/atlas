@@ -1,7 +1,7 @@
 
 import { A, $, esc, zoneById, nodeById, FALLBACK_HUE } from './config.js';
 import { makeScene } from './scene.js';
-import { sceneShell, nodeDetail, showRack } from './scene-shell.js';
+import { sceneShell, nodeDetail } from './scene-shell.js';
 import { availableBy, availableBySite, hostsAt, hostsIn, totalsOf, gb } from './tribute-model.js';
 import { locationByKey, locationOfRack, rackById } from './locations-model.js';
 import { openPremise, sitesAtTop } from './premises.js';

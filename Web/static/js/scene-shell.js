@@ -1,4 +1,4 @@
-import { A, esc, glassAttrs, nodeById, zoneById } from './config.js';
+import { A, esc, glassAttrs, nodeById, noticeHTML, zoneById } from './config.js';
 import { whereNow, placeName } from './scene-places.js';
 
 const PHONE_Q = '(max-width: 900px)';
@@ -24,9 +24,14 @@ export function showRack(id) {
   if (loc) dispatchEvent(new CustomEvent('atlas:scene-place', { detail: { scene: 'rack', place: loc.key, rack: rack ? rack.id : null } }));
 }
 
-const findOnMap = (id) => {
+export const findOnMap = (id) => {
   A.closeAllScenes?.();
   if (dispatchEvent(new CustomEvent('atlas:find-node', { cancelable: true, detail: { id } }))) A.focusNode?.(id);
+};
+
+export const teller = (seat) => (text, kind = 'ok') => {
+  const el = seat();
+  if (el) el.innerHTML = text ? noticeHTML({ kind, text }) : '';
 };
 
 export function nodeDetail(id, more = {}) {
