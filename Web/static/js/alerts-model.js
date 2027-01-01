@@ -1,5 +1,5 @@
 
-import { fill } from './words-model.js';
+import { fill, list } from './words-model.js';
 import { lookup, rites, services, upstreams } from './alerts-targets-model.js';
 
 export { lookup, riteKey, rites, serviceKey, services, unaskedNote, upstreams } from './alerts-targets-model.js';
@@ -326,7 +326,6 @@ export const DEFAULT_PROM_LIMIT = { cpu: 90, ram: 90, disk: 85 };
 export const isReadingRule = (rule) => Boolean(rule && typeof rule === 'object' && rule.kind === 'reading');
 export const windowPhrase = (win, t = plainT) => (ALERTS_TEXT[`alerts_win_${win}`] ? t(`alerts_win_${win}`) : String(win || ''));
 
-const list = (v) => (Array.isArray(v) ? v : []);
 const blank = (v) => v === null || v === undefined || String(v).trim() === '';
 const wholeIn = (v, lo, hi) => {
   if (blank(v)) return false;

@@ -668,8 +668,6 @@ function paint() {
 
   const body = $('calendar')?.querySelector('.scn-body');
   body?.classList.toggle('cal-week-on', mode === 'week');
-  const fleet = $('cal-fleet');
-  if (fleet) fleet.classList.toggle('cal-week-off', mode === 'week');
   listEl.classList.toggle('cal-weekview', mode === 'week');
   if (mode === 'week' && (RITES || []).length && SHOWN.length) {
     paintWeek(day, ctx);
@@ -692,31 +690,6 @@ async function build() {
     RITES = (A.DATA.rites || []).map((r) => ({ ...r, verdict: 'unwatched' }));
   }
   paint();
-  buildFleet();
-}
-
-async function buildFleet() {
-  const host = $('cal-fleet');
-  if (!host || !window.OutsetCalendar) return;
-  let v = null;
-  try {
-    v = await getJSON('api/v2/calendar');
-  } catch {   }
-  if (!v?.fleet) { host.hidden = true; host.innerHTML = ''; return; }
-  const n = (v.planned || []).length, o = (v.overlaps || []).length;
-  host.hidden = false;
-  host.innerHTML = `<div class="cal-grp k-fleet">
-    <div class="cal-ghead">
-      <span class="cal-gname">THE FLEET'S DAY · VIA THE HUB</span>
-      <span class="cal-gsub">every registered app's manifest, as the Hub reads it — hours in your zone</span>
-      <span class="cal-gcount">${n} planned block${n === 1 ? '' : 's'} across ${
-        new Set((v.planned || []).map((p) => p.app)).size} apps${
-        o ? ` · <b class="cal-broken">${o} overlap${o === 1 ? '' : 's'}</b>` : ' · no two want one model at once'}</span>
-    </div>
-    <div class="calendar-host" id="cal-fleet-cal"></div>
-    <div class="cal-gfoot"><span class="cal-quiet">Run now and on/off live in the Hub — the Atlas charts, it does not command.</span></div>
-  </div>`;
-  window.OutsetCalendar.render($('cal-fleet-cal'), v, {});
 }
 
 const scene = makeScene({ id: 'calendar', closeId: 'cal-close', build: () => build() });

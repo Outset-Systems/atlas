@@ -1,6 +1,6 @@
 
 import { esc } from './config.js';
-import * as M from './topology-model.js';
+import * as Q from './topology-questions.js';
 import { T, t, tools, hooks, zones } from './topology-state.js';
 
 const HEX = /^#[0-9a-f]{3,8}$/i;
@@ -15,7 +15,7 @@ const sample = (inner, box = '0 0 36 14') =>
 const LINE = 'M2 7H34';
 
 function vlanSection() {
-  const list = T.shown ? M.vlanList(T.shown, zones()) : [];
+  const list = T.shown ? Q.vlanList(T.shown, zones()) : [];
   const rows = list.map((v) => {
     const on = T.vlan === v.vlan;
     const hue = HEX.test(String(v.hue || '')) ? v.hue : '';
@@ -57,7 +57,7 @@ function legendSection() {
   const row = (art, word) => `<div class="tp-lg">${art}<span>${esc(word)}</span></div>`;
   const kinds = KINDS.map((k) => row(sample(`<g class="tp-link tp-cable tp-k-${k}"><path class="tp-wire tp-wire-plain" d="${LINE}"/>` +
     `${k === 'fibre' ? `<path class="tp-core" d="${LINE}"/>` : ''}</g>`), t(`tp_lg_${k}`))).join('');
-  const hues = M.vlanList(T.shown || { things: [], links: [] }, zones()).map((v) => v.hue).filter((h) => HEX.test(String(h || '')));
+  const hues = Q.vlanList(T.shown || { things: [], links: [] }, zones()).map((v) => v.hue).filter((h) => HEX.test(String(h || '')));
   const [h0, h1] = hues.length >= 2 ? hues : [null, null];
   const trunk = h0
     ? `<path class="tp-casing" d="${LINE}"/><path class="tp-wire" d="${LINE}" stroke="${h0}"/><path class="tp-stripe" d="${LINE}" stroke="${h1}" stroke-dasharray="10 10" stroke-dashoffset="-10"/>`

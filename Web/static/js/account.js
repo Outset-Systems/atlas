@@ -1,6 +1,7 @@
 
 import { A, CFG, $, esc, themeText, WRITE_HEADERS, postJSON, readJSON, getJSON } from './config.js';
 import { renderConnections } from './connections.js';
+import { sectionWentThrough } from './connections-model.js';
 
 function renderAccount() {
   const el = $('sp-account');
@@ -734,7 +735,7 @@ function settingsRows(fields, cfg, noun) {
   }).join('');
 }
 
-async function renderDirectory() {
+async function renderDirectory(after) {
   const el = $('sp-directory');
   if (!el) return;
   const posture = authAdminPosture();
@@ -749,7 +750,7 @@ async function renderDirectory() {
   let cfg;
   try {
     cfg = await getJSON('api/v2/admin/auth');
-  } catch { el.hidden = true; return; }
+  } catch (e) { if (after) throw e; el.hidden = true; return; }
   el.hidden = false;
   const rows = DIR_FIELDS.map(([key, label, hint]) =>
     textRow(key, label, hint, cfg.settings[key] || '', SOURCE_LABEL[cfg.sources[key]] || '')).join('');
@@ -823,10 +824,10 @@ async function saveDirectory({ current, code }) {
   catch { throw new Error('The save did not reach the server.'); }
   const j = await readJSON(r).catch(() => null);
   if (!r.ok) throw new Error(j?.error || 'That configuration was refused.');
-  try { await renderDirectory(); } catch {   }
+  const read = await renderDirectory(true).then(() => true, () => false);
   const fresh = $('dir-result') || box;
   fresh.className = 'dir-result dir-ok';
-  fresh.textContent = 'Saved. New sign-ins use this directory from now on.';
+  fresh.textContent = sectionWentThrough('Saved. New sign-ins use this directory from now on.', read);
 }
 
 async function signOut() {

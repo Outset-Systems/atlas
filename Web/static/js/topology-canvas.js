@@ -1,6 +1,7 @@
 
 import { STATIC, A, esc } from './config.js';
 import * as M from './topology-model.js';
+import * as Q from './topology-questions.js';
 import * as Geo from './topology-geometry.js';
 import { T, t, stubWords, zones } from './topology-state.js';
 import { watcherWords } from './nodes-cells.js';
@@ -196,11 +197,11 @@ export function move() {
 function marks() {
   if (!T.shown) return null;
   if (T.vlan !== null) {
-    const lit = M.vlanLit(T.shown, T.vlan, zones());
+    const lit = Q.vlanLit(T.shown, T.vlan, zones());
     return { things: new Set(lit.things), links: new Set(lit.links), failedThing: null, failedLink: null };
   }
   if (T.path) {
-    const m = M.pathMarks(T.path.things, T.path.links, T.path.failedAt);
+    const m = Q.pathMarks(T.path.things, T.path.links, T.path.failedAt);
     return { things: new Set(m.things), links: new Set(m.links), failedThing: m.failedThing, failedLink: m.failedLink };
   }
   return null;
@@ -221,7 +222,7 @@ function chip(text, x, y, cls) {
 
 function cableMarkup(l, g, cls) {
   const d = Geo.cablePath(g);
-  const hues = M.stripes(l, zones()).filter((h) => HEX.test(h));
+  const hues = Q.stripes(l, zones()).filter((h) => HEX.test(h));
   const kind = CABLE_KINDS.includes(l.kind) ? l.kind : 'copper';
   const a = T.shown.byId.get(l.a);
   const b = T.shown.byId.get(l.b);
@@ -329,7 +330,7 @@ export function draw() {
       ties.push(`<path class="tp-link tp-tie tp-${l.layer === 'parent' ? 'parent' : 'route'}${cls}" data-link="${esc(l.id)}" d="${Geo.cablePath(g)}"/>`);
     }
   }
-  const ids = M.seen(pos, rbox, 0);
+  const ids = Q.seen(pos, rbox, 0);
   const seenSet = new Set(ids);
   const order = shown.things.filter((th) => seenSet.has(th.id));
   const tabTo = seenSet.has(T.focusId) ? T.focusId : order[0]?.id;

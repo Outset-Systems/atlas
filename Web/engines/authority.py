@@ -31,6 +31,8 @@ def merge(feeds, names=None):
     merged = {"nodes": {}, "services": {}, "stones": {}, "metrics": {}}
     confirmed = {}
     for i, feed in enumerate(feeds):
+        if isinstance(feed.get("stacks"), dict):
+            merged.setdefault("stacks", {}).update(feed["stacks"])
         if isinstance(feed.get("upstreams"), dict):
             merged.setdefault("upstreams", {}).update(feed["upstreams"])
         for nid, info in feed.get("nodes", {}).items():

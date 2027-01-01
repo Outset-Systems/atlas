@@ -1,5 +1,6 @@
 
-const list = (v) => (Array.isArray(v) ? v : []);
+import { list } from './words-model.js';
+
 const blank = (v) => v === undefined || v === null || String(v).trim() === '';
 
 export const CYCLE_WORDS = { monthly: 'a month', annual: 'a year', multi_year: 'a term', one_time: 'once' };

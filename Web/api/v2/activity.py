@@ -1,10 +1,10 @@
-import calendar
 import logging
 import threading
 import time
 
 import chart_catalogue
 import threats
+from jsonio import epoch_of
 
 log = logging.getLogger("atlas.api.v2")
 
@@ -173,12 +173,7 @@ def _positive(v):
 
 
 def _epoch(iso):
-    if not iso:
-        return 0.0
-    try:
-        return float(calendar.timegm(time.strptime(iso, "%Y-%m-%dT%H:%M:%SZ")))
-    except (TypeError, ValueError):
-        return 0.0
+    return epoch_of(iso) or 0.0
 
 
 def last_used():

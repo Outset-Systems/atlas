@@ -1,3 +1,4 @@
+import datetime
 import itertools
 import json
 import logging
@@ -45,6 +46,14 @@ def read_json_dict(path):
 
 def iso_utc(epoch=None):
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(epoch))
+
+
+def epoch_of(stamp):
+    try:
+        return datetime.datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ").replace(
+            tzinfo=datetime.timezone.utc).timestamp()
+    except (TypeError, ValueError):
+        return None
 
 
 def write_json_atomic(path, obj, indent=2, keep_backup=True, newline=True):

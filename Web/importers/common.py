@@ -1,9 +1,10 @@
 import ipaddress
-import re
 
 from sqlalchemy import select
 
 from store.models import Node, Zone
+
+from .wire import slugify
 
 UNCHARTED_SLUG = "uncharted"
 
@@ -12,10 +13,6 @@ UNKNOWN_ZONE_FIELDS = {"vlan": "—", "subnet": "—"}
 UNCHARTED_ZONE = {"name": "Uncharted", "hue": "#8A8069",
                   "lore": "Devices whose realm is not yet known.",
                   "label_x": 50.0, "label_y": 118.0}
-
-
-def slugify(name):
-    return re.sub(r"[^a-z0-9]+", "-", str(name or "").lower()).strip("-") or "unnamed"
 
 
 def subnet_index(session, site):

@@ -46,3 +46,26 @@ export function serviceMeta(url, node) {
   const own = name === node.ip || name.split('.')[0].toLowerCase() === String(node.id).toLowerCase();
   return own ? (port ? `:${port}` : '') : h;
 }
+
+const STACK_WORDS = ['deploying', 'running', 'paused', 'stopped', 'created', 'restarting',
+  'dead', 'removing', 'unhealthy', 'down'];
+const STACK_TROUBLE = ['restarting', 'dead', 'unhealthy', 'down'];
+const STACK_IMAGE = {
+  waiting: ['Image update waiting', 'Komodo found a newer image under the tag this service runs. ' +
+    'It does not look for a newer version number.'],
+  undeployed: ['Newer image not deployed', 'A newer image under the same tag is on the host already; ' +
+    'the container still runs the old one.'],
+};
+
+export function stackChips(said) {
+  if (!said || typeof said !== 'object') return [];
+  const known = STACK_WORDS.includes(said.state);
+  const chips = [{
+    words: known ? `Stack ${said.state}` : 'Stack state unknown',
+    title: 'What Komodo says of the stack this service is deployed in. Whether the service answers is the other chip.',
+    tone: !known ? 'dim' : STACK_TROUBLE.includes(said.state) ? 'warn' : '',
+  }];
+  const image = Object.hasOwn(STACK_IMAGE, said.image) ? STACK_IMAGE[said.image] : null;
+  if (image) chips.push({ words: image[0], title: image[1], tone: 'warn' });
+  return chips;
+}

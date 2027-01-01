@@ -103,6 +103,7 @@ DECOYS_PATH_DEFAULT = "/api/tripwires"
 
 _lock = threading.Lock()
 _cache = {"mtime": None, "data": {}}
+_said = None
 
 
 def valid_decoys_path(value):
@@ -219,6 +220,7 @@ def stamp():
 
 
 def _load():
+    global _said
     p = path()
     try:
         mtime = os.path.getmtime(p)
@@ -238,10 +240,13 @@ def _load():
                     renamed[new] = v
             _cache["data"] = renamed
             _cache["mtime"] = mtime
-        except (OSError, ValueError):
-            log.warning("integrations file unreadable, falling back to the environment",
-                        exc_info=True)
+        except (OSError, ValueError) as exc:
+            if _said != (p, str(exc)):
+                _said = (p, str(exc))
+                log.warning("integrations file unreadable, falling back to the environment",
+                            exc_info=True)
             return {}
+    _said = None
     return _cache["data"]
 
 

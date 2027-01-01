@@ -1,5 +1,5 @@
 
-import { A, $, esc, themeText, mayEditPage } from './config.js';
+import { A, $, esc, themeText, mayEditPage, editor } from './config.js';
 
 const mayWrite = mayEditPage;
 import { makeScene } from './scene.js';
@@ -259,7 +259,7 @@ function wire() {
       if (note === null) return;
       btn.disabled = true;
       try {
-        const { Editor } = await import('./editor/index.js');
+        const Editor = await editor();
         await Editor.ackEvent(Number(btn.dataset.event), note);
         await refresh(true);
       } catch (err) {

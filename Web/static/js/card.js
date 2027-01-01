@@ -1,6 +1,6 @@
 
 import { unheardTitle } from './unheard.js';
-import { STATIC, A, CFG, $, esc, host, glassAttrs, svcKey, zoneById, nodeById, FALLBACK_HUE, canAdminWrite, themeText, getJSON, mayEditPage } from './config.js';
+import { STATIC, A, CFG, $, esc, host, glassAttrs, svcKey, zoneById, nodeById, FALLBACK_HUE, canAdminWrite, themeText, getJSON, mayEditPage, editor, onWorld } from './config.js';
 import { lineage, premiseIndex, standsAt } from './premises-model.js';
 import { openPremise } from './premises.js';
 import { mayLocate, setLocation } from './location-set.js';
@@ -284,15 +284,14 @@ function fillFromView(n) {
   });
 }
 
-const onStreets = () => document.body.classList.contains('world-open');
 function goTo(id) {
-  if (onStreets() && !dispatchEvent(new CustomEvent('atlas:find-node', { cancelable: true, detail: { id } }))) return;
+  if (onWorld() && !dispatchEvent(new CustomEvent('atlas:find-node', { cancelable: true, detail: { id } }))) return;
   A.focusNode(id);
 }
 
 function fillActions(n, entries) {
   let actions = '';
-  if (entries.length || (onStreets() && A.DATA.nodes.some((x) => x.parent === n.id))) {
+  if (entries.length || (onWorld() && A.DATA.nodes.some((x) => x.parent === n.id))) {
     actions += `<button class="card-split" id="btn-card-split" title="Draw each service as its own dot, with the routes it uses">` +
       `${ICON.split}<span class="cs-off">Split into services</span><span class="cs-on">Gather its services</span></button>`;
   }
@@ -580,7 +579,7 @@ async function pressHeart(btn, node, link) {
   if (!mayFavour()) { A.showToast?.(`${heartRefusal()}.`); return; }
   btn.disabled = true;
   try {
-    const { Editor } = await import('./editor/index.js');
+    const Editor = await editor();
     await Editor.load();
     const was = favouriteOf(Editor.data, link.url);
     const ops = favouriteOps(Editor.data, node.id, link, !was);
@@ -624,6 +623,8 @@ function showServiceDetail(node, link) {
       'Atlas does not yet know this service\'s own version.';
     updates = `<span class="csv-chip${n > 0 || reboot ? ' warn' : ''}" title="${esc(told)}">${esc(words)}</span>`;
   }
+  const stack = M.stackChips(A.signalsFeed?.stacks?.[svcKey(link, node.id)])
+    .map((c) => `<span class="csv-chip ${c.tone}" title="${esc(c.title)}">${esc(c.words)}</span>`).join('');
   const group = link.require_group && link.require_group !== '*'
     ? `<span class="csv-chip" title="Only this group may open it">${ICON.lock}${esc(link.require_group)} only</span>` : '';
   const roleShort = (node.role || '').split('·')[0].trim();
@@ -637,7 +638,7 @@ function showServiceDetail(node, link) {
     `<button class="csv-back" id="csv-back" title="Back to ${esc(node.name)}">${ICON.back}Back to <b>${esc(node.name)}</b></button>` +
     `<div><p class="csv-epi">A service of ${esc(node.name)}${zone ? ' · ' + esc(zone.name) : ''}</p>` +
     `<h3 class="csv-name">${dot}<span class="csv-name-t">${esc(link.label)}</span>${heartHTML(link)}</h3></div>` +
-    `<div class="csv-state">${badge}${updates}${group}</div>` +
+    `<div class="csv-state">${badge}${stack}${updates}${group}</div>` +
     `<p class="csv-desc">${desc
       ? esc(desc)
       : `Hosted on <strong>${esc(node.name)}</strong>${roleShort ? ` — ${esc(roleShort)}` : ''}, ` +

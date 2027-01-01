@@ -3,7 +3,7 @@ import { A, CFG, REDUCED, $ } from './config.js';
 import { unproject } from './project.js';
 import * as model from './camera-model.js';
 import { mapKey, describe } from './keys-model.js';
-import { groundSeen } from './worldmap-model.js';
+import { groundHasNoSky } from './worldmap-model.js';
 import { picture } from './picture-state.js';
 
 const viewport = $('viewport');
@@ -16,7 +16,7 @@ const _cardCss = getComputedStyle(document.documentElement);
 const _cardPx = (name) => parseFloat(_cardCss.getPropertyValue(name)) || 0;
 
 let voidDepth = CFG.VOID_DEPTH, skyNorth = CFG.SKY_NORTH;
-const railsOnWorld = () => CFG.THEME.shell === 'rails' && groundSeen(A.DATA) === 'world';
+const railsOnWorld = () => groundHasNoSky(CFG.THEME.shell, A.DATA);
 function measureWorld() {
   const abyss = $('abyss'), sky = $('chronicle');
   if (!A.MAPH) return;
@@ -29,22 +29,27 @@ function measureWorld() {
   abyss?.style.setProperty('--fit', fit);
   sky?.style.setProperty('--fit', fit);
   if (abyss?.offsetHeight) {
-    voidDepth = (abyss.offsetTop + (abyss.offsetHeight + CFG.VOID_FOOT_PX) / fit) / A.MAPH - 1;
+    voidDepth = (abyss.offsetTop + (abyss.offsetHeight + gapFor(abyss)) / fit) / A.MAPH - 1;
   }
   if (sky?.offsetHeight) {
     const top = Math.max(CFG.SKY_TOP, sky.offsetHeight / fit / A.MAPH + CFG.SKY_GAP);
     sky.style.top = `${(-top * 100).toFixed(2)}%`;
-    skyNorth = Math.max(CFG.SKY_NORTH, top + CFG.VOID_FOOT_PX / fit / A.MAPH);
+    skyNorth = Math.max(CFG.SKY_NORTH, top + gapFor(sky, crownFoot()) / fit / A.MAPH);
   }
   if (A.apply) { A.clampCam(); A.apply(false); }
 }
 A.measureWorld = measureWorld;
 
 A.landOn = (id) => {
-  const section = $(id), crown = $('scenes-list').getBoundingClientRect().bottom + 8;
+  const section = $(id), crown = crownFoot();
   const air = Math.max(0, (innerHeight - crown - section.offsetHeight) / 2);
   return crown + air - section.offsetTop * cam.k;
 };
+function crownFoot() {
+  if (!document.body.classList.contains('chrome-rail')) return $('scenes-list').getBoundingClientRect().bottom + 8;
+  return parseFloat(getComputedStyle(document.body).getPropertyValue('--tools-top')) || 0;
+}
+const gapFor = (section, over = 0) => over + model.realmGap({ vh: innerHeight, crown: crownFoot(), height: section.offsetHeight, least: CFG.VOID_FOOT_PX - over });
 const sectionWatch = new ResizeObserver(measureWorld);
 sectionWatch.observe($('abyss'));
 sectionWatch.observe($('chronicle'));
@@ -229,6 +234,7 @@ viewport.addEventListener('wheel', (e) => {
     const y = cam.y;
     cam.y -= e.deltaY * CFG.WHEEL_PAN;
     autoFrameSky();
+    cam.x = model.depthsFrame(cam, view()).x;
     clampCam();
     apply(false);
     if (A.inRegion?.() && cam.y === y && e.deltaY > 0) A.regionFloor();

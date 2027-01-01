@@ -1,5 +1,5 @@
 
-import { A, $, esc, canAdminWrite, getJSON, sendJSON, mayEditMap } from './config.js';
+import { A, $, esc, canAdminWrite, getJSON, sendJSON, mayEditMap, editor, onWorld } from './config.js';
 import { boxContext, setZoomMapShown, zoomMaps } from './regions.js';
 import { premiseIndex, premiseOfPlan } from './premises-model.js';
 import { isCoordinates, isStreet, moveOf, newId } from './premises-edit-model.js';
@@ -50,7 +50,7 @@ export function toggleMapEditor(open) {
 async function saveToMap(build, { button = null, say = null } = {}) {
   if (button) button.disabled = true;
   try {
-    const { Editor } = await import('./editor/index.js');
+    const Editor = await editor();
     await Editor.load();
     const plan = build(Editor.data);
     if (typeof plan === 'string') { if (say) say.textContent = plan; return null; }
@@ -213,7 +213,7 @@ async function runBuild() {
   places = [];
   paintFound();
   try {
-    const { Editor } = await import('./editor/index.js');
+    const Editor = await editor();
     places = placesOf(await Editor.locate(query), query).map((m) => ({ query, ...m }));
     found = places[0];
     paintFound();
@@ -290,7 +290,7 @@ async function fetchStreets(id, say) {
   say.hidden = false;
   say.textContent = 'Fetching the streets round every site… (about ten seconds a site)';
   try {
-    const { Editor } = await import('./editor/index.js');
+    const Editor = await editor();
     const got = await Editor.fetchStreets();
     const houses = typeof got?.houses_say === 'string' ? got.houses_say : '';
     say.textContent = `Streets fetched.${houses ? ` ${houses}` : ''} Loading the 3D map again…`;
@@ -459,7 +459,7 @@ $('med-undo-go')?.addEventListener('click', async (e) => {
   const btn = e.currentTarget;
   btn.disabled = true;
   try {
-    const { Editor } = await import('./editor/index.js');
+    const Editor = await editor();
     await Editor.revert(undoLast.id, undoStamp);
     A.showToast?.('The last change is undone.');
   } catch (err) {
@@ -523,7 +523,6 @@ const KIND_SAY = {
   room: "A room or a desk on a floor's plan. What stands inside the box is put in it.",
   location: 'A name for where hardware stands. The machines inside the box are told it; the box itself is not kept.',
 };
-const onWorld = () => document.body.classList.contains('world-open');
 function planOwner() {
   const level = boxContext().level;
   return level ? premiseOfPlan(premiseIndex(A.DATA), level.id) : '';
@@ -612,7 +611,7 @@ async function drawNames() {
   if (!can) return;
   $('med-names-say').textContent = NAMES_SAY;
   try {
-    const { Editor } = await import('./editor/index.js');
+    const Editor = await editor();
     await Editor.load();
     const zones = Array.isArray(Editor.data?.zones) ? Editor.data.zones : [];
     $('med-title').value = String(Editor.data?.meta?.title || '');
@@ -642,7 +641,7 @@ $('med-names-save')?.addEventListener('click', async () => {
     }
     if (!ops.length) return 'Nothing changed.';
     retitled = ops.some((o) => o.section === 'meta');
-    return { ops, note: 'the names of the map, the sky and the depths (MAP EDITOR)' };
+    return { ops, note: 'the names of the map and of the places over and under it (MAP EDITOR)' };
   }, { button: $('med-names-save'), say });
   if (!saved) return;
   if (!A.styleLabel && retitled) document.title = title;

@@ -1,13 +1,15 @@
 
-import { STATIC, A, REDUCED, $, esc, canAdminWrite, DRAG_END } from './config.js';
-import { planFor, regionChanged, premiseBoxes, paintPremiseBoxes, useRegions, revealPlace, drawnPlansNow, planRooms, walkedByPremises, replaceHash, planInBuilding, premiseScope } from './premises.js';
+import { A, REDUCED, $, esc, canAdminWrite, DRAG_END } from './config.js';
+import { regionChanged, premiseBoxes, paintPremiseBoxes, useRegions, revealPlace, replaceHash, premiseScope } from './premises.js';
+import { levelHtml, planFor, planInBuilding, planRooms, walkedByPremises } from './premises-tree.js';
 import * as M from './region-model.js';
 import { geoSpot, groundSeen, worldSites } from './worldmap-model.js';
 import { premiseIndex, standsAt } from './premises-model.js';
 import { regionKey, describe } from './keys-model.js';
-import { chosenStyle, lookAgain, ownLook, refreshStyle, styleName } from './table.js';
+import { chosenStyle, lookAgain, styleName } from './table.js';
 import { picture } from './picture-state.js';
 import { regionPicture } from './picture-sites-model.js';
+import { MAPS_BY_NAME, artUrl, crossing, datasetRegions, drawnPicture, everyRegion, inOwnFile, loadArt, onOtherStyle, plans, regionArt, smallMap, styleRegions, useMaps, wait } from './regions-art.js';
 
 const stage = $('stage');
 const framesEl = $('region-frames');
@@ -21,42 +23,16 @@ const hint = document.querySelector('.rl-hint');
 const announce = $('region-announce');
 
 const MOVE_MS = REDUCED ? 0 : 440;
-const FADE_MS = REDUCED ? 0 : 200;
 const SETTLE_MS = 260;
 const LEAVE_ARM_MS = 2200;
 const QUIET_MS = 220;
 const PAD = 28;
 
-const NONE = Object.freeze([]);
-let withDrawn = { from: null, drawn: null, side: null, earth: NONE, fromFile: new Set(), list: [] };
-let styleRegions = new Map();
-let realmArt = null;
-const ownFile = () => (realmArt && styleRegions.get(realmArt)) || NONE;
-const datasetRegions = () => {
-  const own = Array.isArray(A.DATA?.regions) ? A.DATA.regions : NONE;
-  const drawn = drawnPlansNow();
-  const side = ownFile();
-  if (withDrawn.from !== own || withDrawn.drawn !== drawn || withDrawn.side !== side) {
-    const earth = side.length ? M.geoRegions(side, [...own, ...drawn].map((r) => r?.id)) : NONE;
-    const same = withDrawn.from === own && withDrawn.drawn === drawn &&
-      earth.length === withDrawn.earth.length && earth.every((r, i) => r === withDrawn.earth[i]);
-    withDrawn = { from: own, drawn, side, earth, fromFile: new Set(earth.map((r) => r.id)),
-      list: same ? withDrawn.list : earth.length || drawn.length ? [...own, ...earth, ...drawn] : own };
-  }
-  return withDrawn.list;
-};
-const inOwnFile = (r) => !onOtherStyle() && (datasetRegions(), withDrawn.fromFile.has(r.id));
-const onOtherStyle = () => {
-  const art = chosenStyle();
-  return Boolean(art) && art !== realmArt;
-};
 A.onOtherStyle = onOtherStyle;
 let store = null;
 try { store = localStorage; } catch {   }
 let choices = {};
 try { choices = M.parseChoices(store?.getItem(M.SHOWN_KEY)); } catch {   }
-const regionArt = () => (onOtherStyle() ? chosenStyle() : '');
-const everyRegion = () => (onOtherStyle() ? styleRegions.get(chosenStyle()) || [] : datasetRegions());
 let shownFrom = null, shownArt = null, shownList = [];
 function shownOf(list) {
   const art = regionArt();
@@ -67,12 +43,6 @@ function shownOf(list) {
   }
   return shownList;
 }
-let plansFrom = null, plansList = [];
-const plans = () => {
-  const all = datasetRegions();
-  if (all !== plansFrom) { plansFrom = all; plansList = all.filter((r) => r && r.standalone === true); }
-  return plansList;
-};
 let styledFrom = null, styledPlans = null, styledList = [];
 const regions = () => {
   if (!onOtherStyle()) return shownOf(datasetRegions());
@@ -110,31 +80,6 @@ export function setZoomMapShown(id, on) {
 const regionById = (id) => regions().find((r) => r.id === id);
 const nodes = () => A.DATA?.nodes || [];
 const baseTitle = () => styleName() || String(A.DATA?.meta?.title || 'The map').replace(/ Atlas$/, '');
-let MAPS_BY_NAME;
-let sheetFor = '', sheetUrl = '';
-function planSheet() {
-  const css = getComputedStyle(document.documentElement);
-  const ink = (name, fallback) => css.getPropertyValue(name).trim() || fallback;
-  const [ground, line, soft] = [ink('--abyss', '#1d2021'), ink('--ink-line', '#504945'), ink('--ink-soft', '#665c54')];
-  const key = `${ground}|${line}|${soft}`;
-  if (key === sheetFor) return sheetUrl;
-  const W = 1600, H = 1000, step = 50;
-  let grid = '';
-  for (let x = step; x < W; x += step) grid += `M${x} 0V${H}`;
-  for (let y = step; y < H; y += step) grid += `M0 ${y}H${W}`;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`
-    + `<rect width="${W}" height="${H}" fill="${ground}"/>`
-    + `<path d="${grid}" stroke="${line}" stroke-width="1" opacity="0.45" fill="none"/>`
-    + `<rect x="60" y="50" width="${W - 120}" height="${H - 100}" fill="none" stroke="${soft}" stroke-width="3"/></svg>`;
-  sheetFor = key;
-  sheetUrl = `data:image/svg+xml,${encodeURIComponent(svg)}`;
-  return sheetUrl;
-}
-const artUrl = (r) => (r.drawn ? planSheet() : mapUrl(r.map));
-const mapUrl = (name) => {
-  const known = MAPS_BY_NAME?.[name];
-  return known ? known.url : `${STATIC}map/${encodeURIComponent(name)}`;
-};
 
 let level = null;
 let home = null;
@@ -166,16 +111,6 @@ async function loadMaps() {
   } catch {   }
 }
 
-function useMaps(maps) {
-  MAPS_BY_NAME = Object.fromEntries(maps.map((m) => [m.name, m]));
-  realmArt = maps.find((m) => m.default)?.name || null;
-  ownLook(maps.find((m) => m.default));
-  styleRegions = new Map(maps.map((m) => [m.name, m.regions || []]));
-  for (const art of [...styleRegions.values()].flat()) MAPS_BY_NAME[art.map] ??= art;
-  if (!chosenStyle()) return false;
-  refreshStyle(maps.find((m) => m.name === chosenStyle()));
-  return true;
-}
 A.useMaps = (maps) => {
   const had = datasetRegions();
   const drawn = useMaps(maps);
@@ -360,26 +295,23 @@ A.levelExits = () => {
 };
 
 let crumbsBottom = 0;
-
-function buildCrumbs(r) {
-  const chain = M.chainOf(regions(), r.id);
-  const parts = [`<button type="button" class="rl-crumb" data-to="">${esc(baseTitle())}</button>`];
-  chain.forEach((c, i) => {
-    parts.push('<span class="rl-sep" aria-hidden="true">›</span>');
-    parts.push(i === chain.length - 1
-      ? `<span class="rl-crumb rl-here" aria-current="location">${esc(c.name)}</span>`
-      : `<button type="button" class="rl-crumb" data-to="${esc(c.id)}">${esc(c.name)}</button>`);
-  });
-  crumbs.innerHTML = parts.join('');
-  crumbsBottom = crumbs.getBoundingClientRect().bottom || 0;
-  for (const b of crumbs.querySelectorAll('button.rl-crumb')) {
-    b.addEventListener('click', () => leaveTo(b.dataset.to || null, { home: !b.dataset.to }));
-  }
+function lineFoot() {
+  return Math.max(crumbs.getBoundingClientRect().bottom, $('premise-bar')?.getBoundingClientRect().bottom || 0);
 }
+const levelNames = () => (level ? M.levelLine(M.chainOf(regions(), level.id), baseTitle()) : []);
+function buildCrumbs() {
+  crumbs.innerHTML = levelHtml(levelNames());
+  crumbsBottom = lineFoot();
+}
+function leaveBy(to) {
+  if (to === undefined) leaveOne({ whole: true });
+  else leaveTo(to || null, { home: !to });
+}
+crumbs.addEventListener('click', (e) => { const b = e.target.closest('[data-to]'); if (b) leaveBy(b.dataset.to); });
 
 function buildLocator(r) {
   const parent = r.parent ? regionById(r.parent) : null;
-  locImg.src = parent ? artUrl(parent) : home.src;
+  smallMap(locImg, parent, home.src);
   locBox.style.left = r.x + '%';
   locBox.style.top = r.y + '%';
   locBox.style.width = r.w + '%';
@@ -402,29 +334,6 @@ function putHintAway() {
   hint.classList.remove('on');
 }
 
-async function loadArt(url) {
-  const img = new Image();
-  await new Promise((ok, fail) => {
-    img.onload = () => ok();
-    img.onerror = () => fail(new Error('the detailed map could not be loaded'));
-    img.src = url;
-  });
-  try { await img.decode?.(); } catch {   }
-  return { url, w: img.naturalWidth || 2048, h: img.naturalHeight || 2048 };
-}
-
-const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
-
-async function crossing(change) {
-  document.body.classList.add('rg-crossing');
-  stage.classList.add('rg-fading');
-  await wait(FADE_MS);
-  change();
-  stage.classList.remove('rg-fading');
-  await wait(FADE_MS);
-  document.body.classList.remove('rg-crossing');
-}
-
 function wear(r, art) {
   home ??= { src: mapBase.getAttribute('src'), w: A.MAPW, h: A.MAPH, cam: { ...A.cam } };
   level = r;
@@ -432,7 +341,7 @@ function wear(r, art) {
   A.sizeWorld(art.url, art.w, art.h);
   document.body.classList.add('region-open');
   document.body.classList.toggle('plan-drawn', Boolean(r.drawn));
-  picture.region = regionPicture(r, art.url);
+  picture.region = drawnPicture(r) || regionPicture(r, art.url);
   lookAgain();
   if (r.geo) tellAt(M.adminAtOf(r.id, r.parent));
   lens.hidden = false;
@@ -441,9 +350,8 @@ function wear(r, art) {
   regionChanged(r.id, null);
   A.buildWorld();
   A.measureWorld();
-  buildCrumbs(r);
+  buildCrumbs();
   buildLocator(r);
-  crumbsBottom = crumbs.getBoundingClientRect().bottom || 0;
 }
 
 function closeLens() {
@@ -495,7 +403,7 @@ export function hasAdminRegion(key) {
 
 export function openRegion(id) { return goTo(id || null); }
 export const regionOpen = () => level?.id || '', regionBusy = () => busy;
-useRegions({ open: openRegion, current: regionOpen });
+useRegions({ open: openRegion, current: regionOpen, line: levelNames, leave: leaveBy });
 
 async function enter(id, { auto = false } = {}) {
   const r = regionById(id);
@@ -531,7 +439,7 @@ function sessionHinted() {
   return false;
 }
 
-async function leaveTo(targetId, { home: goHome = false } = {}) {
+async function leaveTo(targetId, { home: goHome = false, whole = false } = {}) {
   if (!level || busy) return;
   busy = true;
   try {
@@ -544,10 +452,11 @@ async function leaveTo(targetId, { home: goHome = false } = {}) {
     const art = target ? await loadArt(artUrl(target)) : null;
     await crossing(() => {
       if (target) wear(target, art); else closeLens();
-      if (goHome && !target) {
+      const back = M.fitRect(leaving, A.MAPW, A.MAPH, innerWidth, innerHeight, PAD);
+      if (whole || (goHome && !target) || back.k < A.fitScale()) {
         A.home(false);
       } else {
-        Object.assign(A.cam, M.fitRect(leaving, A.MAPW, A.MAPH, innerWidth, innerHeight, PAD));
+        Object.assign(A.cam, back);
         A.clampCam?.();
         A.apply?.(false);
       }
@@ -560,9 +469,9 @@ async function leaveTo(targetId, { home: goHome = false } = {}) {
   }
 }
 
-function leaveOne() {
+function leaveOne(how) {
   if (!level) return;
-  leaveTo(level.parent || null);
+  leaveTo(level.parent || null, how);
 }
 function floorReached(fresh) {
   const now = Date.now();
@@ -647,16 +556,16 @@ function zoomingInAt(sx, sy) {
   ceilingReached(sx, sy, gap > QUIET_MS);
 }
 A.inRegion = () => Boolean(level);
-picture.regionBright = () => Boolean(level) && !level.drawn && MAPS_BY_NAME?.[level.map]?.bright === true;
+picture.regionBright = () => Boolean(level) && (level.drawn === true || MAPS_BY_NAME?.[level.map]?.bright === true);
 A.leaveToMap = () => leaveTo(null, { home: true });
 
-locator.addEventListener('click', () => leaveOne());
-locator.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); leaveOne(); } });
+locator.addEventListener('click', () => leaveOne({ whole: true }));
+locator.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); leaveOne({ whole: true }); } });
 
 addEventListener('keydown', (e) => {
   if (document.body.classList.contains('mrz-dragging')) return;
   const action = regionKey(describe(e), {
-    region: !!level, scene: !!A.sceneOpen, glass: !!A.glassOpen?.(), card: !!A.cardOpen?.(),
+    region: !!level, scene: !!A.sceneOpen, glass: !!A.glassOpen?.(), card: !!A.cardOpen?.(), desk: !!document.querySelector('#desk.open, #wizard.open'),
   });
   if (!action) return;
   switch (action) {
@@ -841,7 +750,7 @@ A.buildWorld = function buildWorldWithRegions() {
   prevBuild();
   buildFrames();
   armDeepLinks();
-  if (level) { buildCrumbs(level); buildLocator(level); }
+  if (level) { buildCrumbs(); buildLocator(level); }
 };
 
 A.onStyleChange = () => {

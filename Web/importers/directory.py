@@ -6,8 +6,9 @@ from urllib.parse import urlparse
 
 import settings
 
+from . import wire
 from .hyperv_client import Unanswered
-from .wire import Refused, plural
+from .wire import plural
 
 KEY = "directory"
 DEFAULT_PORT = 636
@@ -99,14 +100,7 @@ def asked(base):
 
 
 def ca_file():
-    import os
-    named = settings.directory_ca_file()
-    if named is None:
-        return None
-    name, value = named
-    if not os.path.isfile(value):
-        raise Refused(f"{name} names a file this Atlas cannot read.")
-    return value
+    return wire.ca_file(settings.directory_ca_file())
 
 
 def _one(v):
@@ -357,12 +351,7 @@ def read(base, creds, *, connect=_connect, now=None):
 
 
 def probe(base, creds, verify=True):
-    try:
-        got = read(base, creds)
-    except ValueError as e:
-        raise Refused(f"{str(e)[:1].upper()}{str(e)[1:]}.") from None
-    except Unanswered as e:
-        raise Refused(f"The directory did not answer: {e}.") from None
+    got = wire.answered(lambda: read(base, creds), "The directory", Unanswered)
     users = got["users"]
     enabled = sum(1 for u in users if u["enabled"])
     flagged = sum(1 for u in users if u["enabled"] and u["flags"])
@@ -376,6 +365,4 @@ def probe(base, creds, verify=True):
 
 
 def survey(base, creds, verify=True):
-    raise Refused("The directory's accounts are readings, not hosts: Atlas reads them on a "
-                  "schedule and keeps them apart from the map. Test the connection to read "
-                  "it once.")
+    raise wire.readings("The directory's accounts")

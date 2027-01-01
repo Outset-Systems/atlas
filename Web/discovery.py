@@ -63,7 +63,8 @@ def zone_for_ip(data, ip):
 
 def _shape(saved):
     saved = saved if isinstance(saved, dict) else {}
-    return {"hosts": saved.get("hosts") or {}, "ignored": saved.get("ignored") or []}
+    ignored = [key for key in saved.get("ignored") or [] if isinstance(key, str)]
+    return {"hosts": saved.get("hosts") or {}, "ignored": ignored}
 
 
 _STORE = JsonStore(lambda: settings.OBSERVED_PATH, _shape)

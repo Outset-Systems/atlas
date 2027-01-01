@@ -1,6 +1,6 @@
 
 import { A, CFG, $, esc, getJSON } from './config.js';
-import { bindNote, fromWords, kindNote, readLine, readsHead, setups } from './connections-model.js';
+import { bindNote, fromWords, kindNote, readLine, readsHead, sectionWentThrough, setups } from './connections-model.js';
 import { post, reviewSystem } from './connection-review.js';
 import { folds } from './fold.js';
 
@@ -210,9 +210,9 @@ async function saveSystem(card, box, btn, redraw) {
     box.textContent = j.error || 'Could not save.';
     return;
   }
-  await redraw();
+  const read = await redraw();
   const fresh = document.querySelector(`[data-sys-result="${card.dataset.system}"]`);
-  if (fresh) { fresh.className = 'dir-result dir-ok'; fresh.textContent = 'Saved.'; }
+  if (fresh) { fresh.className = 'dir-result dir-ok'; fresh.textContent = sectionWentThrough('Saved.', read); }
 }
 
 function wireSetup(el) {
@@ -238,8 +238,20 @@ function wireSetup(el) {
   });
 }
 
-export async function renderConnections(askProof) {
-  const redraw = () => renderConnections(askProof);
+const freshHTML = () => `Copy this now. It will not be shown again.
+       <pre class="con-code">${esc(issued)}</pre>`;
+
+function showIssued(el) {
+  if (!issued) return;
+  const box = $('con-fresh');
+  box.hidden = false;
+  box.innerHTML = freshHTML();
+  $('con-setup').innerHTML = setupHTML();
+  wireSetup(el);
+}
+
+export async function renderConnections(askProof, after = false) {
+  const redraw = () => renderConnections(askProof, true);
   const el = $('sp-connections');
   if (!el) return;
   el.hidden = !CFG.AUTH.admin;
@@ -247,7 +259,11 @@ export async function renderConnections(askProof) {
   let tok, con;
   try {
     [tok, con] = await Promise.all([getJSON('api/v2/admin/tokens'), getJSON('api/v2/admin/connections')]);
-  } catch { el.hidden = true; return; }
+  } catch {
+    if (!after) { el.hidden = true; return false; }
+    showIssued(el);
+    return false;
+  }
 
   const access = tok.access || { on: true, locked: false };
   const pick = (value, label, hint) =>
@@ -281,8 +297,7 @@ export async function renderConnections(askProof) {
        so say which kind of tool a token is for.</em> A local model keeps the map here.</div>
      ${accessHTML(access, tok.tokens.filter((t) => !SENDS_ONLY.has(t.profile)).length)}
      <div class="con-ask" id="con-access-ask"></div>
-     <div id="con-fresh" class="con-fresh" ${issued ? '' : 'hidden'}>Copy this now. It will not be shown again.
-       <pre class="con-code">${esc(issued)}</pre></div>
+     <div id="con-fresh" class="con-fresh" ${issued ? '' : 'hidden'}>${freshHTML()}</div>
      <div class="con-tokens" id="con-tokens">${tok.tokens.map((t) => tokenRow(t)).join('') || '<div class="acct-note">No tokens yet.</div>'}</div>
      ${making}
      <div class="sp-sub-h">Let this Atlas read a system</div>
@@ -301,6 +316,12 @@ export async function renderConnections(askProof) {
     box.className = 'dir-result dir-bad';
     box.textContent = message;
   }
+  async function redrawn(done) {
+    if (await redraw()) return;
+    const box = $('con-result');
+    box.className = 'dir-result dir-ok';
+    box.textContent = sectionWentThrough(done, false);
+  }
   $('con-access')?.addEventListener('click', (e) => {
     const on = e.target.dataset.on === '1';
     if (!on && !confirm('Turn agent access off? Every tool reading this map stops at once. Tokens are kept.')) return;
@@ -308,7 +329,7 @@ export async function renderConnections(askProof) {
       const { r, j } = await post('api/v2/admin/tokens/access', { on, ...proof }, { button: e.target });
       if (!r.ok) return refused(proof, j.error || 'Could not change agent access.');
       if (!on) forgetIssued();
-      await redraw();
+      await redrawn(on ? 'Agent access is on.' : 'Agent access is off.');
     };
     if (on && CFG.AUTH.canSignOut) {
       askProof($('con-access-ask'), { title: 'Turn on agent access', go: 'Turn on', run });
@@ -335,7 +356,7 @@ export async function renderConnections(askProof) {
     issued = j.secret;
     issuedKind = j.token?.profile || kind;
     issuedId = j.token?.id || '';
-    await redraw();
+    await redrawn('The token was made. Copy it now, above: it will not be shown again.');
   }
   $('con-issue')?.addEventListener('click', () => {
     if (CFG.AUTH.canSignOut) {
@@ -370,7 +391,7 @@ export async function renderConnections(askProof) {
         return;
       }
       if (issuedId && b.dataset.revoke === issuedId) forgetIssued();
-      await redraw();
+      await redrawn('The token was revoked.');
     });
   }
   for (const card of el.querySelectorAll('[data-system]')) {
@@ -412,4 +433,5 @@ export async function renderConnections(askProof) {
     }
   }
   A.applySettingsFolds?.();
+  return true;
 }

@@ -45,6 +45,8 @@ DEFAULT = _theme.T["map_art"]
 
 _SAFE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 
+_LEFTOVER = re.compile(r"\.\d+\.\d+\.tmp$")
+
 
 def safe_name(name):
     name = (name or "").strip()
@@ -62,6 +64,14 @@ def sniff(head):
     if head[:4] == b"RIFF" and head[8:12] == b"WEBP":
         return "webp"
     return None
+
+
+def _is_picture(path):
+    try:
+        with open(path, "rb") as handle:
+            return sniff(handle.read(16)) is not None
+    except OSError:
+        return False
 
 
 def resolve(name):
@@ -355,6 +365,8 @@ def available():
                 continue
             if any(entry["name"] == name for entry in out):
                 continue
+            if _LEFTOVER.search(name) or not _is_picture(path):
+                continue
             out.append({"name": name, "bundled": bundled,
                         "bytes": os.path.getsize(path)})
     return out
@@ -397,8 +409,10 @@ def remove(name):
     path = os.path.join(settings.MAPS_DIR, safe)
     if not os.path.isfile(path):
         raise ValueError(f"'{safe}' isn't stored here")
-    os.remove(path)
     sidecar = os.path.join(settings.MAPS_DIR, _sidecar_name(safe))
-    if os.path.isfile(sidecar):
-        os.remove(sidecar)
+    from filelock import exclusive, lock_for
+    with exclusive(lock_for(sidecar)):
+        os.remove(path)
+        if os.path.isfile(sidecar):
+            os.remove(sidecar)
     log.info("map art %s removed", safe)

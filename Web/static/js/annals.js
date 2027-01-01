@@ -1,5 +1,5 @@
 
-import { A, $, esc, themeText, ago, getJSON } from './config.js';
+import { A, $, esc, themeText, ago, getJSON, editor } from './config.js';
 import { say } from './words.js';
 import { makeScene } from './scene.js';
 import { ALERTS_TEXT, fill, sentNote } from './alerts-model.js';
@@ -86,7 +86,7 @@ async function ack(id, btn = null) {
   if (note === null) return;
   if (btn) btn.disabled = true;
   try {
-    const { Editor } = await import('./editor/index.js');
+    const Editor = await editor();
     await Editor.ackEvent(Number(id), note);
     build();
   } catch (err) {

@@ -1,0 +1,30 @@
+<div id="tribute" aria-hidden="true">
+  <div class="trb-panel" role="dialog" aria-label="Resources — memory and processor allocation">
+    <div class="trb-head">
+      <span class="trb-title">RESOURCES</span>
+      <span class="trb-where" id="trb-where"></span>
+      <span class="trb-sub">{{ theme.text.tribute_sub }}</span>
+      <button class="rel-tool" id="trb-hardware" data-scene="rack" title="Back to HARDWARE: every machine, where it stands">Hardware</button>
+      <button class="trb-close" id="trb-close" title="Close (Esc)">×</button>
+    </div>
+    <div class="trb-vessel-wrap">
+      <div class="trb-pickers">
+        <span class="rel-viewtoggle trb-places" id="trb-places" role="group" aria-label="Choose a location" hidden></span>
+        <span class="rel-viewtoggle trb-places" id="trb-racks" role="group" aria-label="Choose a rack" hidden></span>
+        <span class="rel-viewtoggle trb-places" id="trb-by" role="group" aria-label="What the list shows">
+          <button type="button" class="rel-seg is-on" data-by="guests" aria-pressed="true">Guests</button>
+          <button type="button" class="rel-seg" data-by="site" aria-pressed="false">By location</button>
+          <button type="button" class="rel-seg" data-by="rack" aria-pressed="false">By hardware</button>
+        </span>
+      </div>
+      <div class="trb-cap">MEMORY</div>
+      <div class="trb-vessel" id="trb-vessel"></div>
+      <div class="trb-summary" id="trb-summary"></div>
+      <div class="trb-cap trb-cap-2">PROCESSORS</div>
+      <div class="trb-vessel" id="trb-vessel-cpu"></div>
+      <div class="trb-summary" id="trb-summary-cpu"></div>
+      <div class="trb-note" id="trb-note" hidden></div>
+    </div>
+    <div class="trb-list" id="trb-list"></div>
+  </div>
+</div>

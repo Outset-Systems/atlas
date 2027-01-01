@@ -59,7 +59,7 @@ def topology_connections_csv():
         raw, _, _ = ctx.dataset()
     except (OSError, ValueError) as e:
         log.error("v2 topology connections: lab data unreadable: %s", e)
-        return jsonify({"error": f"lab data unreadable: {e}"}), 500
+        return jsonify({"error": "lab data unreadable"}), 500
     data, _ = ctx.with_overlays(raw)
     data = redact_for_groups(data)[0]
     meta = data.get("meta") if isinstance(data.get("meta"), dict) else {}

@@ -1,5 +1,5 @@
 
-import { A, $, REDUCED, mayEditPage } from './config.js';
+import { A, $, REDUCED, mayEditPage, themeText } from './config.js';
 import {
   ADMIN_VIEWS, ALIASES, PHONE_MEDIA, allowedView, namesCharts, openingView, opensAtCharts,
   parsePlace, parseView, readStored, swipeStep, wantsPhone, withView, writeStored,
@@ -131,7 +131,7 @@ function showBand(which) {
   el.before(seat);
   seats.set(BAND_OF[band], seat);
   bandSheet.dataset.band = band;
-  bandSheet.setAttribute('aria-label', band === 'up' ? 'The sky: resources' : 'The depths: network');
+  bandSheet.setAttribute('aria-label', themeText(band === 'up' ? 'sky' : 'depths', band === 'up' ? 'resources' : 'network'));
   bandSheet.replaceChildren(bandShut, el);
   bandSheet.scrollTop = 0;
 }

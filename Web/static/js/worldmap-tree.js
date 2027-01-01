@@ -1,13 +1,20 @@
 import { devOf } from './rail-model.js';
-import { M_PER_DEG, SITE_VIEW, blockHead, buildingItems, coreLayout, wanLine } from './worldmap-model.js';
-import { hangSpots } from './worldmap-hearts.js';
-import { ROUND, hubPlate, nearness, onGround, onScreen, plate, ringRadius } from './worldmap-ring.js';
+import { M_PER_DEG, SITE_VIEW, blockHead, buildingItems, coreLayout, wanLine } from './worldmap-site.js';
+import { hangSpots, hangsOf, hungFrom } from './worldmap-hearts.js';
+import { hubPlate, onGround, onScreen, plate, ringRadius } from './worldmap-ring.js';
 
 const PX = 2;
 const RING_GAP = 85, SVC_W = 200, HEAD_GAP = 75, FIRST = 150;
 const OPEN_ZOOM = 0.8;
 const LONE_ZOOM = 0.6;
 const DEEP = 1.7;
+
+const boxOf = (x, y, b) => [x - b.w / 2 - 5, -y - 10, x + b.w / 2 + 5, -y + b.h - 4];
+function cellsOf(services, via) {
+  const wide = (n) => { const b = plate(n.name, n.what || ''); return { ...b, w: Math.min(b.w, Math.max(SVC_W, plate(n.name).w)) }; };
+  return [...(via ? [{ ...via, kind: 'guest' }] : []), ...services].map((sv) => ({ w: wide(sv), what: sv.what || '',
+    cell: sv.kind === 'guest' ? { key: `n:${sv.id}`, id: sv.id, name: sv.name, kind: 'item' } : { key: `s:${services.indexOf(sv)}`, id: sv.key, name: sv.name, kind: 'service' } }));
+}
 
 export function treeLayout(site, split, { open = new Set(), item = '', services = [], heads = {}, roofs = {}, names = {}, via = null, vh = 900, mid = null, aside = 0, room = Infinity } = {}, view = SITE_VIEW) {
   const near = Boolean(split?.groups && split.groups.some((g) => open.has(g.id) && g.items.length));
@@ -21,11 +28,11 @@ export function treeLayout(site, split, { open = new Set(), item = '', services 
     return [(east * Math.cos(b) - north * Math.sin(b)) / mpp, (east * Math.sin(b) + north * Math.cos(b)) / mpp];
   };
   const wides = {};
-  const nodes = [], stems = [], hoops = [], at = { site: spot(0, 0) }, xy = { site: [0, 0] };
+  const nodes = [], stems = [], hoops = [], off = {}, at = { site: spot(0, 0) }, xy = { site: [0, 0] };
   const put = (cell, x, fwd, stem = true) => {
     at[cell.key] = spot(x, fwd);
     xy[cell.key] = [x, fwd];
-    nodes.push({ key: cell.key, kind: cell.kind, id: cell.id, name: cell.name, parent: cell.parent && (stem || cell.kind === 'item') ? cell.parent : '', ...(cell.near ? { near: cell.near } : {}) });
+    nodes.push({ key: cell.key, kind: cell.kind, id: cell.id, name: cell.name, parent: cell.parent && (stem || cell.kind === 'item') ? cell.parent : '' });
     if (stem && cell.parent) stems.push([cell.parent, cell.key]);
   };
   const ring = (list, key, hubBox) => {
@@ -38,7 +45,7 @@ export function treeLayout(site, split, { open = new Set(), item = '', services 
     const [ex, ef] = mid ? [mid[0] - aside / PX, mid[1]] : [cx, cf];
     const [mx, my] = onScreen((cx - ex) * PX, (cf - ef) * PX, view.pitch, vh);
     const slot = (t, r) => {
-      const [x, f] = onGround(mx + r * Math.sin(t), my + r * ROUND * Math.cos(t), view.pitch, vh);
+      const [x, f] = onGround(mx + r * Math.sin(t), my + r * Math.cos(t), view.pitch, vh);
       return [ex + x / PX, ef + f / PX];
     };
     const seen = ([x, f]) => {
@@ -46,7 +53,7 @@ export function treeLayout(site, split, { open = new Set(), item = '', services 
       return [sx - mx, sy - my];
     };
     const others = Object.keys(xy).filter((k) => k.startsWith('b:') && k !== key).map((k) => seen(xy[k]));
-    const clash = (t, r) => others.filter((q) => Math.abs(r * Math.sin(t) - q[0]) < 170 && Math.abs(r * ROUND * Math.cos(t) - q[1]) < 100).length;
+    const clash = (t, r) => others.filter((q) => Math.abs(r * Math.sin(t) - q[0]) < 170 && Math.abs(r * Math.cos(t) - q[1]) < 100).length;
     let turn = 0, r = radius(0), worst = Infinity;
     search: for (const k of [1, 1.3, 1.6, 2, 2.5, 3]) {
       for (const step of [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7, 8, -8, 9, -9, 10, -10, 11, -11, 12]) {
@@ -59,26 +66,25 @@ export function treeLayout(site, split, { open = new Set(), item = '', services 
     things.forEach((n, i) => {
       const t = (i / things.length) * 2 * Math.PI + turn;
       const [x, f] = slot(t, r);
-      put({ key: `n:${n.id}`, id: n.id, name: n.name, kind: 'item', parent: key, near: Math.round(nearness(t) * 100) / 100 }, x, f, false);
+      put({ key: `n:${n.id}`, id: n.id, name: n.name, kind: 'item', parent: key }, x, f, false);
+      off[`n:${n.id}`] = { at: at[key], x: r * Math.sin(t), y: -r * Math.cos(t) };
     });
-    if (things.length > 1) hoops.push(Array.from({ length: 73 }, (_, i) => spot(...slot((i / 72) * 2 * Math.PI, r))));
+    if (things.length > 1) hoops.push({ at: at[key], r });
     const host = things.findIndex((n) => n.id === item);
     if (host < 0 || (!services.length && !via)) return;
-    const box = (x, y, b, k = 1) => [x - (b.w * k) / 2 - 5, -y - 10 * k, x + (b.w * k) / 2 + 5, -y + (b.h - 8) * k + 4];
-    const taken = things.map((n, i) => { const s = seen(xy[`n:${n.id}`]); return box(s[0], s[1], plates[i], nearness((i / things.length) * 2 * Math.PI + turn)); });
+    const taken = things.map((n, i) => { const s = seen(xy[`n:${n.id}`]); return boxOf(s[0], s[1], plates[i]); });
     if (hubBox) taken.push([-hubBox.w / 2, -hubBox.up, hubBox.w / 2, hubBox.down]);
-    for (const q of others) taken.push(box(q[0], q[1], { w: 130, h: 58 }));
+    for (const q of others) taken.push(boxOf(q[0], q[1], { w: 130, h: 58 }));
     const top = `n:${things[host].id}`, from = seen(xy[top]);
-    const wide = (n) => { const b = plate(n.name, n.what || ''); return { ...b, w: Math.min(b.w, Math.max(SVC_W, plate(n.name).w)) }; };
-    const cells = [...(via ? [{ ...via, kind: 'guest' }] : []), ...services].map((sv) => ({ w: wide(sv),
-      cell: sv.kind === 'guest' ? { key: `n:${sv.id}`, id: sv.id, name: sv.name, kind: 'item' } : { key: `s:${services.indexOf(sv)}`, id: sv.key, name: sv.name, kind: 'service' } }));
-    const spots = hangSpots(cells.map((c) => (x, y) => box(x, y, c.w)), { from, taken, host: taken[host], chained: Boolean(via), room,
-      away: Math.atan2(from[0], from[1] / ROUND) || 0, high: vh / 2 - 54 - my, low: 64 - vh / 2 - my });
+    const cells = cellsOf(services, via);
+    const spots = hangSpots(cells.map((c) => (x, y) => boxOf(x, y, c.w)), { from, taken, host: taken[host], chained: Boolean(via), room,
+      away: Math.atan2(from[0], from[1]) || 0, high: vh / 2 - 54 - my, low: 64 - vh / 2 - my });
     cells.forEach(({ w, cell }, i) => {
       if (!spots[i]) return;
       const [r, f] = onGround(mx + spots[i][0], my + spots[i][1], view.pitch, vh);
       wides[cell.key] = w.w;
       put({ ...cell, parent: via && i ? `n:${via.id}` : top }, ex + r / PX, ef + f / PX);
+      off[cell.key] = { at: at[key], x: spots[i][0], y: -spots[i][1] };
     });
   };
   const roof = (id) => {
@@ -109,7 +115,7 @@ export function treeLayout(site, split, { open = new Set(), item = '', services 
     if (split.loose.length) ring(split.loose, 'site', null);
     for (const c of cells) if (open.has(c.g.id)) ring(c.g.items, `b:${c.g.id}`, hubPlate(c.g.name, true));
   }
-  return framed({ nodes, at, wides, stems, hoops, hub, mpp, spot, local, zoom }, Object.values(xy), mid);
+  return framed({ nodes, at, off, wides, stems, hoops, hub, mpp, spot, local, zoom }, Object.values(xy), mid);
 }
 
 function framed(lay, pts, stand) {
@@ -137,7 +143,10 @@ export function wanSpot(layout, from, to, taken = [], lens = [160, 220, 320, 470
 
 export function treeFrame(layout, vw, vh, view = SITE_VIEW, { left = 0, right = 0, hold = false } = {}) {
   const room = Math.max(1, vw - left - right);
-  const need = Math.max(1, (layout.span.w * PX * 1.2 + 300) / room, ((layout.span.d * PX) / DEEP * 1.1 + 220) / Math.max(1, vh));
+  const on = layout.nodes?.map((n) => layout.off?.[n.key]), flat = on?.length && on.every(Boolean);
+  const across = (k) => Math.max(0, ...on.map((p) => p[k])) - Math.min(0, ...on.map((p) => p[k]));
+  const [wide, tall] = flat ? [across('x'), across('y')] : [layout.span.w * PX * 1.2, ((layout.span.d * PX) / DEEP) * 1.1];
+  const need = Math.max(1, (wide + 300) / room, (tall + 220) / Math.max(1, vh));
   const base = layout.zoom ?? view.zoom;
   const zoom = hold ? base : Math.max(15, base - Math.log2(need));
   const aside = (left - right) / 2;
@@ -197,10 +206,9 @@ export function waysOut(sites, core, split, lay, hues, nodes) {
   const zoneOf = new Map((nodes || []).filter((n) => n && n.id).map((n) => [n.id, n.zone]));
   const hueOf = (id) => hues.get(zoneOf.get(id)) || '';
   const spot = new Map(sites.map((x) => [x.id, [x.lon, x.lat]]));
-  const foldOf = new Map([...(split.loose || []), ...(split.groups || []).flatMap((g) => g.items)].flatMap((n) => (n.folds || []).map((x) => [x.id, n.id])));
-  const groupOf = new Map((split.groups || []).flatMap((g) => g.items.flatMap((n) => (n.folds || [n]).map((x) => [x.id, g]))));
+  const markOf = markFor(split, lay);
   const anyBuilding = Object.keys(lay.at).find((k) => k.startsWith('b:'));
-  const fromKey = (id) => (lay.at[`n:${id}`] ? `n:${id}` : lay.at[`n:${foldOf.get(id)}`] ? `n:${foldOf.get(id)}` : groupOf.has(id) && lay.at[`b:${groupOf.get(id).id}`] ? `b:${groupOf.get(id).id}` : anyBuilding || 'site');
+  const fromKey = (id) => markOf(id) || anyBuilding || 'site';
   const wans = [], seenWan = new Set();
   for (const w of core.wan) {
     const from = fromKey(w.from);
@@ -208,9 +216,60 @@ export function waysOut(sites, core, split, lay, hues, nodes) {
     if (seenWan.has(k)) continue;
     seenWan.add(k);
     const drawn = wanSpot(lay, lay.at[from], w.site ? spot.get(w.site) : null, wans.map((x) => x.at));
-    wans.push({ line: drawn.line, at: drawn.at, label: `WAN · ${w.name}`, hue: hueOf(w.to) || hueOf(w.from) });
+    wans.push({ from, line: drawn.line, at: drawn.at, far: Boolean(w.site), label: `WAN · ${w.name}`, hue: hueOf(w.to) || hueOf(w.from) });
   }
   return wans;
+}
+
+function markFor(split, lay) {
+  const foldOf = new Map([...(split.loose || []), ...(split.groups || []).flatMap((g) => g.items)].flatMap((n) => (n.folds || []).map((x) => [x.id, n.id])));
+  const groupOf = new Map((split.groups || []).flatMap((g) => g.items.flatMap((n) => (n.folds || [n]).map((x) => [x.id, g.id]))));
+  return (id) => [`n:${id}`, `n:${foldOf.get(id)}`, `b:${groupOf.get(id)}`].find((k) => lay.at[k]) || '';
+}
+
+export function linesAmong(inner, split, lay) {
+  const markOf = markFor(split, lay), pairs = new Map();
+  for (const [a, b] of inner) {
+    const ends = [markOf(a), markOf(b)];
+    if (ends[0] && ends[1] && ends[0] !== ends[1]) pairs.set([...ends].sort().join(' '), ends);
+  }
+  return [...pairs.values()];
+}
+export function waysFromAbove(site, sites, core, spots, hues, nodes) {
+  const view = { zoom: 19, bearing: 0, pitch: 0 };
+  const lay = { ...treeLayout(site, null, {}, view), at: Object.fromEntries([...spots].map(([id, ll]) => [`n:${id}`, ll])) };
+  const wan = core.wan.filter((w) => spots.has(w.from));
+  return waysOut(sites, { ...core, wan }, {}, lay, hues, nodes).map((w) => ({ ...w, far: true }));
+}
+
+export const boxPad = (w, h) => ({ top: Math.min(150, h * 0.2), bottom: Math.min(110, h * 0.15), left: Math.min(140, w * 0.12), right: Math.min(160, w * 0.14) });
+
+export function hangAbove(data, held, at, { item, spread = '', zoom, middle = null, vw, vh, side = {} }) {
+  const ringed = new Set(held.map((n) => n.id));
+  const { host, via, back, placed } = hungFrom(data, item, ringed);
+  const all = placed ? hangsOf(data, item, 'all', ringed).list : [], full = spread === 'all' && all.length > 0;
+  const hung = { full, next: full ? '' : 'all', bare: Boolean(item) && !all.length };
+  const cells = placed ? cellsOf(full ? all : [], via) : [];
+  if (!cells.length || !Number.isFinite(zoom)) return { items: [], stems: [], hung, back };
+  const [lon, lat] = at.get(host), px = (512 * 2 ** zoom) / 360, up = px / Math.cos((lat * Math.PI) / 180);
+  const seen = ([x, y]) => [(x - lon) * px, (y - lat) * up];
+  const spots = held.map((n) => seen(at.get(n.id)));
+  const taken = held.map((n, i) => boxOf(...spots[i], plate(n.name, n.device || n.role || '')));
+  const pad = boxPad(vw, vh), mid = (k) => (Math.min(...spots.map((p) => p[k])) + Math.max(...spots.map((p) => p[k]))) / 2;
+  const m = middle && seen(middle), FAR = 1e5;
+  const hx = m ? vw / 2 - m[0] : (pad.left + vw - pad.right) / 2 - mid(0), hy = m ? vh / 2 + m[1] : (pad.top + vh - pad.bottom) / 2 + mid(1);
+  const walls = [[-FAR, -FAR, Math.max(EDGE, side.left || 0) - hx, FAR], [vw - Math.max(EDGE, side.right || 0) - hx, -FAR, FAR, FAR]];
+  const boxes = cells.map((c) => (x, y) => boxOf(x, y, c.w)), own = taken[held.findIndex((n) => n.id === host)];
+  const ask = { from: [0, 0], away: Math.atan2(-mid(0), -mid(1)) || Math.PI, host: own, chained: Boolean(via) };
+  let got = hangSpots(boxes, { ...ask, taken: [...taken, ...walls], high: hy - 64, low: hy - vh + 54 });
+  if (got.some((p) => !p)) got = hangSpots(boxes, { ...ask, taken });
+  const items = [], stems = [];
+  cells.forEach(({ cell, what }, i) => {
+    if (!got[i]) return;
+    items.push({ ...cell, what, at: at.get(host), round: { at: at.get(host), x: Math.round(got[i][0]), y: -Math.round(got[i][1]) } });
+    stems.push([via && i ? `n:${via.id}` : `n:${host}`, cell.key]);
+  });
+  return { items, stems, hung, back };
 }
 
 const REACH_M = 25;

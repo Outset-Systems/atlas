@@ -1,0 +1,21 @@
+<div id="trust" aria-hidden="true">
+  <div class="ldg-panel" role="dialog" aria-label="The Trust — who may speak for a client">
+    <div class="ldg-head">
+      <span class="ldg-title">THE TRUST</span>
+      <span class="ldg-sub">whose word each app takes for who you are</span>
+      <button class="ldg-close" id="tr-close" title="Close (Esc)">&times;</button>
+    </div>
+    <div class="tr-about">
+      <p><b>What this is.</b> Behind a proxy, an app learns who you are from a header
+      the proxy adds, and anyone who can reach the app directly could write that
+      header themselves. So each app keeps a list of the proxies it believes. This
+      page sets those lists side by side.</p>
+      <p><b>What goes wrong.</b> Too open, and anything on the network can claim to be
+      anyone. Too strict, and every visitor looks like the proxy, so one lockout
+      locks out everyone. It shows who an app <i>believes</i>, not who can
+      <i>reach</i> it; the map's roads answer that.</p>
+    </div>
+    <div class="rt-head" id="tr-head"></div>
+    <div class="ldg-list" id="tr-list"></div>
+  </div>
+</div>

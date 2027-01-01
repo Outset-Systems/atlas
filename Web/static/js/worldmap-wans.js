@@ -17,16 +17,15 @@ export function standWans(map, marks) {
   for (const mk of marks.filter((x) => x.wanLine)) {
     const el = mk.getElement();
     const w = el.offsetWidth, h = el.offsetHeight;
-    const [a, b] = mk.wanLine;
-    const pa = map.project(a);
-    const pb = map.project(b);
+    const [pa, pb] = mk.wanLine();
     const len = Math.hypot(pb.x - pa.x, pb.y - pa.y) || 1;
     const across = [-(pb.y - pa.y) / len, (pb.x - pa.x) / len];
+    const out = Math.min(len, Math.hypot(innerWidth, innerHeight));
     let best = null;
-    for (const nudge of [0, 20, -20, 40, -40]) {
+    for (const nudge of [0, 20, -20, 40, -40, 60, -60, 80, -80]) {
       for (let i = 1; i <= 48 && !(best && best.cover === 0); i++) {
-        const t = i / 48;
-        const along = map.project([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+        const t = (i / 48) * (out / len);
+        const along = { x: pa.x + (pb.x - pa.x) * t, y: pa.y + (pb.y - pa.y) * t };
         const p = { x: along.x + across[0] * nudge, y: along.y + across[1] * nudge };
         if (Math.hypot(p.x - pa.x, p.y - pa.y) < 40) continue;
         const r = { left: p.x - w / 2, right: p.x + w / 2, top: p.y - h / 2, bottom: p.y + h / 2 };

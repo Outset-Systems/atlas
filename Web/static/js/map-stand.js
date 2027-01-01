@@ -1,11 +1,10 @@
 
-import { A, CFG, $, esc, mayEditPage } from './config.js';
+import { A, CFG, $, esc, mayEditPage, editor } from './config.js';
 import { standChoices, standOps } from './location-set-model.js';
 import { premiseIndex, premiseOfPlan, under } from './premises-model.js';
 
 const WHY = 'Off here: putting a host in a premise needs an admin, on an Atlas that takes changes.';
 const fallback = () => CFG.THEME?.text?.rack_location || '';
-const editor = () => import('./editor/index.js').then((m) => m.Editor);
 
 const row = $('sp-stand');
 const pick = $('sp-stand-pick');

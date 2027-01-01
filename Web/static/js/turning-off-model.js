@@ -1,5 +1,6 @@
 
 import { removals } from './connections-model.js';
+import { esc } from './words-model.js';
 
 const OFF = {
   threats: {
@@ -37,9 +38,6 @@ export function turningOff(scene) {
   if (!o) return null;
   return { stops: o.stops, stays: o.stays, left: o.left, commands: o.commands(), forget: o.forget };
 }
-
-const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ESC[c]);
 
 export function turningOffHTML(scene, canForget = false, open = false) {
   const t = turningOff(scene);

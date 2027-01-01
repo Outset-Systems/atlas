@@ -19,7 +19,7 @@ def lab_data():
         data, mtime, problems = ctx.dataset()
     except (OSError, ValueError) as e:
         log.error("v2 lab-data unreadable: %s", e)
-        return jsonify({"error": f"lab data unreadable: {e}"}), 500
+        return jsonify({"error": "lab data unreadable"}), 500
 
     data, overlay_tag = ctx.with_overlays(data)
     data, group_tag = redact_for_groups(data)

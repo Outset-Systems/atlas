@@ -13,7 +13,7 @@ APP_KEY = "atlas"
 
 APP_NAME = _theme.T["app_name"]
 APP_BRAND = os.environ.get("ATLAS_BRAND", "").strip() or "The Atlas"
-APP_VERSION = "0.2.0-dev.129"
+APP_VERSION = "0.2.0-dev.130"
 ACCENT_COLOR = "#C9A554"
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -120,11 +120,11 @@ def checks_history_path():
 
 
 def scheduled_looks_locked():
-    return (os.environ.get("ATLAS_SCHEDULED_LOOKS") or "").strip().lower() in ("0", "false", "no", "off")
+    return (os.environ.get("ATLAS_SCHEDULED_LOOKS") or "").strip().lower() in envnames.NO
 
 
 def snmp_locked():
-    return (os.environ.get("ATLAS_SNMP") or "").strip().lower() in ("0", "false", "no", "off")
+    return (os.environ.get("ATLAS_SNMP") or "").strip().lower() in envnames.NO
 
 
 BEATS_PATH = os.environ.get("ATLAS_BEATS", os.path.join(DATA_DIR, "heartbeats.json"))
@@ -272,6 +272,11 @@ def _choose_backend():
 
 DATA_BACKEND, DATA_BACKEND_WHY = _choose_backend()
 DATA_BACKEND_WARNING = ""
+
+
+def multi_site_db():
+    return DATA_BACKEND == "db" and bool(MULTI_SITE)
+
 
 DEFAULT_STYLE = os.environ.get("ATLAS_DEFAULT_STYLE", "").strip()
 DEMO_TRUST = os.environ.get("ATLAS_DEMO_TRUST", "").strip()

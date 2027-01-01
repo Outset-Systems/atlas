@@ -2,6 +2,7 @@ import glob
 import logging
 import os
 import re
+from urllib.parse import unquote_plus
 
 from flask import jsonify
 
@@ -104,6 +105,20 @@ def integrations_get():
 
 
 _SECRETISH = ("KEY", "SECRET", "PASSWORD", "TOKEN")
+_SECRETISH_PARAMS = _SECRETISH + ("PASSWD", "PWD")
+
+
+def _query_secrets_hidden(value):
+    head, mark, query = value.partition("?")
+    if not mark:
+        return value
+    pairs = []
+    for pair in query.split("&"):
+        name, equals, _ = pair.partition("=")
+        if equals and any(tag in unquote_plus(name).upper() for tag in _SECRETISH_PARAMS):
+            pair = name + "=***"
+        pairs.append(pair)
+    return head + mark + "&".join(pairs)
 
 
 def _known_env_names():
@@ -112,7 +127,10 @@ def _known_env_names():
     names = set()
     web = os.path.dirname(os.path.abspath(settings.__file__))
     pattern = re.compile(r'"((?:ATLAS|PROMETHEUS)_[A-Z0-9_]+|HUB_URL)"')
-    for path in glob.glob(os.path.join(web, "*.py")) + glob.glob(os.path.join(web, "api", "**", "*.py"), recursive=True):
+    tests = os.path.join(web, "tests") + os.sep
+    for path in glob.glob(os.path.join(web, "**", "*.py"), recursive=True):
+        if path.startswith(tests):
+            continue
         try:
             with open(path, encoding="utf-8") as fh:
                 names |= set(pattern.findall(fh.read()))
@@ -144,6 +162,9 @@ def deployment_view():
     def shown(name, value, secret):
         if secret:
             return "set" if value else "unset"
+        if "?" in value and value.index("?") < value.rfind("@"):
+            scheme = re.match(r"[A-Za-z][A-Za-z0-9+.-]*://", value)
+            return (scheme.group(0) if scheme else "") + "***"
         try:
             u = urlsplit(value)
             if u.password or u.username:
@@ -185,7 +206,7 @@ def deployment_view():
             elif name == "ATLAS_MULTI_SITE" and settings.MULTI_SITE and settings.DATA_BACKEND == "file":
                 value = f"{value or '1'} (no effect on JSON file)"
         rows.append({"name": name, "source": source, "secret": secret,
-                     "value": shown(name, value, secret)})
+                     "value": _query_secrets_hidden(shown(name, value, secret))})
     token_set = bool(os.environ.get("ATLAS_METRICS_TOKEN") or os.environ.get("ATLAS_METRICS_TOKEN_FILE"))
     return jsonify({"version": settings.APP_VERSION, "mode": settings.auth_config().get("mode", ""),
                     "metrics": bool(current_app.config.get("METRICS_ENABLED")) and token_set,

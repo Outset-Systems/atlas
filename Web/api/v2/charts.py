@@ -287,7 +287,7 @@ def _cap_for(spec):
 def charts_index():
     import demofigures
     demo = demofigures.chart_keys() if demofigures.enabled() else None
-    return jsonify({"charts": [_index_entry(k, s, demo) for k, s in CATALOGUE.items()]})
+    return no_store(jsonify({"charts": [_index_entry(k, s, demo) for k, s in CATALOGUE.items()]}))
 
 
 def _head(key, spec, window, step_s, start, end):

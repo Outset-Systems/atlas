@@ -3,6 +3,8 @@ export const canAdminWrite = () =>
   CFG.AUTH.admin || document.body.dataset.editable === '1';
 export const mayEditPage = () => canAdminWrite() && document.body.dataset.editable === '1';
 export const mayEditMap = () => canAdminWrite() && Boolean(A.editorReady?.());
+export const editor = () => import('./editor/index.js').then((m) => m.Editor);
+export const onWorld = () => document.body.classList.contains('world-open');
 
 export const STATIC = document.documentElement?.dataset?.static || 'static/';
 
@@ -24,7 +26,7 @@ export const CFG = {
   SKY_TOP: 0.48,
   SKY_GAP: 0.06,
   DEPTHS_ENGAGE: 1.10,
-  DEPTHS_RELEASE: 0.96,
+  DEPTHS_RELEASE: 1.01,
   SKY_ENGAGE: 0.5,
   SKY_RELEASE: 0.3,
 

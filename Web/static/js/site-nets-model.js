@@ -1,8 +1,8 @@
 
 import { geoSpot } from './worldmap-model.js';
 import { under } from './premises-model.js';
+import { list } from './words-model.js';
 
-const list = (x) => (Array.isArray(x) ? x : []);
 const on = (v, max) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= max;
 const hueOf = (z) => z?.net_hue || z?.hue || '';
 

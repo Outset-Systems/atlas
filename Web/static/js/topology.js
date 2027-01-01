@@ -2,6 +2,7 @@
 import { A, $, esc, REDUCED } from './config.js';
 import { parsePlace, parseView } from './views-model.js';
 import * as M from './topology-model.js';
+import * as Q from './topology-questions.js';
 import * as Geo from './topology-geometry.js';
 import * as S from './topology-state.js';
 import { T, t, hooks, stubWords, writePrefs, emitPointer } from './topology-state.js';
@@ -164,7 +165,7 @@ function ensureShown(ids) {
   if (T.mode === 'infra' && want.some((id) => !T.graph.byId.get(id).infra)) { T.mode = 'all'; changed = true; }
   if (changed) reshow();
   for (let round = 0; round < 2; round++) {
-    const groups = new Set(want.filter((id) => !T.shown.byId.has(id)).map((id) => M.groupHolding(T.shown, id)).filter(Boolean));
+    const groups = new Set(want.filter((id) => !T.shown.byId.has(id)).map((id) => Q.groupHolding(T.shown, id)).filter(Boolean));
     if (!groups.size) break;
     for (const g of groups) T.open.add(g);
     reshow();
@@ -190,7 +191,7 @@ function focusCard(id) {
   const p = T.layout?.positions[id];
   if (!p) return;
   const { w, h } = C.size();
-  const onScreen = M.seen({ [id]: p }, Geo.viewBox(T.view, w, h), -8).length > 0;
+  const onScreen = Q.seen({ [id]: p }, Geo.viewBox(T.view, w, h), -8).length > 0;
   if (!onScreen) {
     cancelAnimationFrame(glideFrame);
     T.view = Geo.centreOn(T.view, p.x + W / 2, p.y + H / 2, w, h);
@@ -203,7 +204,7 @@ function focusCard(id) {
 function showPlace(id) {
   if (!T.graph?.byId.has(id)) return false;
   ensureShown([id]);
-  const up = M.pathToHead(T.shown, id);
+  const up = Q.pathToHead(T.shown, id);
   ensureShown(up.things);
   S.lightPath([...up.things].reverse(), [...up.links].reverse());
   return focusThing(id);
@@ -426,7 +427,7 @@ function wire(svg) {
 
 function runFind(pick = -1) {
   T.find = el.find.value;
-  T.matches = T.graph ? M.find(T.graph, T.find) : [];
+  T.matches = T.graph ? Q.find(T.graph, T.find) : [];
   T.match = T.matches.length && pick >= 0 ? pick : -1;
   if (T.match >= 0) showMatch();
   else { paintCount(); C.draw(); }
@@ -497,12 +498,6 @@ Object.assign(hooks, {
     reshow({ fit: true });
   },
 });
-
-A.topology = {
-  shownGraph: S.shownGraph, positions: S.positions, svgEl: S.svgEl, redraw: S.redraw,
-  lightPath: S.lightPath, clearLight: S.clearLight, focusThing: S.focusThing,
-  addTool: S.addTool, onPointer: S.onPointer,
-};
 
 A.openTopology = function openTopology(id) {
   pendingAt = parsePlace(id);

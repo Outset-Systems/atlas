@@ -1,7 +1,7 @@
 import re
 
 from . import shape as guard
-from .common import SECRET_FIELD, url_field
+from .common import EMPTY, SECRET_FIELD, content, url_field
 
 kind = "discord"
 label = "Discord"
@@ -21,7 +21,6 @@ secret_use = {"in": "path"}
 HOSTS = ("discord.com", "discordapp.com", "canary.discord.com", "ptb.discord.com")
 CONTENT_MAX = 2000
 SUPPRESS_EMBEDS = 1 << 2
-EMPTY = "Atlas alert"
 
 _PATH = re.compile(r"^/api/webhooks/([0-9]{1,25})/?$")
 _WITH_TOKEN = re.compile(r"^/api/webhooks/[0-9]{1,25}/[^/]+/?$")
@@ -55,15 +54,6 @@ def secret_path(path, secret):
 
 def _units(text):
     return len(text.encode("utf-16-le")) // 2
-
-
-def content(title, body, link):
-    text = title or ""
-    if body:
-        text = f"{text}\n\n{body}" if text else body
-    if link:
-        text = f"{text}\n{link}" if text else link
-    return text or EMPTY
 
 
 def fitted(title, body, link):

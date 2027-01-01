@@ -1,5 +1,5 @@
 
-import { A, $, esc, mayEditMap } from './config.js';
+import { A, $, esc, mayEditMap, editor, onWorld } from './config.js';
 import { clampRect, dragRect, rectOnScreen } from './region-model.js';
 import { frameRegions } from './regions.js';
 
@@ -17,14 +17,13 @@ let pending = new Map();
 
 const on = () => Boolean(box?.checked);
 const tilted = () => document.body.classList.contains('tilted');
-const overWorld = () => document.body.classList.contains('world-open');
 const mayWrite = mayEditMap;
 
 function reason() {
   if (!mayWrite()) return 'Off here: it needs an admin, on an Atlas that takes changes.';
   if (A.onOtherStyle?.()) return 'Off on this map style: its zoom maps are written in the style\'s own file.';
   if (tilted()) return 'Lay the map flat first.';
-  if (overWorld()) return 'Off over the world map: open the plan of a floor, or a map that stands on a picture, first.';
+  if (onWorld()) return 'Off over the world map: open the plan of a floor, or a map that stands on a picture, first.';
   return '';
 }
 
@@ -61,7 +60,7 @@ function layout() {
 
 function tick() {
   if (!on()) return;
-  if (tilted() || overWorld()) { paintDoor(); return; }
+  if (tilted() || onWorld()) { paintDoor(); return; }
   layout();
   raf = requestAnimationFrame(tick);
 }
@@ -119,7 +118,7 @@ async function onUp(e) {
   }
   pending.set(key, rect);
   try {
-    const { Editor } = await import('./editor/index.js');
+    const Editor = await editor();
     await Editor.load();
     const ops = [{ op: 'upsert', section, id, body: rect }];
     if (auto) {

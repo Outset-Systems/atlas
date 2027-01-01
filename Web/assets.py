@@ -1,14 +1,18 @@
 import gzip
 import hashlib
+import logging
 import os
 import posixpath
 import re
 from pathlib import Path
 from threading import Lock
 
-from flask import Flask, abort, request
+from flask import Flask, Response, abort, request
 
 import settings
+
+
+log = logging.getLogger("atlas.web.assets")
 
 
 def _stamp(path):
@@ -28,7 +32,17 @@ def scan(root):
 
 
 _ROOT = Path(settings.HERE) / "static"
-_TOKEN, _SEEN = scan(_ROOT)
+PAGE_CSS = "page.css"
+SHEETS = tuple(re.findall(r'<link rel="stylesheet" href="static/\{\{ asset_dir \}\}([\w.-]+\.css)">',
+                          (Path(settings.HERE) / "templates/_stylesheets.html").read_text(encoding="utf-8")))
+
+
+def token(tree, sheets):
+    return hashlib.sha256("\n".join([tree, *sheets]).encode()).hexdigest()[:20]
+
+
+_TREE, _SEEN = scan(_ROOT)
+_TOKEN = token(_TREE, SHEETS)
 DIRECTORY = f"~{_TOKEN}/"
 PRELOAD = re.findall(r"""^import\s+(?:[^;\n]+?\s+from\s+)?['"]\./([\w./-]+\.js)['"]""",
                      (_ROOT / "js/atlas.js").read_text(encoding="utf-8"), re.M)
@@ -84,15 +98,36 @@ class AtlasApp(Flask):
         if posixpath.normpath(filename).rstrip(". ").lower().endswith(".style.json"):
             abort(404)
         token, slash, name = filename.partition("/")
-        if not token.startswith("~") or not slash:
+        stamped = bool(slash) and token.startswith("~")
+        if (name if stamped else filename) == PAGE_CSS:
+            resp, files = self._page_css(), SHEETS
+        elif not stamped:
             return super().send_static_file(filename)
-        resp = super().send_static_file(name)
+        else:
+            resp, files = super().send_static_file(name), (name,)
         if (token + "/" == DIRECTORY and not self.debug
-                and _SEEN.get(name) == _stamp(os.path.join(self.static_folder, name))):
+                and all(self._as_named(f) for f in files)):
             resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"
         else:
             resp.headers["Cache-Control"] = "no-cache"
         return resp
+
+    def _as_named(self, name):
+        try:
+            return _SEEN.get(name) == _stamp(os.path.join(self.static_folder, name))
+        except OSError:
+            return False
+
+    def _page_css(self):
+        parts = []
+        for name in SHEETS:
+            try:
+                parts.append((Path(self.static_folder) / name).read_bytes())
+            except OSError:
+                log.warning("the stylesheet %s is listed and not there", name)
+        resp = Response(b"\n".join(parts), mimetype="text/css")
+        resp.add_etag()
+        return resp.make_conditional(request)
 
     def process_response(self, response):
         resp = super().process_response(response)

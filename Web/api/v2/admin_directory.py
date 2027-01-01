@@ -3,6 +3,7 @@ import os
 
 from flask import jsonify
 
+import envnames
 import settings
 from security import actor, write_refusal
 
@@ -12,6 +13,16 @@ from . import NAME_LIMIT, _body, _part, _text
 from .admin import (
     _access_proof, _has_ldap_admin_proof, _local_admin_exists, _remember_ldap_admin_proof, admin_bp,
 )
+
+
+def _in_force(proposed):
+    import auth_config
+    import ldap_backend
+    out = {k: (str(proposed.get(k, "") or "").strip() or os.environ.get(k, "").strip())
+           for k in auth_config.ALLOWED}
+    out["ATLAS_LDAP_GROUP_SCOPE"] = ldap_backend._cfg("ATLAS_LDAP_GROUP_SCOPE", "base")
+    out["ATLAS_ADMIN_GROUP"] = envnames.env("ATLAS_ADMIN_GROUP") or ""
+    return out
 
 
 @admin_bp.route("/auth")
@@ -48,9 +59,7 @@ def auth_settings_test():
         return jsonify({"ok": False, "error": f"not a directory setting: {unknown[0]}"}), 400
 
     import ldap_backend
-    overrides = {k: (str(proposed.get(k, "") or "").strip() or os.environ.get(k, "").strip())
-                 for k in auth_config.ALLOWED}
-    overrides["ATLAS_LDAP_GROUP_SCOPE"] = ldap_backend._cfg("ATLAS_LDAP_GROUP_SCOPE", "base")
+    overrides = _in_force(proposed)
     try:
         ok, info = ldap_backend.authenticate(username, password, overrides=overrides)
     except ValueError as e:
@@ -62,7 +71,7 @@ def auth_settings_test():
     info = info or {}
     is_admin_result = bool(info.get("is_admin"))
     if ok and is_admin_result:
-        _remember_ldap_admin_proof()
+        _remember_ldap_admin_proof(overrides)
     log.info("v2: directory test by %s: ok=%s admin=%s", actor(), bool(ok), is_admin_result)
     return jsonify({"ok": bool(ok), "is_admin": is_admin_result,
                     "groups": info.get("groups") or [],
@@ -82,9 +91,8 @@ def auth_settings_save():
     if unknown:
         return jsonify({"error": f"not a directory setting: {unknown[0]}"}), 400
 
-    def in_force(key):
-        return (str(proposed.get(key, "") or "").strip()
-                or os.environ.get(key, "") or "").strip()
+    settled = _in_force(proposed)
+    in_force = settled.get
 
     backends = ldap_backend._order(in_force("ATLAS_AUTH_BACKENDS") or "local")
     if not any(b in ("local", "ldap", "oidc") for b in backends):
@@ -105,7 +113,7 @@ def auth_settings_save():
             return jsonify({"error": "Only ldaps:// is accepted — a plaintext bind "
                                      "would put every password on the wire."}), 422
 
-    if "local" not in backends and "ldap" in backends and not _has_ldap_admin_proof():
+    if "local" not in backends and "ldap" in backends and not _has_ldap_admin_proof(settled):
         return jsonify({
             "error": "Test the directory with an admin account first. Saving a "
                      "directory-only sign-in without proving an admin can get "

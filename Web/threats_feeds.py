@@ -20,7 +20,6 @@ OSV_PAGES = 20
 KEV_MAX_BYTES = 24 * 1024 * 1024
 TIMEOUT = 30
 
-SEVERITIES = ("critical", "high", "medium", "low")
 _CVE = re.compile(r"^CVE-\d{4}-\d{4,}$")
 
 

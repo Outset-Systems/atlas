@@ -1,13 +1,19 @@
 
 import { under } from './premises-model.js';
 
-export const ROUND = 0.75;
-const NEAR = 1.05, FAR = 0.9;
 const GAP = 6, LEAST = 110, MOST = 600;
+const LEAST_MARKS = 6, HUB = { w: 160, up: 13, down: 13 };
 export const LOUD = ['speaking', 'stirred', 'unheard', 'silent'];
 export const RING_FULL = 12;
 export const RING_MOST = 18;
-export const ringMost = (vh) => (vh < 800 ? 14 : RING_MOST);
+export function ringMost(vh, list = []) {
+  const wide = list.map((n) => plate(n.name, n.device || n.role || '')).sort((a, b) => b.w - a.w);
+  const room = (vh - 64 - 10 - 64) / 2;
+  let most = vh < 800 ? 14 : RING_MOST;
+  if (wide.length) most = Math.min(most, Math.max(LEAST_MARKS, wide.length));
+  while (most > LEAST_MARKS && ringRadius(wide.slice(0, most), HUB) > room) most--;
+  return most;
+}
 
 export function onGround(x, y, pitch, vh) {
   const p = (pitch * Math.PI) / 180, far = 1.5 * Math.max(300, vh);
@@ -20,23 +26,22 @@ export function onScreen(x, fwd, pitch, vh) {
   return [x / k, (fwd * Math.cos(p)) / k];
 }
 
+const WHAT_W = 150;
 export function plate(name, what = '') {
-  return { w: 20 + Math.max(String(name).length * 6.6, String(what).length * 5.4), h: 58 };
+  return { w: 20 + Math.max(String(name).length * 6.6, Math.min(WHAT_W, String(what).length * 5.4)), h: 58 };
 }
 export function hubPlate(name, marked = false) {
   const w = 22 + String(name).length * 9.6;
   return marked ? { w, up: 9, down: 50 } : { w, up: 13, down: 13 };
 }
 
-export const nearness = (t) => FAR + ((NEAR - FAR) * (1 - Math.cos(t))) / 2;
-
 export function ringRadius(plates, hub, turn = 0) {
   const n = plates.length;
   const clear = (r) => {
     const boxes = plates.map((b, i) => {
-      const t = (i / n) * 2 * Math.PI + turn, k = nearness(t);
-      const x = r * Math.sin(t), y = -r * ROUND * Math.cos(t);
-      return [x - (b.w * k) / 2, y - 8 * k, x + (b.w * k) / 2, y + (b.h - 8) * k];
+      const t = (i / n) * 2 * Math.PI + turn;
+      const x = r * Math.sin(t), y = -r * Math.cos(t);
+      return [x - b.w / 2, y - 8, x + b.w / 2, y + b.h - 8];
     });
     if (hub) boxes.push([-hub.w / 2, -hub.up, hub.w / 2, hub.down]);
     return boxes.every((a, i) => boxes.slice(i + 1).every((b) =>
@@ -51,19 +56,20 @@ const MANY = { '': 'other hosts', ap: 'access points', nas: 'NAS units', ups: 'U
 const plural = (device) => MANY[device]
   || `${device.replace(/-/g, ' ')}${/(s|x|ch|sh)$/.test(device) ? 'es' : 's'}`;
 
-export function foldRing(items, { alone = () => false, loud = alone, keep = '', shown = new Set(), page = 0, vh = 900 } = {}) {
+export function foldRing(items, { ring = '', alone = () => false, loud = alone, keep = '', shown = new Set(), pages = new Map(), page = pages.get(ring) || 0, vh = 900 } = {}) {
   let list = items.slice();
-  const most = ringMost(vh);
+  const most = ringMost(vh, items);
+  const idOf = (device) => `fold:${ring}:${device}`;
   const kinds = new Map();
   for (const n of items) {
     const device = n.device || '';
-    if (n.tier === 0 || shown.has(`fold:${device}`) || alone(n)) continue;
+    if (n.tier === 0 || shown.has(idOf(device)) || alone(n)) continue;
     if (!kinds.has(device)) kinds.set(device, []);
     kinds.get(device).push(n);
   }
   for (const [device, folds] of [...kinds].sort((a, b) => b[1].length - a[1].length)) {
-    if (list.length <= RING_FULL || folds.length < 3) break;
-    const fold = { id: `fold:${device}`, name: `${folds.length} ${plural(device)}`, device, tier: folds[0].tier, folds };
+    if (list.length <= Math.min(RING_FULL, most) || folds.length < 3) break;
+    const fold = { id: idOf(device), name: `${folds.length} ${plural(device)}`, device, tier: folds[0].tier, folds };
     list = list.map((n) => (n === folds[0] ? fold : n)).filter((n) => !folds.includes(n));
   }
   if (list.length > most) {
@@ -73,12 +79,20 @@ export function foldRing(items, { alone = () => false, loud = alone, keep = '', 
     const room = most - 1 - fixed.length, from = (page % Math.ceil(queue.length / room)) * room;
     const out = queue.filter((_, i) => i < from || i >= from + room);
     const folds = out.flatMap((n) => n.folds || [n]);
-    list = [...list.filter((n) => !out.includes(n)), { id: 'fold:+', name: `${folds.length} more`, device: '', tier: 3, folds }];
+    list = [...list.filter((n) => !out.includes(n)), { id: idOf('+'), name: `${folds.length} more`, device: '', tier: 3, folds }];
   }
   return list.map((n) => (n.folds && list.length - 1 + n.folds.length > most ? { ...n, far: true } : n));
 }
 
-export const noFolds = () => ({ shown: new Set(), page: 0 });
+export const restFold = (id) => String(id).endsWith(':+');
+
+export const noFolds = () => ({ shown: new Set(), pages: new Map() });
+
+export function foldPress(folds, id) {
+  if (!restFold(id)) return { ...folds, shown: new Set([...folds.shown, id]) };
+  const ring = String(id).slice('fold:'.length, -':+'.length);
+  return { ...folds, pages: new Map([...folds.pages, [ring, (folds.pages.get(ring) || 0) + 1]]) };
+}
 
 export function foldMark(fold, { heard, kev, watch, above }) {
   const states = fold.folds.map((n) => heard(n.id) || '');
@@ -87,8 +101,8 @@ export function foldMark(fold, { heard, kev, watch, above }) {
   return { kind: above ? 'fold-far' : 'fold', id: fold.id, name: fold.name, dot: '', kev: flaw,
     watch: LOUD.find((v) => voices.includes(v)) || '', state: ['down', 'degraded'].find((s) => states.includes(s)) || (well ? 'healthy' : ''),
     what: ill ? `${ill} not healthy` : flaw || voices.length ? 'press to look' : well ? 'all healthy' : 'press to show',
-    press: above ? 'to see them in the building from above' : fold.id === 'fold:+' ? 'for the next of them' : 'to show each of them',
-    next: `n:${fold.folds[0].id}` };
+    press: above ? 'to see them in the building from above' : restFold(fold.id) ? 'for the next of them' : 'to show each of them',
+    next: `n:${fold.folds[0].id}`, holds: fold.folds.map((n) => n.id) };
 }
 
 export function siteWatch(watch, ix, where, siteId) {
@@ -101,12 +115,9 @@ export function siteWatch(watch, ix, where, siteId) {
   return best;
 }
 
-export function hoopLayers(ink, shade) {
-  const only = { source: 'core', filter: ['==', ['get', 'kind'], 'hoop'] };
-  return [
-    { id: 'core-hoop-shade', type: 'line', ...only, paint: { 'line-color': shade, 'line-width': 16, 'line-blur': 14, 'line-opacity': 0.45 } },
-    { id: 'core-hoop', type: 'line', ...only, paint: { 'line-color': ink, 'line-width': 1.2, 'line-opacity': 0.55 } },
-  ];
+export function splitPress({ shown, card, id, open, hung }) {
+  if (!shown || !card || !id) return '';
+  return open !== id || !hung || hung.bare ? 'map' : 'ring';
 }
 
 export function refocus(marks, had) {

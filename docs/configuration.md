@@ -329,7 +329,7 @@ claims; `Web/hub_auth/auth.py` has the reference `mint_token`.
 | `ATLAS_HUB_SECRET` | (unset) | The shared secret the hub signs identity tokens with. **Required** in `hub` and `hybrid` modes: without it (or with an `ATLAS_HUB_SECRET_FILE` that is missing or empty) the app refuses to start. Plaintext `X-Remote-User` / `X-Remote-Groups` headers are never believed. | yes, `ATLAS_HUB_SECRET_FILE` | no |
 | `ATLAS_HUB_AUTH_HEADER` | `X-Hub-Auth` | The request header that carries the signed token. | no | no |
 | `HUB_URL` | (unset) | Where the hub lives, used for the "sign out at the hub" link. A request's `X-Hub-URL` header takes precedence. | no | yes (Realm) |
-| `ATLAS_HUB_URL` | (unset) | The hub's base URL for the calendar feed: when set, `/api/v2/calendar` asks the hub for the combined day of every app it fronts (signed as a machine identity with `ATLAS_HUB_SECRET`) and falls back to the Atlas's own schedule when the hub does not answer. Separate from `HUB_URL`. | no | no |
+| `ATLAS_HUB_URL` | (unset) | No longer read. It was the hub's base URL for the calendar feed: with it set, `/api/v2/calendar` asked the hub for the combined day of every app it fronts. Atlas stopped asking on 2026-12-31: the route answers with the Atlas's own schedule and a value set here does nothing. Separate from `HUB_URL`. | no | no |
 
 ## Integrations
 
@@ -343,6 +343,26 @@ controller does not list is unknown, not down: only a UniFi device the
 controller itself shows as offline is marked down. It uses the UniFi
 connection's saved address and credential (`ATLAS_UNIFI_URL` and its API key
 or local user, under Connections).
+
+The `komodo` source reads how a service is deployed, from Komodo Core. Open a
+service and its card says what state Komodo gives its stack, and whether an
+image update is waiting. It is never health: a stack Komodo calls down, or a
+Komodo that does not answer, changes no dot, no history and no alert. It only
+asks Komodo's read API, every three minutes at most, with the Komodo
+connection's saved address, key and secret (`ATLAS_KOMODO_*`, under
+Connections). Use a key of a user who only has read access.
+
+- **What "Image update waiting" means.** Komodo found another image under the
+  *same tag*. It does not look for a newer version number, so a service
+  pinned to `app:1.2` is never told about `1.3`. With nothing reported the
+  card says nothing, which is not "up to date": a registry that refused
+  Komodo's question looks the same.
+- **Which service it means.** Komodo's server is matched to the host with its
+  name, else to the one at its address. On that host a service is matched by
+  the container name it has on the map (**Container** in the editor), and
+  only that one; a service with no container name is matched when exactly one
+  container or compose service is called what the service is called. A service
+  that matches nothing says nothing.
 
 The `checks` source is Atlas's own monitoring, for whatever nothing else
 watches. It asks only what the map charts: each service URL (not a link that
@@ -367,7 +387,7 @@ finish in time"), never down.
 
 | Variable | Default | What it does | Secret | Settings screen |
 |---|---|---|---|---|
-| `ATLAS_SIGNALS_SOURCES` | (empty) | Comma-separated list of live sources to poll: `prometheus`, `kuma`, `unifi`, `checks` (built-in checks of the charted service URLs), `deception` (the decoy feed), `relay` (pushes stored by the ingest API, `db` backend), `upstream` ([the outside services sites rely on](#upstreams-the-outside-services-a-site-relies-on); needs no URL), `static` (a JSON file). Empty means a static map, except on the bundled demo (`ATLAS_FALLBACK=bundled`, not yet seeded), which reads the image's demo feed and reports it as the `demo` source. | no | yes (Sources) |
+| `ATLAS_SIGNALS_SOURCES` | (empty) | Comma-separated list of live sources to poll: `prometheus`, `kuma`, `unifi`, `checks` (built-in checks of the charted service URLs), `deception` (the decoy feed), `relay` (pushes stored by the ingest API, `db` backend), `upstream` ([the outside services sites rely on](#upstreams-the-outside-services-a-site-relies-on); needs no URL), `komodo` (the stack behind a service and a waiting image update; uses the Komodo connection), `static` (a JSON file). Empty means a static map, except on the bundled demo (`ATLAS_FALLBACK=bundled`, not yet seeded), which reads the image's demo feed and reports it as the `demo` source. | no | yes (Sources) |
 | `ATLAS_SIGNALS_FILE` | `/data/signals.json` | The JSON file the `static` source reads. | no | no |
 | `ATLAS_PROM_URL` | (unset) | Prometheus base URL, for example `http://prometheus:9090`. Feeds the card vitals, the patch line on a card and the built-in charts. Marker colours come from Kuma, not from here. What Prometheus must collect, and with which labels: [Turn on charts](install.md#turn-on-charts). | no | yes (Sources) |
 | `ATLAS_LOKI_URL` | (unset) | Loki base URL, for example `http://loki:3100`. Feeds the log-derived charts. | no | yes (Sources) |

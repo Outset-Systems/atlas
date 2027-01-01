@@ -20,7 +20,7 @@ def names_list():
         raw, _, _ = atlas().dataset()
     except (OSError, ValueError) as e:
         log.error("v2 names: lab data unreadable: %s", e)
-        return jsonify({"error": f"lab data unreadable: {e}"}), 500
+        return jsonify({"error": "lab data unreadable"}), 500
     rows, counts = names.listing(redact_for_groups(raw)[0])
     return no_store(make_response(jsonify(
         {"generated_at": iso_utc(), "names": rows, "counts": counts})))

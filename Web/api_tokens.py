@@ -22,8 +22,6 @@ log = logging.getLogger("atlas.api.tokens")
 ACCESS_ENV = "ATLAS_AGENT_API"
 OFF_REASON = ("Agent access is turned off on this Atlas. "
               "An admin can turn it on in Settings, Connections.")
-_NO = ("0", "off", "false", "no")
-_YES = ("1", "on", "true", "yes")
 _KEEP = object()
 
 PREFIX = "atl_"
@@ -112,12 +110,12 @@ def _save(tokens, enabled=_KEEP):
 
 def access():
     env = (envnames.env(ACCESS_ENV) or "").strip().lower()
-    if env in _NO:
+    if env in envnames.NO:
         return {"on": False, "locked": True, "by": "deployment"}
     chosen = _store().get("enabled")
     if isinstance(chosen, bool):
         return {"on": chosen, "locked": False, "by": "settings"}
-    on = env in _YES
+    on = env in envnames.YES
     return {"on": on, "locked": False, "by": "deployment" if on else "default"}
 
 

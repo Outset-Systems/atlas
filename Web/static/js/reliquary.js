@@ -1,5 +1,5 @@
 
-import { A, CFG, $, esc, glassAttrs, nodeById, FALLBACK_HUE, DRAG_END, postJSON, canAdminWrite } from './config.js';
+import { A, CFG, $, esc, glassAttrs, nodeById, FALLBACK_HUE, DRAG_END, postJSON, canAdminWrite, editor } from './config.js';
 import { makeScene } from './scene.js';
 import { locationByKey, looseAt, rackable, racksAt } from './locations-model.js';
 import { setLocation } from './location-set.js';
@@ -474,7 +474,7 @@ const mayWrite = () => canAdminWrite() && document.body.dataset.editable === '1'
 const WRITE_WHY = 'Add, remove and Save are off here: they need an admin, on an Atlas that takes changes.';
 
 async function editorStore() {
-  const { Editor } = await import('./editor/index.js');
+  const Editor = await editor();
   await Editor.load();
   return Editor;
 }

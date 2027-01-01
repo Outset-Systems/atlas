@@ -6,7 +6,7 @@ import discovery
 from context import atlas
 from security import actor
 
-from . import _body
+from . import _body, _refuse
 from .admin import _probe_allowed, _read, admin_bp
 from .auth import write_required
 
@@ -100,6 +100,13 @@ def discovery_connection():
                     "note": note})
 
 
+def _keys(body):
+    keys = body.get("keys") or []
+    if not isinstance(keys, list) or not all(isinstance(key, str) for key in keys):
+        _refuse("`keys` must be a list of text.")
+    return keys
+
+
 @admin_bp.route("/discovery/decide", methods=["POST"])
 @write_required
 def discovery_decide():
@@ -108,6 +115,7 @@ def discovery_decide():
     action = body.get("action")
     if not isinstance(keys, list) or not keys:
         return jsonify({"error": "send {keys: [...], action: ignore|unignore|forget}"}), 400
+    keys = _keys(body)
     if action == "ignore":
         discovery.set_ignored(keys, True)
     elif action == "unignore":
@@ -126,7 +134,7 @@ def discovery_decide():
 @write_required
 def discovery_as_nodes():
     body = _body()
-    keys = set(body.get("keys") or [])
+    keys = set(_keys(body))
     ctx = atlas()
     data, _, refusal = _read(ctx)
     if refusal:

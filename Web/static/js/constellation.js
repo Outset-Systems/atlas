@@ -13,7 +13,7 @@ const conLines = () => overlay.querySelector('#constellation');
 
 const SAT_GREYS = ['#DBD6CB', '#8E877C', '#C3BDB2', '#A49D92', '#CFC9BE', '#7F7A70',
                    '#B6B0A5', '#989187'];
-const satGrey = (i) => SAT_GREYS[i % SAT_GREYS.length];
+const satGrey = (i) => `var(--sat-${i % SAT_GREYS.length}, ${SAT_GREYS[i % SAT_GREYS.length]})`;
 
 let _svcEntriesData = null, _svcEntriesCache = new Map();
 A.serviceEntriesFor = function serviceEntriesFor(id) {
@@ -123,7 +123,7 @@ A.paintConstellationHealth = function paintConstellationHealth() {
     const dot = satsEl.querySelector(`.mk-sat[data-sat="${i}"]`);
     if (dot) {
       dot.style.setProperty('--mk-hue', hue);
-      dot.style.setProperty('--mk-glow', hue + (alarm ? '66' : '33'));
+      dot.style.setProperty('--mk-glow', alarm ? `${alarm}66` : `color-mix(in srgb, ${hue} 20%, transparent)`);
       dot.classList.toggle('sat-down', state === 'down');
     }
     if (g) {

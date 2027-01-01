@@ -7,8 +7,7 @@ from flask import jsonify
 
 from context import atlas
 import prom_vitals
-from prom_vitals import (_CPU_Q, _DISK_Q, _FS_FILTER, _INST_OK, _RAM_Q,
-                         _prom_escape)
+from prom_vitals import _CPU_Q, _DISK_Q, _FS_FILTER, _RAM_Q, _prom_escape
 from redaction import cleared, no_store, viewer_groups
 
 from . import bp
@@ -74,7 +73,7 @@ def vitals(node_id):
         data, _, _ = ctx.dataset()
     except (OSError, ValueError) as e:
         log.error("vitals: lab data unreadable: %s", e)
-        return jsonify({"error": f"lab data unreadable: {e}"}), 500
+        return jsonify({"error": "lab data unreadable"}), 500
 
     node = next((n for n in data.get("nodes", [])
                  if n.get("id") == node_id), None)

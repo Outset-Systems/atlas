@@ -195,6 +195,12 @@ not since the server started. Each server process keeps its own, in memory.
 host's own `cause`, is a host's id, or `up:<id>` when a down upstream explains
 it. `upstreams` is the block below.
 
+`stacks` is there when the `komodo` source is on and answering. It is keyed like
+`services` and says how a service is deployed: `state` is Komodo's word for its
+stack, and `image` is `waiting` (the registry has another image under the same
+tag) or `undeployed` (that image is on the host, not in use yet). It is no
+measure of health, and no `image` does not mean the service is up to date.
+
 ### The outside services: `/api/v2/upstreams`
 
 ```sh
@@ -524,7 +530,7 @@ Under `/api/v2` (every path in this table has that prefix):
 | `GET /health` | anyone | Liveness, for a monitor or a container health check: the version, whether the map reads cleanly, counts of hosts, networks and services, and whether the background poll runs. `sources` says how many live sources have not answered for ten minutes or more (`silent`), how many of those refused Atlas's key or password (`refused`), and `since` when. `workers` gives each background worker (`annalist`, `watch`, `threats`, `accounts_seen`, `looks`, `upstreams`) the seconds since it last finished a turn (`age`, null if it has not, or is switched off) and whether that is too long (`stale`). `looks` gives an anonymous count of hung scheduled looks (`hung`) and the earliest `since` timestamp. `healthy` is about Atlas alone and stays true, with a source silent or a worker stale. No names or addresses. |
 | `GET /manifest` | anyone | The app manifest. Its schedule is sent to a verified caller only. |
 | `GET /mcp`, `DELETE /mcp` | any caller | 405 with `Allow: POST`: the MCP endpoint has no stream to open and no session to end. |
-| `GET /calendar?day=` | viewer | One day of scheduled jobs, laid out for the CALENDAR. |
+| `GET /calendar?day=` | viewer | One day of the Atlas's own scheduled jobs, laid out as a calendar day. `fleet` is always false and `hub` always null: Atlas no longer asks a hub for other apps' jobs. |
 | `GET /charts`, `GET /charts/<key>?range=`, `GET /vitals/<place id>` | viewer | The chart catalogue, one chart's series, and a card's CPU, memory, disk and network vitals, from Prometheus and Loki. The charts of who is at the edge (client addresses, probed paths, SSH refused and accepted, bans, detections and alerts) are an admin's: anyone else has them listed `available: false` and is answered 403. |
 | `GET /embeddable?url=`, `GET /whois?q=` | viewer | Whether a service may be shown in a pane, and a whois answer (off with `ATLAS_WHOIS=0`). |
 | `POST /favourites/open` | viewer, from the page | Counts one opening of a favourite, so OVERVIEW can list the most used first. |

@@ -1,5 +1,5 @@
 
-import { SITE_VIEW } from './worldmap-model.js';
+import { SITE_VIEW } from './worldmap-site.js';
 
 export const ANGLE_KEY = 'atlas.world.angle';
 export const STANDARD = Object.freeze({ pitch: SITE_VIEW.pitch, bearing: SITE_VIEW.bearing });

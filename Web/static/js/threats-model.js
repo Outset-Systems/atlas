@@ -1,5 +1,5 @@
 
-const list = (v) => (Array.isArray(v) ? v : []);
+import { list } from './words-model.js';
 
 export const SEVERITIES = ['critical', 'high', 'medium', 'low'];
 export const WINDOWS = [7, 21, 30];

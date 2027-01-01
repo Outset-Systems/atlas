@@ -285,10 +285,11 @@ function figureHTML(fig) {
 }
 function depthsHTML() {
   if (!DEPTHS.items.length) return '';
-  return `<section class="ov-panel ov-panel-depths" aria-label="${esc(t('ov_depths'))}">
-      <div class="ov-depths-head"><h3 class="ov-tile-title">${esc(t('ov_depths'))}</h3>
+  const name = themeText('depths', 'network');
+  return `<section class="ov-panel ov-panel-depths" aria-label="${esc(t('ov_depths', { name }))}">
+      <div class="ov-depths-head"><h3 class="ov-tile-title">${esc(t('ov_depths', { name }))}</h3>
         <span class="ov-quiet">${esc(t('ov_depths_sub'))}</span>
-        <button type="button" class="ov-go ov-depths-go" data-depth="">${esc(t('ov_depths_go'))}</button></div>
+        <button type="button" class="ov-go ov-depths-go" data-depth="">${esc(t('ov_depths_go', { name }))}</button></div>
       <div class="ov-depths">${DEPTHS.items.map((d) => `<button type="button" class="ov-depth" data-depth="${esc(d.key)}">
         <span class="ov-depth-name">${esc(d.title)}</span>${figureHTML(d.fig)}</button>`).join('')}</div></section>`;
 }
