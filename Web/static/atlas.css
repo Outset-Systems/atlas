@@ -2670,11 +2670,11 @@ button.trb-place:hover { color: var(--gilt-bright); }
 .rel-body { display: flex; gap: 22px; padding: 22px; overflow-y: auto; }
 
 .rel-rack { position: relative; padding-left: 26px; flex: none; width: calc(26px + 460px); }
-.rel-power {
+.rel-feed {
   position: absolute; left: 8px; top: 0; bottom: 0; width: 2px;
   background: linear-gradient(180deg, rgba(var(--gilt-rgb), 0), rgba(var(--gilt-rgb), 0.5) 15%, rgba(var(--gilt-rgb), 0.5) 85%, rgba(var(--gilt-rgb), 0));
 }
-.rel-power span {
+.rel-feed span {
   position: absolute; left: -16px; top: 50%; transform: translateY(-50%) rotate(180deg); writing-mode: vertical-rl;
   font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; letter-spacing: 0.14em;
   color: var(--text-dim); white-space: nowrap;
@@ -3280,7 +3280,7 @@ body:not(.drawer-open) #path.pth-narrow .pth-panel { left: 2vw; right: 2vw; }
 }
 .rel-dev-u { font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; font-weight: 700; color: #f6c453; }
 .rel-dev:hover { filter: drop-shadow(0 3px 9px rgba(0,0,0,0.6)); }
-.rel-dev.active { box-shadow: 0 0 0 1.5px var(--u-hue, var(--gilt)), 0 0 14px -2px var(--u-hue, var(--gilt)); }
+.rel-dev.active { box-shadow: 0 0 0 1.5px var(--kind-hue, var(--u-hue, var(--gilt))), 0 0 14px -2px var(--kind-hue, var(--u-hue, var(--gilt))); }
 .rel-grip {
   position: absolute; right: 9px; top: 50%; transform: translateY(-50%);
   color: var(--gilt); opacity: 0; font-size: 1rem; pointer-events: none; transition: opacity 150ms;
@@ -3310,17 +3310,57 @@ body:not(.drawer-open) #path.pth-narrow .pth-panel { left: 2vw; right: 2vw; }
 .fp-key { stroke: rgba(var(--gilt-rgb), 0.4); }
 .fp-screen { fill: #0c0f0b; stroke: rgba(var(--gilt-rgb), 0.5); stroke-width: 0.8; }
 .fp-glyph { fill: rgba(var(--gilt-rgb), 0.55); }
-.fp-vent { fill: rgba(0,0,0,0.42); stroke: var(--fp-accent, rgba(var(--gilt-rgb), 0.4)); stroke-width: 0.5; }
+.fp-vent { fill: rgba(0,0,0,0.42); stroke: var(--kind-hue, var(--fp-accent, rgba(var(--gilt-rgb), 0.4))); stroke-width: 0.5; }
 .fp-btn { fill: rgba(0,0,0,0.5); stroke: rgba(var(--gilt-rgb), 0.5); stroke-width: 0.8; }
 .fp-badge { fill: rgba(0,0,0,0.30); stroke: rgba(var(--gilt-rgb), 0.25); stroke-width: 0.6; }
 .fp-led { fill: #57503f; }
+
+/* Light scheme: brushed-metal faceplates with dark sockets. --rack-* is read by armory3d.js. */
+:root[data-scheme="light"] .rel-panel {
+  --rack-chassis: #b4bdc9;
+  --rack-rail: #64748b;
+  --rack-edge: #334155;
+  --rack-edge-hover: #076678;
+  --rack-edge-picked: #1d4ed8;
+}
+:root[data-scheme="light"] .rel-panel :is(.rel-gateway, .rel-switch) { --kind-hue: #1f6a99; --fp-face: #d2e0eb; }
+:root[data-scheme="light"] .rel-panel .rel-compute { --kind-hue: #80621a; --fp-face: #e6e3d8; }
+:root[data-scheme="light"] .rel-panel .rel-forge { --kind-hue: #a04722; --fp-face: #eddcd2; }
+:root[data-scheme="light"] .rel-panel .rel-patch { --kind-hue: #655d4b; --fp-face: #dcdbd6; }
+:root[data-scheme="light"] .rel-panel .rel-storage { --kind-hue: #3a6c52; --fp-face: #d5e4db; }
+:root[data-scheme="light"] .rel-panel .rel-power { --kind-hue: #875b10; --fp-face: #ecdfc4; }
+:root[data-scheme="light"] .rel-panel .rel-enclosure { --kind-hue: #6a6152; --fp-face: #e1ded8; }
+:root[data-scheme="light"] .rel-panel .fp-panel { fill: var(--fp-face, #e3e6ea); stroke: #64748b; }
+:root[data-scheme="light"] .rel-panel .fp-ear { fill: rgba(71, 85, 105, 0.2); stroke: rgba(51, 65, 85, 0.45); }
+:root[data-scheme="light"] .rel-panel .fp-hole { fill: #475569; stroke: #f1f5f9; }
+:root[data-scheme="light"] .rel-panel .fp-bay { fill: rgba(255, 255, 255, 0.42); stroke: #64748b; }
+:root[data-scheme="light"] .rel-panel :is(.fp-port, .fp-sfp, .fp-key) { fill: #334155; stroke: #94a3b8; }
+:root[data-scheme="light"] .rel-panel .fp-sfp { stroke: #1f6a99; stroke-width: 1.4; }
+:root[data-scheme="light"] .rel-panel .fp-screen { fill: #1e293b; stroke: #64748b; }
+:root[data-scheme="light"] .rel-panel .fp-glyph { fill: #93c5fd; }
+:root[data-scheme="light"] .rel-panel .fp-vent { fill: rgba(30, 41, 59, 0.3); }
+:root[data-scheme="light"] .rel-panel .fp-btn { fill: #94a3b8; stroke: #475569; }
+:root[data-scheme="light"] .rel-panel .fp-badge { fill: rgba(255, 255, 255, 0.5); stroke: rgba(51, 65, 85, 0.4); }
+:root[data-scheme="light"] .rel-panel .fp-led { fill: #cbd5e1; stroke: #1e293b; stroke-width: 1.4; }
+:root[data-scheme="light"] .rel-panel .rel-dev { filter: drop-shadow(0 1px 3px rgba(15, 23, 42, 0.3)); }
+:root[data-scheme="light"] .rel-panel .rel-dev:hover { filter: drop-shadow(0 3px 8px rgba(15, 23, 42, 0.38)); }
+:root[data-scheme="light"] .rel-panel .rel-dev.grabbing { filter: drop-shadow(0 8px 18px rgba(15, 23, 42, 0.45)); }
+:root[data-scheme="light"] .rel-panel .rel-dev-u { color: var(--gilt); }
+:root[data-scheme="light"] .rel-panel :is(.rel-dev-tag, .rel-mini .rel-dev-u) {
+  background: rgba(248, 250, 252, 0.95); text-shadow: none;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.3), inset 0 0 0 1px rgba(51, 65, 85, 0.35);
+}
+:root[data-scheme="light"] .rel-panel #rel-elevation { background: rgba(15, 23, 42, 0.06); }
+:root[data-scheme="light"] .rel-panel .rel-niche:not(.filled) {
+  background: repeating-linear-gradient(90deg, rgba(15, 23, 42, 0.13) 0 2px, rgba(15, 23, 42, 0.05) 2px 7px);
+}
 
 .rel-placebar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 14px 22px 0; }
 .rel-placebar:not(:has(> :not([hidden]))) { display: none; }
 .rel-places { display: flex; max-width: 100%; flex-wrap: wrap; }
 .rel-places[hidden] { display: none; }
 .rel-placebar > .rel-racks { margin-left: 0; }
-#reliquary.no-rack :is(.rel-power, #rel-elevation, #rel-3d, #rel-3d-legend) { display: none; }
+#reliquary.no-rack :is(.rel-feed, #rel-elevation, #rel-3d, #rel-3d-legend) { display: none; }
 .rel-viewtoggle[hidden] { display: none; }
 
 .rel-addbox {
@@ -3387,6 +3427,10 @@ body:not(.drawer-open) #path.pth-narrow .pth-panel { left: 2vw; right: 2vw; }
 .rel-cams .rel-seg { background: rgba(29, 32, 33, 0.82); }
 .rel-cams .rel-seg:hover { background: rgba(60, 56, 54, 0.92); }
 .rel-cams .rel-seg.is-on { background: var(--gilt); color: var(--on-gilt); }
+:root[data-scheme="light"] #rel-3d { background: radial-gradient(120% 90% at 50% 42%, #f1f4f8 0%, #dbe0e8 60%, #c0c7d1 100%); }
+:root[data-scheme="light"] .rel-cams .rel-seg:not(.is-on) { background: rgba(241, 245, 249, 0.88); }
+:root[data-scheme="light"] .rel-cams .rel-seg:not(.is-on):hover { background: #cbd5e1; }
+:root[data-scheme="light"] .rel-legend-item .rel-dev-u { opacity: 1; }
 
 .rel-legend { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
 .rel-legend[hidden] { display: none; }

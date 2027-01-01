@@ -24,18 +24,26 @@ const reduced = () => {
   catch { return false; }
 };
 
-function tok(name, fallback) {
+// The light scheme's tokens live on the scene's panel, not on :root, so read them from inside it.
+function tok(el, name, fallback) {
   try {
-    const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    const v = getComputedStyle(el).getPropertyValue(name).trim();
     return v || fallback;
   } catch { return fallback; }
 }
 
+const isLight = () => document.documentElement.dataset.scheme === 'light';
+const LIGHTS = {
+  dark: { key: [0xf0e0b0, 1.15], fill: [0x3c3836, 0x282828, 0.55], ambient: 0.12, shadow: '0,0,0,0.5' },
+  light: { key: [0xffffff, 2.0], fill: [0xffffff, 0x94a3b8, 1.5], ambient: 0.35, shadow: '15,23,42,0.34' },
+};
+
 const FP_CLASSES = ['fp-panel', 'fp-ear', 'fp-hole', 'fp-screen', 'fp-glyph',
   'fp-port', 'fp-sfp', 'fp-key', 'fp-vent', 'fp-badge', 'fp-btn', 'fp-led', 'fp-bay'];
 const _styleCache = {};
-function fpStyle(kind) {
-  if (_styleCache[kind]) return _styleCache[kind];
+function fpStyle(kind, host) {
+  const cacheKey = `${isLight() ? 'light' : 'dark'}:${kind}`;
+  if (_styleCache[cacheKey]) return _styleCache[cacheKey];
   const holder = document.createElement('div');
   holder.className = 'rel-dev rel-' + kind;
   holder.style.cssText = 'position:absolute;left:-9999px;top:0;width:0;height:0;overflow:hidden';
@@ -48,26 +56,27 @@ function fpStyle(kind) {
     svg.appendChild(el);
     return el;
   });
-  document.body.appendChild(holder);
+  host.appendChild(holder);
+  const kindHue = getComputedStyle(holder).getPropertyValue('--kind-hue').trim();
   const rules = FP_CLASSES.map((c, i) => {
     const cs = getComputedStyle(els[i]);
     let r = `.${c}{fill:${cs.fill};`;
-    if (c === 'fp-vent') r += `stroke:var(--fp-accent,${cs.stroke});`;
+    if (c === 'fp-vent' && !kindHue) r += `stroke:var(--fp-accent,${cs.stroke});`;
     else if (cs.stroke && cs.stroke !== 'none') r += `stroke:${cs.stroke};`;
     if (cs.stroke && cs.stroke !== 'none' && cs.strokeWidth) r += `stroke-width:${cs.strokeWidth};`;
     return r + '}';
   }).join('');
-  document.body.removeChild(holder);
-  _styleCache[kind] = rules;
+  holder.remove();
+  _styleCache[cacheKey] = rules;
   return rules;
 }
 
-function faceTexture(d, ledHex, maxAniso) {
+function faceTexture(d, ledHex, maxAniso, host) {
   const H = d.size * UH;
   let svg = faceplate(d, ledHex);
   svg = svg.replace('<svg class="fp-svg"',
     `<svg class="fp-svg rel-${d.kind}" width="${RACK_W}" height="${H}"`);
-  svg = svg.replace(/(<svg[^>]*>)/, `$1<style>${fpStyle(d.kind)}</style>`);
+  svg = svg.replace(/(<svg[^>]*>)/, `$1<style>${fpStyle(d.kind, host)}</style>`);
   const scale = 3;
   const canvas = document.createElement('canvas');
   canvas.width = RACK_W * scale;
@@ -125,11 +134,14 @@ function getRenderer() {
   return renderer;
 }
 
-function enter({ container, model, ledStateFor, onPick, onHover, onTurn, onLost }) {
+function enter(opts) {
+  const { container, model, ledStateFor, onPick, onHover, onTurn, onLost } = opts;
   if (R) exit();
   if (!available() || !container) return false;
 
-  const rig = { container, onPick, onHover, onLost, disposables: [], devMeshes: [], leds: [],
+  const light = isLight();
+  const lights = light ? LIGHTS.light : LIGHTS.dark;
+  const rig = { opts, light, container, onPick, onHover, onLost, disposables: [], devMeshes: [], leds: [],
                 raf: 0, selected: null, hovered: null, downXY: null, glide: null };
   const w = container.clientWidth || 640;
   const h = container.clientHeight || 480;
@@ -145,12 +157,12 @@ function enter({ container, model, ledStateFor, onPick, onHover, onTurn, onLost 
   const camera = new THREE.PerspectiveCamera(FOV, w / h, 0.1, 500);
   rig.camera = camera;
 
-  const key = new THREE.DirectionalLight(0xf0e0b0, 1.15);
+  const key = new THREE.DirectionalLight(...lights.key);
   key.position.set(-8, 12, 14);
   scene.add(key);
-  const fill = new THREE.HemisphereLight(0x3c3836, 0x282828, 0.55);
+  const fill = new THREE.HemisphereLight(...lights.fill);
   scene.add(fill);
-  scene.add(new THREE.AmbientLight(0xffffff, 0.12));
+  scene.add(new THREE.AmbientLight(0xffffff, lights.ambient));
 
   const rackU = Math.max(1, model.rackU || 1);
   const rear = model.rear || [];
@@ -158,23 +170,25 @@ function enter({ container, model, ledStateFor, onPick, onHover, onTurn, onLost 
   const frontZ = rackD / 2;
   const railH = rackU + 0.8;
 
+  const ink = (name, token, fallback) => tok(container, name, '') || tok(container, token, fallback);
   const chassis = new THREE.MeshStandardMaterial({
-    color: new THREE.Color(tok('--surface', '#282828')), roughness: 0.85, metalness: 0.12,
+    color: new THREE.Color(ink('--rack-chassis', '--surface', '#282828')), roughness: 0.85, metalness: 0.12,
   });
   const railMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color(tok('--ink-line', '#504945')), roughness: 0.8, metalness: 0.15,
+    color: new THREE.Color(ink('--rack-rail', '--ink-line', '#504945')), roughness: 0.8, metalness: 0.15,
   });
-  const gilt = new THREE.Color(tok('--gilt', '#d79921'));
-  const giltBright = new THREE.Color(tok('--gilt-bright', '#fabd2f'));
-  const giltMat = new THREE.LineBasicMaterial({ color: gilt, transparent: true, opacity: 0.85 });
-  const hoverMat = new THREE.LineBasicMaterial({ color: gilt, transparent: true, opacity: 1 });
-  const selMat = new THREE.LineBasicMaterial({ color: giltBright, transparent: true, opacity: 1 });
-  rig.edgeMats = { rest: giltMat, hover: hoverMat, picked: selMat };
-  rig.disposables.push(chassis, railMat, giltMat, hoverMat, selMat);
+  const edge = new THREE.Color(ink('--rack-edge', '--gilt', '#d79921'));
+  const edgeHover = new THREE.Color(ink('--rack-edge-hover', '--gilt', '#d79921'));
+  const edgePicked = new THREE.Color(ink('--rack-edge-picked', '--gilt-bright', '#fabd2f'));
+  const edgeMat = new THREE.LineBasicMaterial({ color: edge, transparent: true, opacity: 0.85 });
+  const hoverMat = new THREE.LineBasicMaterial({ color: edgeHover, transparent: true, opacity: 1 });
+  const selMat = new THREE.LineBasicMaterial({ color: edgePicked, transparent: true, opacity: 1 });
+  rig.edgeMats = { rest: edgeMat, hover: hoverMat, picked: selMat };
+  rig.disposables.push(chassis, railMat, edgeMat, hoverMat, selMat);
 
   const addVessel = (d, gh, depth, x, y, z, faceIndex, ledHex) => {
     const geo = new THREE.BoxGeometry(d.rear ? REAR_W : WIDTH, gh, depth);
-    const face = new THREE.MeshBasicMaterial({ map: faceTexture(d, ledHex, maxAniso) });
+    const face = new THREE.MeshBasicMaterial({ map: faceTexture(d, ledHex, maxAniso, container) });
     const mats = [chassis, chassis, chassis, chassis, chassis, chassis];
     mats[faceIndex] = face;
     const mesh = new THREE.Mesh(geo, mats);
@@ -184,7 +198,7 @@ function enter({ container, model, ledStateFor, onPick, onHover, onTurn, onLost 
     rig.devMeshes.push(mesh);
     rig.disposables.push(geo, face, face.map);
 
-    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo), giltMat);
+    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo), edgeMat);
     edges.position.copy(mesh.position);
     mesh.userData.edges = edges;
     scene.add(edges);
@@ -211,7 +225,7 @@ function enter({ container, model, ledStateFor, onPick, onHover, onTurn, onLost 
         const ledGeo = new THREE.CircleGeometry(0.16, 20);
         const ledMat = new THREE.MeshBasicMaterial({
           color: new THREE.Color(ledHex), transparent: true, opacity: 0.9,
-          blending: THREE.AdditiveBlending, depthWrite: false,
+          blending: light ? THREE.NormalBlending : THREE.AdditiveBlending, depthWrite: false,
         });
         const ledMesh = new THREE.Mesh(ledGeo, ledMat);
         ledMesh.position.set(lx, ly, depth / 2 + 0.02);
@@ -233,10 +247,10 @@ function enter({ container, model, ledStateFor, onPick, onHover, onTurn, onLost 
     const mesh = new THREE.Mesh(geo, railMat);
     mesh.position.set(x, y, z);
     scene.add(mesh);
-    const edge = new THREE.LineSegments(new THREE.EdgesGeometry(geo), giltMat);
-    edge.position.copy(mesh.position);
-    scene.add(edge);
-    rig.disposables.push(geo, edge.geometry);
+    const outline = new THREE.LineSegments(new THREE.EdgesGeometry(geo), edgeMat);
+    outline.position.copy(mesh.position);
+    scene.add(outline);
+    rig.disposables.push(geo, outline.geometry);
   };
   const postX = WIDTH / 2 + RAIL / 2;
   for (const sx of [-1, 1])
@@ -257,10 +271,10 @@ function enter({ container, model, ledStateFor, onPick, onHover, onTurn, onLost 
   }
   const tickGeo = new THREE.BufferGeometry();
   tickGeo.setAttribute('position', new THREE.Float32BufferAttribute(ticks, 3));
-  scene.add(new THREE.LineSegments(tickGeo, giltMat));
+  scene.add(new THREE.LineSegments(tickGeo, edgeMat));
   rig.disposables.push(tickGeo);
 
-  const shadow = makeContactShadow(rackD);
+  const shadow = makeContactShadow(rackD, lights.shadow);
   shadow.position.set(0, -railH / 2 - 0.3, 0);
   shadow.rotation.x = -Math.PI / 2;
   scene.add(shadow);
@@ -399,13 +413,13 @@ function stepGlide(rig) {
   if (k === 1) rig.glide = null;
 }
 
-function makeContactShadow(depth) {
+function makeContactShadow(depth, rgba) {
   const c = document.createElement('canvas');
   c.width = c.height = 256;
   const ctx = c.getContext('2d');
   const g = ctx.createRadialGradient(128, 128, 10, 128, 128, 128);
-  g.addColorStop(0, 'rgba(0,0,0,0.5)');
-  g.addColorStop(1, 'rgba(0,0,0,0)');
+  g.addColorStop(0, `rgba(${rgba})`);
+  g.addColorStop(1, `rgba(${rgba.replace(/[^,]+$/, '0')})`);
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 256, 256);
   const tex = new THREE.CanvasTexture(c);
@@ -440,6 +454,21 @@ function exit() {
   rig.renderer.renderLists.dispose();
   if (el.parentNode) el.parentNode.removeChild(el);
 }
+
+// Colours are baked into textures and materials, so a scheme change rebuilds the rack in place.
+function repaint() {
+  if (!R || R.light === isLight()) return;
+  const { opts, camera, selected, glide } = R;
+  const at = camera.position.clone();
+  const key = selected?.userData.device.key;
+  if (!enter(opts)) { opts.onLost?.(); return; }
+  R.camera.position.copy(at);
+  R.glide = glide;
+  R.controls.update();
+  const mesh = key && meshFor(key);
+  if (mesh && mesh !== R.selected) selectMesh(R, mesh);
+}
+new MutationObserver(repaint).observe(document.documentElement, { attributeFilter: ['data-scheme'] });
 
 A.armory3d = {
   available, enter, exit, resize, view,
