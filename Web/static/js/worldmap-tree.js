@@ -208,7 +208,7 @@ export function waysOut(sites, core, split, lay, hues, nodes) {
     if (seenWan.has(k)) continue;
     seenWan.add(k);
     const drawn = wanSpot(lay, lay.at[from], w.site ? spot.get(w.site) : null, wans.map((x) => x.at));
-    wans.push({ line: drawn.line, at: drawn.at, label: `WAN · ${w.name}`, hue: hueOf(w.to) || hueOf(w.from) });
+    wans.push({ line: drawn.line, at: drawn.at, label: `WAN · ${w.name}`, hue: hueOf(w.to) || hueOf(w.from), from: w.from, to: w.to, site: w.site || '' });
   }
   return wans;
 }

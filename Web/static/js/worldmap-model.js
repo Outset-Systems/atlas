@@ -12,6 +12,9 @@ export function coordsOf(p) {
   return { lat: Math.max(-MAX_LAT, Math.min(MAX_LAT, lat)), lon };
 }
 
+const ROLL = ['down', 'degraded', 'healthy', 'maintenance', 'unheard'];
+export const rollState = (states) => ROLL.find((s) => states.includes(s)) || '';
+
 export function worldSites(index, where, nodes, stateOf = () => null) {
   const list = (Array.isArray(nodes) ? nodes : []).filter((n) => n && typeof n.id === 'string');
   const out = [];
@@ -25,7 +28,7 @@ export function worldSites(index, where, nodes, stateOf = () => null) {
       lat: at.lat, lon: at.lon, count: states.length,
       buildings: (index.children.get(p.id) || []).filter((c) => c.level === 'building').length,
       trouble: states.filter((s) => s === 'down' || s === 'degraded').length, unheard: states.filter((s) => s === 'unheard').length,
-      worst: ['down', 'degraded'].find((s) => states.includes(s)) || '',
+      worst: ['down', 'degraded'].find((s) => states.includes(s)) || '', state: rollState(states),
       kind: p.kind === 'datacenter' ? 'datacenter' : '',
       ...(typeof p.country === 'string' ? { country: p.country } : {}),
       ...(typeof p.state === 'string' ? { state: p.state } : {}),
@@ -302,7 +305,7 @@ export function impliedSite(data, zone = '', stateOf = () => null) {
   return {
     id: HOME_SITE, implied: true, name, address: '', ...homeSpot(title, zone), count: nodes.length, buildings: 0,
     trouble: states.filter((s) => s === 'down' || s === 'degraded').length, unheard: states.filter((s) => s === 'unheard').length,
-    worst: ['down', 'degraded'].find((s) => states.includes(s)) || '',
+    worst: ['down', 'degraded'].find((s) => states.includes(s)) || '', state: rollState(states),
   };
 }
 

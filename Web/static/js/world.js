@@ -259,8 +259,9 @@ function buildMarkers() {
     mk.dataset.hue = hue;
     mk.style.left = n.x + '%';
     mk.style.top = n.y + '%';
-    mk.style.setProperty('--mk-hue', hue);
-    mk.style.setProperty('--mk-glow', hue + '55');
+    mk.style.setProperty('--mk-net', hue);
+    mk.style.setProperty('--mk-hue', 'var(--sem-slumber)');
+    mk.style.setProperty('--mk-glow', 'transparent');
     mk.style.setProperty('--breathe-delay', (i * 0.35 % CFG.BREATHE_S).toFixed(2) + 's');
     mk.innerHTML = `
       <div class="mk-dot">
@@ -341,6 +342,7 @@ A.buildWorld = function buildWorld() {
   buildTerritories();
   buildRoutes();
   buildMarkers();
+  A.paintMarks?.();
   updateZoneLabelFade();
 };
 
