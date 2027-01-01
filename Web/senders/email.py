@@ -1,7 +1,7 @@
 import re
 
 from . import shape as guard
-from .common import SECRET_FIELD, url_field
+from .common import EMPTY, SECRET_FIELD, url_field
 
 kind = "email"
 protocol = "smtp"
@@ -29,8 +29,6 @@ fields = (
                    "_FILE; Atlas never stores it.")},
 )
 secret_use = {"in": "auth"}
-
-EMPTY = "Atlas alert"
 
 ADDR_MAX = 254
 USER_MAX = 254

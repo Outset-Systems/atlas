@@ -6,6 +6,7 @@ import { netBundles, pictureLines, wiresOf } from './site-nets-model.js';
 import { NET_FOCUS, netFocus, showNetKey } from './net-key.js';
 import { openOnWorld, openPremise, premiseScope } from './premises.js';
 import { siteWhat } from './worldmap.js';
+import { siteFloor, toFloor } from './blueprint.js';
 import { heardOf } from './unheard.js';
 import { TAGS_CHANGED, dressLabel, labelSize, placeLabels, tagHTML, tagSentence } from './upstream-tags.js';
 import { marksGeo, pictureHomeX, pictureMarks } from './picture-sites-model.js';
@@ -15,7 +16,7 @@ export { pictureMarks };
 
 const layer = $('picture-sites');
 let drawn = [];
-let wrote = '';
+let wrote = '', wroteLinks = '';
 
 function atTop() {
   return Boolean(A.DATA) && !A.PHONE && A.VIEW === 'map' && groundSeen(A.DATA) === 'picture' &&
@@ -47,7 +48,7 @@ function netLines(geo) {
   const host = new Set(net.hosts.map((h) => h.id));
   const svg = pictureLines(geo, net.ends, net.bundles).filter(({ bundle }) => !(host.has(bundle.a) && host.has(bundle.b))).map(({ bundle, at: [p, q] }) => {
     const w = A.MAPW / 100, h = A.MAPH / 100, dx = (q.x - p.x) * w, dy = (q.y - p.y) * h, len = Math.hypot(dx, dy) || 1;
-    const lift = len * BOW, mid = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 - (lift * (Math.abs(dx) / len)) / h };
+    const mid = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 - (len * BOW * (Math.abs(dx) / len)) / h };
     const d = `d="M${p.x.toFixed(3)} ${p.y.toFixed(3)}Q${mid.x.toFixed(3)} ${mid.y.toFixed(3)} ${q.x.toFixed(3)} ${q.y.toFixed(3)}"`;
     const mine = Boolean(looked) && (bundle.a === looked || bundle.b === looked);
     const { n, wires } = wiresOf(bundle, { zone: looked ? '' : netFocus(), fan: mine, faint: Boolean(looked) && !mine });
@@ -70,22 +71,25 @@ function paint() {
     looked = '';
     if (layer.childElementCount) layer.replaceChildren();
     drawn = [];
-    wrote = '';
+    wrote = wroteLinks = '';
     return;
   }
   const { sites, marks, lines } = worked(geo);
   const links = net ? net.svg : lines.map(([a, b]) =>
     `<line x1="${a.x.toFixed(3)}" y1="${a.y.toFixed(3)}" x2="${b.x.toFixed(3)}" y2="${b.y.toFixed(3)}"/>`).join('');
   const html =
-    (links ? `<svg class="wm-links ps-links" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${links}</svg>` : '') +
     marks.map((m) => `<div class="ps-at" style="left:${m.x.toFixed(3)}%;top:${m.y.toFixed(3)}%">` +
-      `<button type="button" class="wm-site ps-site${m.state ? ` wm-${m.state}` : ''}${m.kind === 'datacenter' ? ' wm-dc' : ''}"` +
+      `<button type="button" class="wm-site ps-site${m.health ? ` wm-${m.health}` : ''}${m.kind === 'datacenter' ? ' wm-dc' : ''}"` +
       ` data-site="${esc(m.id)}" title="${esc(sites.find((s) => s.id === m.id)?.address || m.name)}"` +
-      ` aria-label="${esc(`${m.name}: ${m.what}.${tagSentence(m.id, A.signalsFeed)} Press to go to it on the 3D map.`)}">` +
+      ` aria-label="${esc(`${m.name}: ${m.what}.${tagSentence(m.id, A.signalsFeed)} Press ${siteFloor(m.id) ? 'for its floor plan' : 'to go to it on the 3D map'}.`)}">` +
       '<span class="wm-mark" aria-hidden="true"></span>' +
       `<span class="wm-text"><span class="wm-name">${esc(m.name)}</span><span class="wm-n">${esc(m.what)}</span>${tagHTML(m.id, A.signalsFeed)}</span>` +
       '</button></div>').join('');
-  if (html !== wrote || !drawn.length) layer.innerHTML = wrote = html;
+  const svg = layer.querySelector('.ps-links');
+  if (html !== wrote || !drawn.length || Boolean(links) !== Boolean(svg)) {
+    layer.innerHTML = (links ? `<svg class="wm-links ps-links" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${links}</svg>` : '') + html;
+    wrote = html; wroteLinks = links;
+  } else if (links !== wroteLinks) svg.innerHTML = wroteLinks = links;
   zoomed();
   measureEdges();
   const weight = new Map(sites.map((s) => [s.id, s.count || 0]));
@@ -169,8 +173,7 @@ function lookAt(id) {
   looked = id;
   const geo = shownGeo(), svg = layer.querySelector('.ps-links');
   if (!geo || !svg || !A.netOn?.()) return;
-  svg.innerHTML = netLines(geo)?.svg || '';
-  wrote = '';
+  svg.innerHTML = wroteLinks = netLines(geo)?.svg || '';
 }
 for (const [ev, on] of [['pointerover', true], ['focusin', true], ['pointerout', false], ['focusout', false]]) {
   layer?.addEventListener(ev, (e) => {
@@ -186,8 +189,8 @@ layer?.addEventListener('click', (e) => {
   const cl = document.body.classList;
   if (cl.contains('depths')) A.descend?.();
   else if (cl.contains('in-sky')) A.home?.(true);
-  const id = b.dataset.site;
-  const go = () => { if (!openOnWorld(id)) openPremise(id, { exact: true }); };
+  const id = b.dataset.site, floor = siteFloor(id);
+  const go = () => { if (floor) toFloor(floor); else if (!openOnWorld(id)) openPremise(id, { exact: true }); };
   if (A.inRegion?.()) Promise.resolve(A.leaveToMap?.()).then(go, go);
   else go();
 });

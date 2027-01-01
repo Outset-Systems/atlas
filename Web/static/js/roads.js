@@ -59,6 +59,7 @@ function buildExits(g) {
     tag.setAttribute('y', String(ty));
     tag.setAttribute('class', 'territory-tag route-exit-tag');
     tag.setAttribute('fill', routeBaseHue(far));
+    tag.style.setProperty('--zt-hue', routeBaseHue(far));
     tag.style.textAnchor = anchor;
     tag.dataset.to = ex.to;
     tag.setAttribute('role', 'button');
@@ -82,7 +83,7 @@ export function routeBaseHue(node) {
   return z?.net_hue || node.hue || (z ? z.hue : FALLBACK_HUE);
 }
 
-const lineHue = (base, st) => (st === 'down' ? 'var(--map-down)' : st === 'degraded' ? 'var(--sem-warn)' : base);
+const lineHue = (base, st) => (st === 'down' ? 'var(--sem-down)' : st === 'degraded' ? 'var(--sem-warn)' : base);
 
 function paintReachLine(p) {
   const base = p.dataset.base || FALLBACK_HUE;
@@ -129,6 +130,7 @@ export function buildTerritories() {
     tag.setAttribute('y', String(cy));
     tag.setAttribute('class', 'territory-tag');
     tag.setAttribute('fill', hue);
+    tag.style.setProperty('--zt-hue', hue);
     tag.textContent = `${z.name} · vlan ${z.vlan} · ${subnetAt(A.DATA, z.id, held.map((n) => n.ip))}`;
     g.appendChild(tag);
   }

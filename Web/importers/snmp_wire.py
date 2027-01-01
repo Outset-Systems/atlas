@@ -452,21 +452,6 @@ def _encode_v3_raw(msg_id, engine_id, boots, engine_time, v3_creds, pdu_tag, req
     return build(mac)
 
 
-def _encode_v3_report(msg_id, engine_id, boots, engine_time, req_id, report_oid, count, v3_creds=None):
-    if v3_creds is not None:
-        return _encode_v3_raw(
-            msg_id, engine_id, boots, engine_time,
-            V3Credentials(v3_creds.user, v3_creds.auth_proto, v3_creds.auth_pass, "none", ""),
-            PDU_REPORT, req_id, 0, 0, [(report_oid, count)],
-        )
-    hdr = _tlv(TAG_SEQUENCE, _enc_int(msg_id) + _enc_int(MAX_PACKET_BYTES) + _tlv(TAG_OCTET_STRING, b"\x00") + _enc_int(3))
-    usm = _tlv(TAG_SEQUENCE, _tlv(TAG_OCTET_STRING, engine_id) + _enc_int(boots) + _enc_int(engine_time)
-               + _tlv(TAG_OCTET_STRING, b"") + _tlv(TAG_OCTET_STRING, b"") + _tlv(TAG_OCTET_STRING, b""))
-    scoped = _tlv(TAG_SEQUENCE, _tlv(TAG_OCTET_STRING, engine_id) + _tlv(TAG_OCTET_STRING, b"")
-                  + _enc_pdu(PDU_REPORT, req_id, 0, 0, [(report_oid, count)]))
-    return _tlv(TAG_SEQUENCE, _enc_int(3) + hdr + _tlv(TAG_OCTET_STRING, usm) + scoped)
-
-
 def _zero_auth_params(raw, auth_params):
     idx = raw.find(auth_params)
     if idx < 0:

@@ -1,0 +1,25 @@
+<aside id="index-drawer" aria-hidden="true">
+  <div class="drawer-head">
+    <span class="drawer-title">THE INDEX</span>
+    <span class="idx-tools" id="idx-tools">{% if theme.shell == 'rails' %}<button class="chrome cs-fold" id="cs-fold" type="button" aria-pressed="false" title="Fold the status band into the index" aria-label="Fold the status band into the index"><svg class="ci-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 5.5h15"/><path d="M8 11l4 4 4-4"/><path d="M4.5 19h15"/></svg></button><button class="chrome cs-swap" id="cs-swap" type="button" aria-pressed="false" title="Swap the side bars: scenes on the left, map tools on the right" aria-label="Swap the side bars"><svg class="ci-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 8.5h14"/><path d="M15 5l3.5 3.5L15 12"/><path d="M19.5 15.5h-14"/><path d="M9 12l-3.5 3.5L9 19"/></svg></button>{% endif %}<button class="rail-group" type="button" data-group="display" title="Display" aria-haspopup="menu" aria-expanded="false">{{ rail_icon('display') }}<span class="scene-name">DISPLAY</span><span class="rail-count" aria-hidden="true"></span></button></span>
+  </div>
+  {% if theme.shell == 'rails' %}<div class="cs-drawer-band" id="cs-drawer-band"></div>{% endif %}
+  <div class="drawer-tabs">
+    <button class="dtab active" data-tab="premises">PLACES<span class="dtab-hits" hidden></span></button>
+    <button class="dtab" data-tab="hosts">HOSTS<span class="dtab-hits" hidden></span></button>
+    <button class="dtab" data-tab="services">SERVICES<span class="dtab-hits" hidden></span></button>
+  </div>
+  <div class="idx-search-wrap" id="idx-search-wrap">
+    <span class="idx-search-glyph" aria-hidden="true">⌕</span>
+    <input id="idx-search" type="text" autocomplete="off" spellcheck="false"
+           placeholder="Search the index…" aria-label="Search the index">
+    <button id="idx-search-clear" class="idx-search-clear" title="Clear" hidden>×</button>
+  </div>
+  <button class="idx-seek" id="idx-seek" hidden>
+    <span class="idx-seek-glyph" aria-hidden="true">◇</span>
+    <span class="idx-seek-t">seek it with <strong>SEARXNG</strong> ›</span>
+  </button>
+  <div id="premises-list"></div>
+  <div id="index-list" hidden></div>
+  <div id="services-list" hidden></div>
+</aside>

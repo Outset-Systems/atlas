@@ -23,13 +23,3 @@ export function rankWithin(items, q, max) {
       || a.it.label.length - b.it.label.length)
     .map((r) => r.it).slice(0, max);
 }
-
-export function rank(items, q, max) {
-  return (q
-    ? items.map((it) => ({ it, sc: score(it.hay, q) }))
-        .filter((r) => r.sc >= 0)
-        .sort((a, b) => b.sc - a.sc || a.it.label.length - b.it.label.length)
-        .map((r) => r.it)
-    : items.slice()
-  ).slice(0, max);
-}

@@ -175,6 +175,10 @@ def sync(session, snapshot, site_slug, role_map=None):
     def upsert(ref, name, kind, ip, hw, role_name, scroll):
         nonlocal node_sort
         seen.add(ref)
+        name = review.clean(name) or ref.replace(":", "-")
+        ip = review.address(ip)
+        ip = None if ip == "—" else ip
+        hw, role_name = review.clean(hw) or None, review.clean(role_name)
         zone_slug = zone_for_ip(nets, ip) or ensure_uncharted().slug
         adopted = False
         n = existing.get(ref)

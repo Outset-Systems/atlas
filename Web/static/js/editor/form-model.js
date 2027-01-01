@@ -58,3 +58,10 @@ export function readEntry(fields, original, values) {
   }
   return out;
 }
+
+export function readOnlyWords(ctx) {
+  if (!ctx || ctx.writable) return '';
+  return ctx.read_only
+    ? 'This Atlas is read-only (ATLAS_READONLY=1). You can look, but nothing here will save.'
+    : 'The dataset is not writable by this process — check the mount and its permissions.';
+}

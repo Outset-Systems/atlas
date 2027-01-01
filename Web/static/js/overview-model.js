@@ -1,5 +1,5 @@
 
-import { agoSince, fill } from './words-model.js';
+import { agoSince, fill, list } from './words-model.js';
 
 export const OVERVIEW_TEXT = {
   ov_sub: 'what the map knows, at a glance',
@@ -90,9 +90,9 @@ export const OVERVIEW_TEXT = {
   ov_sky: 'Live from {name}',
   ov_sky_sub: 'press one for its charts',
   ov_sky_go: '↑ {name}',
-  ov_depths: 'Live from the Depths',
+  ov_depths: 'Live from {name}',
   ov_depths_sub: 'press one to go down to it',
-  ov_depths_go: 'The Depths ↓',
+  ov_depths_go: '{name} ↓',
   ov_depths_failed: 'not read',
   ov_face_chart: 'Chart table',
   ov_faces: 'Two ways to read it',
@@ -310,7 +310,6 @@ export function pageSlice(total, fits, page = 0) {
 export const STATES = ['healthy', 'degraded', 'down', 'maintenance', 'slumbering', 'unknown'];
 
 const num = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Math.floor(Number(v)) : 0);
-const list = (v) => (Array.isArray(v) ? v : []);
 
 export function stateRows(states) {
   const s = states || {};
@@ -711,7 +710,3 @@ export function chartLamps(places, states = {}, rows = []) {
   return { lamps, off };
 }
 
-export function capped(items, cap = 6) {
-  const all = list(items);
-  return { shown: all.slice(0, cap), more: Math.max(0, all.length - cap) };
-}

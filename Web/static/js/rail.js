@@ -1,8 +1,8 @@
 
 import { A, $ } from './config.js';
 import { setPick } from './scheme.js';
-import {
-  FOLD_KEY, HIDDEN_KEY, SHOWN_KEY, SHOWN_LAYERS, chromeFor, countOn, fit, flag,
+import { GROUPS, groupName,
+  FOLD_KEY, HIDDEN_KEY, SHOWN_KEY, SHOWN_LAYERS, chromeFor, countOn, flag,
   foldKey, groupsFor, hiddenFrom, shownFrom, toggled, unfolded,
 } from './rail-model.js';
 
@@ -64,7 +64,6 @@ const nav = $('scenes-list');
 const foldBtn = $('rail-fold');
 const flagEl = $('rail-flag');
 const groupBtns = [...document.querySelectorAll('.rail-group')];
-const onTheRail = (btn) => Boolean(btn.closest('#rail-groups'));
 const inTools = (btn) => Boolean(btn.closest('#tool-groups'));
 const IN_INDEX = 'display';
 
@@ -81,17 +80,6 @@ function turnFold() {
   write(FOLD_KEY, toggled(read(FOLD_KEY)));
   paintFold();
   closeMenus();
-  paintFit();
-}
-
-const shown = (el) => !el.hidden;
-function paintFit() {
-  const scenes = [...document.querySelectorAll('#band-labels .scene')].filter(shown).length;
-  const groups = groupBtns.filter((b) => onTheRail(b) && b.dataset.group !== 'layers' && b.dataset.offered === '1').length;
-  const how = fit({ height: innerHeight, scenes, groups });
-  body.classList.toggle('rail-fit-layers', how !== 'full' && groups > 1);
-  const layers = groupBtns.find((b) => b.dataset.group === 'layers');
-  if (layers) layers.hidden = !(how !== 'full' && groups > 1);
 }
 
 function hideFlag() { if (flagEl) flagEl.hidden = true; }
@@ -134,7 +122,7 @@ const where = () => ({
   map: body.classList.contains('world-open') ? 'street' : 'picture', tiles: body.dataset.worldTiles === '1',
   devices: A.DATA ? new Set((A.DATA.nodes || []).map((n) => n && n.device).filter(Boolean)) : undefined,
 });
-const pick = () => document.documentElement.dataset.schemePick || 'auto';
+const pick = () => document.documentElement.dataset.scheme;
 function isOn(id) {
   if (id === 'watch') return body.classList.contains('decoys-on');
   if (id === 'net') return Boolean($('btn-net')?.classList.contains('lit'));
@@ -145,7 +133,7 @@ const onIds = (group) => group.layers.filter((l) => l.kind === 'switch' && isOn(
 function act(id, value) {
   if (id === 'watch') A.toggleDecoys?.();
   else if (id === 'net') $('btn-net')?.click();
-  else if (id === 'scheme') setPick(value === 'auto' ? null : value);
+  else if (id === 'scheme') setPick(value);
   else if (id in SHOWN_LAYERS) {
     if (shownLayers.has(id)) shownLayers.delete(id); else shownLayers.add(id);
     write(SHOWN_KEY, JSON.stringify([...shownLayers]));
@@ -161,7 +149,7 @@ function act(id, value) {
 }
 function schemeWords() {
   const say = (v) => document.querySelector(`input[name="sp-scheme"][value="${v}"]`)?.nextElementSibling?.textContent?.trim();
-  return [['light', say('light') || 'Light'], ['dark', say('dark') || 'Dark'], ['auto', say('auto') || 'Light/Dark']];
+  return [['light', say('light') || 'Light'], ['dark', say('dark') || 'Dark']];
 }
 function rows(group) {
   return group.layers.map((l) => {
@@ -183,8 +171,9 @@ function menuFor(gid) {
   menu.className = 'view-menu band-menu rail-menu';
   menu.id = `rail-menu-${gid}`;
   menu.setAttribute('role', 'menu');
-  menu.setAttribute('aria-label', gid.toUpperCase());
-  menu.dataset.railName = gid.toUpperCase();
+  const name = groupName(GROUPS.find((g) => g.id === gid) || { id: gid });
+  menu.setAttribute('aria-label', name);
+  menu.dataset.railName = name;
   menu.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-layer]');
     if (!b) return;
@@ -203,9 +192,7 @@ function menuFor(gid) {
 function fillMenu(gid) {
   const offered = groupsFor(where());
   const menu = menuFor(gid);
-  menu.innerHTML = gid === 'layers'
-    ? offered.filter((g) => g.id !== IN_INDEX).map((g) => `<div class="band-menu-head">${g.id.toUpperCase()}</div>${rows(g)}`).join('')
-    : rows(offered.find((g) => g.id === gid) || { layers: [] });
+  menu.innerHTML = rows(offered.find((g) => g.id === gid) || { layers: [] });
 }
 let openGid = '';
 function closeMenus(focusOpener = false) {
@@ -238,16 +225,12 @@ function openMenu(btn) {
 function paintLayers() {
   const offered = groupsFor(where());
   dressShown(new Set(offered.flatMap((g) => g.layers.map((l) => l.id))));
-  let total = 0;
   for (const btn of groupBtns) {
     const gid = btn.dataset.group;
-    if (gid === 'layers') continue;
     const g = offered.find((x) => x.id === gid);
-    btn.dataset.offered = g ? '1' : '0';
     btn.hidden = !g;
     if (!g) { if (openGid === gid) closeMenus(); continue; }
     const n = countOn(g, onIds(g));
-    if (onTheRail(btn)) total += n;
     btn.querySelector('.rail-count').textContent = n ? String(n) : '';
     btn.classList.toggle('lit', g.plain && n > 0);
     if (g.plain) {
@@ -258,13 +241,10 @@ function paintLayers() {
       if (!btn.hasAttribute('aria-expanded')) btn.setAttribute('aria-expanded', String(openGid === gid));
     }
   }
-  const layers = groupBtns.find((b) => b.dataset.group === 'layers');
-  if (layers) layers.querySelector('.rail-count').textContent = total ? String(total) : '';
   const extra = (groupBtns.filter((b) => inTools(b) && !b.hidden).length + (homeInTools() ? 1 : 0)) * 52;
   body.style.setProperty('--tools-extra', `${extra}px`);
   if (openGid === IN_INDEX && !body.classList.contains('drawer-open')) closeMenus();
   if (openGid) fillMenu(openGid);
-  paintFit();
 }
 
 function pressGroup(btn) {
@@ -290,12 +270,12 @@ if (onRail() && nav) {
   }
   addEventListener('pointerdown', (e) => {
     if (!openGid) return;
-    if (e.target.closest?.('.rail-menu, #rail-groups, #tool-groups, #idx-tools .rail-group')) return;
+    if (e.target.closest?.('.rail-menu, #tool-groups, #idx-tools .rail-group')) return;
     closeMenus();
   }, true);
   for (const btn of nav.querySelectorAll('.scene')) btn.addEventListener('pointerenter', () => closeMenus());
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && openGid) closeMenus(true); });
-  addEventListener('resize', () => { paintFit(); closeMenus(); hideFlag(); });
+  addEventListener('resize', () => { closeMenus(); hideFlag(); });
 
   let inOverview = false, netByOverview = '';
   const lendNet = (want) => dispatchEvent(new CustomEvent('atlas:world-net', { detail: { want } }));
@@ -317,7 +297,7 @@ if (onRail() && nav) {
   let queued = false;
   const queue = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; placeHome(); overviewNet(); paintLayers(); }); };
   new MutationObserver(queue).observe(body, { attributes: true, attributeFilter: ['class', 'data-world-tiles'] });
-  new MutationObserver(queue).observe(document.documentElement, { attributes: true, attributeFilter: ['data-scheme-pick'] });
+  new MutationObserver(queue).observe(document.documentElement, { attributes: true, attributeFilter: ['data-scheme'] });
   new MutationObserver(() => { placeHome(); queue(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-band'] });
   if (premiseBar) new MutationObserver(() => { placeHome(); queue(); }).observe(premiseBar, { attributes: true, attributeFilter: ['hidden'] });
   const net = $('btn-net');

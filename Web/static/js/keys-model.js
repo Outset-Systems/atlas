@@ -14,6 +14,7 @@ export function regionKey(ev, state) {
   switch (ev.key) {
     case 'Escape':
       if (state.glass) return null;
+      if (state.desk) return null;
       return state.card ? 'close-card' : 'leave-region';
     case 'Home': case 'h':
       return 'leave-to-map';

@@ -25,7 +25,7 @@ def realm_overview():
         raw, _, _ = ctx.dataset()
     except (OSError, ValueError) as e:
         log.error("v2 overview: lab data unreadable: %s", e)
-        return jsonify({"error": f"lab data unreadable: {e}"}), 500
+        return jsonify({"error": "lab data unreadable"}), 500
 
     groups = viewer_groups()
     admin = sees_everything(groups) and is_admin()

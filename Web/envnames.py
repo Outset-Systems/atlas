@@ -31,10 +31,6 @@ def yes_no(raw):
     return None
 
 
-def old_name(name):
-    return _OLD_NAMES.get(name)
-
-
 def new_name(name):
     for new, old in _OLD_NAMES.items():
         if old == name:

@@ -237,6 +237,7 @@ def _install_template_context(app):
             "theme": theme.T,
             "asset_dir": assets.DIRECTORY,
             "preload": assets.PRELOAD,
+            "page_css": "" if app.debug else assets.PAGE_CSS,
         }
 
 

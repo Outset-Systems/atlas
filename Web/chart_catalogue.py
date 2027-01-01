@@ -9,7 +9,6 @@ WINDOWS = {
     "30d": (30 * 24 * 3600, 6 * 3600),
     "1y": (365 * 24 * 3600, 24 * 3600),
 }
-DEFAULT_WINDOW = "21d"
 
 _LOKI_MAX_WINDOW = "30d"
 

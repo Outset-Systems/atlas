@@ -83,3 +83,9 @@ export const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many
 export function fill(text, vars = {}) {
   return String(text ?? '').replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
 }
+
+
+export const list = (v) => (Array.isArray(v) ? v : []);
+
+const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+export const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ESC[c]);

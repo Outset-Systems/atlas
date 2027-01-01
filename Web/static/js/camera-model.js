@@ -87,12 +87,21 @@ export function atSurveyOrBeyond(k, v) {
 
 export function skyFrame(cam, v) {
   const topImgY = (0 - cam.y) / cam.k;
-  if (topImgY >= 0) return { x: cam.x, k: cam.k };
+  if (topImgY >= 0 || !(v.skyNorth > 0)) return { x: cam.x, k: cam.k };
   const into = Math.min(1, -topImgY / (v.mapH * 0.42));
   const k = cam.k + (fitScale(v) - cam.k) * 0.16 * into;
   const centerX = (v.vw - v.mapW * k) / 2;
-  return { x: cam.x + (centerX - cam.x) * 0.18 * into, k };
+  return { x: cam.x + (centerX - cam.x) * 0.4 * into, k };
 }
+
+export function depthsFrame(cam, v) {
+  const past = (v.vh - cam.y) / cam.k - v.mapH;
+  if (past <= 0 || !(v.voidDepth > 0)) return { x: cam.x };
+  const into = Math.min(1, past / (v.mapH * 0.12));
+  return { x: cam.x + ((v.vw - v.mapW * cam.k) / 2 - cam.x) * 0.55 * into };
+}
+
+export const realmGap = ({ vh, crown, height, least }) => Math.max(least, (vh - crown - height) / 2);
 
 export function panFloor(vw, mapW, previous) {
   if (!(vw > 0) || !mapW) return previous;

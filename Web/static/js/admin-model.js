@@ -91,15 +91,6 @@ export function adminBox(table, key, sites = []) {
   return box;
 }
 
-export function adminCrumbs(table, place, here = '') {
-  const out = [];
-  const cn = adminName(table, place?.country);
-  if (cn) out.push({ key: place.country, level: 'country', name: cn, here: place.country === here });
-  const sn = adminName(table, place?.state);
-  if (sn) out.push({ key: place.state, level: 'state', name: sn, here: place.state === here });
-  return out;
-}
-
 export function adminUp(table, at, place) {
   if (!table) return '';
   if (at === 'site') return (adminName(table, place?.state) && place.state) || (adminName(table, place?.country) && place.country) || '';

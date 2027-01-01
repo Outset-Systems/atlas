@@ -1,6 +1,7 @@
 
 import { STATIC, A, esc } from './config.js';
 import * as M from './topology-model.js';
+import * as Q from './topology-questions.js';
 import * as X from './topology-export-model.js';
 import { T, t, addTool, shownGraph, positions, svgEl } from './topology-state.js';
 import { draw as drawCanvas, size as canvasSize } from './topology-canvas.js';
@@ -85,14 +86,14 @@ function sheetsWhere(test) {
   return out;
 }
 
-const sheetFile = (name) => (sheet) => String(sheet.href || '').split('?')[0].endsWith(`/${name}`);
-
 async function sheetText(name) {
-  const found = sheetsWhere(sheetFile(name))[0];
-  if (found) return [...found[1]].map((r) => r.cssText).join('\n');
   const res = await fetch(`${STATIC}${name}`, { cache: 'force-cache' });
   if (!res.ok) throw new Error(`${name}: ${res.status}`);
-  return res.text();
+  const text = await res.text();
+  let sheet = null;
+  try { sheet = new CSSStyleSheet(); } catch { return text; }
+  sheet.replaceSync(text);
+  return [...sheet.cssRules].map((r) => r.cssText).join('\n');
 }
 
 function customProps(rule) {
@@ -324,7 +325,7 @@ const th = (key) => `<th scope="col">${esc(t(key))}</th>`;
 const table = (heads, rows) => `<table><thead><tr>${heads.map(th).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>`;
 
 function connectionsSection(data) {
-  const rows = M.connections(M.buildGraph(data)).map((r) => `<tr>${td(r.name)}${td(r.to)}${td(r.port, 'tp-rp-mono')}` +
+  const rows = Q.connections(M.buildGraph(data)).map((r) => `<tr>${td(r.name)}${td(r.to)}${td(r.port, 'tp-rp-mono')}` +
     `${td(r.farPort, 'tp-rp-mono')}${td(r.vlan, 'tp-rp-mono')}${td(r.poe === '' ? '' : String(r.poe), 'tp-rp-mono')}${td(r.path)}</tr>`);
   return `<section class="tp-rp-sec"><h2>${esc(t('tp_x_rp_conn'))}</h2>` +
     (rows.length ? table(['tp_x_col_device', 'tp_x_col_to', 'tp_x_col_port', 'tp_x_col_far', 'tp_x_col_vlan',
@@ -401,5 +402,3 @@ addTool({ id: 'export-svg', label: t('tp_x_svg'), title: t('tp_x_svg_title'), on
 addTool({ id: 'export-png', label: t('tp_x_png'), title: t('tp_x_png_title'), onPress: () => run(savePng) });
 addTool({ id: 'export-csv', label: t('tp_x_csv'), title: t('tp_x_csv_title'), onPress: () => run(saveCsv) });
 addTool({ id: 'export-report', label: t('tp_x_report'), title: t('tp_x_report_title'), onPress: () => run(siteReport) });
-
-A.topologyExport = { buildFile, saveSvg, savePng, saveCsv, siteReport };

@@ -486,6 +486,16 @@ def _schemas():
                                                "if it has not since the server started.")},
                 "nodes": {**_BY_ID, "description": "Hosts by id."},
                 "services": {**_BY_ID, "description": "Services by monitor name."},
+                "stacks": {"type": "object", "description": (
+                    "What Komodo says of the stack behind a service, keyed like `services`. Absent "
+                    "when the `komodo` source is off or silent. It is how the service is deployed, "
+                    "never whether it is up."),
+                    "additionalProperties": {"type": "object", "properties": {
+                        "state": {"type": "string", "description": "Komodo's word for the stack."},
+                        "image": {"type": "string", "enum": ["waiting", "undeployed"], "description": (
+                            "`waiting`: the registry has another image under the same tag. "
+                            "`undeployed`: that image is on the host and not in use yet. Absent when "
+                            "Komodo reports neither, which does not mean the service is up to date.")}}}},
                 "rites": {**_BY_ID, "description": "Scheduled jobs that are late, missed or failed, by key."},
                 "causes": {**_ANY_OBJECT, "description": (
                     "By what explains them, the ids of the hosts it explains: a host's id, or "

@@ -1,5 +1,5 @@
 
-import { A, CFG, $, esc, mayEditMap } from './config.js';
+import { A, CFG, $, esc, mayEditMap, editor } from './config.js';
 import { premiseIndex, premiseOfPlan, roomOps } from './premises-model.js';
 import { unproject } from './project.js';
 import { clampRect } from './region-model.js';
@@ -70,7 +70,7 @@ async function taken(a, b) {
   const ids = placesInside(ctx.spots, rect);
   let store;
   try {
-    ({ Editor: store } = await import('./editor/index.js'));
+    store = await editor();
     await store.load();
   } catch (err) {
     say(`The map could not be read: ${err.message || err}`);

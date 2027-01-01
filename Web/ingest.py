@@ -20,7 +20,7 @@ def enabled():
 
 
 def writes_rows():
-    return settings.DATA_BACKEND == "db" and bool(settings.MULTI_SITE)
+    return settings.multi_site_db()
 
 
 def announce(url_prefix):

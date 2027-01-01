@@ -1,5 +1,5 @@
 
-const list = (v) => (Array.isArray(v) ? v : []);
+import { list } from './words-model.js';
 
 export function lookup(data, kind, id) {
   const d = data || {};

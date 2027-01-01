@@ -69,3 +69,13 @@ export function serviceWeb(node, link, routes, isOff = () => false) {
   if (connects.length) return { chain: [], ids: new Set(connects.filter((id) => !isOff(id))) };
   return { chain: [], ids: reachTargets(node || {}, routes, isOff) };
 }
+
+
+export function inVoid({ bottom, mapH, byHand, below, onWorld }, shore) {
+  if (onWorld) return false;
+  return below ? bottom >= mapH * shore.release : byHand && bottom > mapH * shore.engage;
+}
+
+export function inTheSky({ t, above, onWorld }, shore) {
+  return !onWorld && (above ? t >= shore.release : t > shore.engage);
+}

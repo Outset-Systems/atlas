@@ -33,7 +33,7 @@ Web/                  the app (this is what the image runs)
   security.py         the write gate (same-origin proof + admin check)
   redaction.py        per-viewer filtering of the dataset
   labdata.py          the read path (cached, validated, hot-reloaded)
-  dataset.py          the write path (typed ops, strict validation, revisions)
+  dataset/            the write path (typed ops, strict validation, revisions)
   overlays.py         positions.json and rack.json merged over the dataset
   layoutgrid.py       where an imported host lands on the map (no database imports)
   schema.py           the field catalogue: what the dataset is
@@ -48,14 +48,14 @@ Web/                  the app (this is what the image runs)
   alert_send.py       sends an alert, through one kind of destination in senders/
   tripwires.py        the tripwires webhook and the trips it records
   renewals.py         what is paid for and the day it renews
-  threats.py          machines' packages, the vulnerabilities matched to them, acceptances
+  threats/            machines' packages, the vulnerabilities matched to them, acceptances
   threats_feeds.py    OSV and the KEV catalogue: the only calls THREATS makes out
   premises.py         where things stand: site, building, floor, room, desk
   integrations.py     Sources/Realm settings saved from the Settings screen
   auth_config.py      Directory settings saved from the Settings screen
   crypto_at_rest.py   the master key and Fernet encryption
   theme.py, themes/   the words and emblems that describe one lab
-  templates/          index.html (the map), login.html
+  templates/          index.html (the map) and the parts it includes (_*.html), login.html
   static/             CSS, fonts, icons, map art, JavaScript modules
   cli.py              the command line: imports, exports, accounts, relay tokens, MCP over stdio
   importers/          one module per system an Atlas reads, plus nmap, CSV and lease parsers
@@ -81,7 +81,7 @@ this one explain how the main ones work together.
 |---|---|
 | Serving the page | `app.py` (the factory), `context.py` (the objects routes share), `settings.py` and `envnames.py` (settings), `views.py` (the page, `/world-tiles`, map images, reports), `reports.py` and `demoreports.py` (the staged reports, and the demo lab's invented ones), `theme.py`, `errors.py` (the one shape of a JSON error), `trusted_proxy.py`, `metrics.py`, `gunicorn.conf.py` |
 | Sign-in and who sees what | `atlas_auth.py` (the gate), `auth_routes.py` (the sign-in page and the single sign-on round trip), `accounts.py`, `ldap_backend.py`, `oidc_backend.py`, `hub_auth/`, `auth_config.py`, `security.py` (the write gate), `redaction.py` (per-viewer filtering), `crypto_at_rest.py` |
-| The map's data | `schema.py` and `validation.py` (the field catalogue and its rules), `labdata.py` (read), `dataset.py` (write), `store/` and `migrations/` (the db backend), `overlays.py`, `layoutgrid.py`, `provenance.py`, `jsonio.py` (atomic JSON writes), `jsonstore.py` (one small JSON file under its own lock), `filelock.py`, `jsonl_log.py` (a capped JSON-lines log: the alert delivery log and the token read log) |
+| The map's data | `schema.py` and `validation.py` (the field catalogue and its rules), `labdata.py` (read), `dataset/` (write), `store/` and `migrations/` (the db backend), `overlays.py`, `layoutgrid.py`, `provenance.py`, `jsonio.py` (atomic JSON writes), `jsonstore.py` (one small JSON file under its own lock), `filelock.py`, `jsonl_log.py` (a capped JSON-lines log: the alert delivery log and the token read log) |
 | Places in the world | `premises.py` (the tree of sites, buildings, floors, rooms and desks), `addresslookup.py` (a site's address to coordinates, when a lookup service is set), `worldsurvey.py` (a map picture drawn from OpenStreetMap buildings), `worldtiles.py` (the street map's 3D tiles, cut round every placed site), `worldbuildings.py` (Overture's building outlines put in those tiles in the street map's place), `outbound.py` (the one no-redirect, size-capped fetch those three make), `mapart.py` (uploaded map pictures and styles), `starters.py` (starting maps an empty Atlas can begin from) |
 | Wiring and names | `topology.py` (the wiring as a graph: paths to the head, the connections sheet), `topology_layout.py` (where an admin put each card on the WIRING canvas), `names.py` (every DNS name the map uses and what it is meant to be), `renames.py` (when a service is renamed, moves the collections, repair windows and alert rules that name it; off unless the map turns it on), `certs.py` (days left on a certificate) |
 | Live health | `signals.py` and `engines/` (the sources and the merged feed), `watch.py` (Atlas's own checks), `shadow.py` (those checks counted beside Kuma's monitors), `diagnose.py` (one host asked as a chain, "where does it break?"), `upstreams/` (the outside services sites rely on), `annalist.py` (the background poll), `events.py` (the event history), `dependencies.py`, `heartbeats.py` and `maintenance.py` (scheduled jobs and repair windows) |
@@ -248,7 +248,7 @@ file it serves the fallback (`ATLAS_FALLBACK`): an empty, valid dataset or the
 one bundled in the image. `DbLabData` answers the same
 `get() -> (data, mtime, problems)` contract from the database.
 
-**Write path, `dataset.py`.** Every edit is a list of typed operations
+**Write path, `dataset/`.** Every edit is a list of typed operations
 (`upsert`, `insert`, `delete`, `move`, `review`), never a whole document. The
 store applies them to a copy, validates the result in **strict** mode and
 refuses the write whole if it would add problems. It checks the client's
@@ -349,8 +349,9 @@ imports them back under their old names: `PrometheusAdapter`,
 `KumaAdapter` (Kuma's `/metrics`), `UniFiAdapter` (what is connected now, for
 charted hosts no monitor watches), `ChecksAdapter` (built-in checks),
 `DeceptionAdapter` (the decoy feed), `RelayAdapter` (the latest push stored by
-ingest), `UpstreamAdapter` (what the upstream poller stored) and
-`StaticFileAdapter`. `ChecksAdapter` asks only the service URLs
+ingest), `UpstreamAdapter` (what the upstream poller stored), `KomodoAdapter` (the
+stack behind a charted service, in a `stacks` block that nothing reading health
+looks at) and `StaticFileAdapter`. `ChecksAdapter` asks only the service URLs
 charted on the map that name no Kuma monitor, and keeps its last round in
 `checks.json` beside the dataset so two workers do not both ask.
 Each request has a hard timeout (three seconds; six for UniFi) and an adapter **never raises**: any failure is
@@ -450,7 +451,9 @@ through the same path.
 There is no bundler and no framework. `templates/index.html` loads one ES
 module, `static/js/atlas.js`, which imports the rest. Server values reach the
 page as a JSON data block (`<script type="application/json"
-id="atlas-config">`), which `config.js` parses.
+id="atlas-config">`), which `config.js` parses. The page's markup is in parts,
+`templates/_*.html`, one a section, which `index.html` includes in the page's
+order; a scene's part is named for its key (`_scene_path.html` is `data-scene="path"`).
 
 ```mermaid
 flowchart TD
@@ -465,7 +468,8 @@ flowchart TD
     ATLAS --> WM[worldmap.js + premises.js<br/>sites, buildings, floors]
     ATLAS --> SHELL[rail.js + rails.js<br/>the rail, the status band]
     ATLAS --> VIEWS[views.js<br/>overview.js, nodes.js, topology.js]
-    ATLAS --> UI[ui.js<br/>index drawer, flyouts, toasts]
+    ATLAS --> UI[ui.js<br/>scene band, views menu, Settings, toasts]
+    UI --> UIX[ui-index.js<br/>the Index drawer]
     ATLAS --> PAL[palette.js<br/>search]
     ATLAS --> CARD[card.js<br/>host card]
     ATLAS --> SIG[signals.js<br/>live health polling]
@@ -521,10 +525,12 @@ flowchart TD
   map is set to stand on a picture. `worldmap-ground.js` loads the vendored
   MapLibre only when it is needed, draws streets from the tile file the
   server serves at `/world-tiles` when there is one, and lights a site's own
-  buildings. `worldmap-tree.js` says where a site's buildings and things
+  buildings; `worldmap-ink.js` gives it its colours by day and by night, and
+  puts them on again when the pick changes. `worldmap-site.js` says what a site's blocks, the real building
+  found for one and its core are, `worldmap-tree.js` says where a site's buildings and things
   stand on the tilted streets, `worldmap-ring.js` shapes the ring they
   stand in, and `worldmap-hearts.js` says what a thing pressed there hangs
-  and where. `premises.js` and `premises-model.js` are the walk from a site to
+  and where. `premises.js`, `premises-tree.js` (the tree as read, and the bar's fixed marks) and `premises-model.js` are the walk from a site to
   a building, a floor and a room. With no WebGL the flat level in
   `worldmap.js` stands alone.
 - **The map editor** (`map-editor.js` for the panel, `map-box.js` to draw a
@@ -538,7 +544,7 @@ flowchart TD
   goes in a model; the module beside it draws.
 - **The editor** (`editor/`) is inert unless the server rendered the page as
   editable. Every form submit is one atomic ops write, then the map redraws
-  from the server's answer. `wizard.js` is guided setup, six steps drawn in the scenes' full-size frame; its first step, where an empty Atlas picks a map already drawn or a blank one, is `wizard-start.js`; what it knows with no DOM (the catalogue of sources, the one Review list, the order of the starting maps) is `wizard-model.js`.
+  from the server's answer. `wizard.js` is guided setup, six steps drawn in the scenes' full-size frame; its first step, where an empty Atlas picks a map already drawn or a blank one, is `wizard-start.js`; the panel the steps draw in, with the source being set up in its right-hand column, is `wizard-panel.js`; what it knows with no DOM (the catalogue of sources, the one Review list, the order of the starting maps) is `wizard-model.js`.
 - **Vendored libraries** live in `static/js/vendor/` (Chart.js, three.js and
   OrbitControls, MapLibre GL JS with PMTiles, and a calendar component), with
   their licences. Nothing is loaded from a CDN.
@@ -551,17 +557,17 @@ module holds its rules with no DOM.
 | Area | Modules |
 |---|---|
 | Boot and shared | `atlas.js`, `config.js`, `visit.js` (a look-only demo starts clean on every visit), `scheme.js` (light or dark), `words.js` (lore or standard words), `keys-model.js`, `login.js` (the sign-in page) |
-| The map | `table.js` (the picture and map styles), `camera.js`, `world.js`, `places.js`, `roads.js`, `constellation.js`, `label-model.js`, `regions.js` (zoom maps), `signals.js` (live health), `decoys.js` (tripwires as a map layer), `card.js`, `glass.js` |
+| The map | `table.js` (the picture and map styles), `camera.js`, `world.js`, `places.js`, `roads.js`, `constellation.js`, `label-model.js`, `regions.js` (zoom maps) with `regions-art.js` (which regions each picture brings, and the pictures) and `plan-sheet.js` (the sheet a floor with no picture stands on, by day and by night), `signals.js` (live health), `decoys.js` (tripwires as a map layer), `card.js`, `glass.js` |
 | Places in the world | `worldmap.js`, `worldmap-ground.js`, `premises.js`, `location-set.js` (the box that asks where a thing stands), `locations-model.js`, `scene-places.js` (a scene shown by location) |
-| The shell | `rail.js`, `rails.js`, `ui.js` (the index, flyouts, toasts), `palette.js`, `views.js`, `scene.js`, `fold.js` |
+| The shell | `rail.js`, `rails.js`, `ui.js` (the scene band, the views menu, the Settings scene, toasts) with `ui-index.js` (the Index drawer), `palette.js`, `views.js`, `scene.js`, `fold.js` |
 | OVERVIEW and NODES | `overview.js`; `nodes.js` with `nodes-table.js`, `nodes-cells.js`, `nodes-rail.js` (the sections down the table's side), `nodes-menu.js`, `nodes-forms.js`, `nodes-check.js`, `nodes-services.js`, `nodes-state.js`, `nodes-text.js`; the models `roster-model.js`, `menu-model.js`, `window-model.js`, `watch-model.js`, `favourite-model.js` |
 | Upstreams | `overview-upstreams.js` with `overview-upstreams-model.js` (the OVERVIEW section and the detail panel), `upstream-tags.js` (the tag under a site's name) |
-| WIRING | `topology.js` with `topology-canvas.js`, `topology-panel.js`, `topology-draw.js`, `topology-export.js`, `topology-diagnose.js`, `topology-locate.js`, `topology-state.js`, `topology-geometry.js`, `topology-model.js` |
+| WIRING | `topology.js` with `topology-canvas.js`, `topology-panel.js`, `topology-draw.js`, `topology-export.js`, `topology-diagnose.js`, `topology-locate.js`, `topology-state.js`, `topology-geometry.js`, `topology-model.js`, `topology-questions.js` |
 | Alerts | `alert-rules.js` (a rule, made in NODES), `alert-setup.js` (Settings › Alerts), `alert-forms.js`, `alert-store.js`, `alerts-model.js` |
 | Scenes | `reliquary.js`, `armory3d.js`, `rack-model.js` and `hardware-catalog.js` (HARDWARE), `tribute.js` (RESOURCES), `path.js` (TOPOLOGY), `ledger.js`, `ipam.js` and `names-model.js` (ADDRESSES), `calendar.js`, `seals.js` (certificates), `stones.js` and `tripwire-model.js` (TRIPWIRES), `annals.js` (the event history), `renewals.js`, `accounts-scene.js`, `trust.js` |
 | Charts | `chronicle.js` (the two rows of charts above and below the map), `charts.js` (draws one), `whois.js` |
 | Settings | `account.js` (your account, users, the directory, sources), `connections.js` and `connection-review.js` (API tokens, and the systems an Atlas reads), `alert-setup.js` |
-| The editor | `editor/index.js`, `panel.js`, `form.js`, `form-extras.js`, `store.js`, `survey.js` (found devices waiting to be charted), `changes.js` (the change log and undo), `wizard.js` (guided setup), `desk-kit.js`, `standing.js` |
+| The editor | `editor/index.js`, `panel.js`, `form.js`, `form-extras.js`, `store.js`, `survey.js` (found devices waiting to be charted), `changes.js` (the change log and undo), `wizard.js` (guided setup) with `wizard-panel.js` and `wizard-start.js`, `desk-kit.js` |
 
 ## The Content Security Policy
 

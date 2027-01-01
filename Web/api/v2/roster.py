@@ -164,7 +164,7 @@ def places_roster():
         raw, _, _ = ctx.dataset()
     except (OSError, ValueError) as e:
         log.error("v2 roster: lab data unreadable: %s", e)
-        return jsonify({"error": f"lab data unreadable: {e}"}), 500
+        return jsonify({"error": "lab data unreadable"}), 500
     try:
         stamp = ctx.store.stamp()
     except Exception as e:

@@ -1,18 +1,18 @@
 
-import { A, $, esc, canAdminWrite } from './config.js';
+import { A, $, esc, editor } from './config.js';
 import { watchNodes } from './decoys.js';
 import { kevNodes } from './threats-marks.js';
 import { HIDDEN_KEY, SHOWN_LAYERS, TILE_LAYERS, devOf, devicesShown, hiddenFrom } from './rail-model.js';
 import { headlineOf, lineage, premiseIndex, showsByCollection, standsAt, under } from './premises-model.js';
-import { openPremise, premiseScope, sheetFor, siteInBand, standAt, standHome, standIn } from './premises.js';
+import { openPremise, premiseScope, sheetFor, standAt, standHome, standIn } from './premises.js';
 import {
-  HOME_SITE, blockHead, boxFromCorners, buildingItems, coreGroups, degreeLabel, fitSites, footprintFields, footprintOf, footprintRing, frameBoxOk, globeApplies, groundSeen, impliedSite,
-  SITE_VIEW, labelSides, realBlocks, rollState, siteBlocks, siteBounds, siteCore, sitesWithout, spotsInBox, spotsInShape, spreadKm, worldSites,
+  HOME_SITE, degreeLabel, fitSites, frameBoxOk, globeApplies, groundSeen, impliedSite, labelSides, siteBounds, sitesWithout, spreadKm, worldSites,
 } from './worldmap-model.js';
-import { aboveShows, treeFitted, waysOut, wifiReach } from './worldmap-tree.js';
-import { foldMark, foldRing, noFolds, siteWatch } from './worldmap-ring.js';
+import { SITE_VIEW, blockHead, boxFromCorners, buildingItems, coreGroups, footprintFields, footprintOf, footprintRing, realBlocks, siteBlocks, siteCore, spotsInBox, spotsInShape } from './worldmap-site.js';
+import { aboveShows, hangAbove, treeFitted, waysFromAbove, waysOut, wifiReach, wiresAmong } from './worldmap-tree.js';
+import { foldMark, foldPress, foldRing, noFolds, siteWatch, splitPress } from './worldmap-ring.js';
 import { hungFrom, hungIn } from './worldmap-hearts.js';
-import { kindsOf, netBundles, wiresOf } from './site-nets-model.js'; import { NET_FOCUS, netFocus, showNetKey } from './net-key.js';
+import { netBundles } from './site-nets-model.js'; import { NET_FOCUS, netFocus, showNetKey } from './net-key.js'; import { drawLinks, hostWires, linkKey, placeState, routeInk, wanWires } from './worldmap-wires.js';
 import { siteAngle, tiltButton } from './worldmap-angle.js';
 import { dressCard, linger } from './worldmap-fades.js';
 import { crownLine } from './worldmap-wans.js';
@@ -20,7 +20,7 @@ import { mountGround } from './worldmap-ground.js';
 import { overviewLayered } from './views.js';
 import { mayEditMap, stateOf } from './config.js';
 import { heardOf } from './unheard.js'; import { TAGS_CHANGED, tagHTML, tagSentence } from './upstream-tags.js';
-import { looseToSite } from './location-set-model.js';
+import { looseToSite } from './location-set-model.js'; import { hostFloor, toFloor } from './blueprint.js';
 
 const layer = $('world-map');
 try { localStorage.removeItem('atlas.world'); } catch {   }
@@ -54,11 +54,10 @@ let groundFailed = false;
 let groundLate = false;
 const GROUND_WAIT_MS = 6000;
 let netOn = false;
-let globeLinksOff = false, floorNet = false;
+let globeLinksOff = false, floorNet = true;
 const atGlobeStop = () => Boolean(ground && !layer?.hidden && (ground.atGlobe() || ground.frame()));
 const fromAbove = () => Boolean(ground?.at() && (inside || above));
-const onFloor = () => fromAbove() && Boolean(inside || !buildingsUnder(tree().ix, above).length);
-const linksShown = () => (atGlobeStop() ? !globeLinksOff : onFloor() ? floorNet : netOn);
+const linksShown = () => (atGlobeStop() ? !globeLinksOff : fromAbove() ? floorNet : netOn);
 let shownSites = [], shownGlobe = false;
 let admin = null, tableAsked = false, tableDue = false;
 function askTable() {
@@ -168,7 +167,7 @@ function enterBuilding(id) {
   unfolded = site;
   paint();
 }
-let above = '';
+let above = '', splitView = null;
 function siteFromAbove(id) {
   const { ix } = tree();
   const s = ix.byId.get(id);
@@ -180,7 +179,7 @@ function siteFromAbove(id) {
   }
   const ring = blocksOf(ix, s).flatMap((f) => f.geometry?.coordinates?.[0] || []);
   if (!ring.length) return false;
-  above = id;
+  above = id; splitView = null;
   ground.toBox(ring);
   paint();
   return true;
@@ -223,9 +222,9 @@ function siteTree(s, sites, state = { open: openBuildings, item: openItem, folds
   if (home && spread === 'all') state.open.add(home);
   const watch = watchNow();
   const loud = (n) => !quiet(n) || n.asked || Boolean(watch?.has(n.id)) || kevNodes().has(n.id);
-  const fold = (list) => foldRing(list, { ...state.folds, vh: innerHeight, keep: host, loud, alone: (n) => loud(n) || n.id === host });
-  split.loose = fold(split.loose);
-  for (const g of split.groups || []) g.items = fold(g.items);
+  const fold = (list, ring) => foldRing(list, { ...state.folds, ring, vh: innerHeight, keep: host, loud, alone: (n) => loud(n) || n.id === host });
+  split.loose = fold(split.loose, s.id);
+  for (const g of split.groups || []) g.items = fold(g.items, g.id);
   const ringed = new Set([...split.loose, ...(split.groups || []).flatMap((g) => g.items)].map((n) => n.id));
   const hangs = hungIn(A.DATA, state.item, spread, { placed, shut: Boolean(home) && !state.open.has(home), ringed }), services = hangs.list;
   const blocks = blocksOf(ix, s), by = (of) => Object.fromEntries(blocks.map((f) => [f.properties.id, of(f)]));
@@ -259,23 +258,6 @@ function holdTree() {
   if (!holdTick) holdTick = setTimeout(() => { holdTick = 0; paint(); }, 150);
   return true;
 }
-const hostZone = (id) => (A.DATA?.nodes || []).find((n) => n?.id === id)?.zone || '';
-function innerWires(pairs, at) {
-  const hues = netHues(), zone = netFocus();
-  return pairs.filter(([a, b]) => at.has(a) && at.has(b)).map(([a, b]) => ({ line: [at.get(a), at.get(b)], hue: hues.get(hostZone(b)) || '',
-    down: heardOf(a) === 'down' || heardOf(b) === 'down', faint: Boolean(zone) && hostZone(b) !== zone }));
-}
-function wanWires(wans, nets, site) {
-  return wans.map((w) => {
-    const b = nets.bundles.find((x) => w.site && (x.a === site ? x.b : x.b === site ? x.a : '') === w.site)
-      || { kind: 'way', way: true, strands: [], down: heardOf(w.from) === 'down' || heardOf(w.to) === 'down' };
-    return { ...w, tone: b.down ? 'down' : b.kind, draw: wiresOf(b, { fan: netOn && !netFocus(), zone: netFocus() }) };
-  });
-}
-function buildingState(id) {
-  const { ix, where } = tree();
-  return rollState((A.DATA?.nodes || []).filter((n) => n?.id && under(ix, where.get(n.id), id)).map((n) => heardOf(n.id)));
-}
 function coreSpec(sites, nets) {
   if (!ground || !atSite || unfolded !== atSite) return null;
   const s = sites.find((x) => x.id === atSite);
@@ -297,19 +279,20 @@ function coreSpec(sites, nets) {
       const { items: held, inner } = buildingItems(ix, where, A.DATA?.nodes, A.DATA?.routes, boxId, core.items);
       const spots = box.shape ? spotsInShape(box.shape, held.length) : spotsInBox(box.geometry.coordinates[0], held.length);
       const at = new Map(held.map((n, i) => [n.id, spots[i]]));
-      sayHung({ full: false, next: 'all', bare: Boolean(openItem) && !hungFrom(A.DATA, openItem, new Set(core.items.map((n) => n.id))).placed });
+      const laid = (spread && splitView) || { zoom: ground.boxZoom() }, out = hangAbove(A.DATA, held, at, { item: openItem, spread, ...laid, vw: innerWidth, vh: innerHeight, side });
+      sayHung(out.hung, out.back);
       return {
-        items: held.map((n) => {
-          const st = heardOf(n.id);
-          return { key: `n:${n.id}`, kind: 'item', id: n.id, name: n.name, at: at.get(n.id), open: openItem === n.id, plain: true,
-            state: st || '', watch: watchNow()?.get(n.id)?.voice || '', kev: kevNodes().has(n.id), dev: devOf(n.device || ''),
-            what: String(n.device || nodes.get(n.id)?.role || '').replace(/-/g, ' '),
+        items: [...held.map((n) => ({ key: `n:${n.id}`, kind: 'item', id: n.id, name: n.name, at: at.get(n.id), dev: devOf(n.device || ''),
+          what: String(n.device || nodes.get(n.id)?.role || '').replace(/-/g, ' ') })), ...out.items].map((n) => {
+          if (n.kind === 'service') return { ...n, dot: '' };
+          const st = heardOf(n.id); return { ...n, open: openItem === n.id, plain: true, press: hostFloor(n.id) ? 'for its floor plan' : '',
+            state: st || '', watch: watchNow()?.get(n.id)?.voice || '', kev: kevNodes().has(n.id),
             dot: st && DOT[st] ? `<span class="svc-health ${DOT[st]}"></span>` : '' };
         }),
-        stems: [],
-        inner: linksShown() ? innerWires(inner, at) : [],
-        wan: [],
-        frame: null,
+        stems: out.stems.map(([a, b]) => ({ a, b, hue: netHues().get(nodes.get(a.slice(2))?.zone) || '' })), zoom: laid.zoom,
+        inner: linksShown() ? hostWires(inner, routeInk(A.DATA?.nodes, netHues(), heardOf, netFocus())) : [],
+        wan: linksShown() ? wanWires(waysFromAbove(s, sites, core, at, netHues(), A.DATA?.nodes), nets, s.id, { fan: true, heard: heardOf, zone: netFocus() }) : [],
+        frame: null, site: s.id, flat: boxId,
         quiet: blocks.map((f) => f.properties.id),
         box: box.geometry.coordinates[0],
       };
@@ -323,36 +306,35 @@ function coreSpec(sites, nets) {
   };
   const svc = new Map(services.map((x) => [x.key, x]));
   const hues = netHues();
-  const wans = wanWires(waysOut(sites, core, split, lay, hues, A.DATA?.nodes), nets, s.id);
-  const watch = watchNow();
+  const wans = wanWires(waysOut(sites, core, split, lay, hues, A.DATA?.nodes), nets, s.id, { fan: linksShown(), heard: heardOf, zone: netFocus() });
+  const watch = watchNow(), round = (key) => (above === s.id ? undefined : lay.off[key]);
   const rung = new Map([...split.loose, ...(split.groups || []).flatMap((g) => g.items)].map((n) => [n.id, n]));
   return {
     items: lay.nodes.map((n) => {
       if (n.kind === 'building') {
         const g = split.groups.find((x) => x.id === n.id);
         return { key: n.key, kind: 'building', id: n.id, name: n.name, at: lay.at[n.key], open: openBuildings.has(n.id),
-          what: say(g), dot: '', state: buildingState(n.id), kev: buildingKev(n.id) };
+          what: say(g), dot: '', state: placeState(tree(), A.DATA?.nodes, n.id, heardOf), kev: buildingKev(n.id) };
       }
       if (n.kind === 'service') {
-        return { key: n.key, kind: 'service', id: n.id, name: n.name, at: lay.at[n.key], what: svc.get(n.id)?.what || 'service', dot: '' };
+        return { key: n.key, kind: 'service', id: n.id, name: n.name, at: lay.at[n.key], what: svc.get(n.id)?.what || 'service', dot: '', round: round(n.key) };
       }
       const fold = rung.get(n.id);
-      if (fold?.folds) return { ...foldMark(fold, { heard: heardOf, kev: kevNodes(), watch, above: Boolean(fold.far) && aboveShows(tree(), A.DATA?.nodes, s.id, core.items, fold.folds) }), key: n.key, at: lay.at[n.key], near: n.near };
+      if (fold?.folds) return { ...foldMark(fold, { heard: heardOf, kev: kevNodes(), watch, above: Boolean(fold.far) && aboveShows(tree(), A.DATA?.nodes, s.id, core.items, fold.folds) }), key: n.key, at: lay.at[n.key], round: round(n.key) };
       const st = heardOf(n.id);
       const it = core.items.find((x) => x.id === n.id);
-      return { key: n.key, kind: 'item', id: n.id, name: n.name, at: lay.at[n.key], near: n.near, open: openItem === n.id,
+      return { key: n.key, kind: 'item', id: n.id, name: n.name, at: lay.at[n.key], round: round(n.key), open: openItem === n.id,
         state: st || '', watch: watch?.get(n.id)?.voice || '', kev: kevNodes().has(n.id), dev: devOf(it?.device || ''),
         what: svc.get(n.id)?.what || String(it?.device || nodes.get(n.id)?.role || '').replace(/-/g, ' '),
         dot: st && DOT[st] ? `<span class="svc-health ${DOT[st]}"></span>` : '' };
     }),
-    stems: lay.stems.map(([a, b]) => ({ line: [lay.at[a], lay.at[b]], hue: a.startsWith('n:') ? hues.get(nodes.get(a.slice(2))?.zone) || '' : '' }))
-      .filter((l) => l.line[0] && l.line[1]),
-    hoops: lay.hoops, hub: lay.hub,
-    inner: [],
+    stems: lay.stems.map(([a, b]) => ({ a, b, hue: a.startsWith('n:') ? hues.get(nodes.get(a.slice(2))?.zone) || '' : '' })),
+    hoops: above === s.id ? [] : lay.hoops, hub: lay.hub, site: s.id, flat: above === s.id ? 'all' : '', zoom: lay.zoom,
+    inner: above === s.id && linksShown() ? wiresAmong(core.inner, split, lay, routeInk(A.DATA?.nodes, hues, heardOf, netFocus())) : [],
     reach: document.body.classList.contains('show-wifi') ? wifiReach(s, core, split, blocksOf(tree().ix, s)) : [],
-    wan: wans,
+    wan: above === s.id && !linksShown() ? [] : wans,
     frame: above === s.id ? null : frame,
-    why: [openItem, spread, [...openFolds.shown], openFolds.page, [...openBuildings], facing, side, innerWidth, innerHeight],
+    why: [openItem, spread, [...openFolds.shown], [...openFolds.pages], [...openBuildings], facing, side, innerWidth, innerHeight],
   };
 }
 function siteFrame(s, sites) {
@@ -366,8 +348,9 @@ function pressTree(kind, id) {
     if (own) { enterBuilding(own.id); return; }
     if (siteFromAbove(atSite)) return;
   }
-  if (kind.startsWith('fold')) { if (id === 'fold:+') openFolds.page += 1; else openFolds.shown.add(id); paint(); return; }
+  if (kind.startsWith('fold')) { openFolds = foldPress(openFolds, id); paint(); return; }
   if (kind !== 'item') return;
+  if ((inside || above) && hostFloor(id)) { shutCard(); lingerToPlan(); toFloor(hostFloor(id), id); return; }
   const back = openItem === id;
   if (back && !hungBy) { shutCard(); paint(); return; }
   if (back) id = hungBy;
@@ -378,12 +361,10 @@ function pressTree(kind, id) {
   paint();
 }
 addEventListener('atlas:tree-split', (e) => {
-  const id = e.detail?.id;
-  if (!ground || layer.hidden || !cardHere || !id || openItem !== id) return;
-  e.preventDefault();
-  if (!hung || hung.bare) return;
-  if (inside || above) { ringAgain(atSite); pressTree('item', id); spread = 'all'; } else spread = hung.next;
-  paint();
+  const id = e.detail?.id, whose = splitPress({ shown: layer?.hidden === false, card: cardHere, id, open: openItem, hung });
+  if (whose) e.preventDefault();
+  if (whose !== 'ring') return;
+  spread = hung.next; splitView = inside || above ? ground.looksAt() : null; paint();
 });
 function ringAgain(site) { arrive(site); facing = siteAngle().bearing; ground.toSite(site); }
 let zone = '';
@@ -441,7 +422,7 @@ function startGround() {
         const key = admin.landKey(t, ground.frame(), lat, lon);
         if (key && admin.underTop(t, key, topStop()?.key || '', shownSites)) goFrame(key);
       },
-      post: (id) => { const n = (A.DATA?.nodes || []).find((x) => x?.id === id); if (n) showCard(n); },
+      post: (id) => { const n = (A.DATA?.nodes || []).find((x) => x?.id === id); if (n) { showCard(n); openItem = ''; paint(); } },
       lands: () => Boolean(tableNow()),
       out: () => goBack(),
       turn: (on) => dressColumn(on),
@@ -507,7 +488,7 @@ async function putAtSite(btn) {
   if (!site || !looseToSite(A.DATA, id).ops.length) return;
   btn.disabled = true;
   try {
-    const { Editor } = await import('./editor/index.js');
+    const Editor = await editor();
     await Editor.load();
     const fresh = looseToSite(Editor.data, id);
     if (!fresh.ops.length) { paint(); return; }
@@ -605,7 +586,7 @@ function paintOnce() {
   const marks = sites.map((s) => {
     const p = at.get(s.id);
     const what = siteWhat(s);
-    return `<button type="button" class="wm-site wm-${side.get(s.id)}${s.state ? ` wm-${s.state}` : ''}${s.kind === 'datacenter' ? ' wm-dc' : ''}" data-site="${esc(s.id)}"` +
+    return `<button type="button" class="wm-site wm-${side.get(s.id)}${s.health ? ` wm-${s.health}` : ''}${s.kind === 'datacenter' ? ' wm-dc' : ''}" data-site="${esc(s.id)}"` +
       ` style="left:${p.x.toFixed(1)}px;top:${p.y.toFixed(1)}px"` +
       ` title="${esc(s.address || s.name)}" aria-expanded="${fanned === s.id}"` +
       ` aria-label="${esc(`${s.name}: ${what.join(', ')}.${tagSentence(s.id, A.signalsFeed)} ${fanned === s.id ? 'Press to open it.' : 'Press to see what it shows first.'}`)}">` +
@@ -630,14 +611,14 @@ function paintOnce() {
   shownSites = sites; shownGlobe = globe;
   if (globe && ground) askTable();
   if (retell && ground) { retell = false; toldStop = ''; tellStop(); }
-  const nets = netBundles(ix, where, A.DATA, sites, heardOf), joined = linksShown() && !onFloor() ? nets.bundles : [];
-  showNetKey('world', keyFor(nets, joined));
+  const nets = netBundles(ix, where, A.DATA, sites, heardOf), joined = linksShown() && !fromAbove() ? nets.bundles : [];
+  showNetKey('world', linkKey({ shown: linksShown(), globe: atGlobeStop(), at: ground?.at(), floor: fromAbove() ? inside || ground.at() : '', nets, joined, ix, where, nodes: A.DATA?.nodes, zones: A.DATA?.zones, routes: A.DATA?.routes, heard: heardOf }));
   const emptyNote = emptySiteNote(sites);
   const linkLines = joined.map((l) => {
     const a = at.get(l.a), b = at.get(l.b);
     return a && b ? `<line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}"/>` : '';
   }).join('');
-  const netNote = netOn && !onFloor() && !joined.some((l) => !l.way) && sites.length > 1
+  const netNote = netOn && !fromAbove() && !joined.some((l) => !l.way) && sites.length > 1
     ? '<p class="wm-note wm-note-net">No route on this map joins one site to another.</p>' : '';
   flat.innerHTML =
     `<svg class="wm-ground" width="${innerWidth}" height="${innerHeight}" aria-hidden="true"><g class="wm-lines">${lines}</g>` +
@@ -673,44 +654,11 @@ function paintOnce() {
     const spec = holdTree() ? null : coreSpec(sites, nets);
     ground.core(spec, pressTree, { still: waited });
     if (inside && spec?.box && boxed !== inside) { boxed = inside; ground.toBox(spec.box); }
-    // At a site its own links are drawn from the building they leave by, so they are not drawn twice.
-    wired = { ...nets, bundles: joined.filter((b) => !atSite || (b.a !== atSite && b.b !== atSite)), globe };
-    drawWires();
+    drawLinks({ ground, layer, globe, atGlobe: atGlobeStop, repaint: paint, focus: netFocus, event: NET_FOCUS, net: { ...nets, bundles: spec ? joined.filter((b) => b.a !== atSite && b.b !== atSite) : joined } });
   }
   paintFoot();
   paintPick();
 }
-
-let wired = null, looked = '';
-function drawWires() {
-  if (!ground || !wired) return;
-  if (!atGlobeStop()) looked = '';
-  const zone = netFocus();
-  ground.links(wired, wired.globe, (b) => {
-    const mine = Boolean(looked) && (b.a === looked || b.b === looked);
-    return { zone: looked ? '' : zone, fan: mine, faint: Boolean(looked) && !mine };
-  });
-}
-function keyFor(nets, joined) {
-  if (!linksShown()) return null;
-  if (atGlobeStop()) return joined.length ? nets.key : null;
-  const at = ground?.at();
-  if (!at) return null;
-  if (onFloor()) {
-    const held = new Set((A.DATA?.nodes || []).filter((n) => n?.id && under(tree().ix, tree().where.get(n.id), inside || at)).map((n) => n.zone));
-    return { kinds: [], nets: (A.DATA?.zones || []).filter((z) => held.has(z?.id)).map((z) => ({ id: z.id, name: z.name || z.id, hue: z.net_hue || z.hue || '' })) };
-  }
-  const mine = nets.bundles.filter((b) => b.a === at || b.b === at), carried = new Set(mine.flatMap((b) => b.strands.map((s) => s.id)));
-  return { kinds: kindsOf(mine), nets: nets.key.nets.filter((n) => carried.has(n.id)) };
-}
-function lookAt(id) { if (id !== looked) { looked = id; drawWires(); } }
-for (const [ev, on] of [['pointerover', true], ['focusin', true], ['pointerout', false], ['focusout', false]]) {
-  layer?.addEventListener(ev, (e) => {
-    const id = e.target.closest?.('.wm-pin')?.dataset.pin;
-    if (id && (!on || atGlobeStop())) lookAt(on ? id : '');
-  });
-}
-addEventListener(NET_FOCUS, () => paint());
 
 layer?.addEventListener('click', (e) => {
   const item = e.target.closest('[data-fan-node]');
@@ -803,7 +751,7 @@ addEventListener('atlas:find-node', (e) => {
 addEventListener('atlas:watch', () => paint());
 addEventListener('atlas:kev', () => paint());
 addEventListener('atlas:devices', () => paint());
-const netAt = () => (atGlobeStop() ? 'globe' : onFloor() ? 'floor' : 'site');
+const netAt = () => (atGlobeStop() ? 'globe' : fromAbove() ? 'floor' : 'site');
 const looksDown = () => netAt() === 'site' && Boolean(ground?.at()) && shownSites.length === 1 && buildingsUnder(tree().ix, ground.at()).length < 2;
 function setNet(where, on) { if (where === 'globe') globeLinksOff = !on; else if (where === 'floor') floorNet = on; else netOn = on; }
 let lent = 'site';
@@ -822,7 +770,7 @@ function dressColumn(turning) {
   const net = $('btn-net'), rot = $('btn-rotate');
   net?.classList.toggle('lit', world ? linksShown() : Boolean(A.netOn?.()));
   net?.setAttribute('title', !world ? 'Show the network layer (N)'
-    : onFloor() ? `${linksShown() ? 'Hide' : 'Show'} the routes between hosts here`
+    : fromAbove() ? `${linksShown() ? 'Hide' : 'Show'} the routes between hosts here`
     : looksDown() ? 'Look straight down on the routes between hosts here' : `${atGlobeStop() && linksShown() ? 'Hide' : 'Show'} the links between sites`);
   rot?.classList.toggle('lit', world && turnOn);
   dressTilt({ site: world && Boolean(ground?.at()), above: fromAbove() });
@@ -926,7 +874,7 @@ async function saveFoot(body, said) {
   if (!id) return;
   foot.save.disabled = true; foot.clear.disabled = true;
   try {
-    const { Editor } = await import('./editor/index.js');
+    const Editor = await editor();
     await Editor.load();
     await Editor.apply([{ op: 'upsert', section: 'premises', id, body }], `${said} (MAP EDITOR)`);
     footBox = null;
@@ -975,7 +923,7 @@ pick.go?.addEventListener('click', () => {
     pick.say.dataset.busy = '1';
     pick.say.textContent = 'Standing the site on it…';
     try {
-      const { Editor } = await import('./editor/index.js');
+      const Editor = await editor();
       await Editor.load();
       await Editor.apply([{ op: 'upsert', section: 'premises', id: s.id, body }], `${s.name} stood on its building (MAP EDITOR)`);
       A.showToast?.(`${s.name} stands on its building now.`);

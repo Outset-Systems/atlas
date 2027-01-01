@@ -1,0 +1,74 @@
+<div id="viewport">
+  <div id="stage">
+    <img id="map-base" src="{{ map_image }}" alt="{{ theme.text.map_alt }}" draggable="false"
+         decoding="async" fetchpriority="high">
+    <div id="depth-map-shade" aria-hidden="true"></div>
+    <div id="sky-map-light" aria-hidden="true"></div>
+    <div id="void-fade" aria-hidden="true"></div>
+    <div id="void" aria-hidden="true"></div>
+    <div id="depths-realm" aria-hidden="true">
+      <div class="depths-glow"></div>
+      <div class="depths-motes"></div>
+    </div>
+    <section id="abyss" aria-label="The abyss watches — security &amp; the outer veil">
+      <div class="abyss-head">{{ theme.text.depths|upper }}</div>
+      <div class="abyss-sub" data-say>security &amp; the outer veil, scried from the deep</div>
+      <div class="chron-viewer">
+        <div class="chron-stage" id="abyss-stage"></div>
+        <button class="chron-arrow chron-prev" id="abyss-prev" title="Previous">‹</button>
+        <button class="chron-arrow chron-next" id="abyss-next" title="Next">›</button>
+      </div>
+      <div class="chron-dots" id="abyss-dots"></div>
+      <div class="abyss-buttons" id="abyss-buttons"></div>
+      <div class="chron-foot" data-say>&mdash; scried from the deep &middot; click any watching to open it &mdash;</div>
+    </section>
+    <div id="sky-realm" aria-label="{{ theme.text.sky[:1]|upper }}{{ theme.text.sky[1:] }} — above the map">
+      <div class="sky-glow" aria-hidden="true"></div>
+      <div class="cloud-bank" aria-hidden="true">
+        <svg class="cloud-svg" preserveAspectRatio="none" viewBox="0 0 1200 320">
+          <defs>
+            <filter id="cloudgen" x="-6%" y="-6%" width="112%" height="112%" color-interpolation-filters="sRGB">
+              <feTurbulence type="fractalNoise" baseFrequency="0.006 0.013" numOctaves="5" seed="11" stitchTiles="stitch" result="n"/>
+              <feColorMatrix in="n" type="matrix" values="0 0 0 0 0.965  0 0 0 0 0.937  0 0 0 0 0.874  0 0 0 2.5 -1.06"/>
+            </filter>
+            <filter id="cloudgen-fine" x="-6%" y="-6%" width="112%" height="112%" color-interpolation-filters="sRGB">
+              <feTurbulence type="fractalNoise" baseFrequency="0.03 0.04" numOctaves="4" seed="4" stitchTiles="stitch" result="n"/>
+              <feColorMatrix in="n" type="matrix" values="0 0 0 0 0.97  0 0 0 0 0.945  0 0 0 0 0.885  0 0 0 2.7 -1.0"/>
+            </filter>
+          </defs>
+          <rect x="0" y="0" width="1200" height="320" filter="url(#cloudgen)"/>
+        </svg>
+      </div>
+    </div>
+    <section id="chronicle" aria-label="{{ theme.text.sky[:1]|upper }}{{ theme.text.sky[1:] }} — the lab's watchings, scried live">
+      <div class="chron-head">{{ theme.text.sky|upper }}</div>
+      <div class="chron-sub">{{ theme.text.sky_sub }}</div>
+      <div class="chron-viewer">
+        <div class="chron-stage" id="chron-stage"></div>
+        <button class="chron-arrow chron-prev" id="chron-prev" title="Previous">‹</button>
+        <button class="chron-arrow chron-next" id="chron-next" title="Next">›</button>
+      </div>
+      <div class="chron-dots" id="chron-dots"></div>
+      <div class="chron-buttons" id="chron-buttons"></div>
+      <div class="chron-foot">{{ theme.text.chronicle_foot }}</div>
+    </section>
+    {% if theme.sky_island %}
+    <div id="sky-shadow" aria-hidden="true"></div>
+    <div id="sky-island" aria-hidden="true">
+      <div id="sky-islet"></div>
+      <svg class="orb-cloud-svg" preserveAspectRatio="none" viewBox="0 0 300 200">
+        <rect x="0" y="0" width="300" height="200" filter="url(#cloudgen-fine)"/>
+      </svg>
+    </div>
+    {% endif %}
+    <svg id="overlay" aria-hidden="true"></svg>
+    <div id="zone-labels"></div>
+    <div id="region-frames"></div>
+    <div id="markers"></div>
+    <div id="satellites"></div>
+    <div id="picture-sites"></div>
+  </div>
+  <div class="fog fog-a"></div>
+  <div class="fog fog-b"></div>
+  <div id="vignette"></div>
+</div>

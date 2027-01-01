@@ -129,6 +129,8 @@ def _redact_feed(ctx, feed, groups, data=None):
 
     out["services"] = {name: info for name, info in (feed.get("services") or {}).items()
                        if name in monitors}
+    if isinstance(feed.get("stacks"), dict):
+        out["stacks"] = {name: said for name, said in feed["stacks"].items() if name in monitors}
     if below:
         out["services"] = {name: ({k: v for k, v in info.items() if k != "state"}
                                   if isinstance(info, dict) and info.get("state") not in NODE_STATES
@@ -193,6 +195,8 @@ def compose(ctx, before_rites=None):
             feed["confirmed_by"] = {k: v for k, v in feed["confirmed_by"].items() if k not in unmanaged}
     if quiet and isinstance(feed.get("services"), dict):
         feed["services"] = {k: v for k, v in feed["services"].items() if k not in quiet}
+    if quiet and isinstance(feed.get("stacks"), dict):
+        feed["stacks"] = {k: v for k, v in feed["stacks"].items() if k not in quiet}
 
     charted = (set(service_places(map_now)) | set(monitor_map(map_now))) if map_now is not None else set()
     fixing = [k for k in repairs.get("services_under_repair") or [] if k not in quiet and k in charted]
@@ -286,7 +290,7 @@ def rites_feed():
         data, _, _ = ctx.dataset()
     except (OSError, ValueError) as e:
         log.error("lab-data unreadable: %s", e)
-        return jsonify({"error": f"lab data unreadable: {e}"}), 500
+        return jsonify({"error": "lab data unreadable"}), 500
 
     heartbeats.sweep_dropped_files()
     rites = redact_for_groups(data)[0].get("rites") or []

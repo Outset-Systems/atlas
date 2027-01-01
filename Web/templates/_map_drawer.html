@@ -1,0 +1,355 @@
+<aside id="map-drawer" aria-hidden="true" aria-label="{{ theme.text.view_map_editor|capitalize }}">
+  <div class="drawer-head">
+    <span class="drawer-title">{{ theme.text.view_map_editor }}</span>
+    <button class="ldg-close med-min view-close" id="med-min" type="button"
+            title="Close the map editor" aria-label="Close the map editor"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M6 12h12"/></svg></button>
+    <button class="ldg-close med-side" id="med-side" type="button" title="Move to the right side" aria-label="Move to the right side"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+  </div>
+  <div class="med-body" id="map-editor-body">
+    <div class="sp-group" data-group="map">
+      <div class="sp-group-name">EVERYONE <span class="sp-sub-plain">· saved in the map</span></div>
+      <div class="sp-sec" data-sec="setup" data-fold="auto" id="med-setup" hidden>
+        <button class="sp-sub" type="button">GUIDED SETUP <span class="sp-sub-plain" id="med-setup-head">· six steps from a blank map</span></button>
+        <div class="sp-sec-body">
+          <div class="sp-hint" id="med-setup-say"></div>
+          <div class="sp-actions" id="med-setup-acts"></div>
+        </div>
+      </div>
+      <div class="sp-sec" data-sec="saved" id="med-saved-sec" hidden>
+        <button class="sp-sub" type="button">SAVED MAPS <span class="sp-sub-plain" id="med-saved-head">· whole setups, kept by name</span></button>
+        <div class="sp-sec-body">
+          <div class="med-saved" id="med-saved" hidden>
+            <div class="med-saved-list" id="med-saved-list" role="list" aria-label="Saved maps"></div>
+            <label class="rel-add-field"><span>Save this map as</span>
+              <input id="med-saved-name" class="dir-input" type="text" maxlength="80" autocomplete="off" spellcheck="false" placeholder="a name for this whole setup"></label>
+            <div class="sp-actions">
+              <button class="sp-btn" id="med-saved-save" type="button">Save a copy of this map</button>
+            </div>
+            <div class="sp-hint" id="med-saved-say" role="status"></div>
+          </div>
+        </div>
+      </div>
+      <div class="sp-sec" data-sec="table">
+        <button class="sp-sub" type="button">THE MAP <span class="sp-sub-plain">· its names</span></button>
+        <div class="sp-sec-body">
+          <div class="med-names" id="med-names" hidden>
+            <label class="rel-add-field"><span>The map's name</span>
+              <input id="med-title" class="dir-input" type="text" maxlength="80" autocomplete="off" spellcheck="false"></label>
+            <label class="rel-add-field" id="med-sky-wrap"><span>The sky's name</span>
+              <input id="med-sky" class="dir-input" type="text" maxlength="40" autocomplete="off" spellcheck="false"></label>
+            <label class="rel-add-field" id="med-depths-wrap"><span>The name under the map</span>
+              <input id="med-depths" class="dir-input" type="text" maxlength="40" autocomplete="off" spellcheck="false"></label>
+            <div class="sp-actions">
+              <button class="sp-btn" id="med-names-save" type="button">Save names</button>
+            </div>
+            <div class="sp-hint" id="med-names-say" role="status"></div>
+          </div>
+          <div class="sp-hint" id="med-names-off" hidden>Its names are changed by an admin, on an Atlas that takes changes.</div>
+        </div>
+      </div>
+      <div class="sp-sec" data-sec="ground">
+        <button class="sp-sub" type="button">THE MAP STANDS ON <span class="sp-sub-plain" id="med-ground-head">· the world or a picture</span></button>
+        <div class="sp-sec-body">
+          <div class="med-ground-pair">
+            <div class="med-ground-cell">
+              <div class="med-ground-who" id="med-ground-who">EVERYONE</div>
+              <div class="sp-scheme" id="med-ground" role="radiogroup" aria-label="The map stands on, for everyone" aria-describedby="med-ground-who">
+                <label class="sp-scheme-opt"><input type="radio" name="med-ground" value="world"> <span>3D map</span></label>
+                <label class="sp-scheme-opt"><input type="radio" name="med-ground" value="picture"> <span>2D map</span></label>
+              </div>
+            </div>
+            <div class="med-ground-cell">
+              <div class="med-ground-who">THIS BROWSER</div>
+              <label class="sp-row med-ground-mine-row">
+                <span class="med-zoom-name">Show the 3D map<span class="med-zoom-tag" id="med-ground-mine-tag" hidden> not the map's own</span></span>
+                <input type="checkbox" id="med-ground-mine" aria-label="Show the 3D map in this browser">
+              </label>
+            </div>
+          </div>
+          <div class="sp-hint" id="med-ground-say">The 3D map is the world: each site stands where its coordinates are, and it needs no picture. The 2D map is a picture of your own, below. The box is this browser's alone: it shows or hides the 3D map here, and leaves the map's own as it is.</div>
+          <div class="med-build" id="med-build" hidden>
+            <div class="sp-actions spm-survey-row">
+              <input class="dir-input spm-grow" id="med-build-q" type="text" autocomplete="off" spellcheck="false"
+                     placeholder="a zip code, street, town, state — or lat, lon" aria-label="Build the 3D map from a zip code or an address">
+              <button class="sp-btn sp-btn-go" id="med-build-go" type="button">Build map</button>
+            </div>
+            <div class="med-build-found" id="med-build-found" hidden>
+              <div class="sp-hint med-build-where" id="med-build-where" role="status"></div>
+              <label class="rel-add-field" id="med-build-match-wrap" hidden><span>Which one</span>
+                <select id="med-build-match" class="dir-input"></select></label>
+              <label class="rel-add-field" id="med-build-site-wrap"><span>Stand here</span>
+                <select id="med-build-site" class="dir-input"></select></label>
+              <label class="rel-add-field" id="med-build-name-wrap"><span>The new site's name</span>
+                <input id="med-build-name" class="dir-input" type="text" maxlength="60" autocomplete="off" spellcheck="false" value="Home"></label>
+              <div class="sp-actions">
+                <button class="sp-btn sp-btn-go" id="med-build-save" type="button">Save site here</button>
+                <button class="sp-btn" id="med-build-cancel" type="button">Cancel</button>
+              </div>
+            </div>
+            <div class="sp-hint" id="med-build-say">A zip code or an address is looked up (on OpenStreetMap, or the lookup service this Atlas names in ATLAS_ADDRESS_LOOKUP), a site of this map is stood there, and the streets round it are fetched from OpenStreetMap's map tiles (Protomaps), with the buildings' outlines from the Overture Maps Foundation's open buildings file, for the 3D map to draw.</div>
+            <div class="sp-actions" id="med-streets" hidden>
+              <button class="sp-btn" id="med-streets-go" type="button">Fetch streets</button>
+            </div>
+            <div class="sp-hint" id="med-streets-say" hidden></div>
+            <div class="sp-actions" id="med-pick" hidden>
+              <button class="sp-btn" id="med-pick-go" type="button" disabled>Pick the building</button>
+            </div>
+            <div class="sp-hint" id="med-pick-say" hidden></div>
+          </div>
+        </div>
+      </div>
+      <div class="sp-sec" data-sec="pictures" id="med-pictures">
+        <button class="sp-sub" type="button">PICTURES <span class="sp-sub-plain">· the map's own, rename, delete, add</span></button>
+        <div class="sp-sec-body">
+          <label class="rel-add-field"><span>The map's own picture</span>
+            <select id="med-own" class="dir-input" disabled></select></label>
+          <div class="sp-hint" id="med-own-say"></div>
+          <div class="sp-maps med-gap" id="sp-maps"></div>
+        </div>
+      </div>
+      <div class="sp-sec" data-sec="look">
+        <button class="sp-sub" type="button">LOOK <span class="sp-sub-plain">· colours, names and markers</span></button>
+        <div class="sp-sec-body">
+          <label class="rel-add-field"><span>Network</span>
+            <select id="med-look-zone" class="dir-input"></select></label>
+          <label class="sp-row med-gap"><span>Its colour</span>
+            <input type="color" id="med-look-hue" class="med-swatch"></label>
+          <label class="sp-row med-gap"><span>Its routes' colour</span>
+            <input type="color" id="med-look-net" class="med-swatch"></label>
+          <label class="sp-row med-gap"><span>Draw its name on the map</span>
+            <input type="checkbox" id="med-look-name"></label>
+          <label class="rel-add-field med-look-next"><span>Host</span>
+            <select id="med-look-node" class="dir-input"></select></label>
+          <div class="sp-row med-gap"><span id="med-look-shape-label">Its marker</span></div>
+          <div class="sp-scheme" id="med-look-shape" role="radiogroup" aria-labelledby="med-look-shape-label">
+            <label class="sp-scheme-opt"><input type="radio" name="med-look-shape" value=""> <span>Its kind's</span></label>
+            <label class="sp-scheme-opt"><input type="radio" name="med-look-shape" value="diamond"> <span>Diamond</span></label>
+            <label class="sp-scheme-opt"><input type="radio" name="med-look-shape" value="triangle"> <span>Triangle</span></label>
+          </div>
+          <label class="sp-row med-gap"><span>Its own colour</span>
+            <input type="color" id="med-look-node-hue" class="med-swatch"></label>
+          <div class="sp-actions">
+            <button class="sp-btn" id="med-look-node-clear" type="button">Take the network's colour</button>
+          </div>
+          <div class="sp-hint" id="med-look-say">Saved as you change it. Each change is recorded and can be undone under Records.</div>
+        </div>
+      </div>
+      <div class="sp-sec" data-sec="survey">
+        <button class="sp-sub" type="button">HOSTS <span class="sp-sub-plain" id="sp-moved-head">· drag them on the map</span></button>
+        <div class="sp-sec-body">
+          <label class="sp-row">
+            <span>Drag hosts on the map</span>
+            <input type="checkbox" id="sp-editmode">
+          </label>
+          <div class="sp-hint" id="sp-edit-hint" hidden>Drag any host to move it. Moves stay in this browser until you save.</div>
+          <div class="sp-hint med-moved" id="sp-moved" role="status" hidden></div>
+          <div id="sp-stand" hidden>
+            <div class="sp-hint" id="sp-stand-what" role="status"></div>
+            <div id="sp-stand-pick-row">
+              <label class="rel-add-field"><span>Stands in</span>
+                <select id="sp-stand-pick" class="dir-input"></select></label>
+              <div class="sp-actions">
+                <button class="sp-btn sp-btn-go" id="sp-stand-save" type="button">Put it there</button>
+              </div>
+              <div class="sp-hint">Put it there saves the premise at once. The move itself still waits for Save to map.</div>
+            </div>
+            <div class="sp-hint" id="sp-stand-say" role="status"></div>
+          </div>
+          <div class="sp-actions">
+            <button class="sp-btn sp-btn-go" id="sp-save">Save to map</button>
+            <button class="sp-btn" id="sp-copy">Copy</button>
+            <button class="sp-btn sp-btn-warn" id="sp-reset">Reset</button>
+          </div>
+          <div class="sp-hint" id="sp-save-why" hidden></div>
+          <div class="sp-hint">Save to map keeps your moves for everyone. Copy puts the positions on your clipboard. Reset discards unsaved moves. On a map style the moves, network names included, belong to that style alone.</div>
+          <div class="sp-actions">
+            <button class="sp-btn" type="button" data-med-to="premises" title="Open PREMISES, below: the sites, buildings, floors and rooms">Premises…</button>
+          </div>
+        </div>
+      </div>
+      <div class="sp-sec" data-sec="boxes">
+        <button class="sp-sub" type="button">BOXES <span class="sp-sub-plain">· zoom maps, rooms, locations, buildings</span></button>
+        <div class="sp-sec-body">
+          <label class="rel-add-field"><span>Kind of box</span>
+            <select id="med-box-kind" class="dir-input">
+              <option value="zoom">Zoom map</option>
+              <option value="room">Room on a floor's plan</option>
+              <option value="location">Location</option>
+              <option value="building">Building on the street map</option>
+            </select></label>
+          <div class="sp-hint" id="med-box-say"></div>
+          <div id="med-box-draw">
+            <div class="sp-actions">
+              <button class="sp-btn" id="mbx-draw" type="button">Draw a box</button>
+            </div>
+            <div class="sp-hint" id="mbx-why" hidden></div>
+            <div class="mbx-form" id="mbx-form" hidden>
+              <div class="mbx-found" id="mbx-found"></div>
+              <label class="rel-add-field"><span>Name</span>
+                <input id="mbx-name" class="dir-input" type="text" maxlength="60" autocomplete="off"
+                       spellcheck="false" list="mbx-known" placeholder="Server room"></label>
+              <datalist id="mbx-known"></datalist>
+              <label class="sp-row">
+                <span>Make it a location</span>
+                <input type="checkbox" id="mbx-loc">
+              </label>
+              <div class="sp-hint" id="mbx-loc-say"></div>
+              <label class="sp-row" id="mbx-room-row" hidden>
+                <span>Make it a room on this plan</span>
+                <input type="checkbox" id="mbx-room">
+              </label>
+              <label class="rel-add-field" id="mbx-room-wrap" hidden><span>It is a</span>
+                <select id="mbx-room-level" class="dir-input"><option value="room">Room</option><option value="desk">Desk</option></select></label>
+              <div class="sp-hint" id="mbx-room-say" hidden></div>
+              <label class="sp-row">
+                <span>Make it a zoom map</span>
+                <input type="checkbox" id="mbx-zoom">
+              </label>
+              <label class="rel-add-field" id="mbx-map-wrap" hidden><span>Detailed map</span>
+                <select id="mbx-map" class="dir-input"></select></label>
+              <div class="sp-hint" id="mbx-zoom-say"></div>
+              <div class="mbx-msg" id="mbx-msg" role="status"></div>
+              <div class="sp-actions">
+                <button class="sp-btn sp-btn-go" id="mbx-save" type="button">Save</button>
+                <button class="sp-btn" id="mbx-again" type="button">Draw again</button>
+                <button class="sp-btn" id="mbx-cancel" type="button">Cancel</button>
+              </div>
+            </div>
+          </div>
+          <div id="med-box-move">
+            <label class="sp-row med-gap">
+              <span>Move and resize the boxes</span>
+              <input type="checkbox" id="med-resize">
+            </label>
+            <div class="sp-hint" id="med-resize-say">Drag a box to move it, or a side or corner to resize it. On a floor's plan the boxes are its rooms. Each change is saved for everyone when you let go; Esc puts a box back.</div>
+            <div class="sp-actions">
+              <button class="sp-btn" type="button" data-med-to="premises" title="Open PREMISES, below: the sites, buildings, floors and rooms">Premises…</button>
+            </div>
+          </div>
+          <div id="med-box-list">
+            <div class="sp-actions">
+              <button class="sp-btn" id="med-zoom-add" type="button">Add or remove…</button>
+            </div>
+            <div class="sp-hint" id="med-zoom-why" hidden></div>
+          </div>
+          <div id="med-box-foot" hidden>
+            <div class="sp-hint" id="med-foot-say">On the world map, press a site to go down to it. Then pick one of its buildings here and draw its box.</div>
+            <div id="med-foot-tools" hidden>
+              <label class="rel-add-field med-gap"><span>Building</span>
+                <select id="med-foot-pick" class="dir-input" disabled></select></label>
+              <div class="sp-actions">
+                <button class="sp-btn" id="med-foot-draw" type="button" disabled>Draw its box</button>
+              </div>
+              <div class="med-foot-size">
+                <label class="rel-add-field"><span>Width (m)</span>
+                  <input type="number" id="med-foot-w" class="dir-input" min="1" max="2000" step="0.5" inputmode="decimal" disabled></label>
+                <label class="rel-add-field"><span>Depth (m)</span>
+                  <input type="number" id="med-foot-d" class="dir-input" min="1" max="2000" step="0.5" inputmode="decimal" disabled></label>
+              </div>
+              <label class="sp-row" for="med-foot-turn">
+                <span>Turn it <output id="med-foot-deg" for="med-foot-turn">0°</output></span>
+                <input type="range" id="med-foot-turn" min="-90" max="90" step="1" value="0" disabled>
+              </label>
+              <div class="sp-actions">
+                <button class="sp-btn" id="med-foot-save" type="button" disabled>Save box</button>
+                <button class="sp-btn" id="med-foot-clear" type="button" disabled>Remove box</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="sp-sec" data-sec="premises">
+        <button class="sp-sub" type="button">PREMISES <span class="sp-sub-plain" id="med-prem-count">· sites, buildings, floors, rooms</span></button>
+        <div class="sp-sec-body">
+          <div class="med-prem-tree" id="med-prem-tree" role="list" aria-label="Premises"></div>
+          <div class="med-prem-form" id="med-prem-form" hidden>
+            <div class="med-prem-form-h" id="med-prem-form-h"></div>
+            <label class="rel-add-field"><span>It is a</span>
+              <select id="med-prem-level" class="dir-input"></select></label>
+            <label class="rel-add-field" id="med-prem-parent-wrap"><span>Inside</span>
+              <select id="med-prem-parent" class="dir-input"></select></label>
+            <label class="rel-add-field"><span>Name</span>
+              <input id="med-prem-name" class="dir-input" type="text" maxlength="80" autocomplete="off" spellcheck="false"></label>
+            <div id="med-prem-address-wrap" hidden>
+              <div class="sp-actions spm-survey-row">
+                <input class="dir-input spm-grow" id="med-prem-address" type="text" maxlength="200" autocomplete="off" spellcheck="false"
+                       placeholder="street, town, state — a zip — or lat, lon" aria-label="The site's address or zip code">
+                <button class="sp-btn" id="med-prem-find" type="button">Find</button>
+              </div>
+              <div class="sp-hint" id="med-prem-found" role="status"></div>
+              <label class="rel-add-field" id="med-prem-match-wrap" hidden><span>Which one</span>
+                <select id="med-prem-match" class="dir-input"></select></label>
+            </div>
+            <label class="rel-add-field" id="med-prem-order-wrap" hidden><span>Floor number (B1 = -1)</span>
+              <input id="med-prem-order" class="dir-input" type="number" min="-999" max="9999" step="1" inputmode="numeric"></label>
+            <label class="rel-add-field" id="med-prem-kind-wrap" hidden><span>Kind</span>
+              <select id="med-prem-kind" class="dir-input"></select></label>
+            <div class="sp-actions">
+              <button class="sp-btn sp-btn-go" id="med-prem-save" type="button">Save</button>
+              <button class="sp-btn" id="med-prem-cancel" type="button">Cancel</button>
+            </div>
+            <div class="sp-actions" id="med-prem-more-row" hidden>
+              <button class="sp-btn" id="med-prem-more" type="button">All its fields…</button>
+              <button class="sp-btn sp-btn-warn" id="med-prem-remove" type="button">Remove…</button>
+            </div>
+            <div class="sp-hint" id="med-prem-say" role="status"></div>
+          </div>
+          <div class="sp-actions" id="med-prem-acts">
+            <button class="sp-btn sp-btn-go" id="med-prem-add" type="button">+ Add a site</button>
+            <button class="sp-btn" id="med-prem-edit" type="button">Open the records…</button>
+          </div>
+          <div id="med-prem-from" hidden>
+            <label class="sp-row">
+              <span>Site name</span>
+              <input type="text" id="med-prem-site" class="dsk-input" value="Home" autocomplete="off">
+            </label>
+            <div class="sp-hint">Makes one site, and a room in it for each location your racks and hosts already name. Each rack and host is pointed at its room. The locations' text is kept.</div>
+            <div class="sp-actions">
+              <button class="sp-btn" id="med-prem-make" type="button">Make premises from your locations</button>
+            </div>
+          </div>
+          <div class="sp-hint" id="med-prem-why" hidden></div>
+        </div>
+      </div>
+      <div class="sp-sec" data-sec="undo" id="med-undo-sec" hidden>
+        <button class="sp-sub" type="button">THE LAST CHANGE <span class="sp-sub-plain">· undo it</span></button>
+        <div class="sp-sec-body">
+          <div class="sp-hint" id="med-undo-what" role="status"></div>
+          <div class="sp-actions">
+            <button class="sp-btn sp-btn-warn" id="med-undo-go" type="button">Undo the last change</button>
+          </div>
+          <div class="sp-hint" id="med-undo-say" role="status"></div>
+        </div>
+      </div>
+      <div class="med-doors" id="med-doors"></div>
+    </div>
+    <div class="sp-group" data-group="mine">
+      <div class="sp-group-name">YOU <span class="sp-sub-plain">· saved in this browser</span></div>
+      <div class="sp-sec" data-sec="mine">
+        <button class="sp-sub" type="button">BACKGROUND <span class="sp-sub-plain">· the picture you see</span></button>
+        <div class="sp-sec-body">
+          <label class="rel-add-field"><span>Your background</span>
+            <select id="sp-mine" class="dir-input"></select></label>
+          <div class="sp-hint">The map's own picture, or another one, for you alone. A map style puts each host where it stands on its picture, and may bring zoom maps and words of its own.</div>
+        </div>
+      </div>
+      <div class="sp-sec" data-sec="words">
+        <button class="sp-sub" type="button">WORDS <span class="sp-sub-plain">· the map's own or standard</span></button>
+        <div class="sp-sec-body">
+          <label class="sp-row">
+            <span>Use standard words</span>
+            <input type="checkbox" id="sp-words">
+          </label>
+          <div class="sp-hint">Says job for rite, zone for realm and history for annals, on every map. Off, each map keeps its lore.</div>
+        </div>
+      </div>
+      <div class="sp-sec" data-sec="zoom">
+        <button class="sp-sub" type="button">ZOOM MAPS <span class="sp-sub-plain">· which ones you see</span></button>
+        <div class="sp-sec-body">
+          <div class="med-zoom" id="med-zoom"></div>
+          <div class="sp-hint">A hidden one has no frame and does not open when you zoom in.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</aside>

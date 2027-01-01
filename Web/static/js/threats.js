@@ -1,5 +1,5 @@
 
-import { A, $, esc, getJSON, sendJSON, canAdminWrite, CFG } from './config.js';
+import { $, esc, getJSON, sendJSON, canAdminWrite, CFG } from './config.js';
 import { makeScene } from './scene.js';
 import { folds } from './fold.js';
 import { opensAtFirst } from './fold-model.js';
@@ -8,7 +8,7 @@ import * as M from './threats-model.js';
 import { stateHTML, threatsState } from './scene-state-model.js';
 import { turningOffHTML } from './turning-off-model.js';
 import { wireForget, foldOpen } from './turning-off.js';
-import { sceneShell } from './scene-shell.js';
+import { sceneShell, findOnMap, teller } from './scene-shell.js';
 import { takeKev, watchKev } from './threats-marks.js';
 
 const DEMO = () => !canAdminWrite() && CFG.DEMO_THREATS;
@@ -30,7 +30,7 @@ const S = {
   busy: false,
 };
 
-const tell = (text, kind = 'ok') => { if (msgEl) msgEl.innerHTML = text ? `<div class="dsk-notice dsk-notice-${kind}">${esc(text)}</div>` : ''; };
+const tell = teller(() => msgEl);
 const hostKey = (h) => `host:${h.id}`;
 const hostOf = (key) => (S.body?.hosts || []).find((h) => hostKey(h) === key) || null;
 
@@ -283,11 +283,6 @@ async function forget(h) {
   const key = `forget:${h.id}`;
   if (S.armed !== key) { S.armed = key; shell?.refresh?.(); return; }
   await write(`${API}/hosts/${h.id}`, undefined, 'DELETE', `Forgot ${h.hostname}. If it reports again it starts afresh.`);
-}
-
-function findOnMap(id) {
-  A.closeAllScenes?.();
-  if (dispatchEvent(new CustomEvent('atlas:find-node', { cancelable: true, detail: { id } }))) A.focusNode?.(id);
 }
 
 const scene = makeScene({

@@ -22,10 +22,6 @@ _HHMM = re.compile(r"\b([01]?\d|2[0-3]):([0-5]\d)\b")
 _MINUTE_ONLY = re.compile(r"^:(\d{2})$")
 
 
-def hub_url():
-    return os.environ.get("ATLAS_HUB_URL", "").strip().rstrip("/")
-
-
 def cadence_of(rite):
     cad = (rite.get("cadence") or "").strip().lower()
     if cad == "parked":
@@ -146,24 +142,7 @@ def calendar_day():
         day = dt.date.fromisoformat(raw) if raw else dt.datetime.now(dt.timezone.utc).date()
     except ValueError:
         return jsonify({"error": "day must be YYYY-MM-DD"}), 400
+    if not 1970 <= day.year < 9990:
+        return jsonify({"error": "day must be YYYY-MM-DD, in a year from 1970 to 9989"}), 400
     own = outset_calendar.day_view([{"key": settings.APP_KEY, "manifest": build()}], day)
-    hub = hub_url()
-    if not hub:
-        return no_store(jsonify({**own, "fleet": False, "hub": None}))
-    import requests
-    import hub_auth.auth as ka
-    token = ka.mint_token("svc:" + settings.APP_KEY)
-    if not token:
-        return no_store(jsonify({**own, "fleet": False, "hub": hub,
-                                 "hub_error": "no fleet secret configured (ATLAS_HUB_SECRET)"}))
-    try:
-        r = requests.get(f"{hub}/api/calendar", params={"day": day.isoformat(), "actual": "0"},
-                         headers={ka.SIGNED_HEADER: token}, timeout=6)
-        r.raise_for_status()
-        view = r.json()
-        if not isinstance(view, dict) or "planned" not in view:
-            raise ValueError("not a calendar view")
-        return no_store(jsonify({**view, "fleet": True, "hub": hub}))
-    except Exception as e:
-        log.warning("calendar: the Hub did not answer (%s); drawing our own rites", e)
-        return no_store(jsonify({**own, "fleet": False, "hub": hub, "hub_error": str(e)[:200]}))
+    return no_store(jsonify({**own, "fleet": False, "hub": None}))

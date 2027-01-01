@@ -181,7 +181,7 @@ keep, and those land as unreviewed hosts.
 
 One system is one module in `Web/importers/`, named for its key. Read
 `Web/importers/portainer.py` first: it is the smallest complete one. A module
-has three names, described in `Web/importers/wire.py`:
+has three names:
 
 - `SYSTEM`: the catalogue entry. Its key, its name, how to get a read-only
   credential, and its fields. Settings draws the form from this.
@@ -190,6 +190,58 @@ has three names, described in `Web/importers/wire.py`:
 - `survey(base, creds, verify)`: reads what the system knows and returns
   `(candidates, notes)`. Build candidates with the helpers in
   `Web/importers/review.py` (`place`, `service`, `zone`, `port`, `route`).
+  `notes` is a list of sentences shown with the review.
+
+Both functions are called with the same three arguments, by position:
+
+- `base` is the system's address, typed or saved, with no slash at its end.
+- `creds` is a list: the values of the system's `secret`, `text` and `select`
+  fields, in the order `SYSTEM["fields"]` lists them.
+- `verify` is `False` only when the admin ticked the self-signed box. Pass it
+  to `requests` as `verify=`.
+
+Neither function returns an error. To say no, raise `wire.Refused` with a
+sentence the admin can act on, or `wire.CredentialRefused` when it is the key
+or the password that was refused. A `requests` exception may be left to rise.
+`Web/connections.py` is the only caller, and it turns each of these into the
+answer the admin sees.
+
+Write the survey in three parts, as `portainer.py` does, so each can be
+tested alone:
+
+- `_get(base, creds, verify)` returns a function, `get(path)`, that makes one
+  call and returns the decoded answer.
+- `fetch_snapshot(get)` makes every read the review needs through `get`, and
+  returns plain data. It knows nothing of the map.
+- `candidates(snapshot)` turns that data into `(candidates, notes)`. It makes
+  no call. Portainer's also takes `base`, because a stack's link points back
+  at Portainer.
+
+`survey` is then `candidates(fetch_snapshot(_get(base, creds, verify)))`
+(with `base` after it, in `portainer.py`), and `probe` asks through the same
+`_get`.
+
+Three kinds of connection add to this. Each keeps the three names and the
+three arguments:
+
+- A system that can say what is on the network now also has
+  `observe(base, creds, verify)`, which returns `(hosts, note)`. See
+  `unifi.py`.
+- A system Atlas cannot reach itself sets `"relay": True` in `SYSTEM` and has
+  no fields. Its `probe` and `survey` ignore their arguments and read what a
+  relay last pushed, and it also has `reported()`. See `hyperv.py`.
+- A system whose answer is readings, not hosts (who can sign in, who holds a
+  group) is read on a schedule and kept apart from the map. It has
+  `read(base, creds)` and `asked(base)`. Its `probe` is one read inside
+  `wire.answered`, which turns the reader's own errors into `wire.Refused`,
+  and its `survey` raises `wire.readings(...)`. See `windows.py`.
+
+Not every module in `Web/importers/` is a connection. A parser of a file
+someone hands over is `parse_<what>(text)`: it returns plain rows, makes no
+call, and raises its own error class (`scan.py`, `leases.py`). A writer to
+the database is `<verb>(session, parsed, site_slug)` and returns a dict of
+counts (`nmap.py`). Keep the three apart: a connection never writes, and a
+parser never asks.
 
 Then:
 

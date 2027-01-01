@@ -2,7 +2,7 @@ import json
 import re
 
 from . import shape as guard
-from .common import SECRET_FIELD, url_field
+from .common import EMPTY, SECRET_FIELD, content, url_field
 
 kind = "slack"
 label = "Slack"
@@ -20,7 +20,6 @@ fields = (
 secret_use = {"in": "path"}
 
 HOST = "hooks.slack.com"
-EMPTY = "Atlas alert"
 
 _PATH = re.compile(r"^/services/?\Z")
 _WITH_SECRET = re.compile(r"^/services/.+\Z")
@@ -52,15 +51,6 @@ def secret_path(path, secret):
 
 def escape(text):
     return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-
-
-def content(title, body, link):
-    text = title or ""
-    if body:
-        text = f"{text}\n\n{body}" if text else body
-    if link:
-        text = f"{text}\n{link}" if text else link
-    return text or EMPTY
 
 
 def _size(doc):

@@ -2,6 +2,7 @@ import logging
 
 from flask import jsonify, request
 
+import filelock
 import mapart
 from security import actor
 
@@ -124,6 +125,10 @@ def map_art_delete(name):
         mapart.remove(name)
     except ValueError as e:
         return jsonify({"error": str(e)}), 422
+    except filelock.LockTimeout:
+        resp = jsonify({"error": "a save is holding that render: try again in a moment"})
+        resp.headers["Retry-After"] = "2"
+        return resp, 503
     except OSError as e:
         return jsonify({"error": f"could not remove that render: {e}"}), 500
     log.info("v2: map art %s removed by %s", name, actor())

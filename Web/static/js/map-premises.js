@@ -1,5 +1,5 @@
 
-import { A, $, esc, mayEditMap, themeText } from './config.js';
+import { A, $, esc, mayEditMap, themeText, editor } from './config.js';
 import { LEVELS, fromLocations, premiseIndex } from './premises-model.js';
 import {
   FIELDS, KIND_WORDS, LEVEL_WORDS, childLevel, kindChoices, kindSelected, parentsFor, premiseOps, problemOf, rowsOf, standsAlone,
@@ -11,7 +11,6 @@ const WHY = 'Off here: it needs an admin, on an Atlas that takes changes.';
 const PLURAL = { site: 'sites', building: 'buildings', floor: 'floors', room: 'rooms', desk: 'desks' };
 
 const can = mayEditMap;
-const editor = () => import('./editor/index.js').then((m) => m.Editor);
 
 let form = null;
 let places = [];

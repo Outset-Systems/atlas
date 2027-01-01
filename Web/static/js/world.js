@@ -2,8 +2,13 @@
 import { STATIC, A, CFG, REDUCED, $, esc, zoneById, nodeById, FALLBACK_HUE } from './config.js';
 import { placeLabels } from './label-model.js';
 import { applyOverrides, onStyleArt, dragOnMap, keepSpot } from './places.js';
-import { buildRoutes, buildTerritories } from './roads.js';
+import { buildRoutes, buildTerritories, routeBaseHue } from './roads.js';
 import { ringZoom } from './constellation.js';
+import { groundHasNoSky } from './worldmap-model.js';
+import { inVoid, inTheSky } from './world-model.js';
+
+let pressToPlan = () => false;
+export const usePlans = (press) => { pressToPlan = press; };
 
 const overlay = $('overlay');
 const zoneLabelsEl = $('zone-labels');
@@ -95,9 +100,11 @@ function viewBand() {
 function checkVoid(userMove) {
   if (!A.MAPH) return;
   const bottomImgY = viewBand().bottom;
-  if (userMove && !inDepths && bottomImgY > A.MAPH * CFG.DEPTHS_ENGAGE) toggleDepths(true);
-  else if (inDepths && bottomImgY < A.MAPH * CFG.DEPTHS_RELEASE) toggleDepths(false);
+  toggleDepths(inVoid({ bottom: bottomImgY, mapH: A.MAPH, byHand: userMove, below: inDepths, onWorld: noSky() },
+    { engage: CFG.DEPTHS_ENGAGE, release: CFG.DEPTHS_RELEASE }));
 }
+
+const noSky = () => groundHasNoSky(CFG.THEME.shell, A.DATA);
 
 const _clamp01 = (v) => Math.max(0, Math.min(1, v));
 
@@ -115,8 +122,9 @@ function updateShades(userMove) {
   const depthQ = depthT.toFixed(2), skyQ = skyT.toFixed(2);
   if (depthQ !== lastDepthQ) { lastDepthQ = depthQ; shadeEl()?.style.setProperty('--depth-t', depthQ); }
   if (skyQ !== lastSkyQ) { lastSkyQ = skyQ; skyLightEl()?.style.setProperty('--sky-t', skyQ); }
-  if (inSky ? skyT < CFG.SKY_RELEASE : skyT > CFG.SKY_ENGAGE) {
-    inSky = !inSky;
+  const up = inTheSky({ t: skyT, above: inSky, onWorld: noSky() }, { engage: CFG.SKY_ENGAGE, release: CFG.SKY_RELEASE });
+  if (up !== inSky) {
+    inSky = up;
     document.body.classList.toggle('in-sky', inSky);
   }
   const offCentre = Math.abs((topImgY + bottomImgY) / 2 / A.MAPH - 0.5);
@@ -259,7 +267,7 @@ function buildMarkers() {
     mk.dataset.hue = hue;
     mk.style.left = n.x + '%';
     mk.style.top = n.y + '%';
-    mk.style.setProperty('--mk-net', hue);
+    mk.style.setProperty('--mk-net', routeBaseHue(n));
     mk.style.setProperty('--mk-hue', 'var(--sem-slumber)');
     mk.style.setProperty('--mk-glow', 'transparent');
     mk.style.setProperty('--breathe-delay', (i * 0.35 % CFG.BREATHE_S).toFixed(2) + 's');
@@ -279,9 +287,11 @@ function buildMarkers() {
       if (mk.dataset.dragged) { delete mk.dataset.dragged; return; }
       e.stopPropagation();
       A.toggleDrawer?.(false);
-      focusNode(n.id, true, true);
+      if (!netOn && !A.editMode && pressToPlan(n.id)) return;
+      A.focusNode(n.id, true, true);
     });
     mk.addEventListener('pointerdown', (e) => {
+      delete mk.dataset.dragged;
       if (A.levelPlaces) { A.pinDrag?.(e, mk, n); return; }
       if (!A.editMode) return;
       const styled = onStyleArt();
@@ -309,7 +319,7 @@ function focusNode(id, glide = true, toggle = false) {
     A.closeCard?.();
     return;
   }
-  if (toggle && !netOn && markersEl.querySelector('.mk.active')?.dataset.id === id) {
+  if (toggle && !netOn && A.cardPlace?.() === id && markersEl.querySelector('.mk.active')?.dataset.id === id) {
     A.closeCard?.();
     A.recenter(true);
     return;
@@ -342,11 +352,12 @@ A.buildWorld = function buildWorld() {
   buildTerritories();
   buildRoutes();
   buildMarkers();
-  A.paintMarks?.();
+  dispatchEvent(new CustomEvent('atlas:marks'));
   updateZoneLabelFade();
 };
 
 A.redrawLines = function redrawLines() {
+  A.clearHighlight?.();
   overlay.querySelector('#routes')?.remove();
   overlay.querySelector('#territories')?.remove();
   buildTerritories();

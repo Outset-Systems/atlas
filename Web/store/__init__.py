@@ -11,7 +11,6 @@ from .models import Base, Node, Site, Zone
 
 log = logging.getLogger("atlas.data.store")
 
-DEFAULT_DB_URL = "sqlite:////data/atlas.db"
 _SQLITE_BUSY_TIMEOUT_MS = 5000
 _MIGRATE_LOCK_TIMEOUT_S = 30.0
 _SQLITE_FOREIGN_KEYS = True

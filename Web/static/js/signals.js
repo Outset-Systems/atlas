@@ -9,7 +9,7 @@ import { isUnheard, setUnheard, unheardTitle } from './unheard.js';
 const STATE_CLASS = { degraded: 's-degraded', down: 's-down', slumbering: 's-slumber', maintenance: 's-maint', unheard: 's-unheard' };
 const CAUSED_CLASS = 's-caused';
 const ALL_STATE_CLASSES = Object.values(STATE_CLASS);
-const STATE_VAR = { healthy: '--map-up', down: '--sem-down', degraded: '--sem-warn', slumbering: '--sem-slumber', maintenance: '--sem-warn', unheard: '--sem-slumber' };
+const STATE_VAR = { down: '--sem-down', degraded: '--sem-warn', slumbering: '--sem-slumber', maintenance: '--sem-warn', unheard: '--sem-slumber' };
 let _hueCache = null;
 function stateHue(state) {
   if (!_hueCache) {
@@ -36,7 +36,7 @@ let last = {};
 function wearUnheard(mk) {
   if (mk.classList.contains('s-unmanaged') || !isUnheard(mk.dataset.id)) return;
   mk.classList.add(STATE_CLASS.unheard);
-  mk.style.setProperty('--mk-hue', stateHue('unheard'));
+  mk.style.setProperty('--mk-hue', 'var(--sem-slumber)');
   mk.style.setProperty('--mk-glow', 'transparent');
   mk.title = unheardTitle(mk.dataset.id);
 }
@@ -73,17 +73,16 @@ function paintMarks() {
     mk.classList.remove('s-up');
     const cls = STATE_CLASS[info.state];
     if (cls) mk.classList.add(cls);
-    const sh = stateHue(info.state) || mk.dataset.hue;
+    const sh = STATE_VAR[info.state] ? `var(${STATE_VAR[info.state]})` : stateHue(info.state);
     mk.style.setProperty('--mk-hue', sh);
-    mk.style.setProperty('--mk-glow', sh + '66');
+    mk.style.setProperty('--mk-glow', `color-mix(in srgb, ${sh} 40%, transparent)`);
     if (info.state === 'down' && info.cause) {
       if (!upstreamOf(info.cause)) mk.classList.add(CAUSED_CLASS);
       mk.title = `behind ${causeName(info.cause, A.DATA)}`;
     }
   }
 }
-// A rebuilt map wears its states at once, not at the next poll.
-A.paintMarks = paintMarks;
+addEventListener('atlas:marks', () => { if (A.signalsFeed) paintMarks(); else for (const mk of markersEl().children) wearUnheard(mk); });
 
 function apply(feed) {
   A.signalsFeed = feed;
@@ -142,10 +141,10 @@ driftNote?.addEventListener('click', () => {
 });
 
 function restoreBase(mk, state = '') {
-  const hue = stateHue(state === 'healthy' ? 'healthy' : 'unheard');
+  const token = state === 'healthy' ? '--mark-up' : '--sem-slumber';
   mk.classList.toggle('s-up', state === 'healthy');
-  mk.style.setProperty('--mk-hue', hue);
-  mk.style.setProperty('--mk-glow', hue + '55');
+  mk.style.setProperty('--mk-hue', `var(${token})`);
+  mk.style.setProperty('--mk-glow', state === 'healthy' ? `color-mix(in srgb, var(${token}) 33%, transparent)` : 'transparent');
 }
 
 function goStatic(note, feed = null) {

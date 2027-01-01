@@ -43,6 +43,7 @@ Set-StrictMode -Version 3
 
 if (-not $DryRun) {
   if (-not $Atlas -or -not $TokenFile) { throw 'usage: atlas-packages.ps1 -Atlas <url> -TokenFile <file> [-Online] [-DryRun]' }
+  if ($Atlas -notmatch '^https://') { Write-Warning "$Atlas is not an https address, so the token crosses the network in the clear" }
   $token = (Get-Content -LiteralPath $TokenFile -Raw).Trim()
   if (-not $token) { throw "the token file $TokenFile is empty" }
 }

@@ -1,8 +1,6 @@
-import os
-
 import settings
 
-from . import windows_client, winrm
+from . import windows_client, winrm, wire
 from .hyperv_client import Unanswered
 from .wire import Refused, plural
 
@@ -25,13 +23,7 @@ SYSTEM = {
 
 
 def ca_file():
-    named = settings.windows_ca_file()
-    if named is None:
-        return None
-    name, value = named
-    if not os.path.isfile(value):
-        raise Refused(f"{name} names a file this Atlas cannot read.")
-    return value
+    return wire.ca_file(settings.windows_ca_file())
 
 
 def asked(base):
@@ -45,12 +37,7 @@ def read(base, creds, *, runner=winrm.run):
 
 
 def probe(base, creds, verify=True):
-    try:
-        got = read(base, creds)
-    except ValueError as e:
-        raise Refused(f"{str(e)[:1].upper()}{str(e)[1:]}.") from None
-    except Unanswered as e:
-        raise Refused(f"The host did not answer: {e}.") from None
+    got = wire.answered(lambda: read(base, creds), "The host", Unanswered)
     users = got["users"]
     enabled = sum(1 for u in users if u["enabled"])
     admins = next((g["members"] for g in got["groups"] if g["group"] == "Administrators"), None)
@@ -61,6 +48,4 @@ def probe(base, creds, verify=True):
 
 
 def survey(base, creds, verify=True):
-    raise Refused("A Windows machine's accounts are readings, not hosts: Atlas reads them on a "
-                  "schedule and keeps them apart from the map. Test the connection to read "
-                  "it once.")
+    raise wire.readings("A Windows machine's accounts")

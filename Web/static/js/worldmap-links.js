@@ -4,33 +4,27 @@ import { wiresOf } from './site-nets-model.js';
 
 const HEX = /^#[0-9a-f]{3,8}$/i;
 const STEP = 4;
-const TONES = { site: ['--net-site', '#7FB0C4'], core: ['--net-core', '#B9A0DC'], way: ['--net-way', '#A3ABB3'], down: ['--map-down', '#FB4934'] };
+const TONES = { site: ['--net-site', '#7FB0C4'], core: ['--net-core', '#B9A0DC'], way: ['--net-way', '#A3ABB3'], down: ['--sem-down', '#FB4934'] };
 
 const is = (part) => ['==', ['get', 'part'], part];
 const seen = (full) => ['case', ['boolean', ['get', 'faint'], false], 0.22, full];
-const toneInk = (token) => ['match', ['get', 'tone'], ...Object.entries(TONES).flatMap(([t, v]) => [t, token(...v)]), token(...TONES.site)];
+const ink = (token) => ['coalesce', ['get', 'hue'],
+  ['match', ['get', 'tone'], ...Object.entries(TONES).flatMap(([t, v]) => [t, token(...v)]), token(...TONES.site)]];
 
-// One look for every wire on the 3D map, whichever source holds it.
 export function wireLayers(source, token) {
-  const ink = toneInk(token), round = { 'line-join': 'round', 'line-cap': 'round' };
+  const round = { 'line-join': 'round', 'line-cap': 'round' };
   return [
-    { id: `${source}-wire-bed`, type: 'line', source, filter: is('bed'), layout: round,
-      paint: { 'line-color': token('--abyss', '#0D0B07'), 'line-width': ['+', ['*', ['get', 'n'], STEP], 2], 'line-opacity': seen(0.6) } },
-    { id: `${source}-wire-glow`, type: 'line', source, filter: is('trunk'), layout: round,
-      paint: { 'line-color': ink, 'line-width': 9, 'line-blur': 8, 'line-opacity': seen(0.35) } },
-    { id: `${source}-wire-trunk`, type: 'line', source, filter: is('trunk'), layout: round,
-      paint: { 'line-color': ink, 'line-width': 2.2, 'line-opacity': seen(0.95) } },
-    { id: `${source}-wire-dash`, type: 'line', source, filter: is('dash'),
-      paint: { 'line-color': ink, 'line-width': ['match', ['get', 'tone'], 'down', 2.6, 1.6], 'line-opacity': seen(0.9), 'line-dasharray': [3, 2.5] } },
-    { id: `${source}-wire-net`, type: 'line', source, filter: is('net'), layout: { 'line-join': 'round' },
-      paint: { 'line-color': ['coalesce', ['get', 'hue'], ink], 'line-width': 2.4, 'line-offset': ['*', ['get', 'off'], STEP], 'line-opacity': seen(1) } },
+    { id: `${source}-bed`, type: 'line', source, filter: is('bed'), layout: round,
+      paint: { 'line-color': '#000000', 'line-width': ['+', ['*', ['get', 'n'], STEP], 2], 'line-opacity': seen(0.6) } },
+    { id: `${source}-glow`, type: 'line', source, filter: is('trunk'), layout: round,
+      paint: { 'line-color': ink(token), 'line-width': 9, 'line-blur': 8, 'line-opacity': seen(0.35) } },
+    { id: `${source}-trunk`, type: 'line', source, filter: is('trunk'), layout: round,
+      paint: { 'line-color': ink(token), 'line-width': 2.2, 'line-opacity': seen(0.95) } },
+    { id: `${source}-dash`, type: 'line', source, filter: is('dash'),
+      paint: { 'line-color': ink(token), 'line-width': ['match', ['get', 'tone'], 'down', 2.6, 1.6], 'line-opacity': seen(0.9), 'line-dasharray': [3, 2.5] } },
+    { id: `${source}-net`, type: 'line', source, filter: is('net'), layout: { 'line-join': 'round' },
+      paint: { 'line-color': ink(token), 'line-width': 2.4, 'line-offset': ['*', ['get', 'off'], STEP], 'line-opacity': seen(1) } },
   ];
-}
-export function inkWires(map, source, token) {
-  const ink = toneInk(token);
-  for (const part of ['glow', 'trunk', 'dash']) map.setPaintProperty(`${source}-wire-${part}`, 'line-color', ink);
-  map.setPaintProperty(`${source}-wire-net`, 'line-color', ['coalesce', ['get', 'hue'], ink]);
-  map.setPaintProperty(`${source}-wire-bed`, 'line-color', token('--abyss', '#0D0B07'));
 }
 
 export function wireFeatures(coordinates, { n, wires }) {
@@ -39,7 +33,7 @@ export function wireFeatures(coordinates, { n, wires }) {
     ...wires.map(({ hue, ...w }) => line({ ...w, ...(HEX.test(hue || '') ? { hue } : {}) }))];
 }
 
-export function linkFeatures(ends, bundles, globe, look) {
+export function linkFeatures(ends, bundles, globe, look = () => ({})) {
   return (bundles || []).flatMap((b) => {
     const p = ends.get(b.a), q = ends.get(b.b);
     if (!p || !q) return [];

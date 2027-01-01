@@ -6,21 +6,13 @@ import secrets
 
 import settings
 from filelock import LockTimeout
-from jsonio import iso_utc
+from jsonio import epoch_of as _when, iso_utc
 from jsonstore import JsonStore
 
 log = logging.getLogger("atlas.live.signals")
 
 REFUSED, UNREACHABLE, ERROR = "refused", "unreachable", "error"
 SETTLED_S = 600
-
-
-def _when(text):
-    try:
-        return datetime.datetime.strptime(text, "%Y-%m-%dT%H:%M:%SZ").replace(
-            tzinfo=datetime.timezone.utc).timestamp()
-    except (TypeError, ValueError):
-        return None
 
 
 def _shape(raw):

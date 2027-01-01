@@ -55,12 +55,12 @@ SYSTEM = {
 }
 
 
-def _read(base, creds, verify):
+def _read(base, creds, verify, timeout=TIMEOUT):
     head = {"x-api-key": creds[0], "x-api-secret": creds[1], "content-type": "application/json"}
 
-    def read(kind):
-        r = requests.post(base + "/read", json={"type": kind, "params": {}}, headers=head,
-                          timeout=TIMEOUT, verify=verify, allow_redirects=False)
+    def read(kind, params=None):
+        r = requests.post(base + "/read", json={"type": kind, "params": params or {}}, headers=head,
+                          timeout=timeout, verify=verify, allow_redirects=False)
         return ok(r, "Komodo").json()
 
     return read

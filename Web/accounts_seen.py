@@ -1,4 +1,3 @@
-import datetime as dt
 import logging
 import os
 import sqlite3
@@ -12,7 +11,7 @@ from filelock import LockTimeout, exclusive
 from importers import directory, windows, winrm
 from importers.hyperv_client import Unanswered
 from importers.wire import Refused
-from jsonio import iso_utc
+from jsonio import epoch_of, iso_utc
 
 log = logging.getLogger("atlas.live.accounts_seen")
 
@@ -162,16 +161,8 @@ def _set_meta(conn, key, value):
                  "ON CONFLICT(key) DO UPDATE SET value=excluded.value", (key, value))
 
 
-def _epoch(stamp):
-    try:
-        return dt.datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ").replace(
-            tzinfo=dt.timezone.utc).timestamp()
-    except (TypeError, ValueError):
-        return None
-
-
 def _since(stamp, now):
-    e = _epoch(stamp)
+    e = epoch_of(stamp)
     return None if e is None else now - e
 
 

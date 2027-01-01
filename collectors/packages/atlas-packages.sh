@@ -38,6 +38,11 @@ if [ -z "$ATLAS" ] || [ -z "$TOKEN_FILE" ]; then
   echo "usage: atlas-packages <atlas-url> <token-file> [ca-file]" >&2
   exit 2
 fi
+# anything but https, not only http://: curl takes an address with no scheme for http
+case "$ATLAS" in
+  [Hh][Tt][Tt][Pp][Ss]://*) ;;
+  *) echo "atlas-packages: warning: $ATLAS is not an https address, so the token crosses the network in the clear" >&2 ;;
+esac
 if [ ! -r "$TOKEN_FILE" ]; then
   echo "atlas-packages: cannot read the token file $TOKEN_FILE" >&2
   exit 2

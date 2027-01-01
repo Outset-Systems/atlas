@@ -182,8 +182,11 @@ def api_passkey_remove():
     if accounts.throttled(acc["username"], ip):
         return _too_many()
     data = _body()
+    wanted = data.get("id")
     try:
-        wanted = int(data.get("id"))
+        if isinstance(wanted, (bool, float)):
+            raise TypeError("not a whole number")
+        wanted = int(wanted)
     except (TypeError, ValueError):
         return jsonify({"ok": False, "error": "Which passkey?"}), 400
     keys = accounts.list_passkeys(acc["id"])

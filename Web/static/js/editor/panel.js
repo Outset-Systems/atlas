@@ -4,6 +4,7 @@ import { focusDialog, restoreFocus } from '../scene.js';
 import { say } from '../words.js';
 import Editor from './store.js';
 import { buildForm, makeEl as el } from './form.js';
+import { readOnlyWords } from './form-model.js';
 import {
   REVIEW_BATCH, armedLabel, inBatches, markedLine, reviewOps, sentence, standing, twoPress, waiting,
 } from '../roster-model.js';
@@ -205,10 +206,12 @@ function reviewNotice(entries, section, tbody) {
 
 
 function drawForm(key, entry, ref) {
+  showing++;
   const section = Editor.section(key);
   const editing = Boolean(ref);
   setHead(`${editing ? 'EDIT' : 'NEW'} ${section.singular.toUpperCase()}`, section.subtitle);
   bodyEl.innerHTML = '';
+  readOnlyNote();
 
   const form = buildForm(key, entry);
   const errors = el('div', 'dsk-form-errors');
@@ -298,13 +301,16 @@ async function confirmDelete(key, entry, ref) {
   const id = section.id_field ? entry[section.id_field] : null;
   const label = id || entry[section.title_field] || `#${ref.index + 1}`;
 
+  const mine = ++showing;
   let deps = [];
   if (id) {
     try { deps = (await Editor.dependents(key, id)).dependents || []; } catch {   }
   }
+  if (mine !== showing) return;
 
   bodyEl.innerHTML = '';
   setHead(`REMOVE ${String(label).toUpperCase()}`, 'this cannot be undone from here — but the chronicle remembers');
+  readOnlyNote();
   bodyEl.append(notice(`Remove the ${section.singular} “${label}”?`, 'warn'));
 
   let cascade = false;
@@ -372,12 +378,9 @@ async function show(key) {
 }
 
 function readOnlyNote() {
-  if (!Editor.ctx || Editor.writable() || bodyEl.querySelector('.dsk-readonly')) return;
-  const n = notice(
-    Editor.ctx.read_only
-      ? 'This Atlas is read-only (ATLAS_READONLY=1). You can look, but nothing here will save.'
-      : 'The dataset is not writable by this process — check the mount and its permissions.',
-    'warn');
+  const words = readOnlyWords(Editor.ctx);
+  if (!words || bodyEl.querySelector('.dsk-readonly')) return;
+  const n = notice(words, 'warn');
   n.classList.add('dsk-readonly');
   bodyEl.prepend(n);
 }
@@ -446,6 +449,7 @@ export async function removePremise(id) {
 
 export function closeDesk() {
   if (!root) return;
+  showing++;
   restoreFocus(root);
   root.classList.remove('open');
   root.setAttribute('aria-hidden', 'true');

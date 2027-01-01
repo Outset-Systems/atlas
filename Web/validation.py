@@ -106,6 +106,13 @@ def _check_prefix_ranges(problems, data):
                 pass
 
 
+def ready():
+    import names
+    import premises
+    import watch
+    from engines.checks import _check_url
+    from upstreams import catalog
+
 def validate(data, strict=False):
     problems = []
     if isinstance(data, dict) and any(k in data for k in schema.RENAMED_SECTIONS):

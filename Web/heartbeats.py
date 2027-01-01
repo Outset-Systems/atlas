@@ -131,9 +131,10 @@ def sweep_dropped_files():
         try:
             if not os.path.isfile(path):
                 continue
-            mtime = os.path.getmtime(path)
+            read = os.stat(path)
+            mtime = read.st_mtime
             status, note = "ok", ""
-            if os.path.getsize(path) > 0:
+            if read.st_size > 0:
                 with open(path, encoding="utf-8", errors="replace") as handle:
                     note = handle.readline().strip()[:300]
                 first = note.split(" ", 1)[0].strip(":,-—").lower()
@@ -165,7 +166,9 @@ def sweep_dropped_files():
             continue
         adopted.append(key)
         try:
-            os.remove(path)
+            now = os.stat(path)
+            if (now.st_mtime_ns, now.st_size) == (read.st_mtime_ns, read.st_size):
+                os.remove(path)
         except OSError as e:
             log.warning("recorded beat %s but could not remove its file: %s", name, e)
     return adopted

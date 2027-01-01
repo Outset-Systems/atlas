@@ -443,7 +443,6 @@ function exit() {
 
 A.armory3d = {
   available, enter, exit, resize, view,
-  isActive: () => !!R,
   select: (key) => { const m = meshFor(key); if (m) selectMesh(R, m); },
   hover: (key) => { if (R) hoverMesh(R, meshFor(key)); },
 };

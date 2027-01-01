@@ -3,10 +3,11 @@ from datetime import timezone
 
 from flask import abort, jsonify, make_response, request
 
+import redaction
 import settings
 from context import atlas
-from redaction import (cleared, link_cleared, private_no_cache, redact_for_groups,
-                       sees_everything, vary_on_viewer, viewer_groups)
+from redaction import (cleared, hidden_slugs, hidden_words, link_cleared, private_no_cache,
+                       redact_for_groups, sees_everything, vary_on_viewer, viewer_groups)
 
 from . import bp
 
@@ -115,6 +116,16 @@ def site_nodes(slug):
             q = q.where(Node.external_source == source)
         rows = list(session.scalars(q.order_by(Node.sort_order, Node.slug)))
 
+        names = slugs = None
+        if not sees_everything(groups):
+            whole = {"nodes": [{**(n.extra_json or {}), "id": n.slug, "name": n.name, "ip": n.ip}
+                               for n in session.scalars(select(Node).where(Node.site_id == site.id))]}
+            names, slugs = hidden_words(whole, groups), hidden_slugs(whole, groups)
+
+        def says_hidden(link):
+            return redaction._link_says({**(link.extra_json or {}), "label": link.label,
+                                         "url": link.url}, names, slugs)
+
         out = []
         shown = {n.slug for n in rows if cleared(n.extra_json or {}, groups)}
         for n in rows:
@@ -129,7 +140,7 @@ def site_nodes(slug):
                 "parent": n.parent_slug if n.parent_slug in shown or sees_everything(groups) else None,
                 "ip": n.ip,
                 "hw": n.hw,
-                "role": n.role,
+                "role": None if redaction._names_hidden(n.role, "words", names, slugs) else n.role,
                 "status": n.status,
                 "x": n.x, "y": n.y, "layout_locked": n.layout_locked,
                 "source": n.external_source,
@@ -137,7 +148,8 @@ def site_nodes(slug):
                 "first_seen": _iso(n.first_seen),
                 "last_imported": _iso(n.last_imported),
                 "links": [{"label": l.label, "url": l.url}
-                          for l in n.links if link_cleared(l.extra_json or {}, groups)],
+                          for l in n.links
+                          if link_cleared(l.extra_json or {}, groups) and not says_hidden(l)],
             })
     resp = make_response(jsonify({"site": slug, "count": len(out), "nodes": out}))
     return private_no_cache(resp)

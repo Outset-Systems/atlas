@@ -1,0 +1,34 @@
+<div id="veil">
+{% if theme.shell == 'rails' %}
+  <div class="veil-inner cs-boot" role="status" aria-live="polite">
+  {% if not seeded and not demo %}
+    <svg class="cs-outset" viewBox="-3 -1 28 28" role="img" aria-label="Outset Systems">
+      <circle class="cs-ring" cx="11" cy="13" r="7.5" pathLength="360"/>
+      <g class="cs-orbit"><circle class="cs-dot" cx="18.5" cy="5.5" r="2.6"/></g>
+    </svg>
+    <h1 class="veil-title cs-title">{{ theme.app_name|upper }}</h1>
+    <div class="cs-sub">BY OUTSET SYSTEMS</div>
+  {% else %}
+    <h1 class="veil-title cs-title">{{ veil_title }}</h1>
+    <svg class="veil-rule" viewBox="0 0 320 22" aria-hidden="true">
+      <path d="M4,11 C60,2 110,20 160,11 S260,2 316,11 M140,11 l20,-7 l20,7 l-20,7 z"/>
+    </svg>
+  {% endif %}
+    <div class="cs-progress" aria-hidden="true"><div class="cs-progress-fill" id="cs-progress"></div></div>
+    <ol class="cs-steps" id="cs-steps">
+      <li data-step="survey"><span class="cs-tick"></span><span class="cs-step-name">Reading the survey</span><span class="cs-step-note"></span></li>
+      <li data-step="map"><span class="cs-tick"></span><span class="cs-step-name">Fetching the map</span><span class="cs-step-note"></span></li>
+      <li data-step="draw"><span class="cs-tick"></span><span class="cs-step-name">Drawing sites and buildings</span><span class="cs-step-note"></span></li>
+      <li data-step="sources"><span class="cs-tick"></span><span class="cs-step-name">Asking sources for live status</span><span class="cs-step-note"></span></li>
+      <li data-step="open"><span class="cs-tick"></span><span class="cs-step-name">Opening the map</span><span class="cs-step-note"></span></li>
+    </ol>
+  </div>
+{% else %}
+  <div class="veil-inner">
+    <h1 class="veil-title">{{ veil_title }}</h1>
+    <svg class="veil-rule" viewBox="0 0 320 22" aria-hidden="true">
+      <path d="M4,11 C60,2 110,20 160,11 S260,2 316,11 M140,11 l20,-7 l20,7 l-20,7 z"/>
+    </svg>
+  </div>
+{% endif %}
+</div>

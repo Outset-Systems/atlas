@@ -24,8 +24,8 @@ def address(text):
     raw = clean(text)
     if not raw:
         return "—"
-    host = urlsplit(raw if "://" in raw else f"//{raw}").hostname or ""
     try:
+        host = urlsplit(raw if "://" in raw else f"//{raw}").hostname or ""
         return str(ipaddress.ip_address(host or raw.split("/")[0]))
     except ValueError:
         return "—"

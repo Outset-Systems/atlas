@@ -2,11 +2,12 @@ import logging
 import time
 from functools import wraps
 
-from flask import Blueprint, abort, jsonify, session
+from flask import Blueprint, abort, jsonify, request, session
 
 import atlas_auth
 import security
 import sessions
+from redaction import no_store
 
 from . import NAME_LIMIT, _body, _text, bp
 
@@ -24,6 +25,13 @@ def _modes_only():
     if not atlas_auth.sessions_enabled():
         abort(404)
     return None
+
+
+@auth_bp.after_request
+def _kept_by_nothing(resp):
+    if request.method == "GET" and resp.status_code == 200:
+        no_store(resp)
+    return resp
 
 
 

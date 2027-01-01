@@ -1,8 +1,8 @@
 
 import { geoSpot } from './worldmap-model.js';
 import { under } from './premises-model.js';
+import { list } from './words-model.js';
 
-const list = (x) => (Array.isArray(x) ? x : []);
 const on = (v, max) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= max;
 const hueOf = (z) => z?.net_hue || z?.hue || '';
 
@@ -16,10 +16,9 @@ export const LINE_KINDS = [
   { tone: 'site', name: 'Site link' }, { tone: 'core', name: 'Data centre link' },
   { tone: 'way', name: 'Way out', way: true }, { tone: 'down', name: 'Link down', way: true },
 ];
-const toneOf = (b) => (b.down ? 'down' : b.kind);
+export const toneOf = (b) => (b.down ? 'down' : b.kind);
 export const kindsOf = (bundles) => LINE_KINDS.filter((k) => bundles.some((b) => toneOf(b) === k.tone));
 
-// What one link draws: one line, its networks fanned out, or the one network being followed.
 export function wiresOf(bundle, { zone = '', fan = false, faint = false } = {}) {
   const named = bundle.strands.filter((s) => s.id);
   if (fan && named.length && !bundle.down) return { n: named.length, wires: named.map((s) => ({ part: 'net', hue: s.hue, off: s.off })) };
@@ -56,7 +55,8 @@ export function netBundles(index, where, data, sites, heard = () => null) {
     let strands = list(data?.zones).filter((z) => z && carried.has(z.id)).map((z) => ({ id: z.id, name: z.name || z.id, hue: hueOf(z) }));
     for (const s of strands) used.add(s.id);
     if (!strands.length) strands = [{ id: '', name: '', hue: out?.hue || '' }];
-    return { a, b, way: Boolean(out), down: dark === routes, kind: out ? 'way' : centre.has(a) && centre.has(b) ? 'core' : 'site', strands: strands.map((s, i) => ({ ...s, off: i - (strands.length - 1) / 2 })) };
+    return { a, b, way: Boolean(out), down: dark === routes, kind: out ? 'way' : centre.has(a) && centre.has(b) ? 'core' : 'site',
+      strands: strands.map((s, i) => ({ ...s, off: i - (strands.length - 1) / 2 })) };
   });
   const key = { kinds: kindsOf(bundles),
     nets: list(data?.zones).filter((z) => used.has(z?.id)).map((z) => ({ id: z.id, name: z.name || z.id, hue: hueOf(z) })) };
