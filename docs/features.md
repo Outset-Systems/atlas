@@ -69,8 +69,9 @@ Every picture is in [the README](../README.md); every setting is in
   Point at a site to open its links into the networks they carry, or press a
   network in the key at the foot of the map to follow it everywhere; on the 2D
   map NETWORK brings the links out. On every view a mark is green when it is up,
-  red when it or something in it is down, amber when degraded or in maintenance,
-  and grey when nothing watches it; on a floor plan its ring is its network's colour. On the 2D map a country's or a
+  red when it is down, amber when degraded or in maintenance, and grey when
+  nothing watches it. A site or a building is amber when something in it is down,
+  and red only when every watched host in it is; on a floor plan its ring is its network's colour. On the 2D map a country's or a
   state's own picture opens with a press on its land, from the Index's PLACES
   headings, or by zooming in again at the zoom ceiling; inside one, the map's own crumbs go back up. A site's country
   and state are worked out from its coordinates, and can be set by hand in

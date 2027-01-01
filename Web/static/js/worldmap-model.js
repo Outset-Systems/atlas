@@ -12,8 +12,13 @@ export function coordsOf(p) {
   return { lat: Math.max(-MAX_LAT, Math.min(MAX_LAT, lat)), lon };
 }
 
-const ROLL = ['down', 'degraded', 'healthy', 'maintenance', 'unheard'];
-export const rollState = (states) => ROLL.find((s) => states.includes(s)) || '';
+// A place is down only when every host heard from in it is down; some trouble inside makes it degraded.
+export function rollState(states) {
+  const has = (s) => states.includes(s);
+  if (has('down') && !has('healthy') && !has('degraded')) return 'down';
+  if (has('down') || has('degraded')) return 'degraded';
+  return ['healthy', 'maintenance', 'unheard'].find(has) || '';
+}
 
 export function worldSites(index, where, nodes, stateOf = () => null) {
   const list = (Array.isArray(nodes) ? nodes : []).filter((n) => n && typeof n.id === 'string');
