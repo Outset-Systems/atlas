@@ -3427,7 +3427,7 @@ body:not(.drawer-open) #path.pth-narrow .pth-panel { left: 2vw; right: 2vw; }
 .rel-cams .rel-seg { background: rgba(29, 32, 33, 0.82); }
 .rel-cams .rel-seg:hover { background: rgba(60, 56, 54, 0.92); }
 .rel-cams .rel-seg.is-on { background: var(--gilt); color: var(--on-gilt); }
-:root[data-scheme="light"] #rel-3d { background: radial-gradient(120% 90% at 50% 42%, #f1f4f8 0%, #dbe0e8 60%, #c0c7d1 100%); }
+:root[data-scheme="light"] #rel-3d { background: radial-gradient(120% 90% at 50% 42%, #d9dfe7 0%, #b9c2ce 60%, #98a4b4 100%); }
 :root[data-scheme="light"] .rel-cams .rel-seg:not(.is-on) { background: rgba(241, 245, 249, 0.88); }
 :root[data-scheme="light"] .rel-cams .rel-seg:not(.is-on):hover { background: #cbd5e1; }
 :root[data-scheme="light"] .rel-legend-item .rel-dev-u { opacity: 1; }
