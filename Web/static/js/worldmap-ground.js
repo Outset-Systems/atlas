@@ -4,7 +4,7 @@ import { frameBoxOk, frameView, frameWheeledToTop, globeMargin, globeView, swayA
 import { refocus, standName } from './worldmap-ring.js';
 import { standTree } from './worldmap-stand.js'; import { boxPad } from './worldmap-tree.js';
 import { siteAngle } from './worldmap-angle.js';
-import { linkFeatures, postMarks, wireLayers } from './worldmap-links.js';
+import { linksOn, postMarks, wireLayers } from './worldmap-links.js';
 import { crownLine, standWans } from './worldmap-wans.js';
 import { restWheel, wheeledOut } from './worldmap-wheel.js';
 import { dayOf, farTones, reInk, token } from './worldmap-ink.js';
@@ -543,7 +543,7 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
   }
 
 
-  const posts = postMarks(m, map, (id) => on.post?.(id));
+  const wires = linksOn(map, 'links'), posts = postMarks(m, map, (id) => on.post?.(id));
   function nameBlocks(s) {
     for (const l of labels) l.remove();
     labels = (looked(s.id) ? s.blocks || [] : []).filter((f) => f.properties.id !== s.id).map((f) => {
@@ -983,7 +983,7 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
       if (map.isMoving()) map.once('moveend', rest); else rest();
     },
     links(net, globe, look) {
-      map.getSource('links')?.setData({ type: 'FeatureCollection', features: linkFeatures(net.ends, net.bundles, globe, look) });
+      wires(net, globe, look);
       posts(net.hosts);
     },
     resize() {

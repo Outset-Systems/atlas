@@ -1,7 +1,7 @@
 
 import { under } from './premises-model.js';
 import { rollState } from './worldmap-model.js';
-import { kindsOf, wiresOf } from './site-nets-model.js';
+import { kindsOf, linkId, wireOf } from './site-nets-model.js';
 
 const known = (nodes) => (Array.isArray(nodes) ? nodes : []).filter((n) => n?.id);
 
@@ -21,7 +21,7 @@ export function wanWires(wans, nets, site, { fan = false, heard = () => null, zo
     const far = w.site || w.ends?.[1] || '';
     const link = (far && nets.bundles.find((x) => (x.a === site ? x.b : x.b === site ? x.a : '') === far))
       || { kind: 'way', way: true, strands: [], down: (w.ends || []).some((id) => heard(id) === 'down') };
-    return { ...w, kind: link.kind, draw: wiresOf(link, { fan: fan && !zone, zone }) };
+    return { ...w, kind: link.kind, draw: wireOf(link, { turn: fan && !zone, zone }) };
   });
 }
 
@@ -48,12 +48,12 @@ export function linkKey({ shown, globe, at, floor, nets, joined, ix, where, node
 
 export function lookFor(looked, zone) {
   return (b) => {
-    const mine = Boolean(looked) && (b.a === looked || b.b === looked);
-    return { zone: looked ? '' : zone, fan: mine, faint: Boolean(looked) && !mine };
+    const mine = Boolean(looked) && [b.a, b.b, linkId(b)].includes(looked);
+    return { zone: looked ? '' : zone, turn: mine, faint: Boolean(looked) && !mine };
   };
 }
 
-let last = null, looked = '', hooked = false;
+let last = null, looked = '', onLine = '', hooked = false;
 function paintLinks() {
   if (!last?.ground) return;
   if (!last.atGlobe()) looked = '';
@@ -70,6 +70,10 @@ export function drawLinks({ ground, layer, net, globe, atGlobe, repaint, focus, 
         if (id && (!on || last?.atGlobe())) lookAt(on ? id : '');
       });
     }
+    layer.addEventListener('wm-link', ({ detail }) => {
+      if (detail ? last?.atGlobe() : looked === onLine) lookAt(detail);
+      onLine = detail;
+    });
     addEventListener(event, () => last?.repaint());
   }
   last = { ground, net, globe, atGlobe, repaint, focus };

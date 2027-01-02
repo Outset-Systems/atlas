@@ -1,5 +1,6 @@
 
-import { DEEPER } from './worldmap-ink.js';
+import { DEEPER, token } from './worldmap-ink.js';
+import { hueAt, lineNear, turner } from './link-fade.js';
 
 const DOWN_MS = 900, UP_MS = 1100;
 const LIFT = 9;
@@ -34,16 +35,11 @@ function wire(a, b, others) {
 }
 const circle = (c, r) => `M${xy({ x: c.x - r, y: c.y })}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
 const inkOf = (h, or) => (/^#[0-9a-f]{3,8}$/i.test(h || '') ? `color-mix(in lab, ${h} ${100 - DEEPER * 100}%, var(--map-ink, ${h}))` : or);
-const STEP = 4;
+const NEAR = 8;
 const TOKENS = { site: '--net-site', core: '--net-core', way: '--net-way' };
 const toneInk = (tone) => (tone === 'down' ? 'var(--sem-down)'
   : `color-mix(in lab, var(${TOKENS[tone] || TOKENS.way}) ${100 - DEEPER * 100}%, var(--map-ink, var(${TOKENS[tone] || TOKENS.way})))`);
 export const ROOF_EDGE = 0.9;
-export function aside([a, b], off) {
-  if (!off) return [a, b];
-  const len = Math.hypot(b.x - a.x, b.y - a.y) || 1, x = (-(b.y - a.y) / len) * off, y = ((b.x - a.x) / len) * off;
-  return [{ x: a.x + x, y: a.y + y }, { x: b.x + x, y: b.y + y }];
-}
 export function wanStroke(wire) {
   const look = wire.part === 'net' ? `stroke:${inkOf(wire.hue, toneInk('site'))};stroke-width:2.4`
     : wire.part === 'trunk' ? `stroke:${toneInk(wire.tone)};stroke-width:2.2`
@@ -95,9 +91,23 @@ export function standTree(map, still = false) {
     const p = seen(w.line[0]), end = seen(w.line[1]);
     return outward(at.get(w.from) || p, p, seen(w.at), w.far ? FAR : Math.hypot(end.x - p.x, end.y - p.y));
   };
+  let ways = [], over = '';
+  const turn = turner((ms) => { const w = ways.find((x) => x.key === over); if (w) w.el.style.stroke = inkOf(hueAt(w.own, w.hues, ms)); });
+  const point = (key) => {
+    if (key !== over) for (const w of ways) w.el.style.stroke = w.stroke;
+    over = key;
+    turn(ways.some((w) => w.key === key) ? key : '');
+  };
+  map.on('mousemove', ({ point: { x, y }, originalEvent: { buttons, target } }) => {
+    if (buttons || !matchMedia('(hover: hover)').matches) return;
+    const named = ways.find((w) => w.name?.contains(target));
+    const at = named || target !== map.getCanvas() ? null : new Map(rows.map(([n]) => [n.key, spot(n, through())]));
+    point(named?.key || (at ? lineNear(ways.map((w) => ({ link: w.key, at: ends(w.way, at) })), x, y, NEAR) : ''));
+  });
+  map.on('mouseout', () => point(''));
   function draw() {
     svg.replaceChildren();
-    lines = [];
+    lines = []; ways = [];
     const add = (css, d, fade) => {
       const el = document.createElementNS(svg.namespaceURI, 'path');
       el.style.cssText = `fill:none;stroke-linecap:round;${css}`;
@@ -123,12 +133,14 @@ export function standTree(map, still = false) {
     }
     if (spec.flat && spec.stems?.length) add('stroke:var(--map-halo, #000);stroke-width:5;stroke-opacity:0.6', (at) => spec.stems.map((s) => pair(at, s.a, s.b)).join(''));
     for (const s of spec.stems || []) add(`stroke:${inkOf(s.hue, 'var(--map-dim, var(--text-dim))')};stroke-width:2.4;stroke-dasharray:0 5.3`, (at) => pair(at, s.a, s.b));
-    for (const w of spec.wan || []) {
-      const { n, wires } = w.draw || { n: 1, wires: [{ part: 'dash', tone: 'way' }] };
-      if (!wires[0]?.faint) edge(n * STEP + 2, (at) => seg(...ends(w, at)));
-      if (n > 1) add(`stroke:var(--map-halo, #000);stroke-width:${n * STEP + 2};stroke-opacity:0.5`, (at) => seg(...ends(w, at)), (e) => e);
-      for (const x of wires) add(wanStroke(x), (at) => seg(...aside(ends(w, at), (x.off || 0) * STEP)), (e) => e);
+    for (const [i, w] of (spec.wan || []).entries()) {
+      const x = w.draw || { part: 'dash', tone: 'way' }, line = (at) => seg(...ends(w, at));
+      if (!x.faint) edge(6, line);
+      add(wanStroke(x), line, (e) => e);
+      const { el } = lines.at(-1);
+      if (x.hues) ways.push({ el, way: w, key: `${spec.site} ${i} ${w.label}`, name: marks[rows.length + i]?.getElement(), hues: x.hues, stroke: el.style.stroke, own: token(TOKENS[x.tone] || TOKENS.way, '#a3abb3') });
     }
+    point(over);
   }
 
   return {
@@ -154,7 +166,8 @@ export function standTree(map, still = false) {
       } else if (!next || next.site !== spec?.site) glide = null;
       cancelAnimationFrame(frame);
       for (const mk of marks) mk.remove();
-      marks = []; rows = []; lines = []; spec = null;
+      marks = []; rows = []; lines = []; ways = []; spec = null;
+      if (!next) point('');
       svg.replaceChildren();
     },
     show(next, all) {

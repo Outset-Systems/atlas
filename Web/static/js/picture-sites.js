@@ -2,7 +2,9 @@
 import { A, $, esc } from './config.js';
 import { premiseIndex, standsAt } from './premises-model.js';
 import { groundSeen, siteLinks, worldSites } from './worldmap-model.js';
-import { netBundles, pictureLines, wiresOf } from './site-nets-model.js';
+import { linkId, netBundles, pictureLines, wireOf } from './site-nets-model.js';
+import { hueAt, lineNear, turner } from './link-fade.js';
+import { lookFor } from './worldmap-wires.js';
 import { NET_FOCUS, netFocus, showNetKey } from './net-key.js';
 import { openOnWorld, openPremise, premiseScope } from './premises.js';
 import { siteWhat } from './worldmap.js';
@@ -35,32 +37,42 @@ function worked(geo) {
   return { sites, ...pictureMarks(geo, sites, siteLinks(ix, where, A.DATA.routes, sites)) };
 }
 
-const STEP = 4, BOW = 0.12;
-let looked = '';
+const BOW = 0.12, NEAR = 8;
+let looked = '', onLine = '', curves = [];
 function netLines(geo) {
   const ix = premiseIndex(A.DATA), where = standsAt(A.DATA, ix);
   const net = netBundles(ix, where, A.DATA, worldSites(ix, where, A.DATA.nodes, heardOf), heardOf);
+  curves = [];
   if (!net.bundles.length) return null;
   if (!A.inRegion?.()) for (const h of net.hosts) {
     const n = A.DATA.nodes.find((x) => x?.id === h.id);
     if (Number.isFinite(n?.x) && Number.isFinite(n?.y)) net.ends.set(h.id, { lat: geo.north - (n.y / 100) * (geo.north - geo.south), lon: geo.west + (n.x / 100) * (geo.east - geo.west) });
   }
   const host = new Set(net.hosts.map((h) => h.id));
+  const look = lookFor(looked, netFocus());
   const svg = pictureLines(geo, net.ends, net.bundles).filter(({ bundle }) => !(host.has(bundle.a) && host.has(bundle.b))).map(({ bundle, at: [p, q] }) => {
     const w = A.MAPW / 100, h = A.MAPH / 100, dx = (q.x - p.x) * w, dy = (q.y - p.y) * h, len = Math.hypot(dx, dy) || 1;
     const mid = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 - (len * BOW * (Math.abs(dx) / len)) / h };
     const d = `d="M${p.x.toFixed(3)} ${p.y.toFixed(3)}Q${mid.x.toFixed(3)} ${mid.y.toFixed(3)} ${q.x.toFixed(3)} ${q.y.toFixed(3)}"`;
-    const mine = Boolean(looked) && (bundle.a === looked || bundle.b === looked);
-    const { n, wires } = wiresOf(bundle, { zone: looked ? '' : netFocus(), fan: mine, faint: Boolean(looked) && !mine });
-    return `<path class="ps-bed${wires[0].faint ? ' ps-faint' : ''}" style="--bed:${n * STEP + 2}" ${d}/>` + wires.map((s) => {
-      const off = s.off || 0;
-      return `<path class="ps-wire ps-${s.part}${s.tone ? ` ps-tone-${s.tone}` : ''}${s.faint ? ' ps-faint' : ''}" ` +
-        `style="--ox:${((-dy / len) * off * STEP / w).toFixed(4)};--oy:${((dx / len) * off * STEP / h).toFixed(4)};` +
-        `${/^#[0-9a-f]{3,8}$/i.test(s.hue || '') ? `--net:${s.hue}` : ''}" ${d}/>`;
-    }).join('');
+    curves.push({ link: linkId(bundle), at: Array.from({ length: 25 }, (_, i) => {
+      const t = i / 24, along = (k) => (1 - t) ** 2 * p[k] + 2 * t * (1 - t) * mid[k] + t ** 2 * q[k];
+      return { x: along('x'), y: along('y') };
+    }) });
+    const s = wireOf(bundle, look(bundle));
+    return `<path class="ps-bed${s.faint ? ' ps-faint' : ''}" ${d}/>` +
+      `<path class="ps-wire ps-${s.part}${s.tone ? ` ps-tone-${s.tone}` : ''}${s.faint ? ' ps-faint' : ''}"${s.hues ? ` data-hues="${s.hues.join(' ')}"` : ''}` +
+      `${/^#[0-9a-f]{3,8}$/i.test(s.hue || '') ? ` style="--net:${s.hue}"` : ''} ${d}/>`;
   }).join('');
   return { svg, key: net.key };
 }
+
+const turn = turner((ms) => {
+  for (const line of layer.querySelectorAll('.ps-wire[data-hues]')) {
+    line.dataset.own ||= getComputedStyle(line).getPropertyValue('--tone').trim() || getComputedStyle(line).getPropertyValue('--net-site').trim();
+    line.style.setProperty('--net', hueAt(line.dataset.own, line.dataset.hues.split(' '), ms));
+  }
+});
+function turnLinks() { turn([...layer.querySelectorAll('.ps-wire[data-hues]')].map((l) => l.getAttribute('d') + l.dataset.hues).join()); }
 
 function paint() {
   if (!layer) return;
@@ -68,7 +80,8 @@ function paint() {
   const net = geo && A.netOn?.() ? netLines(geo) : null;
   showNetKey('picture', net?.key);
   if (!geo) {
-    looked = '';
+    looked = onLine = ''; curves = [];
+    turnLinks();
     if (layer.childElementCount) layer.replaceChildren();
     drawn = [];
     wrote = wroteLinks = '';
@@ -90,6 +103,7 @@ function paint() {
     layer.innerHTML = (links ? `<svg class="wm-links ps-links" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${links}</svg>` : '') + html;
     wrote = html; wroteLinks = links;
   } else if (links !== wroteLinks) svg.innerHTML = wroteLinks = links;
+  turnLinks();
   zoomed();
   measureEdges();
   const weight = new Map(sites.map((s) => [s.id, s.count || 0]));
@@ -174,11 +188,20 @@ function lookAt(id) {
   const geo = shownGeo(), svg = layer.querySelector('.ps-links');
   if (!geo || !svg || !A.netOn?.()) return;
   svg.innerHTML = wroteLinks = netLines(geo)?.svg || '';
+  turnLinks();
 }
+$('viewport')?.addEventListener('pointermove', (e) => {
+  if (e.pointerType !== 'mouse' || looked !== onLine || !curves.length) return;
+  const svg = !e.buttons && A.netOn?.() && !e.target.closest('button, a, input, [role="button"]') && layer.querySelector('.ps-links');
+  const box = svg && svg.getBoundingClientRect();
+  const now = box ? lineNear(curves.map(({ link, at }) => ({ link, at: at.map((p) => ({ x: box.left + (p.x / 100) * box.width, y: box.top + (p.y / 100) * box.height })) })), e.clientX, e.clientY, NEAR) : '';
+  if (now !== onLine) lookAt(onLine = now);
+});
+$('viewport')?.addEventListener('pointerleave', () => { if (onLine && looked === onLine) lookAt(''); onLine = ''; });
 for (const [ev, on] of [['pointerover', true], ['focusin', true], ['pointerout', false], ['focusout', false]]) {
   layer?.addEventListener(ev, (e) => {
     const id = e.target.closest?.('.ps-site')?.dataset.site;
-    if (id) lookAt(on ? id : '');
+    if (id) { onLine = ''; lookAt(on ? id : ''); }
   });
 }
 

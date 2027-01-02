@@ -501,10 +501,9 @@ body:not(.world-open) #btn-tilt { display: none; }
 .tilt-hint { margin: 0; padding: 6px 14px 8px; max-width: 230px; font: 400 0.8rem/1.35 'Alegreya Sans', sans-serif; color: var(--text-dim); }
 .tilt-hint[hidden] { display: none; }
 #picture-sites .ps-links path { fill: none; vector-effect: non-scaling-stroke; stroke-linecap: round; }
-#picture-sites .ps-links path.ps-bed { stroke: var(--abyss); stroke-width: calc(var(--bed) * 1px / var(--psk, 1)); opacity: 0.6; }
+#picture-sites .ps-links path.ps-bed { stroke: var(--abyss); stroke-width: calc(6px / var(--psk, 1)); opacity: 0.6; }
 #picture-sites .ps-links path.ps-wire {
   stroke: var(--net, var(--tone, var(--net-site))); stroke-width: calc(2.4px / var(--psk, 1));
-  transform: translate(calc(var(--ox) * 1px / var(--psk, 1)), calc(var(--oy) * 1px / var(--psk, 1)));
 }
 #picture-sites .ps-links path.ps-dash { stroke-width: calc(1.8px / var(--psk, 1)); stroke-linecap: butt; stroke-dasharray: calc(6px / var(--psk, 1)) calc(5px / var(--psk, 1)); }
 #picture-sites .ps-links path.ps-bed:has(+ .ps-dash) { opacity: 0.25; }
