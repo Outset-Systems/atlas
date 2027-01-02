@@ -2,6 +2,8 @@ import logging
 
 from flask import Blueprint, abort, jsonify, make_response, request
 
+import api_tokens
+import atlas_auth
 import tripwires
 from context import atlas
 from redaction import vary_on_viewer
@@ -26,12 +28,17 @@ def trip():
     length = request.content_length
     if length is not None and length > tripwires.MAX_BYTES:
         return jsonify({"error": f"payload too large (max {tripwires.MAX_BYTES} bytes)"}), 413
+    ip = atlas_auth.client_ip()
     raw = request.stream.read(tripwires.MAX_BYTES + 1)
     if len(raw) > tripwires.MAX_BYTES:
         return jsonify({"error": f"payload too large (max {tripwires.MAX_BYTES} bytes)"}), 413
 
-    credential, refusal = tripwires.authenticate(raw)
+    waiting = api_tokens.guessing("tripwires", ip)
+    credential, refusal = tripwires.authenticate(raw, stores=not waiting)
     if refusal:
+        if waiting:
+            return api_tokens.told_to_wait()
+        api_tokens.guessed("tripwires", ip)
         return refusal
     if not tripwires.limiter.hit(credential):
         return jsonify({"error": f"rate limit: {tripwires.RATE_LIMIT} requests/minute"}), 429

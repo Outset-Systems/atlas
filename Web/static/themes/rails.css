@@ -136,7 +136,9 @@ body.chrome-rail .premise-sheet { left: var(--tools-clear); right: calc(var(--ra
 body.chrome-rail #region-lens .rl-crumbs { left: var(--tools-clear); }
 body.chrome-rail #map-drawer { left: var(--tools-clear); }
 
+body.chrome-rail #site-card:not(.card-left),
 body.chrome-rail #card:not(.card-left) { --card-edge: var(--rail-clear); }
+body.chrome-rail #site-card.card-left,
 body.chrome-rail #card.card-left { right: calc(100vw - (var(--card-w) + var(--tools-clear))); }
 body.chrome-rail :is(#ledger, #calendar, #seals, #renewals, #threats, #stones, #tribute, #reliquary, #accounts, #trust, #settings, #annals) {
   padding-left: calc(var(--tools-clear) + 1vw); padding-right: calc(var(--rail-clear) + 1vw);
@@ -246,7 +248,9 @@ body.chrome-rail .cs-swap { display: inline-flex; align-items: center; justify-c
 :root[data-sides="swapped"] body.chrome-rail #region-lens .rl-crumbs { left: calc(var(--rail-clear) + 6px); }
 :root[data-sides="swapped"] body.chrome-rail #map-drawer { left: var(--rail-clear); }
 :root[data-sides="swapped"] body.chrome-rail.editor-right #map-drawer { left: auto; right: var(--tools-clear); }
+:root[data-sides="swapped"] body.chrome-rail #site-card:not(.card-left),
 :root[data-sides="swapped"] body.chrome-rail #card:not(.card-left) { --card-edge: var(--tools-clear); }
+:root[data-sides="swapped"] body.chrome-rail #site-card.card-left,
 :root[data-sides="swapped"] body.chrome-rail #card.card-left { right: calc(100vw - (var(--card-w) + var(--rail-clear))); }
 :root[data-sides="swapped"] body.chrome-rail :is(#ledger, #calendar, #seals, #renewals, #threats, #stones, #tribute, #reliquary, #accounts, #trust, #settings, #annals) {
   padding-left: calc(var(--rail-clear) + 1vw); padding-right: calc(var(--tools-clear) + 1vw);
@@ -257,7 +261,9 @@ body.chrome-rail .cs-swap { display: inline-flex; align-items: center; justify-c
 :root[data-sides="swapped"][data-band="folded"] body.chrome-rail .floor-stack { left: auto; right: calc(18px + 68px); }
 :root[data-sides="swapped"][data-band="folded"] body.chrome-rail .premise-bar,
 :root[data-sides="swapped"][data-band="folded"] body.chrome-rail.editor-open .premise-bar,
-:root[data-sides="swapped"][data-band="folded"] body.chrome-rail.region-open:not(.premise-plan-open) .premise-bar { right: auto; left: var(--rail-clear); }
+:root[data-sides="swapped"][data-band="folded"] body.chrome-rail.region-open:not(.premise-plan-open) .premise-bar { right: auto; left: 18px; }
+:root[data-sides="swapped"][data-band="folded"] body.chrome-rail { --rail-top: 70px; }
+:root[data-sides="swapped"][data-band="folded"] body.chrome-rail:not(.deck) { --head-y: max(70px, min(var(--rail-head-y, 70px), calc(100vh - 12px - 420px - 43px))); }
 :root[data-sides="swapped"][data-band="folded"] body.chrome-rail #first-survey.fs-demo { left: auto; right: 18px; }
 :root[data-sides="swapped"]:not([data-band="folded"]) body.chrome-rail.overview-up #scenes-list { left: 18px; right: 18px; }
 

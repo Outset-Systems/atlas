@@ -56,7 +56,7 @@ one.
   - **Who acknowledged an event.** An event says that it was acknowledged and
     when, not by whom or in what words. This holds for every viewer who is not
     an admin.
-- **It opens nine doors**, listed below: eight read paths and the MCP
+- **It opens ten doors**, listed below: nine read paths and the MCP
   endpoint. Every other path ignores the token
   and answers as it would to a stranger.
 - **It is limited to 120 requests a minute.** Past that the answer is 429 with
@@ -530,7 +530,7 @@ Under `/api/v2` (every path in this table has that prefix):
 | `GET /health` | anyone | Liveness, for a monitor or a container health check: the version, whether the map reads cleanly, counts of hosts, networks and services, and whether the background poll runs. `sources` says how many live sources have not answered for ten minutes or more (`silent`), how many of those refused Atlas's key or password (`refused`), and `since` when. `workers` gives each background worker (`annalist`, `watch`, `threats`, `accounts_seen`, `looks`, `upstreams`) the seconds since it last finished a turn (`age`, null if it has not, or is switched off) and whether that is too long (`stale`). `looks` gives an anonymous count of hung scheduled looks (`hung`) and the earliest `since` timestamp. `healthy` is about Atlas alone and stays true, with a source silent or a worker stale. No names or addresses. |
 | `GET /manifest` | anyone | The app manifest. Its schedule is sent to a verified caller only. |
 | `GET /mcp`, `DELETE /mcp` | any caller | 405 with `Allow: POST`: the MCP endpoint has no stream to open and no session to end. |
-| `GET /calendar?day=` | viewer | One day of the Atlas's own scheduled jobs, laid out as a calendar day. `fleet` is always false and `hub` always null: Atlas no longer asks a hub for other apps' jobs. |
+| `GET /calendar?day=` | viewer | One day of the Atlas's own scheduled jobs, laid out as a calendar day. `fleet` is always false and `hub` always null: Atlas no longer asks a hub for other apps' jobs. No screen of Atlas's calls this; it is here for scripts. |
 | `GET /charts`, `GET /charts/<key>?range=`, `GET /vitals/<place id>` | viewer | The chart catalogue, one chart's series, and a card's CPU, memory, disk and network vitals, from Prometheus and Loki. The charts of who is at the edge (client addresses, probed paths, SSH refused and accepted, bans, detections and alerts) are an admin's: anyone else has them listed `available: false` and is answered 403. |
 | `GET /embeddable?url=`, `GET /whois?q=` | viewer | Whether a service may be shown in a pane, and a whois answer (off with `ATLAS_WHOIS=0`). |
 | `POST /favourites/open` | viewer, from the page | Counts one opening of a favourite, so OVERVIEW can list the most used first. |

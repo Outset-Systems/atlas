@@ -92,6 +92,37 @@ shown to admins only.
 
 ## Hardening log
 
+### 2027-01-02
+
+- **No monitoring source is followed to another address.** Prometheus, Loki and
+  Kuma are asked where their setting says, by the live feed, the charts, the
+  vitals and the Sources page's Test, and a redirect is refused. One that
+  redirects now reads as lost contact, and Test names where it pointed: set
+  `ATLAS_KUMA_URL`, `ATLAS_PROM_URL` or `ATLAS_LOKI_URL` to the final address.
+- **Asking whether a service may be framed follows two redirects at most**, and
+  none to a metadata or link-local address, or to loopback unless the service is
+  there itself. Another address on the local network is allowed.
+- **The relay sends its token to the address in its settings and nowhere
+  else.** It followed a redirect with the token in hand. It also reads no more
+  than 64 KB of an answer. Update the relay's copy of `atlas_relay.py`.
+- **The machines' doors tell an address that keeps guessing to wait.** After 30
+  bad or missing credentials in a minute, a relay push, a packages report or a
+  tripwire webhook from that address is answered 429 before a token store is
+  read, as the MCP endpoint already did. Each door counts for itself. Behind a
+  reverse proxy, set `ATLAS_TRUSTED_PROXIES`, or every sender is one address and
+  somebody else's guesses make a good relay wait. The log names the address. A
+  tripwire sent with the webhook's own key or signature always gets in; one sent
+  with a site token waits like the rest.
+- **Two names for the sign-in mode that disagree stop Atlas from starting.**
+  `docker-compose.yml` ignored `ATLAS_AUTH_MODE` and read only the older name. It
+  hands over both now, and `standalone` beside an older name that asks for
+  sign-in is refused rather than opened to everyone.
+- **A relay push sent in chunks is read to 1 MB and no further.**
+- **The public manifest is made without reading the map.**
+- **A key Kuma or the decoy feed refused is not offered every 30 seconds.** It
+  is tried again when the sources are saved, or once an hour, as UniFi's and
+  Komodo's already were. A relay has no settings to save, and asks each time.
+
 ### 2026-12-22
 
 - **A site's street address is for admins.** Its coordinates, country and state

@@ -75,3 +75,12 @@ def secret(name, default=""):
         return default
     log.debug("%s read from %s", name, path)
     return value or default
+
+
+def sign_in_unclear():
+    old = _OLD_NAMES.get("ATLAS_AUTH_MODE")
+    new, was = ((os.environ.get(n) or "").strip().lower() if n else "" for n in ("ATLAS_AUTH_MODE", old))
+    if new != "standalone" or was in ("", "standalone"):
+        return None
+    return (f"ATLAS_AUTH_MODE=standalone asks nobody to sign in and {old}={was} does. "
+            f"Keep the one you mean: take {old} out, or set ATLAS_AUTH_MODE={was}.")

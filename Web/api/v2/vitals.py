@@ -5,6 +5,7 @@ import time
 
 from flask import jsonify
 
+import engines.runtime as runtime
 from context import atlas
 import prom_vitals
 from prom_vitals import _CPU_Q, _DISK_Q, _FS_FILTER, _RAM_Q, _prom_escape
@@ -35,12 +36,10 @@ def _prom_url() -> str:
 
 
 def _range_query(base, query, start, end, step):
-    import requests
-    r = requests.get(base + "/api/v1/query_range",
-                     params={"query": query, "start": start,
-                             "end": end, "step": step},
-                     timeout=_TIMEOUT)
-    r.raise_for_status()
+    r = runtime.get(base + "/api/v1/query_range",
+                    params={"query": query, "start": start,
+                            "end": end, "step": step},
+                    timeout=_TIMEOUT)
     return r.json().get("data", {}).get("result", [])
 
 

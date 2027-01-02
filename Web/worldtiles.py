@@ -288,8 +288,8 @@ def buildings_of(path):
         return ""
     if _BUILDINGS_SEEN.get(path, ("", ""))[0] == v:
         return _BUILDINGS_SEEN[path][1]
-    from pmtiles.reader import MmapSource, Reader
     try:
+        from pmtiles.reader import MmapSource, Reader
         with open(path, "rb") as f:
             got = str(Reader(MmapSource(f)).metadata().get("atlas:buildings") or "")
     except Exception:

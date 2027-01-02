@@ -3,6 +3,8 @@ import math
 import re
 import time
 
+import engines.runtime as runtime
+
 log = logging.getLogger("atlas.live.prom_vitals")
 
 MEASURES = ("cpu", "ram", "disk")
@@ -26,7 +28,7 @@ _ALERT_FS_FILTER = _FS_FILTER
 _DISK_Q = ('max(100 * (1 - node_filesystem_avail_bytes{{instance="{inst}",{fs}}}'
            ' / node_filesystem_size_bytes{{instance="{inst}",{fs}}}))')
 
-_INST_OK = re.compile(r"^[0-9A-Za-z._\-:]+\Z")
+_INST_OK = re.compile(r"^[0-9A-Za-z._\-:\[\]]+\Z")
 
 
 def _prom_escape(value: str) -> str:
@@ -46,10 +48,10 @@ def instance_for(node):
         return None, "not_askable"
     inst = raw_inst.strip() if isinstance(raw_inst, str) else ""
     if not inst:
-        ip = str(node.get("ip") or "").split("/")[0].strip()
+        ip = str(node.get("ip") or "").split("/")[0].strip().strip("[]")
         if not ip or ip == "—":
             return None, "no_address"
-        inst = f"{ip}:9100"
+        inst = f"[{ip}]:9100" if ip.count(":") > 1 else f"{ip}:9100"
     if not _INST_OK.match(inst):
         return None, "not_askable"
     return inst, None
@@ -76,9 +78,7 @@ def instant_query(measure: str, instances) -> str:
 
 
 def _instant_get(base: str, query: str, timeout=FETCH_TIMEOUT):
-    import requests
-    r = requests.get(base + "/api/v1/query", params={"query": query}, timeout=timeout)
-    r.raise_for_status()
+    r = runtime.get(base + "/api/v1/query", params={"query": query}, timeout=timeout)
     payload = r.json()
     if not isinstance(payload, dict) or payload.get("status") != "success":
         raise ValueError("Prometheus answered without status=success")

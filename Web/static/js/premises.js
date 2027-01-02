@@ -1,11 +1,12 @@
 
 import { A, $, esc, canAdminWrite, stateOf, editor } from './config.js';
 import { heardOf } from './unheard.js';
+import { picture } from './picture-state.js';
 import {
   boxesOn, crumbLabel, crumbs, descend, hashWithPremise, hiddenAt, leaveTo, lineage,
   premiseFromHash, premiseOfPlan, schematic, under,
   floorStack, floorStep, boxFor, boxStop, castAt, manySites, levelOf,
-  menuRows, crumbDoes, siteApart, headLooks, markGoes, zoomGoes, placeLine, withHeadings,
+  menuRows, crumbDoes, siteApart, headLooks, markGoes, placeLine, withHeadings,
 } from './premises-model.js';
 import { floorKey, describe } from './keys-model.js';
 import { globeApplies, groundOf, groundSeen } from './worldmap-model.js';
@@ -219,7 +220,6 @@ export function useRegions(doors) {
 }
 const inLevel = () => !A.PHONE && A.VIEW === 'map' && !premiseScope() && Boolean(regionOpen()) &&
   !premiseOfPlan(tree().ix, regionOpen());
-const atTop = () => !premiseScope() && !A.inRegion?.();
 
 let following = false;
 function followPlan(id, stop = false) {
@@ -328,7 +328,8 @@ function paintBar() {
   const level = inLevel();
   const cl = document.body.classList;
   const bare = !A.PHONE && A.VIEW === 'map' && !at && !inHome && !atStop && !regionOpen() &&
-    !cl.contains('in-sky') && !cl.contains('depths');
+    !cl.contains('in-sky') && !cl.contains('depths') &&
+    !(groundSeen(A.DATA) === 'picture' && siteInBand());
   const on = level || atStop || bare || (!overWorld && (A.PHONE ? Boolean(ix.size) : (Boolean(at) || inHome) && A.VIEW === 'map'));
   bar.hidden = !on;
   paintHead();
@@ -397,13 +398,8 @@ function paintBar() {
       '<span class="pm-name">Every premise</span></button>' + rows + '</div>' : '');
 }
 
-function zoomHtml() {
-  if (A.PHONE) return '';
-  const where = { headed: document.body.classList.contains('chrome-rail'), headInBar: headed(), atTop: atTop(), inLevel: inLevel() };
-  return zoomsHtml(groundSeen(A.DATA), where);
-}
+const zoomHtml = () => (A.PHONE ? '' : zoomsHtml(groundSeen(A.DATA)));
 function goZoom(key) {
-  key = zoomGoes(key, { seen: groundSeen(A.DATA), atTop: atTop() });
   if (key !== groundSeen(A.DATA)) dispatchEvent(new CustomEvent('atlas:see-ground', { detail: { ground: key } }));
   A.closeCard?.();
   const leaving = Boolean(premiseScope() || A.inRegion?.());
@@ -446,8 +442,9 @@ export function premiseList() {
 }
 addEventListener('atlas:premise-pick', (e) => { placeAsk++; openPremise(String(e.detail?.id || '')); });
 
+export const onWorldMap = (id) => crumbDoes({ level: tree().ix.byId.get(id)?.level, seen: groundSeen(A.DATA) }) === 'world';
 export function openOnWorld(id) {
-  if (crumbDoes({ level: tree().ix.byId.get(id)?.level, seen: groundSeen(A.DATA) }) !== 'world') return false;
+  if (!onWorldMap(id)) return false;
   dispatchEvent(new CustomEvent('atlas:see-ground', { detail: { ground: 'world' } }));
   openPremise(id, { exact: true });
   return true;
@@ -526,7 +523,7 @@ function paintSheet() {
   const cl = document.body.classList;
   const everySite = !at && ix.size > 0 && manySites(ix) && !cl.contains('world-open') && !regionOpen() &&
     groundOf(A.DATA) !== 'world' &&
-    !cl.contains('in-sky') && !cl.contains('depths') && !A.cardOpen?.() && !A.PHONE;
+    !cl.contains('in-sky') && !cl.contains('depths') && !A.cardOpen?.() && !picture.ringUp?.() && !A.PHONE;
   if (sheetAt && sheetAt !== at) sheetAt = '';
   const on = A.VIEW === 'map' &&
     (everySite || Boolean(stood) || (Boolean(at) && sheetAt === at && !(plan && regionOpen() === plan.region)));
@@ -674,6 +671,7 @@ addEventListener('atlas:data', () => {
   if (at && !document.body.classList.contains('pre')) followPlan(at);
 });
 addEventListener('atlas:view', () => { menuOpen = false; paint(); });
+addEventListener('atlas:ring', () => queueMicrotask(paintSheet));
 addEventListener('atlas:world', () => { paintBar(); paintSheet(); });
 setInterval(() => {
   if (document.hidden) return;

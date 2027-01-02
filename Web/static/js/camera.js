@@ -266,6 +266,7 @@ addEventListener('keydown', (e) => {
     case 'palette': e.preventDefault(); A.openPalette?.(); break;
     case 'escape': {
       if (A.glassOpen?.()) { A.closeGlass(); break; }
+      if (picture.ringBack?.()) break;
       const leaving = A.sceneOpen || A.cardOpen?.();
       A.closeMax?.(); A.closePalette?.(); A.closeAllScenes?.(); A.closeCard?.();
       A.toggleDecoys?.(false); A.toggleDrawer?.(false);

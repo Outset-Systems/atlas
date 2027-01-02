@@ -1,19 +1,16 @@
 
-import { A } from './config.js';
-import { floorOf, lineage, premiseIndex, standsAt } from './premises-model.js';
+import { A, $ } from './config.js';
+import { planOffered, premiseIndex, standsAt } from './premises-model.js';
 import { openPremise, premiseScope } from './premises.js';
 import { regionBusy } from './regions.js';
-import { usePlans } from './world.js';
+import { linger } from './worldmap-fades.js';
+import { picture } from './picture-state.js';
 
 let read = { data: null, ix: null, where: null };
 function tree() {
   if (read.data !== A.DATA || !read.ix) { const ix = premiseIndex(A.DATA); read = { data: A.DATA, ix, where: standsAt(A.DATA, ix) }; }
   return read;
 }
-export const hostFloor = (id) => { const { ix, where } = tree(); return floorOf(ix, where.get(id)); };
-export const siteFloor = (id) => floorOf(tree().ix, id, { first: true });
-export const onPlan = (id) => lineage(tree().ix, premiseScope()).includes(id);
-
 export function toFloor(id, lit = '', waits = 0) {
   if (regionBusy() && waits < 40) { setTimeout(() => toFloor(id, lit, waits + 1), 120); return; }
   openPremise(id, { exact: true });
@@ -27,9 +24,11 @@ export function toFloor(id, lit = '', waits = 0) {
   light(40);
 }
 
-usePlans((id) => {
-  const floor = hostFloor(id);
-  if (!floor || onPlan(floor)) return false;
+picture.planOf = (id) => { const { ix, where } = tree(); return planOffered(ix, where.get(id), premiseScope()); };
+picture.toPlan = (id) => {
+  const floor = picture.planOf(id);
+  if (!floor) return;
+  A.closeCard?.();
+  linger($('world-map'));
   toFloor(floor, id);
-  return true;
-});
+};

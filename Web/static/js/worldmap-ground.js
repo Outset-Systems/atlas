@@ -1,7 +1,7 @@
 
 import { A, REDUCED, esc } from './config.js'; import { dressLabel, labelSize, placeLabels, tagHTML } from './upstream-tags.js';
 import { frameBoxOk, frameView, frameWheeledToTop, globeMargin, globeView, swayAmplitude, swayLon, SWAY_PERIOD_S } from './worldmap-model.js'; import { SITE_VIEW, blockHead, reachRing } from './worldmap-site.js';
-import { refocus, standName } from './worldmap-ring.js';
+import { STATES, coreMark } from './core-mark.js'; import { refocus, standName } from './worldmap-ring.js';
 import { standTree } from './worldmap-stand.js'; import { boxPad } from './worldmap-tree.js';
 import { siteAngle } from './worldmap-angle.js';
 import { linksOn, postMarks } from './worldmap-links.js';
@@ -37,8 +37,6 @@ function tileReader() {
     document.head.append(s);
   });
 }
-
-const STATES = new Set(['healthy', 'degraded', 'down', 'maintenance', 'unheard']);
 
 const { zoom: SITE_ZOOM } = SITE_VIEW;
 
@@ -550,21 +548,7 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
             el.querySelector('.wm-core-text').addEventListener('click', (e) => { e.stopPropagation(); (on.name || on.open)?.(n.id); });
             return new m.Marker({ element: el, anchor: 'top', offset: [0, -9] }).setLngLat(n.at).addTo(map);
           }
-          const svc = n.kind === 'service';
-          const el = document.createElement(svc ? 'span' : 'button');
-          el.className = `wm-core wm-core-${n.kind}${n.open ? ' wm-core-open' : ''}${STATES.has(n.state) ? ` wm-is-${n.state}` : ''}`;
-          Object.assign(el.dataset, { key: n.key, next: n.next || '' }, n.watch ? { watch: n.watch } : {});
-          if (n.kev) el.dataset.kev = '1';
-          if (n.dev) el.dataset.dev = n.dev;
-          if (!svc) {
-            el.type = 'button';
-            if (!n.press) el.setAttribute('aria-expanded', String(Boolean(n.open)));
-            el.setAttribute('aria-label', `${n.name}, ${n.what}. Press ${n.press ? n.press : n.open ? 'to shut its card' : n.plain ? 'for its card' : 'for its card and its services'}.`);
-            el.addEventListener('click', (e) => { e.stopPropagation(); pick?.(n.kind, n.id); });
-          } else el.title = n.what;
-          el.innerHTML = `<span class="wm-core-mark" aria-hidden="true">${n.dot || ''}</span>` +
-            `<span class="wm-core-text"><span class="wm-core-name">${esc(n.name)}</span><span class="wm-core-what">${esc(n.what)}</span></span>`;
-          return new m.Marker({ element: el, anchor: 'top', offset: [0, -9] }).setLngLat(n.round?.at || n.at).addTo(map);
+          return new m.Marker({ element: coreMark(n, pick), anchor: 'top', offset: [0, -9] }).setLngLat(n.round?.at || n.at).addTo(map);
         }),
         ...spec.wan.map((w) => {
           const el = document.createElement('span');

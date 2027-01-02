@@ -176,7 +176,7 @@ body::after {
 @keyframes inkdraw { to { stroke-dashoffset: 0; } }
 
 #viewport {
-  position: fixed; inset: 0; overflow: hidden; cursor: grab; background: #f8f3df;
+  position: fixed; inset: 0; overflow: hidden; overflow: clip; cursor: grab; background: #f8f3df;   
   touch-action: none;
   transition: transform 700ms var(--glide);   
 }
@@ -603,6 +603,7 @@ body.depths #abyss .abyss-head { text-shadow: var(--sec-head-glow-near); }
   border: 1px solid var(--sec-aw-line); border-radius: 4px;
   background: var(--sec-aw-well);
 }
+.aw-form:focus-within { border-color: var(--sec-aw-ink); box-shadow: 0 0 0 1px var(--sec-aw-ink); }
 .aw-glyph { color: var(--depth); font-size: 0.95rem; }
 .aw-input {
   flex: 1; min-width: 0; background: transparent; border: none; outline: none;

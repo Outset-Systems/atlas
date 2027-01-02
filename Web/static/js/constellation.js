@@ -88,7 +88,8 @@ function drawConstellationLines(n, entries, points, auto) {
 function drawSatellites(entries, points) {
   entries.forEach(({ host, link, passing }, i) => {
     const p = points[i];
-    const el = document.createElement('div');
+    const el = document.createElement('button');
+    el.type = 'button';
     el.className = 'mk mk-sat';
     el.dataset.sat = String(i);
     el.style.left = p.x + '%';

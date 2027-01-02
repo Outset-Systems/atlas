@@ -6,9 +6,10 @@ import { linkId, netBundles, pictureLines, wireOf } from './site-nets-model.js';
 import { hueAt, lineNear, turner } from './link-fade.js';
 import { lookFor } from './worldmap-wires.js';
 import { NET_FOCUS, netFocus, showNetKey } from './net-key.js';
-import { openOnWorld, openPremise, premiseScope } from './premises.js';
+import { premiseScope } from './premises.js';
 import { siteWhat } from './worldmap-core.js';
-import { siteFloor, toFloor } from './blueprint.js';
+import { onRing, openSite, paintRing, pressSite, ringMoved } from './picture-ring.js';
+import { refocus } from './world.js';
 import { heardOf } from './unheard.js';
 import { TAGS_CHANGED, dressLabel, labelSize, placeLabels, tagHTML, tagSentence } from './upstream-tags.js';
 import { marksGeo, pictureHomeX, pictureMarks } from './picture-sites-model.js';
@@ -85,23 +86,26 @@ function paint() {
     if (layer.childElementCount) layer.replaceChildren();
     drawn = [];
     wrote = wroteLinks = '';
+    paintRing([], []);
     return;
   }
   const { sites, marks, lines } = worked(geo);
   const links = net ? net.svg : lines.map(([a, b]) =>
     `<line x1="${a.x.toFixed(3)}" y1="${a.y.toFixed(3)}" x2="${b.x.toFixed(3)}" y2="${b.y.toFixed(3)}"/>`).join('');
   const html =
-    marks.map((m) => `<div class="ps-at" style="left:${m.x.toFixed(3)}%;top:${m.y.toFixed(3)}%">` +
-      `<button type="button" class="wm-site ps-site${m.health ? ` wm-${m.health}` : ''}${m.kind === 'datacenter' ? ' wm-dc' : ''}"` +
-      ` data-site="${esc(m.id)}" title="${esc(sites.find((s) => s.id === m.id)?.address || m.name)}"` +
-      ` aria-label="${esc(`${m.name}: ${m.what}.${tagSentence(m.id, A.signalsFeed)} Press ${siteFloor(m.id) ? 'for its floor plan' : 'to go to it on the 3D map'}.`)}">` +
+    marks.map((m) => { const open = m.id === openSite(); return `<div class="ps-at" style="left:${m.x.toFixed(3)}%;top:${m.y.toFixed(3)}%">` +
+      `<button type="button" class="wm-site ps-site${m.health ? ` wm-${m.health}` : ''}${m.kind === 'datacenter' ? ' wm-dc' : ''}${open ? ' ps-open' : ''}"` +
+      ` aria-expanded="${open}" data-site="${esc(m.id)}" title="${esc(sites.find((s) => s.id === m.id)?.address || m.name)}"` +
+      ` aria-label="${esc(`${m.name}: ${m.what}.${tagSentence(m.id, A.signalsFeed)} Press ${open ? 'to put it away' : 'to see what stands there'}.`)}">` +
       '<span class="wm-mark" aria-hidden="true"></span>' +
       `<span class="wm-text"><span class="wm-name">${esc(m.name)}</span><span class="wm-n">${esc(m.what)}</span>${tagHTML(m.id, A.signalsFeed)}</span>` +
-      '</button></div>').join('');
+      '</button></div>'; }).join('');
   const svg = layer.querySelector('.ps-links');
   if (html !== wrote || !drawn.length || Boolean(links) !== Boolean(svg)) {
+    const held = document.activeElement?.closest?.('.ps-site')?.dataset.site;
     layer.innerHTML = (links ? `<svg class="wm-links ps-links" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${links}</svg>` : '') + html;
     wrote = html; wroteLinks = links;
+    if (held) refocus(layer.querySelector(`[data-site="${CSS.escape(held)}"]`));
   } else if (links !== wroteLinks) svg.innerHTML = wroteLinks = links;
   turnLinks();
   zoomed();
@@ -110,6 +114,7 @@ function paint() {
   if (drawn.length && drawn[0].el?.isConnected) {
     for (const m of drawn) m.weight = weight.get(m.id) || 0;
     placeNames();
+    paintRing(marks, sites);
     return;
   }
   drawn = marks.map((m) => {
@@ -117,10 +122,12 @@ function paint() {
     return { ...m, el, ...labelSize(el), weight: weight.get(m.id) || 0 };
   });
   placeNames();
+  paintRing(marks, sites);
 }
+onRing(() => paint());
 
 function zoomed() {
-  if (layer?.childElementCount) layer.style.setProperty('--psk', A.cam?.k || 1);
+  if (layer?.childElementCount) for (const el of [layer, $('picture-ring')]) el?.style.setProperty('--psk', A.cam?.k || 1);
 }
 
 let edges = { left: 0, right: 0 };
@@ -165,6 +172,7 @@ A.onCameraMove = (userMove) => {
   if (!drawn.length) return;
   zoomed();
   placeNames();
+  ringMoved();
 };
 
 for (const ev of ['atlas:data', 'atlas:premise', 'atlas:view', 'atlas:world', 'atlas:ground-seen', 'atlas:picture', NET_FOCUS, TAGS_CHANGED]) {
@@ -209,13 +217,7 @@ layer?.addEventListener('click', (e) => {
   const b = e.target.closest('.ps-site');
   if (!b) return;
   e.stopPropagation();
-  const cl = document.body.classList;
-  if (cl.contains('depths')) A.descend?.();
-  else if (cl.contains('in-sky')) A.home?.(true);
-  const id = b.dataset.site, floor = siteFloor(id);
-  const go = () => { if (floor) toFloor(floor); else if (!openOnWorld(id)) openPremise(id, { exact: true }); };
-  if (A.inRegion?.()) Promise.resolve(A.leaveToMap?.()).then(go, go);
-  else go();
+  pressSite(b.dataset.site);
 });
 
 if (A.DATA) paint();

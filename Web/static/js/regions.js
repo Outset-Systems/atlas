@@ -556,6 +556,7 @@ function zoomingInAt(sx, sy) {
   ceilingReached(sx, sy, gap > QUIET_MS);
 }
 A.inRegion = () => Boolean(level);
+picture.onPlan = () => M.isPlan(level, A.DATA?.premises);
 picture.regionBright = () => Boolean(level) && (level.drawn === true || MAPS_BY_NAME?.[level.map]?.bright === true);
 A.leaveToMap = () => leaveTo(null, { home: true });
 
@@ -565,11 +566,11 @@ locator.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === 
 addEventListener('keydown', (e) => {
   if (document.body.classList.contains('mrz-dragging')) return;
   const action = regionKey(describe(e), {
-    region: !!level, scene: !!A.sceneOpen, glass: !!A.glassOpen?.(), card: !!A.cardOpen?.(), desk: !!document.querySelector('#desk.open, #wizard.open'),
+    region: !!level, scene: !!A.sceneOpen, glass: !!A.glassOpen?.(), card: !!(A.cardOpen?.() || picture.ringUp?.()), desk: !!document.querySelector('#desk.open, #wizard.open'),
   });
   if (!action) return;
   switch (action) {
-    case 'close-card': A.closeCard?.(); break;
+    case 'close-card': if (!picture.ringBack?.()) A.closeCard?.(); break;
     case 'leave-region': leaveOne(); break;
     case 'leave-to-map': leaveTo(null); break;
     case 'swallow': break;

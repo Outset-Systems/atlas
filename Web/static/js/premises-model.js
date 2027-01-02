@@ -49,15 +49,11 @@ export function lineage(index, id) {
   return out;
 }
 
-export function floorOf(index, id, { first = false } = {}) {
-  const line = lineage(index, id), level = (x) => index.byId.get(x)?.level;
-  const on = line.find((x) => level(x) === 'floor');
-  if (on || !first) return on || '';
-  const below = (x, want) => (index.children.get(x) || []).filter((p) => p.level === want);
-  const home = line.find((x) => level(x) === 'building');
-  const houses = home ? [{ id: home }] : line.length ? below(line.at(-1), 'building') : [];
-  if (!home && line.length && below(line.at(-1), 'floor').length) return below(line.at(-1), 'floor')[0].id;
-  return houses.map((b) => below(b.id, 'floor')[0]?.id).find(Boolean) || '';
+export const floorOf = (index, id) => lineage(index, id).find((x) => index.byId.get(x)?.level === 'floor') || '';
+
+export function planOffered(index, id, scope) {
+  const floor = floorOf(index, id);
+  return floor && !lineage(index, scope).includes(floor) ? floor : '';
 }
 
 export function under(index, id, scope) {
@@ -542,34 +538,19 @@ export function menuRows(index, open = new Set()) {
 }
 
 
-export function zoomRungs(seen, { headed = false, headInBar = false, atTop = false, inLevel = false } = {}) {
-  const on2D = seen === 'picture';
-  const globe = !headed || (on2D && inLevel && !headInBar);
-  const sheet = !(on2D && atTop && headInBar);
-  return [
-    { key: 'world', word: '3D map: every site on the streets', pressed: !on2D },
-    { key: 'picture', word: '2D map: the picture of every site', pressed: on2D },
-  ].filter((z) => (z.key === 'world' ? globe : sheet));
+export function zoomRungs(seen) {
+  return seen === 'picture' ? [] : [{ key: 'picture', word: '2D map: the picture of every site' }];
 }
 
 
 export function headLooks(seen) {
   return seen === 'picture'
-    ? { glyph: 'globe', does: 'world', word: '3D map: every site on the streets, and the views over it' }
-    : { glyph: 'mark', does: 'home', word: 'Atlas: the whole map, and the views over it' };
+    ? { does: 'world', word: '3D map: every site on the streets, and the views over it' }
+    : { does: 'home', word: 'Atlas: the whole map, and the views over it' };
 }
 
 export function markGoes({ seen = 'world', view = 'map', scene = false } = {}) {
   return seen === 'picture' && view === 'map' && !scene ? 'world' : '';
-}
-
-export function zoomGoes(key, { seen = 'world', atTop = false } = {}) {
-  return key === 'picture' && seen === 'picture' && atTop ? 'world' : key;
-}
-
-export function zoomLooks(key, { seen = 'world', atTop = false } = {}) {
-  const glyph = zoomGoes(key, { seen, atTop });
-  return { glyph, pressed: glyph === seen };
 }
 
 export function crumbDoes({ level, here = false, seen = 'world' }) {

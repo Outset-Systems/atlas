@@ -12,7 +12,6 @@ import { netFocus } from './net-key.js';
 import { hostWires, placeState, routeInk, wanWires } from './worldmap-wires.js';
 import { siteAngle } from './worldmap-angle.js';
 import { heardOf } from './unheard.js';
-import { hostFloor } from './blueprint.js';
 
 const DOT = { down: 'h-down', degraded: 'h-degraded' };
 const dotFor = (state) => (state && DOT[state] ? `<span class="svc-health ${DOT[state]}" aria-hidden="true"></span>` : '');
@@ -138,7 +137,7 @@ export function coreSpec(sites, nets, { ground, atSite, unfolded, cardHere, insi
         items: [...held.map((n) => ({ key: `n:${n.id}`, kind: 'item', id: n.id, name: n.name, at: at.get(n.id), dev: devOf(n.device || ''),
           what: String(n.device || nodes.get(n.id)?.role || '').replace(/-/g, ' ') })), ...out.items].map((n) => {
           if (n.kind === 'service') return { ...n, dot: '' };
-          const st = heardOf(n.id); return { ...n, open: openItem === n.id, plain: true, press: hostFloor(n.id) ? 'for its floor plan' : '',
+          const st = heardOf(n.id); return { ...n, open: openItem === n.id,
             state: st || '', watch: watchNow()?.get(n.id)?.voice || '', kev: kevNodes().has(n.id),
             dot: st && DOT[st] ? `<span class="svc-health ${DOT[st]}"></span>` : '' };
         }),

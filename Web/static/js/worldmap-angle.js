@@ -84,6 +84,7 @@ export function tiltButton(btn, { state, flip, changed }) {
     if (what === 'keep') shut();
   });
   const dress = ({ site, above }) => {
+    document.body.classList.toggle('wm-straight', Boolean(site && above));
     btn.disabled = !site;
     btn.classList.toggle('lit', Boolean(site && above));
     btn.setAttribute('aria-pressed', String(Boolean(site && above)));

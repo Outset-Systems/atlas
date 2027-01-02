@@ -28,27 +28,41 @@ def _hub_state():
         return {"enabled": [], "last": {}}
 
 
-def _probe(kind, url, key, path=None, verify=True):
+class _Moved(Exception):
+    pass
+
+
+def _asked(url, **kwargs):
     import requests
+    r = requests.get(url, timeout=5, allow_redirects=False, **kwargs)
+    if 300 <= r.status_code < 400:
+        where = "".join(c for c in str(getattr(r, "headers", {}).get("Location") or "") if c.isprintable())
+        raise _Moved(where[:120] or "somewhere else")
+    return r
+
+
+_PROBE_NAMES = {"prometheus": "Prometheus", "loki": "Loki", "kuma": "Kuma", "decoys": "the decoy feed"}
+
+
+def _probe(kind, url, key, path=None, verify=True):
     base = (url or "").rstrip("/")
     if not base:
         return False, "no URL to ask"
     try:
         if kind == "prometheus":
-            r = requests.get(base + "/-/ready", timeout=5)
+            r = _asked(base + "/-/ready")
             r.raise_for_status()
-            q = requests.get(base + "/api/v1/query", params={"query": "count(up == 1)"}, timeout=5)
+            q = _asked(base + "/api/v1/query", params={"query": "count(up == 1)"})
             q.raise_for_status()
             res = q.json().get("data", {}).get("result", [])
             n = int(float(res[0]["value"][1])) if res else 0
             return True, f"Prometheus is ready — {n} watchfire{'s' if n != 1 else ''} up"
         if kind == "loki":
-            r = requests.get(base + "/ready", timeout=5)
+            r = _asked(base + "/ready")
             r.raise_for_status()
             return True, "Loki is ready"
         if kind == "kuma":
-            r = requests.get(base + "/metrics", auth=("", key) if key else None, timeout=5,
-                             verify=verify)
+            r = _asked(base + "/metrics", auth=("", key) if key else None, verify=verify)
             if r.status_code == 401:
                 return False, "Kuma refused the key"
             r.raise_for_status()
@@ -58,12 +72,7 @@ def _probe(kind, url, key, path=None, verify=True):
             import envnames
             import integrations
             header = envnames.env("ATLAS_DECOYS_KEY_HEADER")
-            r = requests.get(base + (path or integrations.decoys_path()),
-                             headers={header: key or ""}, timeout=5, allow_redirects=False)
-            if 300 <= r.status_code < 400:
-                where = "".join(c for c in str(r.headers.get("Location") or "") if c.isprintable())
-                return False, ("the decoy feed redirected to " + (where[:120] or "somewhere else")
-                               + ", and the key is not sent on. Use the final URL.")
+            r = _asked(base + (path or integrations.decoys_path()), headers={header: key or ""})
             if r.status_code in (401, 403, 404):
                 return False, "the decoy feed did not admit that key"
             r.raise_for_status()
@@ -71,6 +80,9 @@ def _probe(kind, url, key, path=None, verify=True):
             n = len(stones)
             return True, f"the decoy feed answers — {n} decoy{'s' if n != 1 else ''} charted"
         return False, f"unknown source {kind!r}"
+    except _Moved as e:
+        why = "the key is not sent on" if kind in ("kuma", "decoys") else "Atlas does not follow it"
+        return False, f"{_PROBE_NAMES[kind]} redirected to {e}, and {why}. Use the final URL."
     except Exception as e:
         return False, f"did not answer: {e.__class__.__name__}: {str(e)[:120]}"
 
@@ -207,7 +219,8 @@ def deployment_view():
                 value = f"{value or '1'} (no effect on JSON file)"
         rows.append({"name": name, "source": source, "secret": secret,
                      "value": _query_secrets_hidden(shown(name, value, secret))})
-    token_set = bool(os.environ.get("ATLAS_METRICS_TOKEN") or os.environ.get("ATLAS_METRICS_TOKEN_FILE"))
+    import envnames
+    token_set = bool(envnames.secret("ATLAS_METRICS_TOKEN"))
     return jsonify({"version": settings.APP_VERSION, "mode": settings.auth_config().get("mode", ""),
                     "metrics": bool(current_app.config.get("METRICS_ENABLED")) and token_set,
                     "metrics_registry": bool(current_app.config.get("METRICS_ENABLED")),

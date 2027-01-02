@@ -374,6 +374,9 @@ export function hashWith(hash, key, id) {
 }
 
 const HASH_KEY = 'region';
+export const isPlan = (level, premises) => Boolean(level) && (level.standalone === true ||
+  (premises || []).some((p) => p && p.region === level.id && (p.level === 'floor' || p.level === 'room')));
+
 export const regionFromHash = (hash) => hashGet(hash, HASH_KEY);
 export const hashWithRegion = (hash, id) => hashWith(hash, HASH_KEY, id);
 

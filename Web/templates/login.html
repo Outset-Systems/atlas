@@ -82,7 +82,8 @@
     color:var(--abyss); font-family:'Cinzel', serif; font-weight:600;
     font-size:0.8rem; letter-spacing:0.16em; text-transform:uppercase;
   }
-  .sso:hover, .sso:focus { background:var(--gilt-bright); outline:none; }
+  .sso:hover, .sso:focus { background:var(--gilt-bright); }
+  .sso:focus-visible, button:focus-visible { outline:2px solid var(--gilt-bright); outline-offset:2px; }
   .or { display:flex; align-items:center; gap:10px; margin:20px 0 4px;
     color:var(--text-dim); font-size:0.85rem; }
   .or::before, .or::after { content:''; flex:1; border-top:1px solid var(--ink-line); }
@@ -104,16 +105,16 @@
 <div class="wrap">
   <div class="mast">
     {% if theme.shell == 'rails' %}
-    <svg class="outset" viewBox="-3 -1 28 28" role="img" aria-label="Outset Systems">
+    <svg class="outset" viewBox="-3 -1 28 28" role="img" aria-label="{{ app_brand }}">
       <circle class="ring" cx="11" cy="13" r="7.5" pathLength="360"/>
       <g class="orbit"><circle class="dot" cx="18.5" cy="5.5" r="2.6"/></g>
     </svg>
     {% endif %}
     <h1>{{ app_brand }}</h1>
-    <div class="lore">None may read the map unnamed.</div>
+    <div class="lore">{{ theme.text.sign_in_lore }}</div>
   </div>
   <div class="card">
-    <div class="err" id="err"{% if error %} style="display:block"{% endif %}>{{ error }}</div>
+    <div class="err" id="err" role="alert"{% if error %} style="display:block"{% endif %}>{{ error }}</div>
 
     <div class="stage lit" id="stage-login">
       {% if sso %}
@@ -126,7 +127,7 @@
         <input id="u" name="username" autocomplete="username"{% if not sso %} autofocus{% endif %} required>
         <label for="p">Password</label>
         <input id="p" name="password" type="password" autocomplete="current-password" required>
-        <button type="submit" id="b-login">Enter the realm</button>
+        <button type="submit" id="b-login">{{ theme.text.sign_in }}</button>
       </form>
       {% endif %}
       {% if passkeys %}
@@ -150,14 +151,14 @@
 
     <div class="stage" id="stage-enroll">
       <div class="hint" style="margin-top:0">This Atlas requires a second
-        factor. Scan the sigil with an authenticator app, then enter the
-        code it shows.</div>
+        factor. {{ theme.text.sign_in_scan }} with an authenticator app, then
+        enter the code it shows.</div>
       <div class="qr" id="qr"></div>
       <div class="mono" id="secret"></div>
       <form id="f-enroll">
         <label for="ec">Code from the app</label>
         <input id="ec" inputmode="numeric" autocomplete="one-time-code" required>
-        <button type="submit">Bind the sigil</button>
+        <button type="submit">{{ theme.text.sign_in_bind }}</button>
       </form>
       {% if passkeys %}
       <div id="pk-enroll" hidden>
@@ -171,8 +172,8 @@
 
     <div class="stage" id="stage-codes">
       <div class="hint" style="margin-top:0">Keep these one-time backup codes
-        somewhere safe — they are shown exactly once, and each opens the gate
-        one time if the authenticator is lost.</div>
+        somewhere safe — they are shown exactly once, and each
+        {{ theme.text.sign_in_codes }} if the authenticator is lost.</div>
       <div class="codes" id="codes"></div>
       <button id="b-done">Continue to the map</button>
     </div>

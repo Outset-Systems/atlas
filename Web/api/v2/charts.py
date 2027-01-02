@@ -7,6 +7,7 @@ import time
 from flask import jsonify, request
 
 import api_tokens
+import engines.runtime as runtime
 from chart_catalogue import CATALOGUE, WINDOWS, _LOKI_MAX_WINDOW
 from context import atlas
 from redaction import clearance_key, hidden_node_ids, hidden_words, no_store, redact_for_groups, sees_everything, viewer_groups
@@ -80,25 +81,21 @@ def _timeout(default):
 
 
 def _range_query(source, base, query, start, end, step):
-    import requests
     if source == "prom":
         url, timeout = base + "/api/v1/query_range", _PROM_TIMEOUT
     else:
         url, timeout = base + "/loki/api/v1/query_range", _LOKI_TIMEOUT
-    r = requests.get(url, params={"query": query, "start": start, "end": end,
-                                  "step": step}, timeout=_timeout(timeout))
-    r.raise_for_status()
+    r = runtime.get(url, params={"query": query, "start": start, "end": end,
+                                 "step": step}, timeout=_timeout(timeout))
     return r.json().get("data", {}).get("result", [])
 
 
 def _instant_query(source, base, query, at):
-    import requests
     if source == "prom":
         url, timeout = base + "/api/v1/query", _PROM_TIMEOUT
     else:
         url, timeout = base + "/loki/api/v1/query", _LOKI_TIMEOUT
-    r = requests.get(url, params={"query": query, "time": at}, timeout=_timeout(timeout))
-    r.raise_for_status()
+    r = runtime.get(url, params={"query": query, "time": at}, timeout=_timeout(timeout))
     return r.json().get("data", {}).get("result", [])
 
 

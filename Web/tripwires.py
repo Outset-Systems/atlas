@@ -91,7 +91,7 @@ def _refuse(message, status):
     return jsonify({"error": message}), status
 
 
-def authenticate(raw):
+def authenticate(raw, stores=True):
     from flask import request
 
     s = secret()
@@ -107,7 +107,7 @@ def authenticate(raw):
             signed = stamp.strip().encode("ascii") + b"." + raw
         want = "sha256=" + hmac.new(s.encode("utf-8"), signed, hashlib.sha256).hexdigest()
         if not hmac.compare_digest(want.encode(), signature.strip().lower().encode()):
-            log.warning("tripwires: bad signature from %s", request.remote_addr)
+            (log.warning if stores else log.debug)("tripwires: bad signature from %s", request.remote_addr)
             return None, _refuse("bad signature", 401)
         return "hmac", None
 
@@ -120,7 +120,7 @@ def authenticate(raw):
     if key and hmac.compare_digest(key.encode(), given.encode()):
         return "key", None
 
-    if settings.multi_site_db():
+    if stores and settings.multi_site_db():
         from store import session_scope
         from store.tokens import verify_token
         with session_scope() as session:
@@ -134,7 +134,7 @@ def authenticate(raw):
                 if site is None or site.slug != settings.SITE_SLUG:
                     return None, _refuse("token is not valid for this site", 403)
                 return f"token:{row.id}", None
-    log.warning("tripwires: unknown credential from %s", request.remote_addr)
+    (log.warning if stores else log.debug)("tripwires: unknown credential from %s", request.remote_addr)
     return None, _refuse("unknown credential", 401)
 
 

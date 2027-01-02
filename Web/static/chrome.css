@@ -44,10 +44,15 @@ body:not(.drawer-open):not(.editing-map) #zone-labels { opacity: 0; visibility: 
 .mk {
   position: absolute; width: 120px; height: 96px;
   transform: translate(-50%, -50%);
-  cursor: pointer; pointer-events: auto;
+  cursor: pointer; pointer-events: none;
   display: flex; align-items: center; justify-content: center;
+  margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit;
 }
+.mk:focus-visible { outline: none; }
+.mk:focus-visible .mk-dot { outline: 2px solid var(--gilt-bright); outline-offset: 10px; border-radius: 4px; }
+body.world-open :is(#markers, #satellites) { visibility: hidden; transition: visibility 0s 300ms; }   
 .mk-dot { position: relative; width: 12px; height: 12px; }
+.mk-dot::before { content: ''; position: absolute; inset: 50%; width: 44px; height: 44px; margin: -22px; pointer-events: auto; }
 .mk-core {
   position: absolute; inset: 0; border-radius: 50%;
   background: var(--mk-hue, var(--gilt-bright));
@@ -57,14 +62,19 @@ body:not(.drawer-open):not(.editing-map) #zone-labels { opacity: 0; visibility: 
 .mk-ring {
   position: absolute; inset: -7px; border-radius: 50%;
   border: 1.5px solid var(--mk-net, var(--mk-hue, var(--gilt)));   
-  animation: breathe 3.2s ease-in-out infinite;
+  animation: mk-rest 4.8s ease-in-out infinite;
   animation-delay: var(--breathe-delay, 0s);
 }
-@keyframes breathe {
-  0%, 50% { transform: scale(1); opacity: 0.95; }
-  78% { transform: scale(1.5); opacity: 0.3; }
-  100% { transform: scale(1); opacity: 0.95; }
+@keyframes mk-rest { 0%, 100% { opacity: 0.95; } 50% { opacity: 0.55; } }
+@keyframes breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.5); } }
+.mk-ring::after {
+  content: ''; position: absolute; inset: -1.5px; border: inherit; border-radius: inherit;
+  opacity: 0; transition: opacity 400ms ease;
+  animation: breathe 3.2s ease-in-out infinite paused;
 }
+.mk:is(:hover, :focus-visible) .mk-ring::after { opacity: 0.8; animation-play-state: running; }
+.mk.s-down .mk-ring::after, .mk.net-selected .mk-ring::after,
+body.tilted .mk-ring::after, body.editing-map .mk-ring::after { display: none; }
 .mk.mk-sigil .mk-dot { width: 22px; height: 22px; }
 .mk.mk-sigil .mk-core {
   border-radius: 0; box-shadow: none;
@@ -76,8 +86,6 @@ body:not(.drawer-open):not(.editing-map) #zone-labels { opacity: 0; visibility: 
 .mk.mk-sigil .mk-ring { inset: -6px; border-radius: 4px; }
 
 .mk:hover .mk-core, .mk.active .mk-core { transform: scale(1.45); }
-@keyframes mk-wake { 0% { transform: scale(0.85); } 50% { transform: scale(1.35); } 100% { transform: scale(1); } }
-.mk:hover .mk-dot, .mk.active .mk-dot { animation: mk-wake 0.42s cubic-bezier(0.2, 1.4, 0.4, 1); }
 .mk-label {
   position: absolute; top: calc(50% + 16px); left: 50%; transform: translateX(-50%);
   font-family: 'Cinzel', serif; font-weight: 700; font-size: 12px;
@@ -86,7 +94,8 @@ body:not(.drawer-open):not(.editing-map) #zone-labels { opacity: 0; visibility: 
   opacity: 0; transition: opacity 300ms ease, transform 300ms ease;
   pointer-events: none;
 }
-.mk:hover .mk-label, .mk.active .mk-label, .mk.labeled .mk-label { opacity: 1; transform: translateX(-50%) translateY(-2px); }
+.mk:focus-visible .mk-label { opacity: 1; transform: translateX(-50%) translateY(-2px); pointer-events: auto; }
+.mk:hover .mk-label, .mk.active .mk-label, .mk.labeled .mk-label { opacity: 1; transform: translateX(-50%) translateY(-2px); pointer-events: auto; }
 
 .chrome {
   position: fixed; z-index: 960;
@@ -407,7 +416,7 @@ body.in-sky .zoom-stack, body.depths .zoom-stack { opacity: 0; pointer-events: n
 
 .mk-eye {
   position: absolute; left: 8px; bottom: 8px; width: 17px; height: 17px;
-  padding: 0; background: none; border: none; cursor: pointer;
+  cursor: pointer; pointer-events: auto;
   display: none; z-index: 7; color: var(--depth);
   filter: drop-shadow(0 1px 3px rgba(0,0,0,0.85));
   transition: transform 150ms var(--glide);
@@ -436,7 +445,7 @@ body.decoys-on .mk.has-stone.active .mk-eye:hover { transform: translate(-50%, -
 }
 @media (prefers-reduced-motion: reduce) { .mk-eye[data-voice="speaking"] { animation: none; } }
 body.decoys-on .mk:not(.has-stone) { opacity: 0.4; }
-body.decoys-on .mk.has-stone .mk-label { opacity: 1; transform: translateX(-50%) translateY(-2px); }
+body.decoys-on .mk.has-stone .mk-label { opacity: 1; pointer-events: auto; transform: translateX(-50%) translateY(-2px); }
 
 #scenes-list {
   position: fixed; top: 18px; left: 18px; right: 18px;

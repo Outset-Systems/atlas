@@ -145,7 +145,12 @@ body:not(.drawer-open) #path.pth-narrow .pth-panel { left: 2vw; right: 2vw; }
 .mk[data-shape="diamond"] .mk-core { border-radius: 3px; transform: rotate(45deg) scale(1.12); }
 .mk[data-shape="diamond"] .mk-ring { border-radius: 6px; transform: rotate(45deg); }
 .mk[data-shape="triangle"] .mk-core { border-radius: 0; clip-path: polygon(50% 0, 100% 100%, 0 100%); transform: scale(1.25); }
-.mk[data-shape="triangle"] .mk-ring { border-radius: 4px; clip-path: polygon(50% -12%, 112% 112%, -12% 112%); }
+.mk[data-shape="triangle"] .mk-ring { border-radius: 4px; border-style: none; }
+.mk[data-shape="triangle"] .mk-ring::before, .mk[data-shape="triangle"] .mk-ring::after {
+  content: ''; position: absolute; inset: 0; border: 1.5px solid; border-color: inherit; border-radius: inherit;
+  clip-path: polygon(50% -12%, 112% 112%, -12% 112%);
+}
+.mk[data-shape="triangle"]:is(.s-unheard, .mk-planned) .mk-ring::before { border-style: dashed; }
 
 
 .territory-tag {
@@ -655,7 +660,7 @@ button.rel-port.selected {
 .mk.mk-sat .mk-ring { inset: -5px; border-width: 1px; }
 .mk.mk-sat .mk-core { box-shadow: 0 0 6px var(--mk-hue), 0 0 14px var(--mk-glow); }
 .mk-sat .sat-label {
-  opacity: 1; top: calc(50% + 12px);
+  opacity: 1; pointer-events: auto; top: calc(50% + 12px);
   display: flex; align-items: center; gap: 5px;
   font-family: 'JetBrains Mono', monospace; font-weight: 400;
   font-size: 9px; letter-spacing: 0.1em; text-transform: lowercase;

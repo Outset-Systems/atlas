@@ -10,6 +10,12 @@ export function convexHull(pts) {
   return lower.slice(0, -1).concat(upper.slice(0, -1));
 }
 
+export function territories({ zones, nodes }, plan) {
+  if (plan) return [];
+  return zones.map((zone) => ({ zone, held: nodes.filter((n) => n.zone === zone.id && n.y >= -5 && n.y <= 105 && !n.off_map) }))
+    .filter((t) => t.held.length >= 3);
+}
+
 export function paddedHull(pts, pad) {
   const h = convexHull(pts);
   const cx = h.reduce((s, p) => s + p[0], 0) / h.length;
@@ -75,6 +81,13 @@ export function inVoid({ bottom, mapH, byHand, below, onWorld }, shore) {
   if (onWorld) return false;
   return below ? bottom >= mapH * shore.release : byHand && bottom > mapH * shore.engage;
 }
+
+export function edgeKept(kept, at, { byHand, ring, beyond }) {
+  if (beyond) return null;
+  if (!byHand) return ring ? at : null;
+  return kept && { south: Math.min(kept.south, at.south), north: Math.min(kept.north, at.north) };
+}
+export const edgeHolds = (kept, at, side) => Boolean(kept) && at[side] <= kept[side] + 160;
 
 export function inTheSky({ t, above, onWorld }, shore) {
   return !onWorld && (above ? t >= shore.release : t > shore.engage);

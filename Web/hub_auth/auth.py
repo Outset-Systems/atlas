@@ -63,7 +63,7 @@ def secret_problem(mode, secret=_UNSET, lost=_UNSET):
 
 
 def require_secret(mode):
-    problem = secret_problem(mode)
+    problem = envnames.sign_in_unclear() or secret_problem(mode)
     if problem:
         raise HubSecretMissing(problem)
 

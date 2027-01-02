@@ -2,7 +2,7 @@
 import { A, $, esc } from './config.js';
 import {
   DRAWN, boxesOn, drawnPlans, headLooks, lineage, menuRows, ownHolders, planSpots, premiseIndex, premiseOfPlan,
-  showsByCollection, standsAt, zoomLooks, zoomRungs,
+  showsByCollection, standsAt, zoomRungs,
 } from './premises-model.js';
 import { groundSeen, worldSites } from './worldmap-model.js';
 
@@ -94,26 +94,18 @@ export function toggleFold(id) {
   if (unfolded.has(id)) unfolded.delete(id); else unfolded.add(id);
 }
 
-const ZOOM_GLYPH = {
-  world: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.3 3.8 5.2 3.8 8.5s-1.3 6.2-3.8 8.5c-2.5-2.3-3.8-5.2-3.8-8.5S9.5 5.8 12 3.5z"/>',
-  picture: '<path d="M4 6.5l5-2 6 2 5-2v13l-5 2-6-2-5 2z"/><path d="M9 4.5v13M15 6.5v13"/>',
-};
+const SHEET = '<path d="M4 6.5l5-2 6 2 5-2v13l-5 2-6-2-5 2z"/><path d="M9 4.5v13M15 6.5v13"/>';
 
-export function zoomsHtml(seen, where) {
-  const rungs = zoomRungs(seen, where);
+export function zoomsHtml(seen) {
+  const rungs = zoomRungs(seen);
   if (!rungs.length) return '';
-  return '<span class="pm-zooms">' + rungs.map((z) => {
-    const look = rungs.length === 1 ? zoomLooks(z.key, { seen, ...where }) : { glyph: z.key, pressed: z.pressed };
-    const word = zoomRungs(seen).find((r) => r.key === look.glyph).word;
-    return `<button type="button" class="pm-zoom" data-zoom="${z.key}" aria-pressed="${look.pressed}" title="${esc(word)}" aria-label="${esc(word)}">` +
-      '<svg class="ci-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" ' +
-      `stroke-linejoin="round" aria-hidden="true">${ZOOM_GLYPH[look.glyph]}</svg></button>`;
-  }).join('') + '</span>';
+  return '<span class="pm-zooms">' + rungs.map((z) =>
+    `<button type="button" class="pm-zoom" data-zoom="${z.key}" title="${esc(z.word)}" aria-label="${esc(z.word)}">` +
+    '<svg class="ci-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" ' +
+    `stroke-linejoin="round" aria-hidden="true">${SHEET}</svg></button>`).join('') + '</span>';
 }
 
-const HEAD_GLYPHS =
-  '<svg class="pm-head-glyph pm-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" ' +
-  `stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ZOOM_GLYPH.world}</svg>` +
+const HEAD_GLYPH =
   '<svg class="pm-head-glyph pm-mark" viewBox="0 0 24 24" aria-hidden="true">' +
   '<circle class="pm-ring" cx="11" cy="13" r="7.5" pathLength="360"/><circle class="pm-dot" cx="18.5" cy="5.5" r="3"/></svg>';
 export function headed() { return Boolean($('scene-home')?.closest('#premise-bar')); }
@@ -121,9 +113,8 @@ export function paintHead() {
   const sceneHome = $('scene-home');
   const btn = sceneHome?.querySelector('.scene[data-scene="atlas"]');
   if (!btn) return;
-  if (!btn.querySelector('.pm-head-glyph')) btn.insertAdjacentHTML('afterbegin', HEAD_GLYPHS);
+  if (!btn.querySelector('.pm-head-glyph')) btn.insertAdjacentHTML('afterbegin', HEAD_GLYPH);
   const look = headLooks(groundSeen(A.DATA));
-  sceneHome.dataset.ground = look.glyph;
   if (headed()) { btn.title = look.word; btn.setAttribute('aria-label', look.word); }
   else { btn.title = headLooks('world').word; btn.removeAttribute('aria-label'); }
 }

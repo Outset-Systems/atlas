@@ -1,6 +1,6 @@
 
 import { unheardTitle } from './unheard.js';
-import { STATIC, A, CFG, $, esc, host, glassAttrs, svcKey, zoneById, nodeById, FALLBACK_HUE, canAdminWrite, themeText, getJSON, mayEditPage, editor, onWorld } from './config.js';
+import { STATIC, A, CFG, $, esc, host, glassAttrs, svcKey, zoneById, nodeById, FALLBACK_HUE, canAdminWrite, themeText, getJSON, mayEditPage, editor, onWorld } from './config.js'; import { picture } from './picture-state.js';
 import { lineage, premiseIndex, standsAt } from './premises-model.js';
 import { openPremise } from './premises.js';
 import { mayLocate, setLocation } from './location-set.js';
@@ -22,6 +22,7 @@ const ICON = {
   chev: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg>',
   back: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3L5 8l5 5"/></svg>',
   split: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="1.6"/><circle cx="3" cy="4" r="1.2"/><circle cx="13" cy="4" r="1.2"/><circle cx="3" cy="12" r="1.2"/><circle cx="13" cy="12" r="1.2"/></svg>',
+  plan: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 2.5h11v11h-11zM2.5 8.5h4M9 2.5v5h4.5M9 13.5v-2.5"/></svg>',
   note: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5h7.5a1.5 1.5 0 0 1 1.5 1.5v9.5H5.5A1.5 1.5 0 0 1 4 12V2.5z"/><path d="M4 12a1.5 1.5 0 0 1 1.5-1.5H13M6.5 5.5h4M6.5 8h3"/></svg>',
   copy: '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5" y="5" width="8" height="9" rx="1"/><path d="M3 11V3a1 1 0 0 1 1-1h6"/></svg>',
   out: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9 3h4v4M13 3L7 9M11 9v4H3V5h4"/></svg>',
@@ -291,7 +292,10 @@ function goTo(id) {
 
 function fillActions(n, entries) {
   let actions = '';
-  if (entries.length || (onWorld() && A.DATA.nodes.some((x) => x.parent === n.id))) {
+  if (!A.PHONE && !document.body.classList.contains('deck') && picture.planOf?.(n.id)) {
+    actions += `<button type="button" class="card-plan" id="btn-card-plan" title="Open the plan of the floor it stands on">${ICON.plan}Floor plan</button>`;
+  }
+  if (entries.length || ((onWorld() || picture.ringUp?.()) && A.DATA.nodes.some((x) => x.parent === n.id))) {
     actions += `<button class="card-split" id="btn-card-split" title="Draw each service as its own dot, with the routes it uses">` +
       `${ICON.split}<span class="cs-off">Split into services</span><span class="cs-on">Gather its services</span></button>`;
   }
@@ -301,6 +305,7 @@ function fillActions(n, entries) {
       `<button type="button" id="btn-card-scroll-copy" title="Copy the scroll's path" aria-label="Copy the scroll's path">${ICON.copy}</button></span>`;
   }
   $('card-actions').innerHTML = actions;
+  $('btn-card-plan')?.addEventListener('click', (e) => { e.stopPropagation(); picture.toPlan?.(n.id); });
   $('btn-card-split')?.addEventListener('click', (e) => {
     e.stopPropagation();
     if (dispatchEvent(new CustomEvent('atlas:tree-split', { cancelable: true, detail: { id: n.id } }))) A.toggleConstellation?.(n.id);
@@ -720,5 +725,9 @@ A.closeCard = function closeCard() {
 A.cardOpen = () => card.classList.contains('visible');
 A.cardPlace = () => (A.cardOpen() ? card.dataset.place || null : null);
 
-$('btn-card-close').addEventListener('click', (e) => { e.stopPropagation(); A.closeCard(); A.recenter?.(true); });
+$('btn-card-close').addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (picture.ringBack?.()) return;
+  A.closeCard(); A.recenter?.(true);
+});
 

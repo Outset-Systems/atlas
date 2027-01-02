@@ -1,3 +1,4 @@
+import json
 import logging
 import threading
 import time
@@ -85,6 +86,18 @@ def _file_token(token):
 
 
 def authenticate():
+    import api_tokens
+    import atlas_auth
+    ip = atlas_auth.client_ip()
+    if api_tokens.guessing("ingest", ip):
+        return api_tokens.told_to_wait()
+    refusal = _token_refusal()
+    if refusal and refusal[1] in (401, 403):
+        api_tokens.guessed("ingest", ip)
+    return refusal
+
+
+def _token_refusal():
     token = _bearer()
     if not token:
         return jsonify({"error": "missing bearer token"}), 401
@@ -123,10 +136,13 @@ def authenticate():
 
 
 def body():
-    data = request.get_data(cache=True)
+    data = request.stream.read(MAX_BYTES + 1)
     if len(data) > MAX_BYTES:
         return None, (jsonify({"error": f"payload too large (max {MAX_BYTES} bytes)"}), 413)
-    payload = request.get_json(silent=True)
+    try:
+        payload = json.loads(data) if request.is_json else None
+    except (ValueError, RecursionError):
+        payload = None
     if not isinstance(payload, dict):
         return None, (jsonify({"error": "expected a JSON object"}), 422)
     named = payload.get("site")

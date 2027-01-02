@@ -362,6 +362,12 @@ their store's lock without waiting and write it through `filelock.writing_now`.
 `SignalsHub` merges the enabled adapters into one feed cached for 30 seconds,
 served at `/api/v2/signals`.
 
+The sources are asked side by side, by one reader at a time, with no lock held
+while they answer. Whoever reads meanwhile gets the feed before, if it is less
+than two minutes past its time. A source that has not answered in 15 seconds is
+silent in that feed, and is not asked again until it has finished. What it said
+late stands in for it in the next feed, if that one comes late too.
+
 Each source declares itself once, in `engines/registry.py`: its name, the
 word NODES shows under "Watched by", the setting it needs, what it can give a
 state for (a host, a service, a stone) and how it is built.

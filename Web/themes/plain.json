@@ -12,6 +12,12 @@
   "standard_words": {},
   "tripwire_icon": "bird",
   "text": {
+    "sign_in": "Sign in",
+    "sign_in_lore": "Sign in to open the map.",
+    "sign_in_scan": "Scan the code",
+    "sign_in_bind": "Confirm",
+    "sign_in_codes": "signs you in once",
+    "waiting": "loading",
     "rack_location": "Home lab",
     "map_alt": "Map of the lab",
     "sky": "resources",

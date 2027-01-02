@@ -14,7 +14,7 @@ import { crownLine } from './worldmap-wans.js';
 import { mountGround } from './worldmap-ground.js';
 import { overviewLayered } from './views.js';
 import { heardOf } from './unheard.js'; import { TAGS_CHANGED, tagHTML, tagSentence } from './upstream-tags.js';
-import { hostFloor, toFloor } from './blueprint.js';
+
 import { blocksOf, buildingsUnder, coreSpec, fanFor, siteFrame, siteKev, siteOfBuilding, siteWhat, takeFound, tree, watchNow } from './worldmap-core.js';
 import { emptySiteNote, putAtSite, siteTools } from './worldmap-edit.js';
 
@@ -180,14 +180,16 @@ function pressTree(kind, id) {
   }
   if (kind.startsWith('fold')) { openFolds = foldPress(openFolds, id); paint(); return; }
   if (kind !== 'item') return;
-  if ((inside || above) && hostFloor(id)) { shutCard(); lingerToPlan(); toFloor(hostFloor(id), id); return; }
   const back = openItem === id;
   if (back && !hungBy) { shutCard(); paint(); return; }
   if (back) id = hungBy;
   const n = (A.DATA?.nodes || []).find((x) => x && x.id === id);
   if (!n) return;
+  const el = inside || above ? layer.querySelector(`.wm-core[data-key="n:${CSS.escape(id)}"]`) : null;
+  if (el) A.setCardSide?.(el.getBoundingClientRect().left > innerWidth / 2);
   showCard(n);
   openItem = id;
+  if (inside || above) { spread = 'all'; splitView = ground.looksAt(); }
   paint();
 }
 addEventListener('atlas:tree-split', (e) => {

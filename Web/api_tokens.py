@@ -388,6 +388,23 @@ def _miss(ip):
         _misses[ip].append(now)
 
 
+def guessing(door, ip):
+    return _missed_too_often(f"{door} {ip}")
+
+
+def guessed(door, ip):
+    _miss(f"{door} {ip}")
+    if guessing(door, ip):
+        log.warning("%s: %s is told to wait, %d bad or missing credentials in a minute",
+                    door, ip, PREAUTH_PER_MINUTE)
+
+
+def told_to_wait():
+    resp = jsonify({"error": "too many requests without a valid credential from this address, wait a minute"})
+    resp.headers["Retry-After"] = "60"
+    return resp, 429
+
+
 def _turned_away(rec, status, reason, why):
     g.api_token_refused = (rec, why)
     return _refuse(status, reason)

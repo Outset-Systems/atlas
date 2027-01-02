@@ -97,6 +97,16 @@ def _auth():
     return om.auth("own-login", honours_hub_claims=False, accounts="none")
 
 
+def _said(schedule=None):
+    return om.manifest(
+        settings.APP_KEY, settings.APP_BRAND, settings.APP_VERSION,
+        card=om.card(lab_url=os.environ.get("ATLAS_LAB_URL", "").strip() or None,
+                     production_url=os.environ.get("ATLAS_PRODUCTION_URL", "").strip() or None,
+                     icon="map", accent_color=settings.ACCENT_COLOR),
+        auth=_auth(), schedule=schedule, lanes=[],
+        usage=om.usage(None, "The Atlas calls no model; the rites chart other apps' calls."))
+
+
 def build():
     from .feeds import job_status
     ctx = atlas()
@@ -107,17 +117,9 @@ def build():
     except (OSError, ValueError) as e:
         log.error("manifest: lab-data unreadable: %s", e)
         rites, verdicts = [], {}
-    return om.manifest(
-        settings.APP_KEY, settings.APP_BRAND, settings.APP_VERSION,
-        card=om.card(lab_url=os.environ.get("ATLAS_LAB_URL", "").strip() or None,
-                     production_url=os.environ.get("ATLAS_PRODUCTION_URL", "").strip() or None,
-                     icon="map", accent_color=settings.ACCENT_COLOR),
-        auth=_auth(),
-        schedule=om.schedule(tz="UTC", blocks=_blocks(rites, verdicts), chains=[],
+    return _said(om.schedule(tz="UTC", blocks=_blocks(rites, verdicts), chains=[],
                              run_endpoint=None, toggle_endpoint=None,
-                             now=dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")),
-        lanes=[],
-        usage=om.usage(None, "The Atlas calls no model; the rites chart other apps' calls."))
+                             now=dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")))
 
 
 def _is_operator():
@@ -125,8 +127,7 @@ def _is_operator():
 
 
 def manifest_response():
-    doc = build()
-    resp = make_response(jsonify(doc if _is_operator() else om.public_view(doc)))
+    resp = make_response(jsonify(build() if _is_operator() else om.public_view(_said())))
     return no_store(resp)
 
 

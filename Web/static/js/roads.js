@@ -2,6 +2,7 @@
 import { subnetAt } from './ipam.js';
 import { A, REDUCED, $, esc, zoneById, nodeById, FALLBACK_HUE } from './config.js';
 import * as M from './world-model.js';
+import { picture } from './picture-state.js';
 
 const SVGNS = 'http://www.w3.org/2000/svg';
 const overlay = $('overlay');
@@ -106,11 +107,8 @@ A.paintRoutes = function paintRoutes() {
 export function buildTerritories() {
   const g = document.createElementNS(SVGNS, 'g');
   g.id = 'territories';
-  for (const z of A.DATA.zones) {
-    const held = A.DATA.nodes
-      .filter(n => n.zone === z.id && n.y >= -5 && n.y <= 105 && !n.off_map);
+  for (const { zone: z, held } of M.territories(A.DATA, picture.onPlan?.())) {
     const pts = held.map(n => [n.x / 100 * A.MAPW, n.y / 100 * A.MAPH]);
-    if (pts.length < 3) continue;
     const { cx, cy, points: d } = M.paddedHull(pts, A.MAPW * 0.045);
     const hue = z.net_hue || z.hue;
     const poly = document.createElementNS(SVGNS, 'polygon');

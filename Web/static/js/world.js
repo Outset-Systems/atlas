@@ -5,10 +5,9 @@ import { applyOverrides, onStyleArt, dragOnMap, keepSpot } from './places.js';
 import { buildRoutes, buildTerritories, routeBaseHue } from './roads.js';
 import { ringZoom } from './constellation.js';
 import { groundHasNoSky } from './worldmap-model.js';
-import { inVoid, inTheSky } from './world-model.js';
+import { edgeHolds, edgeKept, inVoid, inTheSky } from './world-model.js';
+import { picture } from './picture-state.js';
 
-let pressToPlan = () => false;
-export const usePlans = (press) => { pressToPlan = press; };
 
 const overlay = $('overlay');
 const zoneLabelsEl = $('zone-labels');
@@ -86,6 +85,11 @@ let inSky = false;
 let onCentre = true;
 let shoreSnap = false;
 
+export function surface() {
+  toggleDepths(false);
+  inSky = false;
+  document.body.classList.remove('in-sky');
+}
 function toggleDepths(force) {
   const next = force ?? !inDepths;
   if (next === inDepths) return;
@@ -97,8 +101,13 @@ function viewBand() {
   return { top: (0 - A.cam.y) / A.cam.k, bottom: (innerHeight - A.cam.y) / A.cam.k };
 }
 
+let kept = null;
+const picEdge = () => ({ south: -(A.cam.y + A.MAPH * A.cam.k), north: A.cam.y });
+const keepEdge = (byHand) => { kept = edgeKept(kept, picEdge(), { byHand, ring: Boolean(picture.ringUp?.()), beyond: inDepths || inSky }); };
+
 function checkVoid(userMove) {
   if (!A.MAPH) return;
+  if (!inDepths && edgeHolds(kept, picEdge(), 'south')) return;
   const bottomImgY = viewBand().bottom;
   toggleDepths(inVoid({ bottom: bottomImgY, mapH: A.MAPH, byHand: userMove, below: inDepths, onWorld: noSky() },
     { engage: CFG.DEPTHS_ENGAGE, release: CFG.DEPTHS_RELEASE }));
@@ -122,7 +131,8 @@ function updateShades(userMove) {
   const depthQ = depthT.toFixed(2), skyQ = skyT.toFixed(2);
   if (depthQ !== lastDepthQ) { lastDepthQ = depthQ; shadeEl()?.style.setProperty('--depth-t', depthQ); }
   if (skyQ !== lastSkyQ) { lastSkyQ = skyQ; skyLightEl()?.style.setProperty('--sky-t', skyQ); }
-  const up = inTheSky({ t: skyT, above: inSky, onWorld: noSky() }, { engage: CFG.SKY_ENGAGE, release: CFG.SKY_RELEASE });
+  const held = { south: edgeHolds(kept, picEdge(), 'south'), north: edgeHolds(kept, picEdge(), 'north') };
+  const up = !(held.north && !inSky) && inTheSky({ t: skyT, above: inSky, onWorld: noSky() }, { engage: CFG.SKY_ENGAGE, release: CFG.SKY_RELEASE });
   if (up !== inSky) {
     inSky = up;
     document.body.classList.toggle('in-sky', inSky);
@@ -137,7 +147,7 @@ function updateShades(userMove) {
   const fadeQ = fade.toFixed(2);
   if (!fadeTargets) fadeTargets = ['card', 'index-drawer', 'map-drawer'].map($).filter(Boolean);
   for (const el of fadeTargets) {
-    if (el.id === 'card' && A.splitRing()) {
+    if (el.id === 'card' && (A.splitRing() || picture.ringUp?.())) {
       if (el.style.opacity !== '') { el.style.opacity = ''; el.style.pointerEvents = ''; }
       continue;
     }
@@ -153,13 +163,13 @@ function updateShades(userMove) {
   }
   const fit = A.fitScale();
   if (userMove && !shoreSnap && A.cam.k > fit * 1.06) {
-    if (depthT > 0.75)    { shoreSnap = true; centerDepths(true); }
-    else if (skyT > 0.35) { shoreSnap = true; A.ascend(); }
+    if (depthT > 0.75 && !held.south)    { shoreSnap = true; centerDepths(true); }
+    else if (skyT > 0.35 && !held.north) { shoreSnap = true; A.ascend(); }
   }
   if (shoreSnap && depthT < 0.05 && skyT < 0.05) shoreSnap = false;
 }
 
-A.onCameraMove = (userMove) => { checkVoid(userMove); updateZoneLabelFade(); updateShades(userMove); };
+A.onCameraMove = (userMove) => { keepEdge(userMove); checkVoid(userMove); updateZoneLabelFade(); updateShades(userMove); };
 
 function centerDepths(gliding = true) {
   toggleDepths(true);
@@ -257,7 +267,8 @@ function buildMarkers() {
     if (n.off_map) return;
     const zone = zoneById(n.zone);
     const hue = n.hue || (zone ? zone.hue : FALLBACK_HUE);
-    const mk = document.createElement('div');
+    const mk = document.createElement('button');
+    mk.type = 'button';
     const kin = n.zone === 'lower' || n.y > 100;
     mk.className = 'mk' + (kin ? ' depths-kin' : '') + (n.planned ? ' mk-planned' : '');
     mk.dataset.id = n.id;
@@ -287,7 +298,6 @@ function buildMarkers() {
       if (mk.dataset.dragged) { delete mk.dataset.dragged; return; }
       e.stopPropagation();
       A.toggleDrawer?.(false);
-      if (!netOn && !A.editMode && pressToPlan(n.id)) return;
       A.focusNode(n.id, true, true);
     });
     mk.addEventListener('pointerdown', (e) => {
@@ -342,6 +352,7 @@ A.focusNode = focusNode;
 A.buildWorld = function buildWorld() {
   if (A.clearHighlight) A.clearHighlight(); else A.collapseConstellation();
   resetFadeCache();
+  const held = document.activeElement?.closest?.('#markers .mk')?.dataset.id;
   zoneLabelsEl.innerHTML = '';
   markersEl.innerHTML = '';
   overlay.querySelector('#routes')?.remove();
@@ -354,7 +365,33 @@ A.buildWorld = function buildWorld() {
   buildMarkers();
   dispatchEvent(new CustomEvent('atlas:marks'));
   updateZoneLabelFade();
+  if (held) refocus(markersEl.querySelector(`.mk[data-id="${CSS.escape(held)}"]`));
 };
+let giving = false;
+export function refocus(el) {
+  giving = true;
+  try { el?.focus({ preventScroll: true }); } finally { giving = false; }
+}
+for (const el of [markersEl, $('picture-sites')]) el?.addEventListener('focusin', (e) => {
+  const at = e.target.closest('#markers .mk, .ps-site');
+  if (giving || !at?.matches(':focus-visible')) return;
+  const spot = (at.closest('.ps-at') || at).style, sx = parseFloat(spot.left), sy = parseFloat(spot.top);
+  const x = A.cam.x + (sx / 100) * A.MAPW * A.cam.k, y = A.cam.y + (sy / 100) * A.MAPH * A.cam.k;
+  if (x < 90 || x > innerWidth - 90 || y < 70 || y > innerHeight - 50) A.glideTo(sx, sy, A.cam.k);
+});
+$('stage')?.addEventListener('click', (e) => {
+  const mine = e.target.closest?.('.mk-label')?.closest('.mk');
+  if (!mine || mine.dataset.dragged) return;
+  const over = document.elementsFromPoint(e.clientX, e.clientY).map((x) => x.closest?.('.mk')).find((m) => {
+    if (!m || m === mine) return false;
+    const r = m.querySelector('.mk-dot').getBoundingClientRect();
+    return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+  });
+  if (!over) return;
+  e.stopPropagation(); e.preventDefault();
+  delete over.dataset.dragged;
+  over.click();
+}, true);
 
 A.redrawLines = function redrawLines() {
   A.clearHighlight?.();

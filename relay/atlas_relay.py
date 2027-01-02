@@ -125,13 +125,27 @@ def _resolve_token(server):
     return token
 
 
+ANSWER_MAX = 65536
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
 class HttpTransport:
 
     def __init__(self, base_url, token, timeout=20, verify_tls=True):
         self.base_url, self.token, self.timeout = base_url, token, timeout
         self.verify_tls = verify_tls
+        handlers = [_NoRedirect]
         if not verify_tls:
+            import ssl
             log.warning("TLS verification is DISABLED — do not run this way in production")
+            handlers.append(urllib.request.HTTPSHandler(
+                context=ssl._create_unverified_context()))
+        self._opener = urllib.request.build_opener(*handlers)
 
     def post(self, path, payload):
         body = json.dumps(payload).encode("utf-8")
@@ -141,15 +155,12 @@ class HttpTransport:
                      "Authorization": f"Bearer {self.token}",
                      "User-Agent": USER_AGENT},
         )
-        ctx = None
-        if not self.verify_tls:
-            import ssl
-            ctx = ssl._create_unverified_context()
         try:
-            with urllib.request.urlopen(req, timeout=self.timeout, context=ctx) as resp:
-                return resp.status, _read_json(resp.read())
+            with self._opener.open(req, timeout=self.timeout) as resp:
+                return resp.status, _read_json(resp.read(ANSWER_MAX))
         except urllib.error.HTTPError as e:
-            return e.code, _read_json(e.read())
+            with e:
+                return e.code, _read_json(e.read(ANSWER_MAX))
 
 
 def _read_json(raw):
@@ -170,7 +181,9 @@ def collect_signals(atlas, cfg):
                 log.warning("signals: kuma requested but kuma_url unset — skipping")
                 continue
             key = _secret(section, "kuma_api_key")
-            adapters.append(sig.KumaAdapter(url, key, monitor_map=section.get("kuma_map") or {}))
+            kuma = sig.KumaAdapter(url, key, monitor_map=section.get("kuma_map") or {})
+            kuma.asks_with = lambda: None
+            adapters.append(kuma)
         elif name == "prometheus":
             url = section.get("prom_url")
             if not url:
@@ -439,6 +452,7 @@ class Task:
         self.next_run = 0.0
         self.backoff = 0.0
         self.failures = 0
+        self.refused = False
 
     def due(self, now):
         return now >= self.next_run
@@ -448,7 +462,7 @@ class Task:
             self.failures += 1
             self.backoff = min(BACKOFF_MAX,
                                self.backoff * 2 if self.backoff else BACKOFF_START)
-            self.next_run = now + self.backoff
+            self.next_run = now + (max(self.interval, self.backoff) if self.refused else self.backoff)
         else:
             self.failures, self.backoff = 0, 0.0
             self.next_run = now + self.interval
@@ -479,6 +493,7 @@ def _dump(directory, name, payload):
 
 
 def run_task(task, transport, dry_run=False, dump=None):
+    task.refused = False
     try:
         payload = task.collect()
     except Exception as e:
@@ -503,8 +518,15 @@ def run_task(task, transport, dry_run=False, dump=None):
         log.info("%s: pushed %s%s", task.name, _summarize(payload), _result(body))
         return True
     if status in (401, 403):
-        log.error("%s: server rejected the token (HTTP %s: %s) — check `atlasctl token-list`",
+        task.refused = True
+        log.error("%s: server rejected the token (HTTP %s: %s) — check `atlasctl token-list`, "
+                  "then restart the relay to push now",
                   task.name, status, (body or {}).get("error", ""))
+        return False
+    if 300 <= status < 400:
+        task.refused = True
+        log.error("%s: the server answered with a redirect (HTTP %s), and the token is not sent on — "
+                  "set server.url to the final address, then restart the relay", task.name, status)
         return False
     if status == 429:
         log.warning("%s: rate limited — backing off", task.name)

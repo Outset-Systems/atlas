@@ -96,18 +96,24 @@ def refused_host(host):
     return _refused_ip(ip)
 
 
-def _resolves_refused(host, port):
+def resolves_to(host, port, judge):
     try:
         infos = socket.getaddrinfo(host, port or None, type=socket.SOCK_STREAM)
     except OSError:
         return False
+    except UnicodeError:
+        return True
     for info in infos:
         try:
-            if _refused_ip(ipaddress.ip_address(str(info[4][0]).split("%", 1)[0])):
+            if judge(ipaddress.ip_address(str(info[4][0]).split("%", 1)[0])):
                 return True
         except ValueError:
             continue
     return False
+
+
+def _resolves_refused(host, port):
+    return resolves_to(host, port, _refused_ip)
 
 
 def _address(value):

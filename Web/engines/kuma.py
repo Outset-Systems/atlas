@@ -5,6 +5,7 @@ from engines.base import (
     monitor_map,
 )
 import engines.runtime as runtime
+from engines.unifi import _saved_at
 
 
 class KumaAdapter(_Adapter):
@@ -16,6 +17,9 @@ class KumaAdapter(_Adapter):
         self.api_key = api_key
         self.monitor_map = monitor_map or {}
         self.verify = verify
+
+    def asks_with(self):
+        return (self.url, self.api_key, self.verify, _saved_at())
 
     def use_map(self, data):
         self.monitor_map = monitor_map(data)

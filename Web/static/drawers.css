@@ -27,7 +27,7 @@ body.constellation #overlay .territory-tag { opacity: 0.12; }
 #overlay path.route-exit { stroke-dasharray: 10 9; }
 .mk.mk-planned .mk-dot { opacity: 0.6; }
 .mk.mk-planned .mk-ring { border-style: dashed; animation: none; }
-.mk.mk-planned .mk-label { opacity: 0.7; font-style: italic; }
+.mk.mk-planned .mk-label { opacity: 0.7; pointer-events: auto; font-style: italic; }
 #overlay.net-on path.route-alarm { stroke-width: 3.2; stroke-dasharray: 9 7; animation: route-throb 1.4s ease-in-out infinite; }   
 @keyframes route-throb { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
 
@@ -47,7 +47,7 @@ body.constellation #overlay .territory-tag { opacity: 0.12; }
   animation: route-throb 1.4s ease-in-out infinite;
 }
 .mk.reach-lit .mk-core { transform: scale(1.5); }
-.mk.reach-lit .mk-label { opacity: 1; transform: translateX(-50%) translateY(-2px); }
+.mk.reach-lit .mk-label { opacity: 1; pointer-events: auto; transform: translateX(-50%) translateY(-2px); }
 #markers:has(.reach-lit) .mk:not(.reach-lit) { opacity: 0.3; transition: opacity 300ms; }
 
 #index-drawer {
@@ -277,6 +277,7 @@ body.editor-open .zoom-stack { transform: translateX(var(--editor-clear)); }
 body.editor-open .rl-crumbs { left: calc(76px + var(--editor-clear)); max-width: calc(100vw - 120px - var(--editor-clear)); }
 body.editor-open .rl-locator { left: calc(24px + var(--editor-clear)); }
 @media (min-width: 721px) {
+  body.editor-open #site-card.card-left,
   body.editor-open #card.card-left { right: calc(100vw - (var(--card-w) + var(--card-edge) + var(--editor-clear))); }
 }
 .drawer-head {
@@ -356,6 +357,7 @@ body.editor-open .rl-locator { left: calc(24px + var(--editor-clear)); }
 .idx-name { font-family: 'Cinzel', serif; font-weight: 700; font-size: 0.72rem; letter-spacing: 0.18em; }
 .idx-role { font-size: 0.78rem; color: var(--text-dim); margin-left: auto; text-align: right; max-width: 45%; }
 
+#site-card,
 #card {
   position: fixed; right: var(--card-edge); bottom: 60px; width: var(--card-w); z-index: 975;
   --card-clear: 174px;
@@ -384,15 +386,18 @@ body.editor-open .rl-locator { left: calc(24px + var(--editor-clear)); }
   transition: opacity 300ms var(--glide), transform 380ms var(--glide), right 380ms var(--glide),
               top 420ms var(--glide);
 }
+#site-card.card-left,
 #card.card-left {
   --card-in: translateX(-34px) scale(0.985);
   right: calc(100vw - (var(--card-w) + var(--card-edge)));   
   --card-clear: 282px;   
 }
+#site-card.visible,
 #card.visible {
   opacity: 1; visibility: visible; transform: none; pointer-events: auto;
   transition: opacity 300ms var(--glide), transform 380ms var(--glide), right 380ms var(--glide);
 }
+body.drawer-open #site-card:not(.card-left),
 body.drawer-open #card:not(.card-left) { right: 360px; }
 body.drawer-open #reliquary, body.drawer-open #tribute, body.drawer-open #ledger,
 body.drawer-open #calendar, body.drawer-open #seals, body.drawer-open #renewals, body.drawer-open #threats,
@@ -422,7 +427,7 @@ body.drawer-open .pth-panel { right: calc(5vw + var(--drawer-clear)); }
   box-shadow: 0 24px 60px rgba(0,0,0,0.55), 0 0 0 1px var(--c-edge);
   overflow: hidden;
 }
-#card.no-tabs .card-sheet, #card.svc-open .card-sheet { border-radius: 4px; }
+:is(#card, #site-card).no-tabs .card-sheet, #card.svc-open .card-sheet { border-radius: 4px; }
 .card-top {
   height: 40px; flex-shrink: 0; display: flex; justify-content: flex-end; align-items: center;
   padding-right: 2px; border-bottom: 1px solid var(--c-hair);
@@ -440,6 +445,7 @@ body.drawer-open .pth-panel { right: calc(5vw + var(--drawer-clear)); }
 
 .card-inner { min-height: 0; overflow-y: auto; overflow-x: hidden; position: relative; }
 .card-head { padding: 12px 18px 0; display: flex; flex-direction: column; gap: 2px; }
+#site-card h3,
 #card h3 {
   margin: 0 0 3px; font-family: var(--f-name); font-weight: 500; font-size: 1.85rem;
   line-height: 1.05; letter-spacing: 0.09em; text-transform: uppercase; overflow-wrap: anywhere;
@@ -488,20 +494,20 @@ body.drawer-open .pth-panel { right: calc(5vw + var(--drawer-clear)); }
 .card-from-view button:is(:hover, :focus-visible) { background: var(--paper-drawer); color: var(--card-ink); }
 
 .card-actions { margin: 10px 18px 14px; display: flex; gap: 8px; }
-.card-actions:empty, body.tree-bare .card-split { display: none; }
-.card-split {
+.card-actions:empty, body:is(.tree-bare, .ring-bare) .card-split { display: none; }
+.card-split, .card-plan {
   flex: 1 1 auto; min-width: 0; height: 42px; padding: 0 10px;
   display: flex; align-items: center; justify-content: center; gap: 8px;
   background: none; border: 1px solid var(--brass); border-radius: 3px; cursor: pointer;
   color: var(--brass); font-family: var(--f-ui); font-size: 0.78rem; font-weight: 500; white-space: nowrap;
   transition: background 150ms, color 150ms;
 }
-.card-split:hover { background: var(--paper-drawer); }
-body:is(.constellation, .tree-split) .card-split { background: var(--brass); color: var(--parchment); }
+:is(.card-split, .card-plan):hover { background: var(--paper-drawer); }
+body:is(.constellation, .tree-split, .ring-split) .card-split { background: var(--brass); color: var(--parchment); }
 .card-split .cs-on { display: none; }
-body:is(.constellation, .tree-split) .card-split .cs-off { display: none; }
-body:is(.constellation, .tree-split) .card-split .cs-on { display: inline; }
-.card-split svg, .card-scroll svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+body:is(.constellation, .tree-split, .ring-split) .card-split .cs-off { display: none; }
+body:is(.constellation, .tree-split, .ring-split) .card-split .cs-on { display: inline; }
+.card-split svg, .card-plan svg, .card-scroll svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
 .card-scroll { display: flex; border: 1px solid var(--c-hair); border-radius: 3px; overflow: hidden; flex: 0 0 auto; }
 .card-scroll > a, .card-scroll > button {
   height: 40px; display: flex; align-items: center; gap: 7px; background: none; border: none;

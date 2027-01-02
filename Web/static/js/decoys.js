@@ -40,14 +40,9 @@ function paint() {
     mk.classList.toggle('has-stone', Boolean(watch));
     if (!watch) { eye?.remove(); continue; }
     if (!eye) {
-      eye = document.createElement('button');
+      eye = document.createElement('span');
       eye.className = 'mk-eye';
       eye.innerHTML = EYE_SVG + BIRD_SVG;
-      eye.addEventListener('click', (e) => {
-        e.stopPropagation();
-        A.toggleDrawer?.(false);
-        A.focusNode?.(mk.dataset.id, true, false);
-      });
       mk.querySelector('.mk-dot')?.appendChild(eye);
     }
     eye.dataset.voice = watch.voice;

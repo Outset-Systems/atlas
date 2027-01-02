@@ -60,10 +60,11 @@ def threats_marks():
 @write_required
 def threats_accept():
     body = request.get_json(silent=True)
-    if not isinstance(body, dict) or not isinstance(body.get("host_id"), int):
+    host_id = body.get("host_id") if isinstance(body, dict) else None
+    if not isinstance(host_id, int) or isinstance(host_id, bool):
         return jsonify({"error": "expected {host_id, vuln_id, reason, expires_at}"}), 400
     try:
-        return jsonify(threats.accept(body["host_id"], body.get("vuln_id"), body.get("reason"),
+        return jsonify(threats.accept(host_id, body.get("vuln_id"), body.get("reason"),
                                       body.get("expires_at"), actor())), 201
     except threats.Refused as e:
         return _refusal(e)
@@ -136,9 +137,12 @@ def receive():
     length = request.content_length
     if length is not None and length > threats.MAX_BYTES:
         return jsonify({"error": f"payload too large (max {threats.MAX_BYTES} bytes)"}), 413
-    token = bearer_token(request)
-    rec, why = api_tokens.packages(token, atlas_auth.client_ip())
+    token, ip = bearer_token(request), atlas_auth.client_ip()
+    if api_tokens.guessing("packages", ip):
+        return api_tokens.told_to_wait()
+    rec, why = api_tokens.packages(token, ip)
     if rec is None:
+        api_tokens.guessed("packages", ip)
         if why == "outside":
             return jsonify({"error": "this token is not allowed from this address"}), 403
         return jsonify({"error": "a packages token is required"}), 401

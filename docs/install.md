@@ -90,7 +90,7 @@ does not.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `ATLAS_TAG` | `0.2.0-dev.136` | Image tag `compose.public.yaml` pulls from `ghcr.io/outset-systems/atlas`. |
+| `ATLAS_TAG` | `0.2.0-dev.137` | Image tag `compose.public.yaml` pulls from `ghcr.io/outset-systems/atlas`. |
 | `ATLAS_ADMIN_USER` | `admin` | User name of the first admin. |
 | `ATLAS_ADMIN_PASSWORD` | (empty) | That admin's password, 12+ characters. Used only while no admin exists. |
 | `ATLAS_PUBLISH` | `127.0.0.1:5006` | Host address and port to publish. `5006` alone listens on every interface. |
@@ -134,8 +134,8 @@ sign-in page that loops. For anything lasting, use a
 **Turn on TOTP for admins.** Add `ATLAS_MFA_REQUIRED=admins` (or `all`) to
 `.env` and run `docker compose -f compose.public.yaml up -d` again. At
 their next sign-in, each affected user is walked through enrolling an
-authenticator app. There is no opt-in button in Settings yet, so this
-variable is the way to enroll.
+authenticator app. Anyone with a local account can also turn it on without
+that: **Settings → Account → Authenticator app → Turn on**.
 
 The bootstrap variables do nothing once an admin exists, so leaving them in
 `.env` does not create a back door. You can still delete the password line
@@ -446,7 +446,8 @@ Three label rules decide whether the numbers find their place:
 
 - **Scrape node-exporter at the host's charted address, port 9100 — or set
   Prometheus instance (`prom_instance`) on the host.** A card asks for
-  `instance="<prom_instance>"` when set, else `instance="<address>:9100"`. A
+  `instance="<prom_instance>"` when set, else `instance="<address>:9100"` (an
+  IPv6 address in brackets, as Prometheus writes it). A
   different name, another port or a relabelled `instance` without
   `prom_instance` leaves its CPU and memory empty.
 - **Give every target a `host` label.** The upgrades chart names its lines by it.

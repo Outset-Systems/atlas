@@ -3,7 +3,7 @@ import re
 import threading
 import time
 from collections import Counter
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit
 
 log = logging.getLogger("atlas.web.embeddable")
 
@@ -15,6 +15,7 @@ _ORIGIN_RE = re.compile(r"^https?://[A-Za-z0-9._\-]+(?::\d{1,5})?$")
 
 R_REFUSED = "it refuses to be framed"
 R_UNREACHABLE = "it could not be reached to ask"
+R_ASTRAY = "it sent us on to somewhere we do not follow"
 R_NOT_HTTP = "it is not an http(s) address"
 R_OK = "it allows framing"
 R_OFF = "probing is switched off"
@@ -173,10 +174,31 @@ _FRAMING = ("X-Frame-Options", "Content-Security-Policy")
 
 def _probe(url, self_origin):
     answer = _ask(url)
-    if answer is None:
-        return None, R_UNREACHABLE
+    if answer is None or answer == R_ASTRAY:
+        return None, answer or R_UNREACHABLE
     headers, landed = answer
     return _judge(headers, self_origin, landed)
+
+
+REDIRECTS = 2
+
+
+def _may_follow(here, there):
+    import watch
+
+    def real(ip):
+        return getattr(ip, "ipv4_mapped", None) or ip
+
+    if origin_of(there) is None:
+        return False
+    (was, was_port), (host, port) = watch._parts(here), watch._parts(there)
+    if not host or not port or watch.refused_host(host) or \
+            watch.resolves_to(host, port, lambda ip: watch._refused_ip(real(ip))):
+        return False
+
+    def at_home(name, at):
+        return watch.resolves_to(name, at, lambda ip: real(ip).is_loopback)
+    return not at_home(host, port) or at_home(was, was_port)
 
 
 def _ask(url):
@@ -185,25 +207,37 @@ def _ask(url):
     except ImportError:
         return None
 
-    for method in ("head", "get"):
+    method, hops, here = "head", 0, url
+    while True:
         try:
             resp = getattr(requests, method)(
-                url, timeout=TIMEOUT, allow_redirects=True,
+                here, timeout=TIMEOUT, allow_redirects=False,
                 stream=(method == "get"),
             )
         except Exception as e:
-            log.debug("embeddable: %s %s failed (%s)", method, url, e)
+            log.debug("embeddable: %s %s failed (%s)", method, here, e)
             return None
         try:
             if method == "head" and resp.status_code in (400, 403, 405, 501):
+                method = "get"
                 continue
-            landed = origin_of(getattr(resp, "url", "") or url) or origin_of(url)
+            moved = resp.headers.get("Location") if resp.status_code in (301, 302, 303, 307, 308) else None
+            if moved:
+                hops += 1
+                try:
+                    there = urljoin(here, moved.strip())
+                except ValueError:
+                    there = ""
+                if hops > REDIRECTS or not _may_follow(here, there):
+                    return R_ASTRAY
+                here = there
+                continue
+            landed = origin_of(here)
             headers = {name: resp.headers.get(name) for name in _FRAMING
                        if resp.headers.get(name) is not None}
             return headers, landed
         finally:
             resp.close()
-    return None
 
 
 def _answer(url, ok, reason):
@@ -233,8 +267,8 @@ def verdict(url, self_origin="", enabled=True):
         answer, checked = _ask(url), time.time()
         with _lock:
             _cache[url] = (answer, now, checked)
-    if answer is None:
-        ok, reason = None, R_UNREACHABLE
+    if answer is None or answer == R_ASTRAY:
+        ok, reason = None, answer or R_UNREACHABLE
     else:
         ok, reason = _judge(answer[0], self_origin, answer[1])
     return {**_answer(url, ok, reason), "checked": checked}

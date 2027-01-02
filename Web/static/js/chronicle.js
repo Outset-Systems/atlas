@@ -1,5 +1,5 @@
 
-import { A, CFG, $, esc, glassAttrs, isMixed, getJSON, visibleInterval } from './config.js';
+import { A, CFG, $, esc, glassAttrs, isMixed, getJSON, themeText, visibleInterval } from './config.js';
 import { say } from './words.js';
 import { drawChart, destroyChart, toggleTwin } from './charts.js';
 
@@ -140,7 +140,7 @@ function slideHTML(c, i) {
     (c.about ? `<div class="chron-about" hidden>${esc(c.about)}</div>` : '') +
     `<div class="chron-pane${native ? ' native' : ''}">` +
       `<div class="chron-scrying" aria-hidden="true"><span></span><span></span><span></span>` +
-        `<em>${say('scrying')} ${esc(c.title.toLowerCase())}…</em></div>` +
+        `<em>${esc(say(themeText('waiting', 'scrying')))} ${esc(c.title.toLowerCase())}…</em></div>` +
       inner +
     `</div></div>`;
 }

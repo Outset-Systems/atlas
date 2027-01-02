@@ -143,8 +143,9 @@ def api_user_active(username):
 @admin_required
 def api_user_groups(username):
     import accounts
+    username = _name(username)
     groups = _texts(_body(), "groups")
-    acc = accounts.get_user(_name(username))
+    acc = accounts.get_user(username)
     if not acc:
         return jsonify({"ok": False, "error": "No such account."}), 404
     try:
@@ -153,11 +154,11 @@ def api_user_groups(username):
         accounts._clean_groups(groups)
     except ValueError as exc:
         return jsonify({"ok": False, "error": str(exc)}), 400
-    refusal = _admin_proof(_name(username))
+    refusal = _admin_proof(username)
     if refusal:
         return refusal
     try:
-        accounts.set_groups(_name(username), groups)
+        accounts.set_groups(username, groups)
     except ValueError as exc:
         return jsonify({"ok": False, "error": str(exc)}), 400
     accounts.audit("user_groups", username, atlas_auth.client_ip(),

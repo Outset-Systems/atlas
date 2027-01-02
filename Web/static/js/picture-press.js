@@ -34,7 +34,7 @@ function keyAt(x, y) {
 }
 
 const bare = (e) => e.target === viewport || e.target instanceof HTMLImageElement;
-const over = () => Boolean(A.cardOpen?.() || A.sceneOpen || document.querySelector('.view-menu.open, .pm-menu:not([hidden])'));
+const over = () => Boolean(A.cardOpen?.() || picture.ringUp?.() || A.sceneOpen || document.querySelector('.view-menu.open, .pm-menu:not([hidden])'));
 let clean = false, due = 0;
 const callOff = () => clearTimeout(due);
 addEventListener('pointerdown', () => { callOff(); clean = !over(); }, true);

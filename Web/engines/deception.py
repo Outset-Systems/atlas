@@ -1,5 +1,6 @@
 from engines.base import _Adapter, _TIMEOUT, _coerce_feed, _read_secret, log
 import engines.runtime as runtime
+from engines.unifi import _saved_at
 
 
 class DeceptionAdapter(_Adapter):
@@ -14,21 +15,24 @@ class DeceptionAdapter(_Adapter):
         import integrations
         self.path = integrations.decoys_path()
 
+    def asks_with(self):
+        return (self.url, self.read_key, self.key_header, self.path, _saved_at())
+
     def _fetch(self):
         if not self.read_key:
             log.warning("deception: no ATLAS_DECOYS_KEY configured — the map "
                         "cannot read stone state and will show none speaking")
             return {}
 
-        resp = runtime.get(
-            self.url + self.path,
-            headers={self.key_header: self.read_key},
-            timeout=_TIMEOUT,
-            allow_redirects=False,
-        )
-        if 300 <= resp.status_code < 400:
+        try:
+            resp = runtime.get(
+                self.url + self.path,
+                headers={self.key_header: self.read_key},
+                timeout=_TIMEOUT,
+            )
+        except runtime.Redirected:
             raise RuntimeError("the decoy feed answered with a redirect, which is not "
-                               "followed: set ATLAS_DECOYS_URL to the final address")
+                               "followed: set ATLAS_DECOYS_URL to the final address") from None
         raw = resp.json()
         if not isinstance(raw, dict):
             return {}
