@@ -334,7 +334,7 @@ function renderOverview() {
   const pct = (u) => ((rackU - u) / rackU) * 100;
   el.innerHTML = devices.map((d) => {
     const st = d.node ? (A.signalsFeed?.nodes?.[d.node.id]?.state || '') : '';
-    return `<span class="rel-ov-dev${st && st !== 'healthy' ? ` st-${esc(st)}` : ''}${shown && shown.key === d.key ? ' on' : ''}" ` +
+    return `<span class="rel-ov-dev rel-${esc(d.kind)}${st && st !== 'healthy' ? ` st-${esc(st)}` : ''}${shown && shown.key === d.key ? ' on' : ''}" ` +
       `style="top:${pct(d.top)}%;height:${(d.size / rackU) * 100}%;--u-hue:${KIND_HUE[d.kind] || FALLBACK_HUE}"></span>`;
   }).join('') + '<span class="rel-ov-window"></span>';
   el.onpointerdown = (e) => {
