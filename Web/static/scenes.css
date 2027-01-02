@@ -144,7 +144,7 @@ body:not([data-editable="1"]) .rel-free, #reliquary.editing .rel-free { display:
 }
 .rel-detail-scroll { flex: 1 1 auto; overflow-y: auto; padding: 20px 20px 16px; display: flex; flex-direction: column; gap: 10px; }
 #reliquary .rel-detail > .rel-detail-lore { padding: 20px; }
-.rel-mini { position: relative; height: 30px; border-radius: 3px; overflow: hidden; box-shadow: 0 0 0 1.5px var(--kind-hue, var(--rel-hue, var(--gilt))); }
+.rel-mini { position: relative; flex: none; height: 30px; border-radius: 3px; overflow: hidden; box-shadow: 0 0 0 1.5px var(--kind-hue, var(--rel-hue, var(--gilt))); }
 .rel-mini .fp-svg { display: block; width: 100%; height: 100%; }
 .rel-mini .rel-dev-u { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); padding: 1px 6px; border-radius: 3px; background: rgba(8, 8, 6, 0.86); }
 #reliquary .rel-detail-epi { font-size: 0.72rem; }
@@ -199,6 +199,11 @@ body:not([data-editable="1"]) .rel-free, #reliquary.editing .rel-free { display:
 #reliquary .rel-rackbar .rel-seg + .rel-seg { border-left-color: var(--ink-line); }
 #reliquary .rel-rackbar .rel-seg.is-on { background: var(--act); color: var(--on-act); }
 #reliquary #rel-3d { width: 100%; height: 100%; max-height: none; }
+@media (min-width: 901px) {
+  #reliquary #rel-3d { min-height: 0; }
+  #reliquary.view3d .rel-stage { min-height: 220px; }
+  #reliquary.view3d .rel-rack { overflow-y: auto; }
+}
 
 @media (max-width: 900px) {
   #reliquary .rel-body { grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; overflow-y: auto; }
