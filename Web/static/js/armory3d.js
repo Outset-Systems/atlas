@@ -2,7 +2,7 @@
 import { A, CFG } from './config.js';
 import * as THREE from './vendor/three.module.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
-import { UH, RACK_W, LED_BY_STATE, crownOf, faceplate, ledSpot, rackDepthMm, setRackTheme } from './rack-model.js';
+import { UH, RACK_W, LED_BY_STATE, crownOf, faceplate, ledSpot, rackDepthMm, rackDistance, setRackTheme } from './rack-model.js';
 setRackTheme(CFG.THEME);
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -279,10 +279,10 @@ function enter(opts) {
   scene.add(shadow);
   rig.disposables.push(shadow.geometry, shadow.material, shadow.material.map);
 
-  rig.bounds = { height: railH + 1, depth: rackD };
-  const dist = fitDistance(camera, rig.bounds);
+  rig.half = { x: WIDTH / 2 + RAIL, y: railH / 2 + 0.24, z: rackD / 2 + RAIL };
+  rig.fit = frameRack(rig, w, h);
   camera.position.setFromSpherical(
-    new THREE.Spherical(dist, VIEWS.corner.phi, VIEWS.corner.theta));
+    new THREE.Spherical(rig.fit, VIEWS.corner.phi, VIEWS.corner.theta));
   camera.lookAt(0, 0, 0);
 
   const controls = new OrbitControls(camera, renderer.domElement);
@@ -292,8 +292,8 @@ function enter(opts) {
   controls.dampingFactor = 0.08;
   controls.minPolarAngle = 0.52;
   controls.maxPolarAngle = 1.75;
-  controls.minDistance = dist * 0.6;
-  controls.maxDistance = dist * 1.8;
+  controls.minDistance = rig.fit * 0.6;
+  controls.maxDistance = rig.fit * 1.8;
   controls.rotateSpeed = 0.9;
   controls.update();
   controls.addEventListener('start', () => {
@@ -356,9 +356,15 @@ function enter(opts) {
   return true;
 }
 
-function fitDistance(camera, { height, depth }) {
-  const t = Math.tan((FOV * Math.PI) / 360);
-  return Math.max((height / 2) / t, (Math.hypot(WIDTH, depth) / 2) / (t * camera.aspect)) * 1.4;
+const AIR = 0.9;
+function frameRack(rig, w, h) {
+  const { camera, container } = rig;
+  const cams = container.querySelector('.rel-cams');
+  const band = Math.min(h / 3, cams ? cams.offsetTop + cams.offsetHeight : 0);
+  camera.aspect = w / h;
+  camera.setViewOffset(w, h, 0, -band / 2, w, h);
+  const t = Math.tan((FOV * Math.PI) / 360) * AIR;
+  return rackDistance(rig.half, Object.values(VIEWS), t * camera.aspect, t * (1 - band / h));
 }
 
 function paintEdges(rig, mesh) {
@@ -432,8 +438,12 @@ function resize() {
   if (!R) return;
   const w = R.container.clientWidth || 640;
   const h = R.container.clientHeight || 480;
-  R.camera.aspect = w / h;
-  R.camera.updateProjectionMatrix();
+  const was = R.fit, { camera, controls } = R;
+  R.fit = frameRack(R, w, h);
+  controls.minDistance = R.fit * 0.6;
+  controls.maxDistance = R.fit * 1.8;
+  camera.position.multiplyScalar(R.fit / was);
+  if (R.glide) R.glide.radius *= R.fit / was;
   R.renderer.setSize(w, h);
 }
 

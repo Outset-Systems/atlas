@@ -243,3 +243,18 @@ export function faceplate(d, ledHex) {
   if (d.kind === 'forge') return faceCompute(d.size, ledHex, KIND_HUE.forge);
   return faceCompute(d.size, ledHex, KIND_HUE.compute);
 }
+
+export function rackDistance(half, views, tanX, tanY) {
+  let far = 0;
+  for (const { theta, phi } of views) {
+    const [st, ct, sp, cp] = [Math.sin(theta), Math.cos(theta), Math.sin(phi), Math.cos(phi)];
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) {
+      const x = sx * half.x, y = sy * half.y, z = sz * half.z;
+      const toward = x * sp * st + y * cp + z * sp * ct;
+      const across = Math.abs(x * ct - z * st);
+      const up = Math.abs(y * sp - cp * (x * st + z * ct));
+      far = Math.max(far, toward + across / tanX, toward + up / tanY);
+    }
+  }
+  return far;
+}
