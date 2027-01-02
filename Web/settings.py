@@ -13,7 +13,7 @@ APP_KEY = "atlas"
 
 APP_NAME = _theme.T["app_name"]
 APP_BRAND = os.environ.get("ATLAS_BRAND", "").strip() or "The Atlas"
-APP_VERSION = "0.2.0-dev.130"
+APP_VERSION = "0.2.0-dev.131"
 ACCENT_COLOR = "#C9A554"
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -212,6 +212,11 @@ def windows_ca_file():
         if value:
             return name, value
     return None
+
+
+def komodo_ca_file():
+    value = (os.environ.get("ATLAS_KOMODO_CA_FILE") or "").strip()
+    return ("ATLAS_KOMODO_CA_FILE", value) if value else None
 
 
 def directory_ca_file():

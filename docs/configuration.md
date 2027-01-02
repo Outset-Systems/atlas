@@ -417,6 +417,7 @@ finish in time"), never down.
 | `ATLAS_KOMODO_KEY` | (unset) | Komodo API key, from a user with read access only. Or `ATLAS_KOMODO_KEY_FILE`. | yes | yes (Connections) |
 | `ATLAS_KOMODO_SECRET` | (unset) | The secret that goes with `ATLAS_KOMODO_KEY`. Or `ATLAS_KOMODO_SECRET_FILE`. | yes | yes (Connections) |
 | `ATLAS_KOMODO_INSECURE` | (unset) | `1` skips the certificate check. | no | yes (Connections) |
+| `ATLAS_KOMODO_CA_FILE` | (unset) | The CA certificate Komodo's certificate is checked against, for one signed by a private CA. Unset, the system's trust. A file that is named but missing is refused. Not used while `ATLAS_KOMODO_INSECURE` is `1`. | no | no |
 | `ATLAS_NETBOX_URL` | (unset) | NetBox base URL, for Settings → Connections. | no | yes (Connections) |
 | `ATLAS_NETBOX_API_TOKEN` | (unset) | NetBox API token with Write enabled off, for the connection test and review. Separate from `NETBOX_TOKEN`, which is the CLI import's. Or `ATLAS_NETBOX_API_TOKEN_FILE`. | yes | yes (Connections) |
 | `ATLAS_NETBOX_INSECURE` | (unset) | `1` skips the certificate check. | no | yes (Connections) |

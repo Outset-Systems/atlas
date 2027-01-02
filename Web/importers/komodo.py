@@ -2,8 +2,10 @@ from urllib.parse import quote
 
 import requests
 
+import settings
+
 from . import review
-from .wire import TIMEOUT, ok, plural
+from .wire import TIMEOUT, ca_file, ok, plural
 
 
 def fetch_snapshot(read):
@@ -57,6 +59,8 @@ SYSTEM = {
 
 def _read(base, creds, verify, timeout=TIMEOUT):
     head = {"x-api-key": creds[0], "x-api-secret": creds[1], "content-type": "application/json"}
+    if verify:
+        verify = ca_file(settings.komodo_ca_file()) or True
 
     def read(kind, params=None):
         r = requests.post(base + "/read", json={"type": kind, "params": params or {}}, headers=head,
