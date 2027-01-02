@@ -524,7 +524,9 @@ flowchart TD
   is the top level of a map: every site where it is in the world, unless the
   map is set to stand on a picture. `worldmap-ground.js` loads the vendored
   MapLibre only when it is needed, draws streets from the tile file the
-  server serves at `/world-tiles` when there is one, and lights a site's own
+  server serves at `/world-tiles` when there is one, and moves the camera
+  between its stops. `worldmap-style.js` holds what the map is drawn in, the
+  globe's inks too, and `worldmap-buildings.js` finds and lights a site's own
   buildings; `worldmap-ink.js` gives it its colours by day and by night, and
   puts them on again when the pick changes. `worldmap-site.js` says what a site's blocks, the real building
   found for one and its core are, `worldmap-tree.js` says where a site's buildings and things
@@ -532,7 +534,11 @@ flowchart TD
   stand in, and `worldmap-hearts.js` says what a thing pressed there hangs
   and where. `premises.js`, `premises-tree.js` (the tree as read, and the bar's fixed marks) and `premises-model.js` are the walk from a site to
   a building, a floor and a room. With no WebGL the flat level in
-  `worldmap.js` stands alone.
+  `worldmap.js` stands alone. `worldmap.js` is the walk (the stops, the ways
+  down and out, the paint), `worldmap-core.js` makes what stands at a site
+  ready to draw, and `worldmap-edit.js` holds what is changed on the map from
+  there: a building's box, the building picked for a site, hosts put at an
+  empty one.
 - **The map editor** (`map-editor.js` for the panel, `map-box.js` to draw a
   zoom map or a location, `map-resize.js`, `map-look.js`) changes how the map
   looks; `editor/` changes what is on it.
@@ -558,7 +564,7 @@ module holds its rules with no DOM.
 |---|---|
 | Boot and shared | `atlas.js`, `config.js`, `visit.js` (a look-only demo starts clean on every visit), `scheme.js` (light or dark), `words.js` (lore or standard words), `keys-model.js`, `login.js` (the sign-in page) |
 | The map | `table.js` (the picture and map styles), `camera.js`, `world.js`, `places.js`, `roads.js`, `constellation.js`, `label-model.js`, `regions.js` (zoom maps) with `regions-art.js` (which regions each picture brings, and the pictures) and `plan-sheet.js` (the sheet a floor with no picture stands on, by day and by night), `signals.js` (live health), `decoys.js` (tripwires as a map layer), `card.js`, `glass.js` |
-| Places in the world | `worldmap.js`, `worldmap-ground.js`, `premises.js`, `location-set.js` (the box that asks where a thing stands), `locations-model.js`, `scene-places.js` (a scene shown by location) |
+| Places in the world | `worldmap.js` with `worldmap-core.js` (what stands at a site, ready to draw) and `worldmap-edit.js` (what is changed on the map from there), `worldmap-ground.js` (the camera) with `worldmap-style.js` (what the map is drawn in) and `worldmap-buildings.js` (the buildings on it), `premises.js`, `location-set.js` (the box that asks where a thing stands), `locations-model.js`, `scene-places.js` (a scene shown by location) |
 | The shell | `rail.js`, `rails.js`, `ui.js` (the scene band, the views menu, the Settings scene, toasts) with `ui-index.js` (the Index drawer), `palette.js`, `views.js`, `scene.js`, `fold.js` |
 | OVERVIEW and NODES | `overview.js`; `nodes.js` with `nodes-table.js`, `nodes-cells.js`, `nodes-rail.js` (the sections down the table's side), `nodes-menu.js`, `nodes-forms.js`, `nodes-check.js`, `nodes-services.js`, `nodes-state.js`, `nodes-text.js`; the models `roster-model.js`, `menu-model.js`, `window-model.js`, `watch-model.js`, `favourite-model.js` |
 | Upstreams | `overview-upstreams.js` with `overview-upstreams-model.js` (the OVERVIEW section and the detail panel), `upstream-tags.js` (the tag under a site's name) |

@@ -1,48 +1,25 @@
 
-import { A, $, esc, editor } from './config.js';
-import { watchNodes } from './decoys.js';
-import { kevNodes } from './threats-marks.js';
-import { HIDDEN_KEY, SHOWN_LAYERS, TILE_LAYERS, devOf, devicesShown, hiddenFrom } from './rail-model.js';
-import { headlineOf, lineage, premiseIndex, showsByCollection, standsAt, under } from './premises-model.js';
+import { A, $, esc } from './config.js';
+import { HIDDEN_KEY, TILE_LAYERS, hiddenFrom } from './rail-model.js';
+import { lineage } from './premises-model.js';
 import { openPremise, premiseScope, sheetFor, standAt, standHome, standIn } from './premises.js';
 import {
   HOME_SITE, degreeLabel, fitSites, frameBoxOk, globeApplies, groundSeen, impliedSite, labelSides, siteBounds, sitesWithout, spreadKm, worldSites,
 } from './worldmap-model.js';
-import { SITE_VIEW, blockHead, boxFromCorners, buildingItems, coreGroups, footprintFields, footprintOf, footprintRing, realBlocks, siteBlocks, siteCore, spotsInBox, spotsInShape } from './worldmap-site.js';
-import { aboveShows, hangAbove, treeFitted, waysFromAbove, waysOut, wifiReach, wiresAmong } from './worldmap-tree.js';
-import { foldMark, foldPress, foldRing, noFolds, siteWatch, splitPress } from './worldmap-ring.js';
-import { hungFrom, hungIn } from './worldmap-hearts.js';
-import { netBundles } from './site-nets-model.js'; import { NET_FOCUS, netFocus, showNetKey } from './net-key.js'; import { drawLinks, hostWires, linkKey, placeState, routeInk, wanWires } from './worldmap-wires.js';
+import { foldPress, noFolds, siteWatch, splitPress } from './worldmap-ring.js';
+import { netBundles } from './site-nets-model.js'; import { NET_FOCUS, netFocus, showNetKey } from './net-key.js'; import { drawLinks, linkKey } from './worldmap-wires.js';
 import { siteAngle, tiltButton } from './worldmap-angle.js';
 import { dressCard, linger } from './worldmap-fades.js';
 import { crownLine } from './worldmap-wans.js';
 import { mountGround } from './worldmap-ground.js';
 import { overviewLayered } from './views.js';
-import { mayEditMap, stateOf } from './config.js';
 import { heardOf } from './unheard.js'; import { TAGS_CHANGED, tagHTML, tagSentence } from './upstream-tags.js';
-import { looseToSite } from './location-set-model.js'; import { hostFloor, toFloor } from './blueprint.js';
+import { hostFloor, toFloor } from './blueprint.js';
+import { blocksOf, buildingsUnder, coreSpec, fanFor, siteFrame, siteKev, siteOfBuilding, siteWhat, takeFound, tree, watchNow } from './worldmap-core.js';
+import { emptySiteNote, putAtSite, siteTools } from './worldmap-edit.js';
 
 const layer = $('world-map');
 try { localStorage.removeItem('atlas.world'); } catch {   }
-
-const DOT = { down: 'h-down', degraded: 'h-degraded' };
-const dotFor = (state) => (state && DOT[state] ? `<span class="svc-health ${DOT[state]}" aria-hidden="true"></span>` : '');
-export function siteWhat(s) {
-  const what = [`${s.count} ${s.count === 1 ? 'host' : 'hosts'}`];
-  if (s.buildings > 1) what.unshift(`${s.buildings} buildings`);
-  if (s.trouble) what.push(`${s.trouble} in trouble`);
-  if (s.unheard) what.push(`${s.unheard} not heard`);
-  return what;
-}
-
-let read = { data: null, ix: null, where: null, via: null };
-function tree() {
-  if (!read.ix || read.data !== A.DATA) {
-    const ix = premiseIndex(A.DATA);
-    read = { data: A.DATA, ix, where: standsAt(A.DATA, ix), via: showsByCollection(A.DATA) };
-  }
-  return read;
-}
 
 function room() {
   const top = crownLine() + 96;
@@ -125,26 +102,6 @@ function showCard(n) { cardHere = true; spread = ''; A.collapseConstellation?.()
 let openBuildings = new Set(), openItem = '', openFolds = noFolds();
 let spread = '', hung = null, hungBy = '';
 let inside = '', boxed = '', converting = false, wantSite = '';
-const REAL_KEY = 'atlas.world.real';
-const found = new Map();
-try {
-  for (const [id, hit] of JSON.parse(localStorage.getItem(REAL_KEY) || '[]')) {
-    if (typeof id === 'string' && hit && typeof hit.key === 'string' && hit.shape && Array.isArray(hit.shape.polys) && Array.isArray(hit.shape.ring)) found.set(id, hit);
-  }
-} catch {   }
-function keepFound() {
-  try { localStorage.setItem(REAL_KEY, JSON.stringify([...found])); } catch {   }
-}
-function blocksOf(ix, s) {
-  const blocks = siteBlocks(ix, s);
-  const mine = new Map();
-  for (const f of blocks) {
-    const hit = found.get(f.properties.id);
-    if (hit && hit.key === JSON.stringify(f.properties.pick || null)) mine.set(f.properties.id, hit.shape);
-  }
-  return realBlocks(blocks, mine);
-}
-const siteOfBuilding = (id) => (id ? lineage(tree().ix, id)[0] || '' : '');
 function shutCard() { if (cardHere) { cardHere = false; A.closeCard?.(); } openItem = ''; if (!inside) openBuildings = new Set(); sayHung(); }
 function sayHung(h = null, by = '') {
   hung = h; hungBy = by;
@@ -205,50 +162,6 @@ function buildingAgain() {
 }
 const lingerToPlan = () => linger(layer);
 let facing = siteAngle().bearing;
-const ONE_ZOOM = 0.6;
-function buildingsUnder(ix, id) { return (ix.children.get(id) || []).filter((p) => p.level === 'building'); }
-function siteView(s, bearing = siteAngle().bearing) {
-  const { ix } = tree();
-  const one = buildingsUnder(ix, s.id).length <= 1;
-  return { ...SITE_VIEW, pitch: above === s.id ? 0 : siteAngle().pitch, bearing, zoom: SITE_VIEW.zoom + (one ? ONE_ZOOM : 0) };
-}
-const quiet = (n) => ['', 'healthy'].includes(heardOf(n.id) || '');
-function siteTree(s, sites, state = { open: openBuildings, item: openItem, folds: openFolds }, side = {}, view = siteView(s, facing)) {
-  const { ix, where } = tree();
-  const core = siteCore(ix, where, A.DATA?.nodes, A.DATA?.routes, s.id, sites, asked());
-  const split = coreGroups(ix, where, core.items, s.id);
-  const { host, via, back, placed } = hungFrom(A.DATA, state.item, new Set(core.items.map((n) => n.id)));
-  const home = (split.groups || []).find((g) => host && g.items.some((n) => n.id === host))?.id;
-  if (home && spread === 'all') state.open.add(home);
-  const watch = watchNow();
-  const loud = (n) => !quiet(n) || n.asked || Boolean(watch?.has(n.id)) || kevNodes().has(n.id);
-  const fold = (list, ring) => foldRing(list, { ...state.folds, ring, vh: innerHeight, keep: host, loud, alone: (n) => loud(n) || n.id === host });
-  split.loose = fold(split.loose, s.id);
-  for (const g of split.groups || []) g.items = fold(g.items, g.id);
-  const ringed = new Set([...split.loose, ...(split.groups || []).flatMap((g) => g.items)].map((n) => n.id));
-  const hangs = hungIn(A.DATA, state.item, spread, { placed, shut: Boolean(home) && !state.open.has(home), ringed }), services = hangs.list;
-  const blocks = blocksOf(ix, s), by = (of) => Object.fromEntries(blocks.map((f) => [f.properties.id, of(f)]));
-  const { lay, frame } = treeFitted(s, split, { open: state.open, item: host, via, services, heads: by(blockHead),
-    roofs: by((f) => f.properties.height), names: by((f) => f.properties.name) }, innerWidth, innerHeight, side, view);
-  return { core, split, services, hangs, by: back, lay, frame };
-}
-const asked = () => devicesShown(Object.keys(SHOWN_LAYERS).filter((id) => document.body.classList.contains(`show-${id}`)));
-function watchNow() {
-  return document.body.classList.contains('decoys-on') ? watchNodes() : null;
-}
-function siteKev(ix, where, siteId) {
-  for (const id of kevNodes()) if (under(ix, where.get(id), siteId)) return true;
-  return false;
-}
-function buildingKev(buildingId) {
-  if (!kevNodes().size) return false;
-  const { ix, where } = tree();
-  for (const id of kevNodes()) if (under(ix, where.get(id), buildingId)) return true;
-  return false;
-}
-function netHues() {
-  return new Map((A.DATA?.zones || []).filter((z) => z && z.id).map((z) => [z.id, z.net_hue || z.hue || '']));
-}
 const HOLD_MS = 8000;
 let heldAt = '', heldSince = 0, holdTick = 0;
 function holdTree() {
@@ -257,89 +170,6 @@ function holdTree() {
   if (Date.now() - heldSince > HOLD_MS) return false;
   if (!holdTick) holdTick = setTimeout(() => { holdTick = 0; paint(); }, 150);
   return true;
-}
-function coreSpec(sites, nets) {
-  if (!ground || !atSite || unfolded !== atSite) return null;
-  const s = sites.find((x) => x.id === atSite);
-  if (!s || s.implied) return null;
-  const card = cardHere && A.cardOpen?.() ? $('card') : null;
-  const side = {};
-  if (card && card.offsetWidth) {
-    if (card.classList.contains('card-left')) side.left = card.offsetLeft + card.offsetWidth + 16;
-    else side.right = innerWidth - card.offsetLeft + 16;
-  }
-  const nodes = new Map((A.DATA?.nodes || []).filter((n) => n && n.id).map((n) => [n.id, n]));
-  const boxId = inside || (above === s.id ? s.id : '');
-  if (boxId) {
-    const { ix, where } = tree();
-    const blocks = blocksOf(ix, s);
-    const box = blocks.find((f) => f.properties.id === boxId);
-    if (box) {
-      const core = siteCore(ix, where, A.DATA?.nodes, A.DATA?.routes, s.id, sites, asked());
-      const { items: held, inner } = buildingItems(ix, where, A.DATA?.nodes, A.DATA?.routes, boxId, core.items);
-      const spots = box.shape ? spotsInShape(box.shape, held.length) : spotsInBox(box.geometry.coordinates[0], held.length);
-      const at = new Map(held.map((n, i) => [n.id, spots[i]]));
-      const laid = (spread && splitView) || { zoom: ground.boxZoom() }, out = hangAbove(A.DATA, held, at, { item: openItem, spread, ...laid, vw: innerWidth, vh: innerHeight, side });
-      sayHung(out.hung, out.back);
-      return {
-        items: [...held.map((n) => ({ key: `n:${n.id}`, kind: 'item', id: n.id, name: n.name, at: at.get(n.id), dev: devOf(n.device || ''),
-          what: String(n.device || nodes.get(n.id)?.role || '').replace(/-/g, ' ') })), ...out.items].map((n) => {
-          if (n.kind === 'service') return { ...n, dot: '' };
-          const st = heardOf(n.id); return { ...n, open: openItem === n.id, plain: true, press: hostFloor(n.id) ? 'for its floor plan' : '',
-            state: st || '', watch: watchNow()?.get(n.id)?.voice || '', kev: kevNodes().has(n.id),
-            dot: st && DOT[st] ? `<span class="svc-health ${DOT[st]}"></span>` : '' };
-        }),
-        stems: out.stems.map(([a, b]) => ({ a, b, hue: netHues().get(nodes.get(a.slice(2))?.zone) || '' })), zoom: laid.zoom,
-        inner: linksShown() ? hostWires(inner, routeInk(A.DATA?.nodes, netHues(), heardOf, netFocus())) : [],
-        wan: linksShown() ? wanWires(waysFromAbove(s, sites, core, at, netHues(), A.DATA?.nodes), nets, s.id, { fan: true, heard: heardOf, zone: netFocus() }) : [],
-        frame: null, site: s.id, flat: boxId,
-        quiet: blocks.map((f) => f.properties.id),
-        box: box.geometry.coordinates[0],
-      };
-    }
-  }
-  const { core, split, services, hangs, by, lay, frame } = siteTree(s, sites, undefined, side);
-  sayHung(hangs, by);
-  const say = (g) => {
-    const n = g.items.reduce((sum, x) => sum + (x.folds?.length || 1), 0);
-    return n ? `${n} core ${n === 1 ? 'device' : 'devices'}` : 'no core device';
-  };
-  const svc = new Map(services.map((x) => [x.key, x]));
-  const hues = netHues();
-  const wans = wanWires(waysOut(sites, core, split, lay, hues, A.DATA?.nodes), nets, s.id, { fan: linksShown(), heard: heardOf, zone: netFocus() });
-  const watch = watchNow(), round = (key) => (above === s.id ? undefined : lay.off[key]);
-  const rung = new Map([...split.loose, ...(split.groups || []).flatMap((g) => g.items)].map((n) => [n.id, n]));
-  return {
-    items: lay.nodes.map((n) => {
-      if (n.kind === 'building') {
-        const g = split.groups.find((x) => x.id === n.id);
-        return { key: n.key, kind: 'building', id: n.id, name: n.name, at: lay.at[n.key], open: openBuildings.has(n.id),
-          what: say(g), dot: '', state: placeState(tree(), A.DATA?.nodes, n.id, heardOf), kev: buildingKev(n.id) };
-      }
-      if (n.kind === 'service') {
-        return { key: n.key, kind: 'service', id: n.id, name: n.name, at: lay.at[n.key], what: svc.get(n.id)?.what || 'service', dot: '', round: round(n.key) };
-      }
-      const fold = rung.get(n.id);
-      if (fold?.folds) return { ...foldMark(fold, { heard: heardOf, kev: kevNodes(), watch, above: Boolean(fold.far) && aboveShows(tree(), A.DATA?.nodes, s.id, core.items, fold.folds) }), key: n.key, at: lay.at[n.key], round: round(n.key) };
-      const st = heardOf(n.id);
-      const it = core.items.find((x) => x.id === n.id);
-      return { key: n.key, kind: 'item', id: n.id, name: n.name, at: lay.at[n.key], round: round(n.key), open: openItem === n.id,
-        state: st || '', watch: watch?.get(n.id)?.voice || '', kev: kevNodes().has(n.id), dev: devOf(it?.device || ''),
-        what: svc.get(n.id)?.what || String(it?.device || nodes.get(n.id)?.role || '').replace(/-/g, ' '),
-        dot: st && DOT[st] ? `<span class="svc-health ${DOT[st]}"></span>` : '' };
-    }),
-    stems: lay.stems.map(([a, b]) => ({ a, b, hue: a.startsWith('n:') ? hues.get(nodes.get(a.slice(2))?.zone) || '' : '' })),
-    hoops: above === s.id ? [] : lay.hoops, hub: lay.hub, site: s.id, flat: above === s.id ? 'all' : '', zoom: lay.zoom,
-    inner: above === s.id && linksShown() ? wiresAmong(core.inner, split, lay, routeInk(A.DATA?.nodes, hues, heardOf, netFocus())) : [],
-    reach: document.body.classList.contains('show-wifi') ? wifiReach(s, core, split, blocksOf(tree().ix, s)) : [],
-    wan: above === s.id && !linksShown() ? [] : wans,
-    frame: above === s.id ? null : frame,
-    why: [openItem, spread, [...openFolds.shown], [...openFolds.pages], [...openBuildings], facing, side, innerWidth, innerHeight],
-  };
-}
-function siteFrame(s, sites) {
-  if (s.implied) return null;
-  return siteTree(s, sites, { open: new Set(), item: '', folds: noFolds() }, {}, siteView(s)).frame;
 }
 function pressTree(kind, id) {
   if (kind === 'building') { if (inside === id) buildingAgain(); else enterBuilding(id); return; }
@@ -427,17 +257,7 @@ function startGround() {
       out: () => goBack(),
       turn: (on) => dressColumn(on),
       turned: (bearing) => { facing = bearing; if (atSite && unfolded === atSite) paint(); },
-      real: (hits) => {
-        let changed = false;
-        for (const h of hits) {
-          const had = found.get(h.id);
-          if (h.shape) {
-            if (had?.key !== h.key || had.shape.id !== h.shape.id) { found.set(h.id, { key: h.key, shape: h.shape }); changed = true; }
-            else if (String(had.shape.kin || '') !== String(h.shape.kin || '')) { found.set(h.id, { key: h.key, shape: { ...had.shape, kin: h.shape.kin } }); changed = true; }
-          } else if (had) { found.delete(h.id); changed = true; }
-        }
-        if (changed) { keepFound(); boxed = ''; paint(); }
-      },
+      real: (hits) => { if (takeFound(hits)) { boxed = ''; paint(); } },
     },
   }).then((g) => {
     if (!g) { groundFailed = true; paint(); return; }
@@ -453,52 +273,6 @@ function startGround() {
 
 let fanned = '';
 let unfolded = '';
-function fanFor(site, style = '') {
-  const { ix, where, via } = tree();
-  const { items, more } = headlineOf(ix, where, A.DATA?.nodes, site.id, via);
-  const rows = items.map((n) => {
-    const st = stateOf(n.id);
-    const dot = dotFor(st) || '<span class="wm-fan-dot" aria-hidden="true"></span>';
-    return `<button type="button" class="wm-fan-item" data-fan-node="${esc(n.id)}">${dot}` +
-      `<span class="wm-fan-name">${esc(n.name || n.id)}</span>` +
-      `<span class="wm-fan-what">${esc(String(n.device || n.role || '').replace(/-/g, ' '))}</span></button>`;
-  }).join('');
-  return `<div class="wm-fan" role="group" aria-label="${esc(`${site.name}: what it shows first`)}"${style}>` +
-    (rows || '<p class="wm-fan-none">No gateway is charted here yet.</p>') +
-    (more ? `<span class="wm-fan-more">and ${more} more</span>` : '') +
-    `<button type="button" class="wm-fan-open" data-open-site="${esc(site.id)}">Open ${esc(site.name)} ›</button></div>`;
-}
-
-function emptySiteNote(sites) {
-  const here = ground?.at() || fanned;
-  const s = here ? sites.find((x) => x.id === here && !x.implied && !x.count) : null;
-  if (!s) return '';
-  const { count } = looseToSite(A.DATA, s.id);
-  if (!count) return '';
-  const them = count === 1 ? '1 host on this map stands' : `${count} hosts on this map stand`;
-  const act = mayEditMap()
-    ? ` <button type="button" class="wm-fan-open wm-put" data-put-site="${esc(s.id)}">Put ${count === 1 ? 'it' : 'them'} at ${esc(s.name)} ›</button>`
-    : ' Someone who may edit the map can put them at a site.';
-  return `<p class="wm-note wm-note-empty">${esc(s.name)} holds no hosts: ${them} in no premise, ` +
-    `and with more than one site Atlas does not guess which holds them.${act}</p>`;
-}
-async function putAtSite(btn) {
-  const id = btn.dataset.putSite;
-  const site = (A.DATA?.premises || []).find((p) => p && p.id === id);
-  if (!site || !looseToSite(A.DATA, id).ops.length) return;
-  btn.disabled = true;
-  try {
-    const Editor = await editor();
-    await Editor.load();
-    const fresh = looseToSite(Editor.data, id);
-    if (!fresh.ops.length) { paint(); return; }
-    await Editor.apply(fresh.ops, `${fresh.count} ${fresh.count === 1 ? 'host' : 'hosts'} in no premise put at ${site.name || id} (3D map)`);
-    A.showToast?.(`${fresh.count} ${fresh.count === 1 ? 'host stands' : 'hosts stand'} at ${site.name || id} now.`);
-  } catch (err) {
-    A.showToast?.(`Not saved: ${err.message || err}`);
-    btn.disabled = false;
-  }
-}
 
 let painting = false, paintAgain = false;
 let paintCapped = false;
@@ -613,7 +387,7 @@ function paintOnce() {
   if (retell && ground) { retell = false; toldStop = ''; tellStop(); }
   const nets = netBundles(ix, where, A.DATA, sites, heardOf), joined = linksShown() && !fromAbove() ? nets.bundles : [];
   showNetKey('world', linkKey({ shown: linksShown(), globe: atGlobeStop(), at: ground?.at(), floor: fromAbove() ? inside || ground.at() : '', nets, joined, ix, where, nodes: A.DATA?.nodes, zones: A.DATA?.zones, routes: A.DATA?.routes, heard: heardOf }));
-  const emptyNote = emptySiteNote(sites);
+  const emptyNote = emptySiteNote(sites, ground?.at() || fanned);
   const linkLines = joined.map((l) => {
     const a = at.get(l.a), b = at.get(l.b);
     return a && b ? `<line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}"/>` : '';
@@ -640,7 +414,7 @@ function paintOnce() {
       return { ...s, what: what.join(' · '), say: `${s.name}: ${what.join(', ')}.${tagSentence(s.id, A.signalsFeed)} Press to go down to it.`,
         watch: s.implied ? '' : siteWatch(watch, ix, where, s.id),
         kev: !s.implied && siteKev(ix, where, s.id),
-        direct: Boolean(s.implied), blocks: s.implied ? [] : blocksOf(ix, s), frame: siteFrame(s, sites) };
+        direct: Boolean(s.implied), blocks: s.implied ? [] : blocksOf(ix, s), frame: siteFrame(s, sites, above) };
     }), siteBounds(sites), { globe, top: topStop(), asking: tableDue && !wantSite && !inside && spreadKm(sites) < ONE_COUNTRY_KM });
     if (wantSite) {
       const to = wantSite; wantSite = '';
@@ -651,7 +425,8 @@ function paintOnce() {
       inside = ''; boxed = '';
     }
     const waited = Boolean(atSite) && heldAt === atSite;
-    const spec = holdTree() ? null : coreSpec(sites, nets);
+    const spec = holdTree() ? null : coreSpec(sites, nets, { ground, atSite, unfolded, cardHere, inside, above, facing, splitView,
+      openItem, openBuildings, openFolds, spread, linksShown, sayHung });
     ground.core(spec, pressTree, { still: waited });
     if (inside && spec?.box && boxed !== inside) { boxed = inside; ground.toBox(spec.box); }
     drawLinks({ ground, layer, globe, atGlobe: atGlobeStop, repaint: paint, focus: netFocus, event: NET_FOCUS, net: { ...nets, bundles: spec ? joined.filter((b) => b.a !== atSite && b.b !== atSite) : joined } });
@@ -670,7 +445,7 @@ layer?.addEventListener('click', (e) => {
   const open = e.target.closest('[data-open-site]');
   if (open) { openPremise(open.dataset.openSite); return; }
   const put = e.target.closest('[data-put-site]');
-  if (put) { putAtSite(put); return; }
+  if (put) { putAtSite(put, paint); return; }
   const site = e.target.closest('[data-site]');
   if (site?.dataset.site === HOME_SITE) { enterHome(); return; }
   if (site) {
@@ -785,159 +560,8 @@ addEventListener('atlas:world-rotate', () => {
   if (!ground || layer.hidden) return;
   ground.turn();
 });
-const foot = { pick: $('med-foot-pick'), draw: $('med-foot-draw'), turn: $('med-foot-turn'), deg: $('med-foot-deg'),
-  wide: $('med-foot-w'), deep: $('med-foot-d'),
-  save: $('med-foot-save'), clear: $('med-foot-clear'), say: $('med-foot-say') };
-let footBox = null, footOff = null, footFor = '', footDrag = null;
-const FOOT_SAY = 'Pick a building and draw its box on the street map. Then drag the box to move it, set its width and depth, and turn it to lie along the real one. A box whose middle is on a building the street map knows lights that building in its place.';
-const FOOT_MIN = 1, FOOT_MAX = 2000;
-const showFoot = () => ground?.draft(footBox ? footprintRing(footBox) : null);
-const footSec = foot.pick?.closest('.sp-sec');
-const footKind = $('med-box-kind');
-const footTools = $('med-foot-tools');
-const footOut = () => document.body.classList.contains('editor-open') && Boolean(footSec) &&
-  !footSec.classList.contains('closed') && footKind?.value === 'building';
-footSec?.querySelector('.sp-sub')?.addEventListener('click', () => setTimeout(paintFoot, 0));
-addEventListener('atlas:box-kind', () => paintFoot());
-function footBuildings() {
-  const { ix } = tree();
-  return atSite ? (ix.children.get(atSite) || []).filter((p) => p.level === 'building') : [];
-}
-function paintFoot() {
-  if (!foot.pick) return;
-  const may = mayEditMap();
-  const list = !layer.hidden && ground ? footBuildings() : [];
-  const ready = may && list.length > 0;
-  if (footTools) footTools.hidden = !ready;
-  if (footFor !== atSite) { footFor = atSite; footBox = null; footOff?.(); footOff = null; ground?.draft(null); }
-  const had = foot.pick.value;
-  foot.pick.innerHTML = list.map((b) => `<option value="${esc(b.id)}">${esc(b.name || b.id)}</option>`).join('');
-  if (list.some((b) => b.id === had)) foot.pick.value = had;
-  const chosen = list.find((b) => b.id === foot.pick.value);
-  if (!footBox && chosen && footprintOf(chosen)) footBox = footprintOf(chosen);
-  foot.pick.disabled = !ready;
-  foot.draw.disabled = !ready;
-  foot.turn.disabled = !ready || !footBox;
-  foot.save.disabled = !ready || !footBox;
-  foot.clear.disabled = !ready || !chosen || !footprintOf(chosen);
-  foot.turn.value = String(Math.round(footBox?.turn || 0));
-  foot.deg.textContent = `${foot.turn.value}°`;
-  for (const [el, v] of [[foot.wide, footBox?.w], [foot.deep, footBox?.d]]) {
-    if (!el) continue;
-    el.disabled = !ready || !footBox;
-    if (document.activeElement !== el) el.value = footBox ? String(Math.round(v * 10) / 10) : '';
-  }
-  const editing = ready && footOut();
-  if (!footOff) ground?.draft(editing && footBox ? footprintRing(footBox) : null);
-  if (ground && !footDrag) {
-    const held = () => footBox && !footOff && footOut();
-    footDrag = ground.dragBox(() => (held() ? footprintRing(footBox) : null), (dLon, dLat) => {
-      footBox = { ...footBox, lon: footBox.lon + dLon, lat: footBox.lat + dLat };
-      showFoot();
-    });
-  }
-  foot.say.textContent = !may ? 'Off here: it needs an admin, on an Atlas that takes changes.'
-    : layer.hidden || !ground ? 'Building boxes are drawn on the world map\'s street view, which is not up now.'
-      : !atSite ? 'On the world map, press a site to go down to it. Then pick one of its buildings here and draw its box.'
-        : !list.length ? 'This site has no building yet. Add one under Premises.'
-          : FOOT_SAY;
-}
-foot.pick?.addEventListener('change', () => { footBox = null; ground?.draft(null); paintFoot(); });
-foot.draw?.addEventListener('click', () => {
-  if (!ground || foot.draw.disabled) return;
-  footOff?.();
-  foot.say.textContent = 'Drag from one corner of the building to the opposite one.';
-  footOff = ground.drawBox((a, b) => {
-    footOff = null;
-    footBox = a && b ? boxFromCorners(a, b) : footBox;
-    paintFoot();
-    foot.turn.focus({ preventScroll: true });
-  });
-});
-foot.turn?.addEventListener('input', () => {
-  if (!footBox) return;
-  footBox = { ...footBox, turn: Number(foot.turn.value) || 0 };
-  foot.deg.textContent = `${foot.turn.value}°`;
-  showFoot();
-});
-for (const [el, key] of [[foot.wide, 'w'], [foot.deep, 'd']]) {
-  el?.addEventListener('input', () => {
-    const v = Number(el.value);
-    if (!footBox || !Number.isFinite(v) || v < FOOT_MIN || v > FOOT_MAX) return;
-    footBox = { ...footBox, [key]: v };
-    showFoot();
-  });
-  el?.addEventListener('change', paintFoot);
-}
-async function saveFoot(body, said) {
-  const id = foot.pick.value;
-  if (!id) return;
-  foot.save.disabled = true; foot.clear.disabled = true;
-  try {
-    const Editor = await editor();
-    await Editor.load();
-    await Editor.apply([{ op: 'upsert', section: 'premises', id, body }], `${said} (MAP EDITOR)`);
-    footBox = null;
-    ground?.draft(null);
-    A.showToast?.(said.replace(/^./, (c) => c.toUpperCase()) + '.');
-  } catch (err) {
-    foot.say.textContent = `Not saved: ${err.message || err}`;
-  } finally {
-    paintFoot();
-  }
-}
-foot.save?.addEventListener('click', () => { if (footBox) saveFoot(footprintFields(footBox), 'the building\'s box is saved'); });
-foot.clear?.addEventListener('click', () => saveFoot(
-  { foot_lat: null, foot_lon: null, foot_w: null, foot_d: null, foot_turn: null }, 'the building\'s box is removed'));
-addEventListener('atlas:map-editor-state', paintFoot);
+const { paintFoot, paintPick, picking, dropPick } = siteTools({ layer, now: () => ({ ground, atSite }), ringAgain });
 
-const pick = { row: $('med-pick'), go: $('med-pick-go'), say: $('med-pick-say') };
-let pickOff = null;
-const PICK_SAY = 'Pick the building, then press your building on the street map: the site stands on it, and that building is lit in its place, at its own size. Escape calls it off.';
-function pickSite() {
-  const { ix, where } = tree();
-  const sites = ix.size ? worldSites(ix, where, A.DATA?.nodes, heardOf) : [];
-  return sites.find((s) => s.id === atSite) || (sites.length === 1 ? sites[0] : null);
-}
-function paintPick() {
-  if (!pick.row || !pick.go || !pick.say) return;
-  const show = mayEditMap() && Boolean(ground) && !layer.hidden && document.body.dataset.worldTiles === '1';
-  pick.row.hidden = !show;
-  pick.say.hidden = !show;
-  if (!show) { pickOff?.(); pickOff = null; return; }
-  if (pickOff || pick.say.dataset.busy) return;
-  const s = pickSite();
-  pick.go.disabled = !s;
-  pick.say.textContent = s ? PICK_SAY : 'On the world map, press a site to go down to it, then pick its building here.';
-}
-pick.go?.addEventListener('click', () => {
-  const s = pickSite();
-  if (!ground || !s || pick.go.disabled) return;
-  pickOff?.();
-  pick.go.disabled = true;
-  pick.say.textContent = `Press ${s.name}'s building on the street map. Escape calls it off.`;
-  pickOff = ground.pickBuilding([s.lon, s.lat], async (pt) => {
-    pickOff = null;
-    if (!pt) { paintPick(); return; }
-    const body = { lat: Math.round(pt[1] * 1e6) / 1e6, lon: Math.round(pt[0] * 1e6) / 1e6 };
-    pick.say.dataset.busy = '1';
-    pick.say.textContent = 'Standing the site on it…';
-    try {
-      const Editor = await editor();
-      await Editor.load();
-      await Editor.apply([{ op: 'upsert', section: 'premises', id: s.id, body }], `${s.name} stood on its building (MAP EDITOR)`);
-      A.showToast?.(`${s.name} stands on its building now.`);
-      delete pick.say.dataset.busy;
-      if (ground) ringAgain(s.id);
-      paintPick();
-    } catch (err) {
-      delete pick.say.dataset.busy;
-      pick.say.textContent = `Not saved: ${err.message || err}`;
-      pick.go.disabled = false;
-    }
-  }, () => { pick.say.textContent = 'That is bare ground. Press a building, or Escape to call it off.'; });
-});
-addEventListener('atlas:map-editor-state', paintPick);
 addEventListener('atlas:ground-seen', () => { paint(); A.measureWorld?.(); });
 
 addEventListener('atlas:top', () => {
@@ -971,12 +595,10 @@ if (A.DATA) paint();
 
 addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || !document.body.classList.contains('world-open')) return;
-  if (pickOff) {
+  if (picking()) {
     e.preventDefault();
     e.stopImmediatePropagation();
-    pickOff();
-    pickOff = null;
-    paintPick();
+    dropPick();
     return;
   }
   if (A.sceneOpen || A.cardOpen?.() || document.getElementById('palette')?.classList.contains('open')

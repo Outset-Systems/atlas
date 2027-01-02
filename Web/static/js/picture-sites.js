@@ -7,7 +7,7 @@ import { hueAt, lineNear, turner } from './link-fade.js';
 import { lookFor } from './worldmap-wires.js';
 import { NET_FOCUS, netFocus, showNetKey } from './net-key.js';
 import { openOnWorld, openPremise, premiseScope } from './premises.js';
-import { siteWhat } from './worldmap.js';
+import { siteWhat } from './worldmap-core.js';
 import { siteFloor, toFloor } from './blueprint.js';
 import { heardOf } from './unheard.js';
 import { TAGS_CHANGED, dressLabel, labelSize, placeLabels, tagHTML, tagSentence } from './upstream-tags.js';

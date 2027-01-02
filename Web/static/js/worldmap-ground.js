@@ -1,16 +1,17 @@
 
 import { A, REDUCED, esc } from './config.js'; import { dressLabel, labelSize, placeLabels, tagHTML } from './upstream-tags.js';
-import { frameBoxOk, frameView, frameWheeledToTop, globeMargin, globeView, swayAmplitude, swayLon, SWAY_PERIOD_S } from './worldmap-model.js'; import { BLOCK_MAX_M, SITE_VIEW, blockHead, blockUnsure, findBuildings, inRing, ownFilters, reachRing, tilesNeeded } from './worldmap-site.js';
+import { frameBoxOk, frameView, frameWheeledToTop, globeMargin, globeView, swayAmplitude, swayLon, SWAY_PERIOD_S } from './worldmap-model.js'; import { SITE_VIEW, blockHead, reachRing } from './worldmap-site.js';
 import { refocus, standName } from './worldmap-ring.js';
 import { standTree } from './worldmap-stand.js'; import { boxPad } from './worldmap-tree.js';
 import { siteAngle } from './worldmap-angle.js';
-import { linksOn, postMarks, wireLayers } from './worldmap-links.js';
+import { linksOn, postMarks } from './worldmap-links.js';
 import { crownLine, standWans } from './worldmap-wans.js';
 import { restWheel, wheeledOut } from './worldmap-wheel.js';
-import { dayOf, farTones, reInk, token } from './worldmap-ink.js';
+import { dayOf } from './worldmap-ink.js';
+import { globeInks, styleFor } from './worldmap-style.js';
+import { buildingsOn } from './worldmap-buildings.js';
 
 const BASE = new URL('./vendor/maplibre/', import.meta.url).href;
-const PICK_ZOOM = 18;
 let lib = null;
 
 async function library() {
@@ -37,115 +38,14 @@ function tileReader() {
   });
 }
 
-function styleFor(tilesUrl, overture = false) {
-  const abyss = token('--abyss', '#0D0B07'), surface = token('--surface', '#16120D');
-  const raised = token('--surface-2', '#1E1912'), line = token('--ink-line', '#3A342A');
-  const soft = token('--ink-soft', '#57503F'), gilt = token('--gilt', '#C9A554');
-  const style = {
-    version: 8,
-    sources: {
-      own: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
-      links: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
-      draft: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
-      reach: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
-    },
-    layers: [{ id: 'ground', type: 'background', paint: { 'background-color': abyss } }],
-    light: { anchor: 'viewport', color: '#ffffff', intensity: 0.35, position: [1.2, 210, 40] },
-  };
-  if (tilesUrl) {
-    style.sources.world = { type: 'vector', url: `pmtiles://${tilesUrl}`,
-      attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' +
-        (overture ? ' · buildings © <a href="https://overturemaps.org/">Overture Maps Foundation</a>' : '') };
-    style.layers.push(
-      { id: 'earth', type: 'fill', source: 'world', 'source-layer': 'earth', paint: { 'fill-color': surface } },
-      { id: 'water', type: 'fill', source: 'world', 'source-layer': 'water', paint: { 'fill-color': abyss } },
-      { id: 'roads', type: 'line', source: 'world', 'source-layer': 'roads',
-        paint: { 'line-color': line, 'line-width': ['interpolate', ['linear'], ['zoom'], 8, 0.4, 14, 1.2, 17, 5] } },
-      { id: 'buildings', type: 'fill-extrusion', source: 'world', 'source-layer': 'buildings', minzoom: 13,
-        paint: { 'fill-extrusion-color': raised, 'fill-extrusion-opacity': 0.92,
-          'fill-extrusion-height': ['coalesce', ['get', 'height'], 7],
-          'fill-extrusion-base': ['coalesce', ['get', 'min_height'], 0] } },
-    );
-  }
-  style.layers.push(
-    { id: 'own', type: 'fill-extrusion', source: 'own', minzoom: 12,
-      paint: { 'fill-extrusion-color': soft, 'fill-extrusion-opacity': 0.95,
-        'fill-extrusion-height': ['get', 'height'], 'fill-extrusion-base': 0,
-        'fill-extrusion-vertical-gradient': true } },
-    { id: 'own-edge', type: 'line', source: 'own', minzoom: 12, paint: { 'line-color': gilt, 'line-width': 1.5 } },
-    { id: 'own-cap', type: 'fill-extrusion', source: 'own', minzoom: 12, layout: { visibility: 'none' },
-      paint: { 'fill-extrusion-color': gilt, 'fill-extrusion-opacity': 0.32,
-        'fill-extrusion-base': ['get', 'height'], 'fill-extrusion-height': ['+', ['get', 'height'], 0.4] } },
-    ...(tilesUrl ? [
-      { id: 'own-real', type: 'fill-extrusion', source: 'world', 'source-layer': 'buildings', minzoom: 13, filter: realFilter([]),
-        paint: { 'fill-extrusion-color': soft, 'fill-extrusion-opacity': 0.95,
-          'fill-extrusion-height': ['coalesce', ['get', 'height'], 7],
-          'fill-extrusion-base': ['coalesce', ['get', 'min_height'], 0],
-          'fill-extrusion-vertical-gradient': true } },
-      { id: 'own-real-edge', type: 'line', source: 'world', 'source-layer': 'buildings', minzoom: 13, filter: realFilter([]),
-        paint: { 'line-color': gilt, 'line-width': 1.5 } },
-      { id: 'own-real-cap', type: 'fill-extrusion', source: 'world', 'source-layer': 'buildings', minzoom: 13, filter: realFilter([]),
-        layout: { visibility: 'none' },
-        paint: { 'fill-extrusion-color': gilt, 'fill-extrusion-opacity': 0.32,
-          'fill-extrusion-base': ['coalesce', ['get', 'height'], 7],
-          'fill-extrusion-height': ['+', ['coalesce', ['get', 'height'], 7], 0.4] } },
-    ] : []),
-    { id: 'reach-fill', type: 'fill', source: 'reach', paint: { 'fill-color': token('--tone-info', '#7FB0C4'), 'fill-opacity': 0.16 } },
-    { id: 'reach-edge', type: 'line', source: 'reach', paint: { 'line-color': token('--tone-info', '#7FB0C4'), 'line-width': 1.4, 'line-opacity': 0.8, 'line-dasharray': [3, 2] } },
-    { id: 'draft-fill', type: 'fill', source: 'draft', paint: { 'fill-color': gilt, 'fill-opacity': 0.22 } },
-    { id: 'draft-edge', type: 'line', source: 'draft', paint: { 'line-color': gilt, 'line-width': 2 } },
-    ...wireLayers('links', token),
-  );
-  if (tilesUrl) {
-    const dim = token('--text-dim', '#9A8F78');
-    const text = { 'text-color': dim, 'text-halo-color': abyss, 'text-halo-width': 1.4 };
-    style.layers.push(
-      { id: 'road-names', type: 'symbol', source: 'world', 'source-layer': 'roads', minzoom: 14,
-        filter: ['has', 'name'],
-        layout: { 'symbol-placement': 'line', 'text-field': ['get', 'name'], 'text-font': [LABEL_FACE],
-          'text-size': ['interpolate', ['linear'], ['zoom'], 14, 10, 17, 13], 'symbol-spacing': 320,
-          'text-max-angle': 35 },
-        paint: text },
-      { id: 'place-names', type: 'symbol', source: 'world', 'source-layer': 'places',
-        filter: ['has', 'name'],
-        layout: { 'text-field': ['get', 'name'], 'text-font': [LABEL_FACE], 'text-transform': 'uppercase',
-          'text-letter-spacing': 0.16, 'text-size': ['interpolate', ['linear'], ['zoom'], 4, 10, 15, 13],
-          'text-max-width': 8, 'symbol-sort-key': ['coalesce', ['get', 'min_zoom'], 20] },
-        paint: text },
-    );
-  }
-  return style;
-}
-
 const STATES = new Set(['healthy', 'degraded', 'down', 'maintenance', 'unheard']);
 
-const realFilter = (ids) => ['in', ['id'], ['literal', ids]];
-
-const LABEL_FACE = 'Alegreya Sans';
-
 const { zoom: SITE_ZOOM } = SITE_VIEW;
-
-
-const GRATICULE = (() => {
-  const run = (from, to) => Array.from({ length: (to - from) / 5 + 1 }, (_, i) => from + i * 5);
-  const meridians = run(-180, 150).filter((lon) => lon % 30 === 0).map((lon) => run(-90, 90).map((lat) => [lon, lat]));
-  const parallels = [-60, -30, 0, 30, 60].map((lat) => run(-180, 180).map((lon) => [lon, lat]));
-  return { type: 'FeatureCollection', features: [...meridians, ...parallels].map((line) => (
-    { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: line } })) };
-})();
-
-function tint(colour, a) {
-  const m = /^#([0-9a-f]{6})$/i.exec(colour);
-  if (!m) return colour;
-  const n = parseInt(m[1], 16);
-  return `rgba(${n >> 16}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
-}
 
 const SWAY_REST_MS = 20000;
 const SWAY_STEP_MS = 33;
 
 const FRAME_MAX_ZOOM = 7;
-const NEAR_PAST = 0.5, NEAR_FULL = 1.2, GLOBE_ZOOM_GUESS = 2.3;
 
 const chromePad = (w, h) => ({ top: Math.min(170, h * 0.25), bottom: Math.min(120, h * 0.18),
   left: Math.min(160, w * 0.15), right: Math.min(300, w * 0.28) });
@@ -222,12 +122,6 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
   let blind = false;
   const move = (opts) => (REDUCED ? map.jumpTo(opts) : map.flyTo({ ...opts, duration: 1100, essential: true }));
 
-  function looked(id) {
-    const s = sites.find((x) => x.id === id);
-    const picked = (s?.blocks || []).filter((f) => f.properties.pick);
-    return !tilesUrl || !picked.length || sought.has(id) || far.has(id) || picked.every((f) => f.properties.real != null);
-  }
-
   function room() {
     const w = host.clientWidth, h = host.clientHeight;
     const canvas = map.getCanvas();
@@ -239,117 +133,11 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
     return { w, h };
   }
 
-  let globeWanted = false, globeOn = false, globeAdded = false, globeStop = false, globeZoom = null;
-  let globeFramed = null;
+  let globeWanted = false, globeStop = false, globeZoom = null;
   let globeFloored = false;
   let frameAt = '', frameBox = null;
-  const GLOBE_LAYERS = ['land', 'coast', 'states-far', 'states', 'borders', 'graticule'];
-  const fade = (top) => (tilesUrl ? ['interpolate', ['linear'], ['zoom'], 7, top, 10, 0] : top);
-  const meet = (far, near) => (tilesUrl ? ['interpolate', ['linear'], ['zoom'], 7, far, 10, near] : far);
-  const STATE_ALPHA = 0.65;
-  function stateFade(nearSet) {
-    const to = Math.min(6.5, (globeFramed ?? GLOBE_ZOOM_GUESS) + NEAR_FULL);
-    const from = Math.min(to - 0.1, (globeFramed ?? GLOBE_ZOOM_GUESS) + NEAR_PAST);
-    if (!nearSet) return ['interpolate', ['linear'], ['zoom'], from, STATE_ALPHA, to, 0];
-    return ['interpolate', ['linear'], ['zoom'], from, 0, to, STATE_ALPHA, ...(tilesUrl ? [7, STATE_ALPHA, 10, 0] : [])];
-  }
-  function stateFades() {
-    if (map.getLayer('states-far')) map.setPaintProperty('states-far', 'line-opacity', stateFade(false));
-    if (map.getLayer('states')) map.setPaintProperty('states', 'line-opacity', stateFade(true));
-  }
-  function readInk() {
-    const abyss = token('--abyss', '#0D0B07'), surface = token('--surface', '#16120D');
-    const raised = token('--surface-2', '#1E1912'), line = token('--ink-line', '#3A342A');
-    const soft = token('--ink-soft', '#57503F'), far = farTones(abyss, surface, raised);
-    return { abyss, line, soft, sea: meet(far.sea, abyss), land: meet(far.land, surface) };
-  }
-  function addGlobeLayers() {
-    globeInk = readInk();
-    const { line, soft } = globeInk;
-    const below = tilesUrl && map.getLayer('earth') ? 'earth' : 'own';
-    if (landUrl) map.addSource('land', { type: 'geojson', data: landUrl });
-    if (bordersUrl) map.addSource('borders', { type: 'geojson', data: bordersUrl });
-    if (statesFarUrl) map.addSource('states-far', { type: 'geojson', data: statesFarUrl });
-    map.addSource('graticule', { type: 'geojson', data: GRATICULE });
-    const layers = [
-      ...(landUrl ? [
-        { id: 'land', type: 'fill', source: 'land', paint: { 'fill-color': globeInk.land } },
-        { id: 'coast', type: 'line', source: 'land', paint: { 'line-color': soft, 'line-width': 0.8, 'line-opacity': fade(1) } },
-      ] : []),
-      ...(statesFarUrl ? [
-        { id: 'states-far', type: 'line', source: 'states-far', paint: { 'line-color': line, 'line-width': 0.5,
-          'line-opacity': stateFade(false) } },
-      ] : []),
-      ...(bordersUrl ? [
-        { id: 'borders', type: 'line', source: 'borders', paint: { 'line-color': soft, 'line-opacity': fade(1),
-          'line-width': ['interpolate', ['linear'], ['zoom'], 1, 1, 4, 1.8] } },
-      ] : []),
-      { id: 'graticule', type: 'line', source: 'graticule', paint: { 'line-color': line, 'line-width': 0.4,
-        'line-opacity': ['interpolate', ['linear'], ['zoom'], 7, 0.6, 10, 0] } },
-    ];
-    for (const l of layers) map.addLayer(l, below);
-  }
-  let globeInk = null;
-  function inkGlobe() {
-    globeInk = readInk();
-    const ink = globeInk;
-    if (map.getLayer('land')) map.setPaintProperty('land', 'fill-color', ink.land);
-    if (map.getLayer('coast')) map.setPaintProperty('coast', 'line-color', ink.soft);
-    if (map.getLayer('borders')) map.setPaintProperty('borders', 'line-color', ink.soft);
-    for (const id of ['states-far', 'states', 'graticule']) if (map.getLayer(id)) map.setPaintProperty(id, 'line-color', ink.line);
-    map.setPaintProperty('ground', 'background-color', ink.sea);
-    map.setSky(skyFor());
-    tilesUnder(true);
-  }
-  function skyFor() {
-    const dim = token('--text-dim', '#8A8069');
-    const far = (c) => ['interpolate', ['linear'], ['zoom'], 4, c, 6, 'transparent'];
-    return { 'sky-color': far(tint(dim, 0.28)), 'horizon-color': far(tint(dim, 0.42)), 'fog-color': 'transparent',
-      'fog-ground-blend': 1, 'atmosphere-blend': 0 };
-  }
-  const TILE_FADE = { earth: 'fill-opacity', water: 'fill-opacity', roads: 'line-opacity', 'place-names': 'text-opacity' };
-  const TILE_TONE = { earth: 'land', water: 'sea' };
-  let tileInk = null;
-  function tilesUnder(on) {
-    for (const [id, prop] of Object.entries(TILE_FADE)) {
-      if (map.getLayer(id)) map.setPaintProperty(id, prop, on ? ['interpolate', ['linear'], ['zoom'], 7, 0, 10, 1] : undefined);
-    }
-    if (!tilesUrl || (!on && !tileInk)) return;
-    tileInk ??= Object.fromEntries(Object.keys(TILE_TONE).map((id) => [id, map.getPaintProperty(id, 'fill-color')]));
-    for (const [id, ink] of Object.entries(TILE_TONE)) {
-      if (map.getLayer(id)) map.setPaintProperty(id, 'fill-color', on ? globeInk[ink] : tileInk[id]);
-    }
-  }
-  function setGlobe(on) {
-    on = Boolean(on);
-    if (on === globeOn) return;
-    globeOn = on;
-    if (on && !globeAdded) { addGlobeLayers(); globeAdded = true; }
-    else if (on) inkGlobe();
-    map.setProjection({ type: on ? 'globe' : 'mercator' });
-    for (const id of GLOBE_LAYERS) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
-    if (on) map.setPaintProperty('ground', 'background-color', globeInk.sea);
-    else reInk(map, dayOf(styleFor(tilesUrl, overture)));
-    map.setSky(on ? skyFor() : undefined);
-    tilesUnder(on);
-    host.classList.toggle('wm-globe-on', on);
-    if (!on) { globeStop = false; frameAt = ''; frameBox = null; host.classList.remove('wm-globe'); stopSway(); clearNames(); }
-  }
-  const schemeWatch = typeof MutationObserver === 'function' ? new MutationObserver(() => { reInk(map, dayOf(styleFor(tilesUrl, overture))); tileInk = null; if (globeOn) inkGlobe(); }) : null;
-  schemeWatch?.observe(document.documentElement, { attributes: true, attributeFilter: ['data-scheme'] });
-  let nearAdded = false;
-  function addNearStates() {
-    if (nearAdded || !statesUrl || !globeOn) return;
-    nearAdded = true;
-    map.addSource('states', { type: 'geojson', data: statesUrl });
-    const layer = { id: 'states', type: 'line', source: 'states',
-      paint: { 'line-width': 0.7, 'line-opacity': stateFade(true),
-        'line-color': globeInk.line } };
-    const under = ['borders', 'graticule'].find((id) => map.getLayer(id)) || (tilesUrl && map.getLayer('earth') ? 'earth' : 'own');
-    map.addLayer(layer, under);
-  }
-  const nearFrom = () => (globeFramed ?? GLOBE_ZOOM_GUESS) + NEAR_PAST;
-  map.on('zoom', () => { if (globeOn && !nearAdded && map.getZoom() > nearFrom()) addNearStates(); });
+  const { setGlobe, addNearStates, framedAt, schemeWatch, globeOn } = globeInks(map, host, { tilesUrl, overture, landUrl, bordersUrl, statesFarUrl, statesUrl,
+    off: () => { globeStop = false; frameAt = ''; frameBox = null; host.classList.remove('wm-globe'); stopSway(); clearNames(); } });
 
   let swayFrame = 0, swayLast = 0, swayRest = 0, swayFrom = 0, swayPhase = 0;
   let swayA = 0, swayLon0 = 0, swayLat0 = 0;
@@ -449,7 +237,7 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
     const { w, h } = room();
     const view = globeView(sites, w, h);
     globeStop = true; globeZoom = lat0(view.zoom, view.center[1]);
-    if (globeFramed !== view.zoom) { globeFramed = view.zoom; stateFades(); }
+    framedAt(view);
     swayA = swayAmplitude(view.margin); swayLon0 = view.center[0]; swayLat0 = view.center[1];
     host.classList.add('wm-globe');
     stopSway();
@@ -494,7 +282,7 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
   }
 
   function toFrame(box, key, jump = false) {
-    if (!globeOn || !key || typeof key !== 'string' || !frameBoxOk(box)) return;
+    if (!globeOn() || !key || typeof key !== 'string' || !frameBoxOk(box)) return;
     flownAt = performance.now();
     at = '';
     frameKey = '';
@@ -560,105 +348,8 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
     shade();
   }
 
-  const deep = tilesUrl ? map.getSource('world')?.maxzoom ?? 15 : 0;
-  if (tilesUrl) {
-    for (const id of ['own-real', 'own-real-edge', 'own-real-cap']) map.setLayerZoomRange(id, deep, 24);
-    const own = ownFilters();
-    for (const id of ['own', 'own-edge']) map.setFilter(id, own.box);
-    map.setFilter('own-cap', own.cap);
-  }
-  let picking = false;
-  let tilted = null;
-  const dress = () => {
-    if (picking) return;
-    const now = map.getPitch() > 8;
-    if (now === tilted) return;
-    tilted = now;
-    for (const id of ['own-edge', 'own-real-edge']) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', now ? 'none' : 'visible');
-    for (const id of ['own-cap', 'own-real-cap']) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', now ? 'visible' : 'none');
-  };
-  dress();
-  for (const ev of ['pitch', 'moveend', 'idle']) map.on(ev, dress);
-  let realOf = new Map(), realKey = null;
-  const sought = new Map();
-  const far = new Set();
-  const picksOf = (s) => JSON.stringify((s.blocks || []).map((f) => [f.properties.id, f.properties.pick || null]));
-  const nearEnough = () => map.getZoom() >= deep;
-  function paintOwn() {
-    const blocks = sites.flatMap((s) => s.blocks || []);
-    const close = nearEnough();
-    const waiting = (f) => Boolean(tilesUrl) && f.properties.pick && (f.properties.site === at || close) &&
-      !sought.has(f.properties.site) && !far.has(f.properties.site);
-    map.getSource('own')?.setData({ type: 'FeatureCollection',
-      features: blocks.filter((f) => f.properties.real != null || !waiting(f)).map((f) => ({
-        type: 'Feature', geometry: f.far || f.geometry,
-        properties: { id: f.properties.id, site: f.properties.site, name: f.properties.name, height: f.properties.height,
-          ...(f.properties.real != null ? { real: true } : {}),
-          ...(blockUnsure(f, { tiles: tilesUrl, sought, far }) ? { unsure: true } : {}) } })) });
-    realOf = new Map(blocks.filter((f) => f.properties.real != null)
-      .flatMap((f) => [f.properties.real, ...(f.shape?.kin || [])].map((id) => [id, f.properties])));
-    const ids = [...realOf.keys()];
-    const key = JSON.stringify(ids);
-    if (!tilesUrl || key === realKey) return;
-    realKey = key;
-    map.setFilter('own-real', realFilter(ids));
-    map.setFilter('own-real-edge', realFilter(ids));
-    map.setFilter('own-real-cap', realFilter(ids));
-    map.setFilter('buildings', ['any', ['<', ['zoom'], deep], ['!', realFilter(ids)]]);
-  }
-  function seekReal(settled = false) {
-    if (!tilesUrl || !nearEnough()) return;
-    const view = map.getBounds();
-    const due = sites.filter((s) => (s.blocks || []).some((f) => f.properties.pick) &&
-      sought.get(s.id) !== picksOf(s) && (s.id === at || view.contains([s.lon, s.lat])));
-    if (!due.length) return;
-    const outer = (g) => (g.type === 'Polygon' ? [g.coordinates[0]] : g.type === 'MultiPolygon' ? g.coordinates.map((p) => p[0]) : []);
-    const feats = map.querySourceFeatures('world', { sourceLayer: 'buildings' }).filter((f) => f.id != null);
-    const top = Math.max(...feats.map((f) => f._z ?? deep));
-    const deepest = feats.filter((f) => (f._z ?? top) === top);
-    const inHand = new Set(deepest.filter((f) => f._x != null).map((f) => `${f._x}/${f._y}`));
-    if (!settled && (top !== deep || !inHand.size)) return;
-    const pieces = deepest.map((f) => ({ id: f.id, polys: outer(f.geometry), height: f.properties?.height }));
-    const hits = [];
-    let seen = false;
-    for (const s of due) {
-      const mine = findBuildings(pieces, s.blocks);
-      if (!settled && ![...tilesNeeded(s.blocks, mine, deep)].every((t) => inHand.has(t))) continue;
-      hits.push(...mine);
-      sought.set(s.id, picksOf(s));
-      seen = true;
-    }
-    if (hits.length) on.real?.(hits);
-    if (seen) paintOwn();
-  }
-  let lookSoon = false;
-  map.on('sourcedata', (e) => {
-    const c = e.tile?.tileID?.canonical;
-    if (!tilesUrl || e.sourceId !== 'world' || !c || c.z !== deep || lookSoon) return;
-    const t = `${c.x}/${c.y}`;
-    const near = (s) => tilesNeeded((s.blocks || []).map((f) => ({ properties: { ...f.properties, near: BLOCK_MAX_M } })), [], deep).has(t);
-    if (!sites.some((s) => sought.get(s.id) !== picksOf(s) && near(s))) return;
-    lookSoon = true;
-    queueMicrotask(() => { lookSoon = false; seekReal(); });
-  });
-  let wasClose = null;
-  map.on('zoom', () => { if (tilesUrl && nearEnough() !== wasClose) { wasClose = nearEnough(); paintOwn(); } });
-  map.on('idle', () => {
-    seekReal(true);
-    if (tilesUrl && at && !sought.has(at) && !far.has(at) && map.getZoom() < deep) { far.add(at); paintOwn(); }
-  });
-
-  const pressBlock = (p, e) => {
-    e.originalEvent?.stopPropagation();
-    if (picking) return;
-    if (at === p.site) on.open?.(p.id); else toSite(p.site);
-  };
-  map.on('click', 'own', (e) => { const f = e.features?.[0]; if (f) pressBlock(f.properties, e); });
-  for (const id of ['own', ...(tilesUrl ? ['own-real'] : [])]) {
-    map.on('mouseenter', id, () => { if (!picking) map.getCanvas().style.cursor = 'pointer'; });
-    map.on('mouseleave', id, () => { if (!picking) map.getCanvas().style.cursor = ''; });
-  }
-  if (tilesUrl) map.on('click', 'own-real', (e) => { const p = realOf.get(e.features?.[0]?.id); if (p) pressBlock(p, e); });
+  const { looked, paintOwn, picking, drawing, hands } = buildingsOn(map, host, { tilesUrl, on, toSite, setTurning,
+    now: () => ({ sites, at, turning }) });
   map.on('movestart', (e) => { if (e.originalEvent) handed = true; });
   map.on('moveend', () => { if (!turnFrom && coreMarks.some((mk) => mk.wanLine)) standWans(map, coreMarks); });
   map.on('moveend', () => {
@@ -670,7 +361,7 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
     try { on.turned?.(Math.round(b * 10) / 10); } finally { byTurn = false; }
   });
 
-  let turning = false, turnFrom = null, drawing = false;
+  let turning = false, turnFrom = null;
   const canvasBox = map.getCanvasContainer();
   canvasBox.addEventListener('pointerdown', (e) => {
     if (!turning || e.ctrlKey || (e.pointerType === 'mouse' && e.button !== 0)) return;
@@ -725,13 +416,13 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
   });
   host.addEventListener('mousedown', (e) => { if (e.detail > 1 && performance.now() - flownAt < 600) e.stopPropagation(); }, true);
   map.on('dblclick', (e) => {
-    if (drawing || turning || e.originalEvent?.target !== map.getCanvas()) return;
+    if (drawing() || turning || e.originalEvent?.target !== map.getCanvas()) return;
     if (performance.now() - flownAt < 600 || (atWide() && on.lands?.())) return;
     map.easeTo({ zoom: map.getZoom() + (e.originalEvent.shiftKey ? -1 : 1), around: e.lngLat,
       duration: REDUCED ? 0 : 300, essential: true });
   });
   map.on('click', (e) => {
-    if (!on.land || !atWide() || picking || drawing || turning || e.originalEvent?.target !== map.getCanvas()) return;
+    if (!on.land || !atWide() || picking() || drawing() || turning || e.originalEvent?.target !== map.getCanvas()) return;
     if (e.originalEvent.detail > 1) return;
     const back = map.project(e.lngLat);
     if (!(Math.hypot(back.x - e.point.x, back.y - e.point.y) <= 3)) return;
@@ -760,7 +451,7 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
     angle: () => ({ pitch: map.getPitch(), bearing: map.getBearing() }),
     zoomBy(dir) { ownAt = performance.now(); map.easeTo({ zoom: map.getZoom() + (dir > 0 ? 1 : -1), duration: REDUCED ? 0 : 300, essential: true }); },
     shown(id, on) { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'); },
-    turn(want = !turning) { if (!drawing) setTurning(want); return turning; },
+    turn(want = !turning) { if (!drawing()) setTurning(want); return turning; },
     atGlobe,
     update(list, nextBounds, { globe = false, top = null, asking = false } = {}) {
       const moved = JSON.stringify(nextBounds) !== JSON.stringify(bounds);
@@ -810,101 +501,7 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
       paintOwn();
       if (atWide()) nameGlobe();
     },
-    draft(ring) {
-      map.getSource('draft')?.setData({ type: 'FeatureCollection',
-        features: ring ? [{ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [ring] } }] : [] });
-    },
-    drawBox(done) {
-      if (turning) setTurning(false);
-      drawing = true;
-      map.easeTo({ pitch: 0, bearing: 0, duration: REDUCED ? 0 : 500 });
-      map.dragPan.disable();
-      const canvas = map.getCanvas();
-      canvas.style.cursor = 'crosshair';
-      let from = null, last = null;
-      const ring = (a, b) => [[a[0], a[1]], [b[0], a[1]], [b[0], b[1]], [a[0], b[1]], [a[0], a[1]]];
-      const down = (e) => { from = [e.lngLat.lng, e.lngLat.lat]; last = from; e.preventDefault(); };
-      const move = (e) => { if (from) { last = [e.lngLat.lng, e.lngLat.lat]; this.draft(ring(from, last)); } };
-      const stop = () => {
-        map.off('mousedown', down); map.off('mousemove', move); map.off('mouseup', up);
-        removeEventListener('mouseup', away);
-        map.dragPan.enable();
-        drawing = false;
-        canvas.style.cursor = '';
-      };
-      const finish = (b) => {
-        const a = from;
-        stop();
-        from = null;
-        if (a && b && (a[0] !== b[0] || a[1] !== b[1])) done(a, b); else { this.draft(null); done(null, null); }
-      };
-      const up = (e) => finish([e.lngLat.lng, e.lngLat.lat]);
-      const away = () => { if (from) finish(last); };
-      map.on('mousedown', down); map.on('mousemove', move); map.on('mouseup', up);
-      addEventListener('mouseup', away);
-      return () => { stop(); this.draft(null); };
-    },
-    pickBuilding(center, done, missed) {
-      if (!tilesUrl) { done(null); return () => {}; }
-      if (turning) setTurning(false);
-      picking = true;
-      map.easeTo({ ...(center ? { center } : {}), zoom: Math.max(map.getZoom(), PICK_ZOOM),
-        pitch: 0, bearing: 0, duration: REDUCED ? 0 : 500 });
-      const canvas = map.getCanvas();
-      canvas.style.cursor = 'crosshair';
-      host.classList.add('wm-picking');
-      const was = new Map();
-      const set = (id, on) => {
-        if (!map.getLayer(id)) return;
-        was.set(id, map.getLayoutProperty(id, 'visibility') || 'visible');
-        map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
-      };
-      for (const id of ['own', 'own-edge', 'own-cap']) set(id, false);
-      set('buildings', true);
-      const stop = () => {
-        if (!picking) return;
-        map.off('click', press);
-        for (const [id, v] of was) map.setLayoutProperty(id, 'visibility', v);
-        host.classList.remove('wm-picking');
-        canvas.style.cursor = '';
-        picking = false;
-        tilted = null;
-        dress();
-      };
-      const press = (e) => {
-        e.originalEvent?.stopPropagation();
-        const layers = ['buildings', 'own-real'].filter((id) => map.getLayer(id));
-        if (!map.queryRenderedFeatures(e.point, { layers }).length) { missed?.(); return; }
-        stop();
-        done([e.lngLat.lng, e.lngLat.lat]);
-      };
-      map.on('click', press);
-      return stop;
-    },
-    dragBox(ring, moved) {
-      let at = null;
-      const canvas = map.getCanvas();
-      const down = (e) => {
-        const poly = drawing || turning ? null : ring();
-        if (!poly || !inRing([e.lngLat.lng, e.lngLat.lat], poly)) return;
-        at = e.lngLat;
-        e.preventDefault();
-        canvas.style.cursor = 'move';
-      };
-      const move = (e) => {
-        if (!at) return;
-        moved(e.lngLat.lng - at.lng, e.lngLat.lat - at.lat);
-        at = e.lngLat;
-      };
-      const up = () => { if (at) { at = null; canvas.style.cursor = ''; } };
-      map.on('mousedown', down); map.on('mousemove', move); map.on('mouseup', up);
-      addEventListener('mouseup', up);
-      return () => {
-        map.off('mousedown', down); map.off('mousemove', move); map.off('mouseup', up);
-        removeEventListener('mouseup', up);
-        up();
-      };
-    },
+    ...hands,
     core(spec, pick, { still = false } = {}) {
       const key = spec ? JSON.stringify(spec) : '';
       if (key === coreKey) return;
