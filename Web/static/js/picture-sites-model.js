@@ -8,7 +8,7 @@ export function pictureMarks(geo, sites, links) {
     const at = geoSpot(geo, s.lat, s.lon);
     if (!at) continue;
     marks.push({ id: s.id, x: at.x, y: at.y, name: s.name || s.id, what: s.what || '',
-      worst: s.worst || '', kind: s.kind === 'datacenter' ? 'datacenter' : '' });
+      worst: s.worst || '', health: s.health || '', kind: s.kind === 'datacenter' ? 'datacenter' : '' });
   }
   const at = new Map(marks.map((m) => [m.id, { x: m.x, y: m.y }]));
   const lines = [];

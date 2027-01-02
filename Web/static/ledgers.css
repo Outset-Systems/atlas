@@ -203,7 +203,7 @@
 
 .mk.s-degraded { --mk-hue: var(--sem-warn); --mk-glow: rgba(250,189,47,0.45); }
 .mk.s-down     { --mk-hue: var(--sem-down); --mk-glow: rgba(var(--down-rgb),0.5); }
-.mk.s-down .mk-ring { animation: alarm-throb 1.05s ease-out infinite; border-width: 2px; }
+.mk.s-down .mk-ring { border-color: var(--sem-down); animation: alarm-throb 1.05s ease-out infinite; border-width: 2px; }
 .mk.s-down .mk-core { animation: core-throb 1.05s ease-in-out infinite; box-shadow: 0 0 11px var(--sem-down), 0 0 28px rgba(var(--down-rgb),0.8); }
 @keyframes alarm-throb { 0% { transform: scale(0.5); opacity: 1; } 55% { transform: scale(2); opacity: 0; } 100% { transform: scale(2); opacity: 0; } }
 @keyframes core-throb { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.35); } }

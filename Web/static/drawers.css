@@ -15,8 +15,7 @@ body.constellation #overlay .territory-tag { opacity: 0.12; }
   filter: none;
 }
 #overlay.net-on path.route {
-  opacity: 0.85;
-  filter: drop-shadow(0 0 5px var(--route-hue, rgba(var(--gilt-rgb), 0.5)));
+  opacity: 0.85;   
 }
 .route-wan, .route-edge { stroke-width: 2; opacity: 0; }
 .route-edge { stroke-width: 1.8; }
@@ -29,7 +28,7 @@ body.constellation #overlay .territory-tag { opacity: 0.12; }
 .mk.mk-planned .mk-dot { opacity: 0.6; }
 .mk.mk-planned .mk-ring { border-style: dashed; animation: none; }
 .mk.mk-planned .mk-label { opacity: 0.7; font-style: italic; }
-#overlay.net-on path.route-alarm { stroke-width: 3.4; filter: drop-shadow(0 0 8px var(--route-hue)); animation: route-throb 1.4s ease-in-out infinite; }
+#overlay.net-on path.route-alarm { stroke-width: 3.2; stroke-dasharray: 9 7; animation: route-throb 1.4s ease-in-out infinite; }   
 @keyframes route-throb { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
 
 #overlay.net-on.reach-mode path.route { opacity: 0.12; }

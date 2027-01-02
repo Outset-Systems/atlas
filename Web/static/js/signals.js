@@ -36,7 +36,7 @@ let last = {};
 function wearUnheard(mk) {
   if (mk.classList.contains('s-unmanaged') || !isUnheard(mk.dataset.id)) return;
   mk.classList.add(STATE_CLASS.unheard);
-  mk.style.setProperty('--mk-hue', stateHue('unheard'));
+  mk.style.setProperty('--mk-hue', 'var(--sem-slumber)');
   mk.style.setProperty('--mk-glow', 'transparent');
   mk.title = unheardTitle(mk.dataset.id);
 }
@@ -55,11 +55,8 @@ A.paintServiceHealth = function paintServiceHealth(rootEl) {
   }
 };
 
-function apply(feed) {
-  A.signalsFeed = feed;
-  setUnheard(unheardNow({ feed, last }));
-  last = lastHeard(feed, last);
-  dispatchEvent(new CustomEvent('atlas:feed'));
+function paintMarks() {
+  const feed = A.signalsFeed;
   const nodes = feed?.nodes || {};
   const unmanaged = new Set(Array.isArray(feed?.unmanaged) ? feed.unmanaged : []);
 
@@ -69,20 +66,31 @@ function apply(feed) {
     mk.classList.toggle('s-unmanaged', unmanaged.has(mk.dataset.id));
     mk.title = '';
     if (!info || !info.state || info.state === 'healthy') {
-      restoreBase(mk);
+      restoreBase(mk, info?.state);
       wearUnheard(mk);
       continue;
     }
+    mk.classList.remove('s-up');
     const cls = STATE_CLASS[info.state];
     if (cls) mk.classList.add(cls);
-    const sh = stateHue(info.state) || mk.dataset.hue;
+    const sh = STATE_VAR[info.state] ? `var(${STATE_VAR[info.state]})` : stateHue(info.state);
     mk.style.setProperty('--mk-hue', sh);
-    mk.style.setProperty('--mk-glow', sh + '66');
+    mk.style.setProperty('--mk-glow', `color-mix(in srgb, ${sh} 40%, transparent)`);
     if (info.state === 'down' && info.cause) {
       if (!upstreamOf(info.cause)) mk.classList.add(CAUSED_CLASS);
       mk.title = `behind ${causeName(info.cause, A.DATA)}`;
     }
   }
+}
+addEventListener('atlas:marks', () => { if (A.signalsFeed) paintMarks(); else for (const mk of markersEl().children) wearUnheard(mk); });
+
+function apply(feed) {
+  A.signalsFeed = feed;
+  setUnheard(unheardNow({ feed, last }));
+  last = lastHeard(feed, last);
+  dispatchEvent(new CustomEvent('atlas:feed'));
+  paintMarks();
+  const nodes = feed?.nodes || {};
   const charted = (A.DATA?.nodes || []).filter((n) => !n.off_map);
   const { dark, caused, darkIds: [first] } = tally(charted.map((n) => n.id), nodes);
 
@@ -132,9 +140,11 @@ driftNote?.addEventListener('click', () => {
   if (l.hidden) wakeDrift();
 });
 
-function restoreBase(mk) {
-  mk.style.setProperty('--mk-hue', mk.dataset.hue);
-  mk.style.setProperty('--mk-glow', mk.dataset.hue + '55');
+function restoreBase(mk, state = '') {
+  const token = state === 'healthy' ? '--mark-up' : '--sem-slumber';
+  mk.classList.toggle('s-up', state === 'healthy');
+  mk.style.setProperty('--mk-hue', `var(${token})`);
+  mk.style.setProperty('--mk-glow', state === 'healthy' ? `color-mix(in srgb, var(${token}) 33%, transparent)` : 'transparent');
 }
 
 function goStatic(note, feed = null) {

@@ -4,7 +4,7 @@ import { frameBoxOk, frameView, frameWheeledToTop, globeMargin, globeView, swayA
 import { refocus, standName } from './worldmap-ring.js';
 import { standTree } from './worldmap-stand.js'; import { boxPad } from './worldmap-tree.js';
 import { siteAngle } from './worldmap-angle.js';
-import { linkFeatures, linkLayers, postMarks } from './worldmap-links.js';
+import { linkFeatures, postMarks, wireLayers } from './worldmap-links.js';
 import { crownLine, standWans } from './worldmap-wans.js';
 import { restWheel, wheeledOut } from './worldmap-wheel.js';
 import { dayOf, farTones, reInk, token } from './worldmap-ink.js';
@@ -94,7 +94,7 @@ function styleFor(tilesUrl, overture = false) {
     { id: 'reach-edge', type: 'line', source: 'reach', paint: { 'line-color': token('--tone-info', '#7FB0C4'), 'line-width': 1.4, 'line-opacity': 0.8, 'line-dasharray': [3, 2] } },
     { id: 'draft-fill', type: 'fill', source: 'draft', paint: { 'fill-color': gilt, 'fill-opacity': 0.22 } },
     { id: 'draft-edge', type: 'line', source: 'draft', paint: { 'line-color': gilt, 'line-width': 2 } },
-    ...linkLayers(gilt, abyss),
+    ...wireLayers('links', token),
   );
   if (tilesUrl) {
     const dim = token('--text-dim', '#9A8F78');
@@ -787,7 +787,7 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
         }
         const el = mk.getElement();
         const covered = el.classList.contains('maplibregl-marker-covered');
-        el.className = `wm-site wm-pin${s.worst ? ` wm-${s.worst}` : ''}${s.kind === 'datacenter' ? ' wm-dc' : ''}${s.id === at ? ' wm-here' : ''}`;
+        el.className = `wm-site wm-pin${s.health ? ` wm-${s.health}` : ''}${s.kind === 'datacenter' ? ' wm-dc' : ''}${s.id === at ? ' wm-here' : ''}`; el.dataset.pin = s.id;
         if (covered) el.classList.add('maplibregl-marker-covered');
         el.title = s.address || s.name;
         if (s.watch) el.dataset.watch = s.watch; else delete el.dataset.watch;
@@ -942,7 +942,7 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
         ...spec.items.map((n) => {
           if (n.kind === 'building') {
             const el = document.createElement('div');
-            el.className = `wm-core wm-core-building${n.open ? ' wm-core-open' : ''}`;
+            el.className = `wm-core wm-core-building${n.open ? ' wm-core-open' : ''}${STATES.has(n.state) ? ` wm-is-${n.state}` : ''}`;
             el.dataset.key = n.key;
             if (n.kev) el.dataset.kev = '1';
             el.innerHTML = `<button type="button" class="wm-core-mark" aria-expanded="${Boolean(n.open)}" ` +
@@ -971,7 +971,7 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
         }),
         ...spec.wan.map((w) => {
           const el = document.createElement('span');
-          el.className = 'wm-wan'; el.textContent = w.label;
+          el.className = `wm-wan wm-wan-${w.kind || 'way'}`; el.textContent = w.label;
           el.style.visibility = 'hidden';
           return new m.Marker({ element: el, anchor: 'center' }).setLngLat(w.at).addTo(map);
         }),
@@ -982,8 +982,8 @@ export async function mountGround(host, { tilesUrl = '', overture = false, landU
       const rest = () => setTimeout(settle, tree.left());
       if (map.isMoving()) map.once('moveend', rest); else rest();
     },
-    links(net, globe) {
-      map.getSource('links')?.setData({ type: 'FeatureCollection', features: linkFeatures(net.ends, net.bundles, globe) });
+    links(net, globe, look) {
+      map.getSource('links')?.setData({ type: 'FeatureCollection', features: linkFeatures(net.ends, net.bundles, globe, look) });
       posts(net.hosts);
     },
     resize() {

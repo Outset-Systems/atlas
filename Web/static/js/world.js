@@ -2,7 +2,7 @@
 import { STATIC, A, CFG, REDUCED, $, esc, zoneById, nodeById, FALLBACK_HUE } from './config.js';
 import { placeLabels } from './label-model.js';
 import { applyOverrides, onStyleArt, dragOnMap, keepSpot } from './places.js';
-import { buildRoutes, buildTerritories } from './roads.js';
+import { buildRoutes, buildTerritories, routeBaseHue } from './roads.js';
 import { ringZoom } from './constellation.js';
 import { groundHasNoSky } from './worldmap-model.js';
 import { inVoid, inTheSky } from './world-model.js';
@@ -267,8 +267,9 @@ function buildMarkers() {
     mk.dataset.hue = hue;
     mk.style.left = n.x + '%';
     mk.style.top = n.y + '%';
-    mk.style.setProperty('--mk-hue', hue);
-    mk.style.setProperty('--mk-glow', hue + '55');
+    mk.style.setProperty('--mk-net', routeBaseHue(n));
+    mk.style.setProperty('--mk-hue', 'var(--sem-slumber)');
+    mk.style.setProperty('--mk-glow', 'transparent');
     mk.style.setProperty('--breathe-delay', (i * 0.35 % CFG.BREATHE_S).toFixed(2) + 's');
     mk.innerHTML = `
       <div class="mk-dot">
@@ -351,6 +352,7 @@ A.buildWorld = function buildWorld() {
   buildTerritories();
   buildRoutes();
   buildMarkers();
+  dispatchEvent(new CustomEvent('atlas:marks'));
   updateZoneLabelFade();
 };
 

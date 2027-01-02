@@ -34,6 +34,21 @@ function wire(a, b, others) {
 }
 const circle = (c, r) => `M${xy({ x: c.x - r, y: c.y })}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
 const inkOf = (h, or) => (/^#[0-9a-f]{3,8}$/i.test(h || '') ? `color-mix(in lab, ${h} ${100 - DEEPER * 100}%, var(--map-ink, ${h}))` : or);
+const STEP = 4;
+const TOKENS = { site: '--net-site', core: '--net-core', way: '--net-way' };
+const toneInk = (tone) => (tone === 'down' ? 'var(--sem-down)'
+  : `color-mix(in lab, var(${TOKENS[tone] || TOKENS.way}) ${100 - DEEPER * 100}%, var(--map-ink, var(${TOKENS[tone] || TOKENS.way})))`);
+export function aside([a, b], off) {
+  if (!off) return [a, b];
+  const len = Math.hypot(b.x - a.x, b.y - a.y) || 1, x = (-(b.y - a.y) / len) * off, y = ((b.x - a.x) / len) * off;
+  return [{ x: a.x + x, y: a.y + y }, { x: b.x + x, y: b.y + y }];
+}
+export function wanStroke(wire) {
+  const look = wire.part === 'net' ? `stroke:${inkOf(wire.hue, toneInk('site'))};stroke-width:2.4`
+    : wire.part === 'trunk' ? `stroke:${toneInk(wire.tone)};stroke-width:2.2`
+      : `stroke:${toneInk(wire.tone)};stroke-width:${wire.tone === 'down' ? 2.6 : 1.8};stroke-dasharray:5 6`;
+  return `${look};stroke-opacity:${wire.faint ? 0.2 : 0.9}`;
+}
 
 export function standTree(map, still = false) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -95,13 +110,20 @@ export function standTree(map, still = false) {
     for (const h of spec.hoops || []) ring(() => circle(seen(h.at), h.r * ringScale(map.getZoom(), spec.zoom)), (e) => e);
     for (const pts of glide?.hoops || []) ring(() => `M${pts.map((q) => xy(seen(q))).join('L')}Z`, (e) => Math.max(0, 1 - 1.5 * e));
     const pair = (at, a, b) => (at.has(a) && at.has(b) ? seg(at.get(a), at.get(b)) : '');
-    if (spec.inner?.length) add('stroke:var(--map-dim, var(--text-dim));stroke-width:1.6;stroke-opacity:0.95', (at) => {
-      const e = through(), all = e < 1 ? [] : [...at];
-      return spec.inner.map(([a, b]) => (at.has(a) && at.has(b) ? wire(at.get(a), at.get(b), all.filter(([k]) => k !== a && k !== b).map(([, p]) => p)) : '')).join('');
-    }, (e) => e);
+    for (const l of spec.inner || []) {
+      add(`stroke:${l.down ? 'var(--sem-down)' : inkOf(l.hue, 'var(--map-dim, var(--text-dim))')};stroke-width:${l.down ? 2.6 : 1.8};stroke-opacity:${l.faint ? 0.12 : 0.9}${l.down ? ';stroke-dasharray:7 6' : ''}`, (at) => {
+        if (!at.has(l.a) || !at.has(l.b)) return '';
+        const e = through(), all = e < 1 ? [] : [...at];
+        return wire(at.get(l.a), at.get(l.b), all.filter(([k]) => k !== l.a && k !== l.b).map(([, p]) => p));
+      }, (e) => e);
+    }
     if (spec.flat && spec.stems?.length) add('stroke:var(--map-halo, #000);stroke-width:5;stroke-opacity:0.6', (at) => spec.stems.map((s) => pair(at, s.a, s.b)).join(''));
     for (const s of spec.stems || []) add(`stroke:${inkOf(s.hue, 'var(--map-dim, var(--text-dim))')};stroke-width:2.4;stroke-dasharray:0 5.3`, (at) => pair(at, s.a, s.b));
-    for (const w of spec.wan || []) add(`stroke:${inkOf(w.hue, 'var(--map-gilt, var(--gilt))')};stroke-width:2;stroke-opacity:${spec.flat ? 0.45 : 0.85};stroke-dasharray:4 5`, (at) => seg(...ends(w, at)), (e) => e);
+    for (const w of spec.wan || []) {
+      const { n, wires } = w.draw || { n: 1, wires: [{ part: 'dash', tone: 'way' }] };
+      if (n > 1) add(`stroke:var(--map-halo, #000);stroke-width:${n * STEP + 2};stroke-opacity:0.5`, (at) => seg(...ends(w, at)), (e) => e);
+      for (const x of wires) add(wanStroke(x), (at) => seg(...aside(ends(w, at), (x.off || 0) * STEP)), (e) => e);
+    }
   }
 
   return {

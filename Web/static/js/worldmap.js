@@ -9,10 +9,10 @@ import {
   HOME_SITE, degreeLabel, fitSites, frameBoxOk, globeApplies, groundSeen, impliedSite, labelSides, siteBounds, sitesWithout, spreadKm, worldSites,
 } from './worldmap-model.js';
 import { SITE_VIEW, blockHead, boxFromCorners, buildingItems, coreGroups, footprintFields, footprintOf, footprintRing, realBlocks, siteBlocks, siteCore, spotsInBox, spotsInShape } from './worldmap-site.js';
-import { aboveShows, hangAbove, linesAmong, treeFitted, waysFromAbove, waysOut, wifiReach } from './worldmap-tree.js';
+import { aboveShows, hangAbove, treeFitted, waysFromAbove, waysOut, wifiReach, wiresAmong } from './worldmap-tree.js';
 import { foldMark, foldPress, foldRing, noFolds, siteWatch, splitPress } from './worldmap-ring.js';
 import { hungFrom, hungIn } from './worldmap-hearts.js';
-import { netBundles } from './site-nets-model.js'; import { showNetKey } from './net-key.js';
+import { netBundles } from './site-nets-model.js'; import { NET_FOCUS, netFocus, showNetKey } from './net-key.js'; import { drawLinks, hostWires, linkKey, placeState, routeInk, wanWires } from './worldmap-wires.js';
 import { siteAngle, tiltButton } from './worldmap-angle.js';
 import { dressCard, linger } from './worldmap-fades.js';
 import { crownLine } from './worldmap-wans.js';
@@ -258,7 +258,7 @@ function holdTree() {
   if (!holdTick) holdTick = setTimeout(() => { holdTick = 0; paint(); }, 150);
   return true;
 }
-function coreSpec(sites) {
+function coreSpec(sites, nets) {
   if (!ground || !atSite || unfolded !== atSite) return null;
   const s = sites.find((x) => x.id === atSite);
   if (!s || s.implied) return null;
@@ -290,8 +290,8 @@ function coreSpec(sites) {
             dot: st && DOT[st] ? `<span class="svc-health ${DOT[st]}"></span>` : '' };
         }),
         stems: out.stems.map(([a, b]) => ({ a, b, hue: netHues().get(nodes.get(a.slice(2))?.zone) || '' })), zoom: laid.zoom,
-        inner: linksShown() ? inner.map((pair) => pair.map((id) => `n:${id}`)) : [],
-        wan: linksShown() ? waysFromAbove(s, sites, core, at, netHues(), A.DATA?.nodes) : [],
+        inner: linksShown() ? hostWires(inner, routeInk(A.DATA?.nodes, netHues(), heardOf, netFocus())) : [],
+        wan: linksShown() ? wanWires(waysFromAbove(s, sites, core, at, netHues(), A.DATA?.nodes), nets, s.id, { fan: true, heard: heardOf, zone: netFocus() }) : [],
         frame: null, site: s.id, flat: boxId,
         quiet: blocks.map((f) => f.properties.id),
         box: box.geometry.coordinates[0],
@@ -306,7 +306,7 @@ function coreSpec(sites) {
   };
   const svc = new Map(services.map((x) => [x.key, x]));
   const hues = netHues();
-  const wans = waysOut(sites, core, split, lay, hues, A.DATA?.nodes);
+  const wans = wanWires(waysOut(sites, core, split, lay, hues, A.DATA?.nodes), nets, s.id, { fan: linksShown(), heard: heardOf, zone: netFocus() });
   const watch = watchNow(), round = (key) => (above === s.id ? undefined : lay.off[key]);
   const rung = new Map([...split.loose, ...(split.groups || []).flatMap((g) => g.items)].map((n) => [n.id, n]));
   return {
@@ -314,7 +314,7 @@ function coreSpec(sites) {
       if (n.kind === 'building') {
         const g = split.groups.find((x) => x.id === n.id);
         return { key: n.key, kind: 'building', id: n.id, name: n.name, at: lay.at[n.key], open: openBuildings.has(n.id),
-          what: say(g), dot: '', kev: buildingKev(n.id) };
+          what: say(g), dot: '', state: placeState(tree(), A.DATA?.nodes, n.id, heardOf), kev: buildingKev(n.id) };
       }
       if (n.kind === 'service') {
         return { key: n.key, kind: 'service', id: n.id, name: n.name, at: lay.at[n.key], what: svc.get(n.id)?.what || 'service', dot: '', round: round(n.key) };
@@ -330,7 +330,7 @@ function coreSpec(sites) {
     }),
     stems: lay.stems.map(([a, b]) => ({ a, b, hue: a.startsWith('n:') ? hues.get(nodes.get(a.slice(2))?.zone) || '' : '' })),
     hoops: above === s.id ? [] : lay.hoops, hub: lay.hub, site: s.id, flat: above === s.id ? 'all' : '', zoom: lay.zoom,
-    inner: above === s.id && linksShown() ? linesAmong(core.inner, split, lay) : [],
+    inner: above === s.id && linksShown() ? wiresAmong(core.inner, split, lay, routeInk(A.DATA?.nodes, hues, heardOf, netFocus())) : [],
     reach: document.body.classList.contains('show-wifi') ? wifiReach(s, core, split, blocksOf(tree().ix, s)) : [],
     wan: above === s.id && !linksShown() ? [] : wans,
     frame: above === s.id ? null : frame,
@@ -586,7 +586,7 @@ function paintOnce() {
   const marks = sites.map((s) => {
     const p = at.get(s.id);
     const what = siteWhat(s);
-    return `<button type="button" class="wm-site wm-${side.get(s.id)}${s.worst ? ` wm-${s.worst}` : ''}${s.kind === 'datacenter' ? ' wm-dc' : ''}" data-site="${esc(s.id)}"` +
+    return `<button type="button" class="wm-site wm-${side.get(s.id)}${s.health ? ` wm-${s.health}` : ''}${s.kind === 'datacenter' ? ' wm-dc' : ''}" data-site="${esc(s.id)}"` +
       ` style="left:${p.x.toFixed(1)}px;top:${p.y.toFixed(1)}px"` +
       ` title="${esc(s.address || s.name)}" aria-expanded="${fanned === s.id}"` +
       ` aria-label="${esc(`${s.name}: ${what.join(', ')}.${tagSentence(s.id, A.signalsFeed)} ${fanned === s.id ? 'Press to open it.' : 'Press to see what it shows first.'}`)}">` +
@@ -611,8 +611,8 @@ function paintOnce() {
   shownSites = sites; shownGlobe = globe;
   if (globe && ground) askTable();
   if (retell && ground) { retell = false; toldStop = ''; tellStop(); }
-  const nets = netBundles(ix, where, A.DATA, sites), joined = linksShown() && !fromAbove() ? nets.bundles : [];
-  showNetKey('world', joined.length && atGlobeStop() ? nets.key : []);
+  const nets = netBundles(ix, where, A.DATA, sites, heardOf), joined = linksShown() && !fromAbove() ? nets.bundles : [];
+  showNetKey('world', linkKey({ shown: linksShown(), globe: atGlobeStop(), at: ground?.at(), floor: fromAbove() ? inside || ground.at() : '', nets, joined, ix, where, nodes: A.DATA?.nodes, zones: A.DATA?.zones, routes: A.DATA?.routes, heard: heardOf }));
   const emptyNote = emptySiteNote(sites);
   const linkLines = joined.map((l) => {
     const a = at.get(l.a), b = at.get(l.b);
@@ -651,10 +651,10 @@ function paintOnce() {
       inside = ''; boxed = '';
     }
     const waited = Boolean(atSite) && heldAt === atSite;
-    const spec = holdTree() ? null : coreSpec(sites);
+    const spec = holdTree() ? null : coreSpec(sites, nets);
     ground.core(spec, pressTree, { still: waited });
     if (inside && spec?.box && boxed !== inside) { boxed = inside; ground.toBox(spec.box); }
-    ground.links({ ...nets, bundles: joined }, globe);
+    drawLinks({ ground, layer, globe, atGlobe: atGlobeStop, repaint: paint, focus: netFocus, event: NET_FOCUS, net: { ...nets, bundles: spec ? joined.filter((b) => b.a !== atSite && b.b !== atSite) : joined } });
   }
   paintFoot();
   paintPick();

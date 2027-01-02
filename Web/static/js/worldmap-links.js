@@ -1,31 +1,44 @@
 
 import { greatArc } from './worldmap-model.js';
+import { wiresOf } from './site-nets-model.js';
 
 const HEX = /^#[0-9a-f]{3,8}$/i;
-const WIDE = 2, STEP = 3;
+const STEP = 4;
+const TONES = { site: ['--net-site', '#7FB0C4'], core: ['--net-core', '#B9A0DC'], way: ['--net-way', '#A3ABB3'], down: ['--sem-down', '#FB4934'] };
 
-const is = (kind) => ['==', ['get', 'kind'], kind];
-const strand = (id, kind, gilt, more = {}) => ({ id, type: 'line', source: 'links', filter: is(kind), layout: { 'line-join': 'round' },
-  paint: { 'line-color': ['coalesce', ['get', 'hue'], gilt], 'line-width': WIDE, 'line-offset': ['*', ['get', 'off'], STEP], ...more } });
+const is = (part) => ['==', ['get', 'part'], part];
+const seen = (full) => ['case', ['boolean', ['get', 'faint'], false], 0.22, full];
+const ink = (token) => ['coalesce', ['get', 'hue'],
+  ['match', ['get', 'tone'], ...Object.entries(TONES).flatMap(([t, v]) => [t, token(...v)]), token(...TONES.site)]];
 
-export const linkLayers = (gilt, dark) => [
-  { id: 'links', type: 'line', source: 'links', filter: is('plain'), layout: { 'line-cap': 'round' },
-    paint: { 'line-color': gilt, 'line-width': 1.6, 'line-opacity': 0.75, 'line-dasharray': [2, 2] } },
-  { id: 'links-bed', type: 'line', source: 'links', filter: is('bed'), layout: { 'line-join': 'round' },
-    paint: { 'line-color': dark, 'line-width': ['+', ['*', ['get', 'n'], STEP], 2], 'line-opacity': 0.6 } },
-  strand('links-net', 'net', gilt),
-  strand('links-way', 'way', gilt, { 'line-dasharray': [3, 2] }),
-];
+export function wireLayers(source, token) {
+  const round = { 'line-join': 'round', 'line-cap': 'round' };
+  return [
+    { id: `${source}-bed`, type: 'line', source, filter: is('bed'), layout: round,
+      paint: { 'line-color': '#000000', 'line-width': ['+', ['*', ['get', 'n'], STEP], 2], 'line-opacity': seen(0.6) } },
+    { id: `${source}-glow`, type: 'line', source, filter: is('trunk'), layout: round,
+      paint: { 'line-color': ink(token), 'line-width': 9, 'line-blur': 8, 'line-opacity': seen(0.35) } },
+    { id: `${source}-trunk`, type: 'line', source, filter: is('trunk'), layout: round,
+      paint: { 'line-color': ink(token), 'line-width': 2.2, 'line-opacity': seen(0.95) } },
+    { id: `${source}-dash`, type: 'line', source, filter: is('dash'),
+      paint: { 'line-color': ink(token), 'line-width': ['match', ['get', 'tone'], 'down', 2.6, 1.6], 'line-opacity': seen(0.9), 'line-dasharray': [3, 2.5] } },
+    { id: `${source}-net`, type: 'line', source, filter: is('net'), layout: { 'line-join': 'round' },
+      paint: { 'line-color': ink(token), 'line-width': 2.4, 'line-offset': ['*', ['get', 'off'], STEP], 'line-opacity': seen(1) } },
+  ];
+}
 
-export function linkFeatures(ends, bundles, globe) {
-  const line = (coordinates, properties) => ({ type: 'Feature', properties, geometry: { type: 'LineString', coordinates } });
-  return (bundles || []).flatMap(({ a, b, way, strands }) => {
-    const p = ends.get(a), q = ends.get(b);
+export function wireFeatures(coordinates, { n, wires }) {
+  const line = (properties) => ({ type: 'Feature', properties, geometry: { type: 'LineString', coordinates } });
+  return [line({ part: 'bed', n, faint: Boolean(wires[0]?.faint) }),
+    ...wires.map(({ hue, ...w }) => line({ ...w, ...(HEX.test(hue || '') ? { hue } : {}) }))];
+}
+
+export function linkFeatures(ends, bundles, globe, look = () => ({})) {
+  return (bundles || []).flatMap((b) => {
+    const p = ends.get(b.a), q = ends.get(b.b);
     if (!p || !q) return [];
-    const from = [p.lon, p.lat], to = [q.lon, q.lat], at = globe ? greatArc(from, to) : [from, to];
-    if (!way && !strands[0].id) return [line(at, { kind: 'plain' })];
-    return [line(at, { kind: 'bed', n: strands.length }),
-      ...strands.map((s) => line(at, { kind: way ? 'way' : 'net', off: s.off, ...(HEX.test(s.hue) ? { hue: s.hue } : {}) }))];
+    const from = [p.lon, p.lat], to = [q.lon, q.lat];
+    return wireFeatures(globe ? greatArc(from, to) : [from, to], wiresOf(b, look(b)));
   });
 }
 
@@ -47,7 +60,8 @@ export function postMarks(m, map, open) {
       }
       const el = mk.getElement();
       el.querySelector('.wm-post-name').textContent = h.name;
-      el.setAttribute('aria-label', `${h.name}. Press for its card.`);
+      if (h.state) el.dataset.state = h.state; else delete el.dataset.state;
+      el.setAttribute('aria-label', `${h.name}${h.state ? `, ${h.state}` : ''}. Press for its card.`);
       if (HEX.test(h.hue)) el.style.setProperty('--post', h.hue);
       mk.setLngLat([h.lon, h.lat]);
     }

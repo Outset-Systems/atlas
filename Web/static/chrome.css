@@ -56,14 +56,14 @@ body:not(.drawer-open):not(.editing-map) #zone-labels { opacity: 0; visibility: 
 }
 .mk-ring {
   position: absolute; inset: -7px; border-radius: 50%;
-  border: 1.5px solid var(--mk-hue, var(--gilt));
+  border: 1.5px solid var(--mk-net, var(--mk-hue, var(--gilt)));   
   animation: breathe 3.2s ease-in-out infinite;
   animation-delay: var(--breathe-delay, 0s);
 }
 @keyframes breathe {
-  0% { transform: scale(0.7); opacity: 0.7; }
-  70% { transform: scale(2.1); opacity: 0; }
-  100% { transform: scale(2.1); opacity: 0; }
+  0%, 50% { transform: scale(1); opacity: 0.95; }
+  78% { transform: scale(1.5); opacity: 0.3; }
+  100% { transform: scale(1); opacity: 0.95; }
 }
 .mk.mk-sigil .mk-dot { width: 22px; height: 22px; }
 .mk.mk-sigil .mk-core {

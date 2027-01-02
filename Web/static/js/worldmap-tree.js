@@ -216,7 +216,7 @@ export function waysOut(sites, core, split, lay, hues, nodes) {
     if (seenWan.has(k)) continue;
     seenWan.add(k);
     const drawn = wanSpot(lay, lay.at[from], w.site ? spot.get(w.site) : null, wans.map((x) => x.at));
-    wans.push({ from, line: drawn.line, at: drawn.at, far: Boolean(w.site), label: `WAN · ${w.name}`, hue: hueOf(w.to) || hueOf(w.from) });
+    wans.push({ from, line: drawn.line, at: drawn.at, far: Boolean(w.site), label: `WAN · ${w.name}`, hue: hueOf(w.to) || hueOf(w.from), ends: [w.from, w.to], site: w.site || '' });
   }
   return wans;
 }
@@ -227,11 +227,14 @@ function markFor(split, lay) {
   return (id) => [`n:${id}`, `n:${foldOf.get(id)}`, `b:${groupOf.get(id)}`].find((k) => lay.at[k]) || '';
 }
 
-export function linesAmong(inner, split, lay) {
+export const linesAmong = (inner, split, lay) => wiresAmong(inner, split, lay).map((l) => [l.a, l.b]);
+export function wiresAmong(inner, split, lay, ink = () => ({ down: false, faint: false })) {
   const markOf = markFor(split, lay), pairs = new Map();
   for (const [a, b] of inner) {
     const ends = [markOf(a), markOf(b)];
-    if (ends[0] && ends[1] && ends[0] !== ends[1]) pairs.set([...ends].sort().join(' '), ends);
+    if (!ends[0] || !ends[1] || ends[0] === ends[1]) continue;
+    const key = [...ends].sort().join(' '), had = pairs.get(key), now = ink(a, b);
+    pairs.set(key, had ? { ...had, a: ends[0], b: ends[1], down: Boolean(had.down && now.down), faint: Boolean(had.faint && now.faint) } : { a: ends[0], b: ends[1], ...now });
   }
   return [...pairs.values()];
 }

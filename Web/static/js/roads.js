@@ -83,13 +83,12 @@ export function routeBaseHue(node) {
   return z?.net_hue || node.hue || (z ? z.hue : FALLBACK_HUE);
 }
 
+const lineHue = (base, st) => (st === 'down' ? 'var(--sem-down)' : st === 'degraded' ? 'var(--sem-warn)' : base);
+
 function paintReachLine(p) {
   const base = p.dataset.base || FALLBACK_HUE;
   const st = A.signalsFeed?.nodes?.[p.dataset.to]?.state;
-  const hue = (st === 'down' || st === 'degraded')
-    ? `color-mix(in srgb, ${base} 42%, var(--sem-warn))`
-    : base;
-  p.style.setProperty('--route-hue', hue);
+  p.style.setProperty('--route-hue', lineHue(base, st));
   p.classList.toggle('reach-alarm', st === 'down');
 }
 
@@ -97,11 +96,8 @@ A.paintRoutes = function paintRoutes() {
   const nodes = A.signalsFeed?.nodes || {};
   for (const p of overlay.querySelectorAll('path.route')) {
     const base = p.dataset.base || FALLBACK_HUE;
-    const st = nodes[p.dataset.to]?.state;
-    const hue = (st === 'down' || st === 'degraded')
-      ? `color-mix(in srgb, ${base} 42%, var(--sem-warn))`
-      : base;
-    p.style.setProperty('--route-hue', hue);
+    const st = nodes[p.dataset.from]?.state === 'down' ? 'down' : nodes[p.dataset.to]?.state;
+    p.style.setProperty('--route-hue', lineHue(base, st));
     p.classList.toggle('route-alarm', st === 'down');
   }
   if (reachG) for (const p of reachG.querySelectorAll('path.reach-line')) paintReachLine(p);

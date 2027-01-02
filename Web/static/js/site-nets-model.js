@@ -6,14 +6,30 @@ import { list } from './words-model.js';
 const on = (v, max) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= max;
 const hueOf = (z) => z?.net_hue || z?.hue || '';
 
-export function worldHosts(data, where) {
+export function worldHosts(data, where, heard = () => null) {
   const zones = new Map(list(data?.zones).filter((z) => z?.id).map((z) => [z.id, z]));
   return list(data?.nodes).filter((n) => n?.id && !where.has(n.id) && on(n.lat, 90) && on(n.lon, 180))
-    .map((n) => ({ id: n.id, name: n.name || n.id, lat: n.lat, lon: n.lon, hue: n.hue || hueOf(zones.get(n.zone)) }));
+    .map((n) => ({ id: n.id, name: n.name || n.id, lat: n.lat, lon: n.lon, hue: n.hue || hueOf(zones.get(n.zone)), state: heard(n.id) || '' }));
 }
 
-export function netBundles(index, where, data, sites) {
-  const hosts = worldHosts(data, where), host = new Map(hosts.map((h) => [h.id, h]));
+export const LINE_KINDS = [
+  { tone: 'site', name: 'Site link' }, { tone: 'core', name: 'Data centre link' },
+  { tone: 'way', name: 'Way out', way: true }, { tone: 'down', name: 'Link down', way: true },
+];
+export const toneOf = (b) => (b.down ? 'down' : b.kind);
+export const kindsOf = (bundles) => LINE_KINDS.filter((k) => bundles.some((b) => toneOf(b) === k.tone));
+
+export function wiresOf(bundle, { zone = '', fan = false, faint = false } = {}) {
+  const named = bundle.strands.filter((s) => s.id);
+  if (fan && named.length && !bundle.down) return { n: named.length, wires: named.map((s) => ({ part: 'net', hue: s.hue, off: s.off })) };
+  const hit = zone && named.find((s) => s.id === zone);
+  if (hit && !bundle.down) return { n: 1, wires: [{ part: 'net', hue: hit.hue, off: 0 }] };
+  return { n: 1, wires: [{ part: bundle.down || bundle.way ? 'dash' : 'trunk', tone: toneOf(bundle), faint: Boolean(faint || (zone && !hit)) }] };
+}
+
+export function netBundles(index, where, data, sites, heard = () => null) {
+  const centre = new Set(list(sites).filter((s) => s.kind === 'datacenter').map((s) => s.id));
+  const hosts = worldHosts(data, where, heard), host = new Map(hosts.map((h) => [h.id, h]));
   const ids = list(sites).map((s) => s.id);
   const endOf = (node) => {
     if (host.has(node)) return node;
@@ -27,22 +43,23 @@ export function netBundles(index, where, data, sites) {
     if (!a || !b || a === b) continue;
     if (r.kind === 'telemetry' && (host.has(a) || host.has(b))) continue;
     const key = `${a}\u0000${b}`;
-    if (!pairs.has(key)) pairs.set(key, { a, b, carried: new Set() });
-    for (const z of list(r.carries)) pairs.get(key).carried.add(z);
+    if (!pairs.has(key)) pairs.set(key, { a, b, carried: new Set(), routes: 0, dark: 0 });
+    const pair = pairs.get(key);
+    pair.routes += 1;
+    if (heard(r.from) === 'down' || heard(r.to) === 'down') pair.dark += 1;
+    for (const z of list(r.carries)) pair.carried.add(z);
   }
-  const used = new Set(), ways = new Set();
-  const bundles = [...pairs.values()].map(({ a, b, carried }) => {
+  const used = new Set();
+  const bundles = [...pairs.values()].map(({ a, b, carried, routes, dark }) => {
     const out = host.get(a) || host.get(b);
     let strands = list(data?.zones).filter((z) => z && carried.has(z.id)).map((z) => ({ id: z.id, name: z.name || z.id, hue: hueOf(z) }));
     for (const s of strands) used.add(s.id);
     if (!strands.length) strands = [{ id: '', name: '', hue: out?.hue || '' }];
-    if (out) ways.add(out.hue);
-    return { a, b, way: Boolean(out), strands: strands.map((s, i) => ({ ...s, off: i - (strands.length - 1) / 2 })) };
+    return { a, b, way: Boolean(out), down: dark === routes, kind: out ? 'way' : centre.has(a) && centre.has(b) ? 'core' : 'site',
+      strands: strands.map((s, i) => ({ ...s, off: i - (strands.length - 1) / 2 })) };
   });
-  const key = [
-    ...list(data?.zones).filter((z) => used.has(z?.id)).map((z) => ({ name: z.name || z.id, hue: hueOf(z), way: false })),
-    ...(ways.size ? [{ name: 'Way out', hue: ways.size === 1 ? [...ways][0] : '', way: true }] : []),
-  ];
+  const key = { kinds: kindsOf(bundles),
+    nets: list(data?.zones).filter((z) => used.has(z?.id)).map((z) => ({ id: z.id, name: z.name || z.id, hue: hueOf(z) })) };
   const ends = new Map([...list(sites), ...hosts].map((s) => [s.id, { lat: s.lat, lon: s.lon }]));
   return { ends, bundles, key, hosts };
 }
